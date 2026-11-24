@@ -7,7 +7,7 @@ from datetime import date
 from pathlib import Path
 from typing import Callable, NamedTuple
 
-from . import configmap_deployment, network_policy
+from . import configmap_deployment, network_policy, secret_deployment
 from .schemas import ExerciseDetail
 
 
@@ -21,6 +21,8 @@ class Grader(NamedTuple):
 
 
 GRADERS = {
+    ("cka-secret-deployment", 1): Grader(secret_deployment.check_manifest, secret_deployment.REQUIREMENTS,
+        "https://kubernetes.io/docs/concepts/configuration/secret/"),
     ("cka-network-policy-ingress", 1): Grader(network_policy.check_manifest, network_policy.REQUIREMENTS,
         "https://kubernetes.io/docs/concepts/services-networking/network-policies/"),
     ("cka-configmap-deployment", 1): Grader(configmap_deployment.check_manifest, configmap_deployment.REQUIREMENTS,
@@ -57,6 +59,8 @@ def load_exercises(pack, curriculum, directory=DIRECTORY):
                 or tuple(row["id"] for row in exercise["requirements"]) != grader.requirements
                 or not all(row["label"].strip() for row in exercise["requirements"])):
             raise ValueError(f"Invalid exercise content or grading requirements in {name}")
+        if identifier == "cka-secret-deployment" and not (exercise.get("input_notice") or "").strip():
+            raise ValueError(f"Secret exercise requires a synthetic-value and account-storage notice: {name}")
         if exercise["objective_id"] not in objectives:
             raise ValueError(f"Unknown exercise objective in {name}")
         introduction = candidate["introduced_in_pack"]

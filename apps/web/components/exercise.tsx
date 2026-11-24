@@ -71,8 +71,10 @@ function DraftEditor({ initial, csrf, onResult, onSessionError, onDraftChange }:
   const { exercise, draft, results } = workspace;
   const url = `/exercises/${encodeURIComponent(exercise.id)}`;
   const source = safeSourceUrl(exercise.source_url);
+  const inputNote = exercise.input_notice;
   const dirty = manifest !== (draft?.manifest ?? "");
   const overLimit = manifest.length > MANIFEST_LIMIT && Array.from(manifest).length > MANIFEST_LIMIT;
+  const descriptionIds = [inputNote && "manifest-input-note", "draft-status", overLimit && "manifest-size-error"].filter(Boolean).join(" ");
   const staleTask = !!draft && exercise.revision !== draft.exercise_revision;
   const draftStatus = dirty ? "Unsaved edits" : draft ? "Draft saved to your account." : "No saved draft yet.";
 
@@ -162,9 +164,10 @@ function DraftEditor({ initial, csrf, onResult, onSessionError, onDraftChange }:
       <section className="manifest-editor" aria-labelledby="manifest-heading">
         <h2 id="manifest-heading"><label htmlFor="exercise-yaml">YAML manifest</label></h2>
         {staleTask && <p className="notice" role="status">This draft was saved for exercise revision {draft.exercise_revision}. Review the current requirements and save your draft for revision {exercise.revision} before checking.</p>}
+        {inputNote && <p className="notice manifest-input-note" id="manifest-input-note">{inputNote}</p>}
         <textarea ref={editor} id="exercise-yaml" spellCheck={false} autoCapitalize="off" autoCorrect="off"
           rows={14} value={manifest} onChange={(event) => edit(event.target.value)} readOnly={!!operation}
-          aria-invalid={overLimit || undefined} aria-describedby={overLimit ? "draft-status manifest-size-error" : "draft-status"} placeholder={"apiVersion: …\nkind: …\nmetadata:\n  name: …"}/>
+          aria-invalid={overLimit || undefined} aria-describedby={descriptionIds} placeholder={"apiVersion: …\nkind: …\nmetadata:\n  name: …"}/>
         {overLimit && <p className="notice error" id="manifest-size-error" role="alert">Your manifest exceeds 16,384 characters. Shorten it before saving or checking. Your pasted text is still in the editor.</p>}
         <p className="manifest-save-status" id="draft-status" role="status">{operation === "save" ? "Saving draft…" : operation === "check" ? "Checking manifest…" : draftStatus}</p>
         <div className="button-row">

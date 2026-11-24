@@ -578,12 +578,15 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
                 raise APIError(409, "draft_changed", "Review and save your draft for the current exercise before checking.")
             grader = GRADERS[exercise_id, exercise["grader_revision"]]
             feedback, diagnostic = grader.check(draft.manifest, exercise["requirements"])
+            instructions = exercise["instructions"]
+            if exercise.get("input_notice"):
+                instructions = exercise["input_notice"] + "\n\n" + instructions
             result = ExerciseResult(
                 id=str(uuid.uuid4()), owner_id=auth.user_id, exercise_id=exercise_id,
                 draft_revision=draft.revision, exercise_revision=exercise["revision"],
                 grader_revision=exercise["grader_revision"], title=exercise["title"], checked_at=now(),
                 score=sum(row["passed"] for row in feedback), total=len(feedback),
-                snapshot={"manifest": draft.manifest, "instructions": exercise["instructions"],
+                snapshot={"manifest": draft.manifest, "instructions": instructions,
                           "feedback": feedback, "diagnostic": diagnostic},
             )
             db.add(result)

@@ -86,6 +86,7 @@ class ExerciseRequirement(BaseModel):
 
 
 class ExerciseDetail(ExerciseLink):
+    input_notice: str | None = Field(default=None, min_length=1, exclude_if=lambda value: value is None)
     revision: int
     grader_revision: int
     lesson_id: str

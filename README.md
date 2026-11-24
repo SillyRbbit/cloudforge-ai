@@ -1,6 +1,6 @@
 # CloudForge AI
 
-A standalone personal learning app: sign in to your owner account, study seven original CKA concept lessons, practice with 35 questions, check NetworkPolicy and ConfigMap-backed Deployment manifests, explore the objective map, and return to your saved study plan and progress. This is a working starter curriculum, not the full platform or a complete certification course.
+A standalone personal learning app: sign in to your owner account, study seven original CKA concept lessons, practice with 35 questions, check NetworkPolicy, ConfigMap and Secret manifests, explore the objective map, and return to your saved study plan and progress. This is a working starter curriculum, not the full platform or a complete certification course.
 
 ## Start
 
@@ -42,6 +42,8 @@ Lesson completion and question scores remain separate from practical evidence. R
 Open **Restrict ingress to the API Pods** from the NetworkPolicy lesson or its objective in the map. Write one NetworkPolicy for the study namespace and save your YAML to your account. Choose **Check manifest** for five requirement-level findings covering resource identity, destination Pods, traffic direction, source Pods and allowed ports.
 
 Open **Configure a Deployment from a ConfigMap** from the Deployments lesson or objective `workloads-02`. Submit a ConfigMap and a Deployment as two YAML documents separated by `---`, in either order. The checker follows the named container’s environment variable back to the submitted ConfigMap and reports where the namespace, object name, key or reference differs from the task. In the objective map this is **Exercise only** coverage, with zero directly mapped lessons and zero practice questions.
+
+Open **Configure a Deployment from a Secret** from the Deployments lesson or objective `workloads-02`. **Use only the supplied synthetic value `cloudforge-demo-only`. Your drafts and submitted YAML are saved to your account.** Define the exercise value in `stringData` or its standard base64 representation in `data`. The checker follows the target container’s `secretKeyRef` to the submitted Secret. You can submit the Deployment first or second. The objective now has two configuration exercises, zero directly mapped lessons and zero practice questions.
 
 Each **manifest checked** result keeps the submitted text, score, feedback and the exercise and grader revisions. Reopen a previous check from the exercise to compare it with your current draft. Each check runs locally against the task’s requirements. No manifest is applied, image fetched, or rollout executed.
 

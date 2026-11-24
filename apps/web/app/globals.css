@@ -60,6 +60,7 @@ select{font:inherit;color:var(--text);background:var(--side);border:1px solid va
 }
 .manifest-editor .notice {margin:16px 0 0}
 .manifest-editor h2+.notice {margin:0 0 16px}
+.manifest-editor .manifest-input-note {margin:0 0 16px;border-inline-start:3px solid var(--teal)}
 .exercise-conflict {margin-top:18px}
 .exercise-history,.exercise-feedback {margin-top:30px}
 .exercise-history ul,.exercise-feedback ul {list-style:none;margin:0;padding:0}

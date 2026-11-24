@@ -7,6 +7,10 @@
     {
       "file": "cka-configmap-deployment-v1.json",
       "sha256": "6b817c65acf8c92ee89bb0809f992fd1dd76fce004bb4d7832db8c1a0db075f2"
+    },
+    {
+      "file": "cka-secret-deployment-v1.json",
+      "sha256": "3716352ec8c2cb4f418b01542c1c2538e8a30d4a55031243c997ff52cbb98f09"
     }
   ]
 }

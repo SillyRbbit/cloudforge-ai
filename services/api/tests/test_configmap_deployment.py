@@ -156,12 +156,13 @@ def test_exercise_only_coverage_and_saved_results(client):
     workspace = client.get(URL).raise_for_status().json()
     link = {"id": ID, "title": workspace["exercise"]["title"]}
     assert workspace["draft"] is None and workspace["results"] == []
-    assert client.get("/v1/lessons/cka-deployments").json()["exercises"] == [link]
+    lesson_links = client.get("/v1/lessons/cka-deployments").json()["exercises"]
+    assert link in lesson_links
     rows = [row for domain in client.get("/v1/objectives").json()["domains"] for row in domain["objectives"]]
     objective = next(row for row in rows if row["id"] == "workloads-02")
     assert objective["lesson_count"] == objective["question_count"] == 0
-    assert objective["exercises"] == [link] and objective["exercise_count"] == 1
-    assert sum(row["exercise_count"] for row in rows) == 2
+    assert objective["exercises"] == lesson_links and objective["exercise_count"] == 2
+    assert sum(row["exercise_count"] for row in rows) == 3
     text = yaml.safe_dump_all(reversed(resources()))
     draft = client.put(URL + "/draft", json={"manifest": text, "revision": 0, "exercise_revision": 1}).raise_for_status().json()
     result = client.post(URL + "/check", json={"draft_revision": draft["revision"], "exercise_revision": 1}).raise_for_status().json()

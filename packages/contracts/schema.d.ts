@@ -495,6 +495,8 @@ export interface components {
             grader_revision: number;
             /** Id */
             id: string;
+            /** Input Notice */
+            input_notice?: string | null;
             /** Instructions */
             instructions: string;
             /** Lesson Id */

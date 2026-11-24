@@ -88,6 +88,47 @@ def install_shipped_exercise(directory, exercise_id):
     index_path.write_text(json.dumps(index))
 
 
+def verify_added_secret(exercises, env):
+    prior_work = {}
+    prior_results = {}
+    secret_path = "/v1/exercises/cka-secret-deployment"
+    with running_api(env) as client:
+        authenticate(client)
+        assert client.get(secret_path).status_code == 404
+        for exercise_id in (EXERCISE_ID, CONFIGMAP_ID):
+            workspace = client.get(f"/v1/exercises/{exercise_id}").raise_for_status().json()
+            assert workspace["draft"] and workspace["results"]
+            prior_work[exercise_id] = workspace
+            for row in workspace["results"]:
+                result_path = "/v1/exercise-results/" + row["id"]
+                prior_results[result_path] = client.get(result_path).raise_for_status().json()
+
+    install_shipped_exercise(exercises, "cka-secret-deployment")
+    with running_api(env) as client:
+        authenticate(client)
+        current = client.get(secret_path).raise_for_status().json()
+        assert current["exercise"]["objective_id"] == "workloads-02"
+        assert current["draft"] is None and current["results"] == []
+        draft = client.put(secret_path + "/draft", json={
+            "exercise_revision": 1, "revision": 0,
+            "manifest": "# Only the supplied synthetic value belongs in this exercise.\n",
+        }).raise_for_status().json()
+        checked = client.post(secret_path + "/check", json={
+            "exercise_revision": 1, "draft_revision": draft["revision"],
+        }).raise_for_status().json()
+        assert checked["label"] == "manifest checked" and checked["score"] == 0
+
+    with running_api(env) as client:
+        authenticate(client)
+        assert client.get(secret_path).raise_for_status().json()["draft"] == draft
+        assert client.get("/v1/exercise-results/" + checked["id"]).raise_for_status().json() == checked
+        for exercise_id, workspace in prior_work.items():
+            assert client.get(f"/v1/exercises/{exercise_id}").raise_for_status().json() == workspace
+        for result_path, expected in prior_results.items():
+            assert client.get(result_path).raise_for_status().json() == expected
+    print("Secret exercise installed. ConfigMap and NetworkPolicy drafts and checked results matched after restart.")
+
+
 def verify_exercise_update(directory, env):
     path = f"/v1/exercises/{EXERCISE_ID}"
     manifest = """apiVersion: networking.k8s.io/v1
@@ -136,6 +177,8 @@ spec:
             "exercise_revision": 1, "draft_revision": configmap_draft["revision"],
         }).raise_for_status().json()
         assert configmap_result["exercise_id"] == CONFIGMAP_ID and configmap_result["score"] < configmap_result["total"]
+
+    verify_added_secret(exercises, env)
 
     # Ship a wording-only revision in this temporary installation.
     update = json.loads((exercises / f"{EXERCISE_ID}-v1.json").read_text())

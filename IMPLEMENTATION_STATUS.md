@@ -1,4 +1,23 @@
-# Implementation status — ConfigMap-backed Deployment exercise
+# Implementation status — Secret-backed Deployment exercise
+
+Verified November 24, 2026. **Configure a Deployment from a Secret** is available from the Deployments lesson and CKA objective `workloads-02`. The objective map shows **Exercise only**, with **0 directly mapped lessons, 0 practice questions and 2 configuration exercises**. Both the ConfigMap and Secret exercises are accessible from that row. The catalog contains seven lessons, 35 practice questions and three configuration exercises.
+
+## Learner experience and grading
+
+The notice above the YAML editor tells learners to use only `cloudforge-demo-only` because drafts and submitted YAML are saved to their account. The editor includes this notice in its accessible description. When the learner checks a draft, the account history preserves the notice, original task, submitted YAML, score, feedback and exercise and grader revisions under **manifest checked**.
+
+The local server grades one Secret and one Deployment in either document order. It accepts the supplied text in `stringData` and the equivalent standard base64 bytes in `data`. When both contain the key, `stringData` supplies the effective value. Six findings cover the resource pair and selector, namespaces, Secret name and type, key and effective bytes, the target container and its environment variable, and the reference between the resources. Feedback identifies incorrect names, keys, namespaces, container placement, a literal value, or use of `configMapKeyRef`. The server reads the submitted fields locally. It does not contact a cluster or execute a workload. [Kubernetes Secrets](https://kubernetes.io/docs/concepts/configuration/secret/) · [Using Secrets in containers](https://kubernetes.io/docs/tasks/inject-data-application/distribute-credentials-secure/)
+
+## Review and verification
+
+- **Reviewed content.** An independent Codex reviewer approved the instructions, storage notice and six requirements, and exercised 44 grading cases. These included reversed document order, both representations, conflicting keys, malformed base64, and specific reference failures. The reviewed `cka-secret-deployment` definition and grader are revision 1. The definition SHA-256 is `3716352ec8c2cb4f418b01542c1c2538e8a30d4a55031243c997ff52cbb98f09`.
+- **Upgrade from the previous app.** On commit `ba04a4d`, a disposable owner earned 6/6 on ConfigMap and 5/5 on NetworkPolicy, then saved a different ungraded edit for each. Two fresh processes running the updated app reopened both old workspaces and complete results with identical YAML, scores, feedback, timestamps, revisions and histories. The new Secret draft persisted independently. Database schema 3 served both releases.
+- **Repeatable restart test.** `npm run test:content-upgrade` installed the third exercise over a two-exercise catalog, saved and checked a Secret draft, restarted the API, and compared all three tasks’ saved work. Its earlier checks for practice attempts and scheduled reviews also passed.
+- **API and publication.** All 198 tests passed with SQLite and all 198 passed with an isolated PostgreSQL 17 configuration. Both emitted the existing Starlette test-client deprecation warning. Content validation checked two immutable packs and three active exercises. The shared API definitions, TypeScript check and production build passed.
+- **Browser QA.** All 16 journeys passed in development and against the production build. Visible Chromium covered a 1440 × 900 desktop and a 390 × 844 emulated mobile touch screen. Both followed the map and lesson links, checked the notice, restored a saved draft after sign-in, reopened an earlier failed check, and preserved the original YAML and notice. The desktop used Secret-first plain text and the mobile test used Deployment-first base64. Both earned 6/6. The notice and result screenshots are in `work/secret-notice-{desktop,mobile}.png` and `work/secret-result-{desktop,mobile}.png`.
+- **Local installation.** The SSD app restarted with its existing database. Its health check returned OK, the home page loaded, and the exercise endpoint required sign-in. All grading and browser test submissions used disposable accounts.
+
+## Previous release — ConfigMap-backed Deployment exercise
 
 **Configure a Deployment from a ConfigMap** is available from the Deployments lesson and from CKA objective `workloads-02`. The objective map shows **Exercise only** with **0 directly mapped lessons, 0 practice questions and 1 configuration exercise**. The task covers the ConfigMap portion of this objective. The active catalog now contains seven lessons, 35 questions and two configuration exercises.
 

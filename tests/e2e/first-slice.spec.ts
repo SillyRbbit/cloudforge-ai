@@ -178,6 +178,9 @@ type ManifestResult = {
 const exerciseId = 'cka-network-policy-ingress';
 const configExercise = 'cka-configmap-deployment';
 const configRequirements = ['configmap', 'environment', 'key', 'namespace', 'reference', 'resources'];
+const secretExercise = 'cka-secret-deployment';
+const secretRequirements = ['environment', 'key', 'namespace', 'reference', 'resources', 'secret'];
+const syntheticValue = 'cloudforge-demo-only';
 const configMapDocument = `apiVersion: v1
 kind: ConfigMap
 metadata: {name: app-settings, namespace: study}
@@ -574,10 +577,11 @@ test.describe('CloudForge learning slices against a disposable database', () => 
         const row = page.getByTestId(`objective-${objective.id}`);
         await expect(row.getByRole('heading', { name: objective.title, exact: true })).toBeVisible();
         expect(objective.lesson_count).toBe(objective.lesson_ids.length);
-        expect(objective.exercise_count).toBe(['networking-02', 'workloads-02'].includes(objective.id) ? 1 : 0);
+        const counts: Record<string, number> = { 'networking-02': 1, 'workloads-02': 2 };
+        expect(objective.exercise_count).toBe(counts[objective.id] ?? 0);
         expect(objective.exercises).toHaveLength(objective.exercise_count);
         await expect(row.getByLabel('Configuration exercise coverage', { exact: true })).toContainText(
-          objective.exercise_count === 1 ? '1 configuration exercise' : '0 configuration exercises',
+          `${objective.exercise_count} configuration exercise${objective.exercise_count === 1 ? '' : 's'}`,
         );
         expect([objective.lesson_count, objective.question_count]).toEqual(directCounts[objective.id] ?? [0, 0]);
         const expectedCoverage = objective.lesson_count ? (objective.question_count ? 'lesson_and_practice' : 'lesson_only')
@@ -1169,7 +1173,7 @@ test.describe('CloudForge learning slices against a disposable database', () => 
         await expect(objective.getByText('Exercise only', { exact: true })).toBeVisible();
         await expect(objective.getByLabel('Direct authored content', { exact: true })).toContainText('0 lessons');
         await expect(objective.getByLabel('Direct authored content', { exact: true })).toContainText('0 questions');
-        await expect(objective.getByLabel('Configuration exercise coverage', { exact: true })).toContainText('1 configuration exercise');
+        await expect(objective.getByLabel('Configuration exercise coverage', { exact: true })).toContainText('2 configuration exercises');
         await objective.scrollIntoViewIfNeeded();
         await capture(page, `configmap-objective-${profile.name}`, false);
         const link = objective.getByTestId(`objective-exercise-workloads-02-${configExercise}`);
@@ -1233,6 +1237,89 @@ test.describe('CloudForge learning slices against a disposable database', () => 
         await page.getByTestId('exercise-result').getByText('Submitted YAML and task', { exact: true }).click();
         await expect(page.getByTestId('exercise-result').locator('pre')).toHaveText(earlier!.manifest);
         expect(await page.request.get(networkPath).then(response => response.json())).toEqual(networkBefore);
+        await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      });
+      test(`Secret and Deployment exercise checks synthetic input and restores results on ${profile.name}`, async ({ page }) => {
+        await loginViaUI(page);
+        async function priorWork(id: string) {
+          const response = await page.request.get(`/api/v1/exercises/${id}`);
+          expect(response.ok()).toBeTruthy();
+          const workspace = await response.json();
+          expect(workspace.draft.manifest.length).toBeGreaterThan(0);
+          expect(workspace.results.length).toBeGreaterThan(0);
+          const result = await page.request.get(`/api/v1/exercise-results/${workspace.results[0].id}`);
+          expect(result.ok()).toBeTruthy();
+          return { workspace, result: await result.json() };
+        }
+        const previousIds = [configExercise, exerciseId];
+        const before = await Promise.all(previousIds.map(priorWork));
+        await page.getByRole('button', { name: 'Objective map', exact: true }).click();
+        const objective = page.getByTestId('objective-workloads-02');
+        await expect(objective.getByText('Exercise only', { exact: true })).toBeVisible();
+        await expect(objective.getByLabel('Direct authored content', { exact: true })).toContainText('0 lessons');
+        await expect(objective.getByLabel('Direct authored content', { exact: true })).toContainText('0 questions');
+        await expect(objective.getByLabel('Configuration exercise coverage', { exact: true })).toContainText('2 configuration exercises');
+        await expect(objective.getByTestId(`objective-exercise-workloads-02-${configExercise}`)).toBeVisible();
+        const link = objective.getByTestId(`objective-exercise-workloads-02-${secretExercise}`);
+        if (profile.name === 'mobile') await link.tap();
+        else await link.click();
+        await expect(page.getByRole('heading', { name: 'Configure a Deployment from a Secret', exact: true })).toBeVisible();
+        const editor = page.getByRole('textbox', { name: 'YAML manifest', exact: true });
+        const inputNote = page.locator('#manifest-input-note');
+        await expect(inputNote).toBeVisible();
+        await expect(inputNote).toContainText(/use only the supplied synthetic value cloudforge-demo-only/i);
+        await expect(inputNote).toContainText(/drafts and submitted YAML are saved to your account/i);
+        await expect(editor).toHaveAccessibleDescription(/cloudforge-demo-only.*drafts and submitted YAML are saved to your account/i);
+        await inputNote.scrollIntoViewIfNeeded();
+        await capture(page, `secret-notice-${profile.name}`, false);
+
+        const secretValue = profile.name === 'desktop'
+          ? `stringData: {api-token: ${syntheticValue}}`
+          : `data: {api-token: ${Buffer.from(syntheticValue, 'utf8').toString('base64')}}`;
+        const secret = `apiVersion: v1\nkind: Secret\nmetadata: {name: app-credentials, namespace: study}\n${secretValue}`;
+        const deployment = deploymentDocument.replace('APP_LOG_LEVEL', 'APP_TOKEN')
+          .replace('configMapKeyRef: {name: app-settings, key: LOG_LEVEL}', 'secretKeyRef: {name: app-credentials, key: api-token}');
+        function documents(app: string) {
+          return (profile.name === 'desktop' ? [secret, app] : [app, secret]).join('\n---\n') + '\n';
+        }
+        const valid = documents(deployment);
+        const draft = `# ${profile.name} synthetic exercise\n${valid}`;
+        await editor.fill(draft);
+        await page.getByRole('button', { name: 'Save draft', exact: true }).click();
+        await expect(page.getByText('Draft saved to your account.', { exact: true })).toBeVisible();
+        await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+        await loginViaUI(page);
+        await openLesson(page, 'cka-deployments');
+        await expect(page.getByTestId(`lesson-exercise-${configExercise}`)).toBeVisible();
+        await page.getByTestId(`lesson-exercise-${secretExercise}`).click();
+        await expect(editor).toHaveValue(draft);
+
+        const candidate = profile.name === 'desktop'
+          ? deployment.replace('secretKeyRef:', 'configMapKeyRef:')
+          : deployment.replace('valueFrom: {secretKeyRef: {name: app-credentials, key: api-token}}', `value: ${syntheticValue}`);
+        const failed = await checkManifest(page, documents(candidate), secretExercise, secretRequirements);
+        const reference = failed.feedback.find(row => row.id === 'reference');
+        expect(reference?.passed).toBe(false);
+        expect(reference?.message).toMatch(profile.name === 'desktop' ? /configMapKeyRef/i : /hard.?coded|literal/i);
+        expect(reference?.message).toMatch(/secretKeyRef/);
+        await page.getByRole('button', { name: /Back to exercise$/ }).click();
+        const passed = await checkManifest(page, valid, secretExercise, secretRequirements);
+        expect(passed.score).toBe(6);
+        expect(passed.diagnostic).toBeNull();
+        await capture(page, `secret-result-${profile.name}`, false);
+        await page.reload();
+        await expect(page.getByTestId('exercise-result')).toBeVisible();
+        await expect(page).toHaveURL(new RegExp(`#exercise/${secretExercise}/${passed.id}$`));
+        await page.getByRole('button', { name: /Back to exercise$/ }).click();
+        await page.getByTestId(`exercise-result-${failed.id}`).click();
+        const archive = page.getByTestId('exercise-result');
+        await expect(archive.getByTestId('feedback-reference')).toContainText(reference!.message);
+        await archive.getByText('Submitted YAML and task', { exact: true }).click();
+        await expect(archive.locator('details p')).toContainText(
+          'Use only the supplied synthetic value cloudforge-demo-only. Your drafts and submitted YAML are saved to your account.',
+        );
+        await expect(archive.locator('pre')).toHaveText(failed.manifest);
+        expect(await Promise.all(previousIds.map(priorWork))).toEqual(before);
         await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       });
     });

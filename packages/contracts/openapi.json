@@ -233,6 +233,18 @@
             "title": "Id",
             "type": "string"
           },
+          "input_notice": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Input Notice"
+          },
           "instructions": {
             "title": "Instructions",
             "type": "string"
