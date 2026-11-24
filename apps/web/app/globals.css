@@ -27,3 +27,64 @@ select{font:inherit;color:var(--text);background:var(--side);border:1px solid va
 @media(max-width:650px){.objective-foundations>div{display:grid;gap:5px}.objective-foundations .text-button{font-size:12px;padding-block:7px}}
 
 .mapped-practice-note{font-size:10px;color:var(--quiet);margin:7px 0 0}
+
+/* Configuration exercises */
+.lesson-exercise,.objective-exercise,.exercise-history li,.exercise-feedback li>div,.exercise-score {
+  display:flex;align-items:center;justify-content:space-between;gap:18px;
+}
+.lesson-exercise {padding:22px 0;border-top:1px solid var(--line)}
+.lesson-exercise .eyebrow {margin:0 0 5px}
+.lesson-exercise h2 {margin:0;font-size:17px}
+.coverage-summary {grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.objective-exercise {justify-content:flex-start;flex-wrap:wrap;gap:4px 16px;margin:8px 0}
+.objective-exercise p {margin:0;color:var(--muted);font-size:12px}
+.objective-exercise strong {color:var(--text)}
+.objective-exercise .text-button {text-align:left}
+.exercise-layout {display:grid;grid-template-columns:minmax(235px,.74fr) minmax(330px,1.26fr);gap:22px;align-items:start}
+.exercise-brief,.manifest-editor {min-width:0;border:1px solid var(--line);border-radius:8px;padding:24px;background:var(--panel)}
+.exercise-brief p,.exercise-brief li {font-size:13px;color:var(--muted)}
+.exercise-instructions {white-space:pre-line}
+.exercise-brief h3 {margin-top:22px}
+.exercise-brief ul {margin:9px 0 20px;padding-left:19px}
+.exercise-brief li {margin-bottom:8px}
+.exercise-brief a {font-size:12px}
+.manifest-editor textarea,.submitted-manifest pre,.exercise-conflict pre {
+  box-sizing:border-box;width:100%;min-width:0;padding:16px;border:1px solid var(--line);border-radius:6px;
+  font:13px/1.65 var(--mono);color:var(--text);background:var(--side);tab-size:2;
+}
+.manifest-editor textarea {display:block;resize:vertical;min-height:190px}
+.manifest-editor textarea:focus-visible,.submitted-manifest summary:focus-visible {outline:3px solid var(--teal);outline-offset:3px}
+.manifest-editor textarea::placeholder {color:var(--quiet)}
+.manifest-save-status,.exercise-history p,.exercise-score p,.submitted-manifest p,.exercise-feedback li p,.exercise-conflict p {
+  margin:8px 0 14px;color:var(--muted);font-size:12px;
+}
+.manifest-editor .notice {margin:16px 0 0}
+.manifest-editor h2+.notice {margin:0 0 16px}
+.exercise-conflict {margin-top:18px}
+.exercise-history,.exercise-feedback {margin-top:30px}
+.exercise-history ul,.exercise-feedback ul {list-style:none;margin:0;padding:0}
+.exercise-history li,.exercise-feedback li {padding:16px 0;border-top:1px solid var(--line)}
+.exercise-history li p,.exercise-feedback li p {margin-bottom:0}
+.exercise-history li time {font-size:14px;font-weight:600}
+.exercise-score {justify-content:flex-start;padding:20px 0;margin-bottom:20px;border-block:1px solid var(--line)}
+.exercise-score>strong {flex-shrink:0;white-space:nowrap;font-size:36px;line-height:1.2}
+.exercise-score>div {min-width:0}
+.exercise-score small {font-size:18px;color:var(--muted)}
+.exercise-score h2,.exercise-score p {margin:0}
+.exercise-score h2 {font-size:16px}
+.exercise-feedback li>div {justify-content:flex-start;align-items:baseline;gap:12px}
+.exercise-feedback h3 {margin:0}
+.submitted-manifest {margin-top:24px;border:1px solid var(--line);border-radius:6px;padding:14px 18px}
+.submitted-manifest summary {cursor:pointer;color:var(--blue);font-weight:600}
+.submitted-manifest[open] summary {margin-bottom:14px}
+.submitted-manifest pre,.exercise-conflict pre {white-space:pre-wrap;overflow-wrap:anywhere;max-height:480px;overflow:auto}
+@media(max-width:1050px) {
+  .exercise-layout {grid-template-columns:1fr}
+}
+@media(max-width:650px) {
+  .coverage-summary {grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px}
+  .lesson-exercise,.exercise-history li {align-items:flex-start;flex-direction:column;gap:10px}
+  .exercise-brief,.manifest-editor {padding:17px}
+  .manifest-editor textarea {font-size:16px}
+  .exercise-feedback li>div {flex-wrap:wrap;gap:6px 12px}
+}

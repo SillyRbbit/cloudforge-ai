@@ -157,6 +157,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/exercise-results/{result_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Exercise Result */
+        get: operations["read_exercise_result_v1_exercise_results__result_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/exercises/{exercise_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Exercise Workspace */
+        get: operations["exercise_workspace_v1_exercises__exercise_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/exercises/{exercise_id}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check Exercise */
+        post: operations["check_exercise_v1_exercises__exercise_id__check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/exercises/{exercise_id}/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save Exercise Draft */
+        put: operations["save_exercise_draft_v1_exercises__exercise_id__draft_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/lesson": {
         parameters: {
             query?: never;
@@ -392,6 +460,13 @@ export interface components {
              */
             total: 5;
         };
+        /** CheckExerciseDraft */
+        CheckExerciseDraft: {
+            /** Draft Revision */
+            draft_revision: number;
+            /** Exercise Revision */
+            exercise_revision: number;
+        };
         /** CompletionInput */
         CompletionInput: {
             /** Completed */
@@ -414,6 +489,126 @@ export interface components {
         };
         /** EmptyInput */
         EmptyInput: Record<string, never>;
+        /** ExerciseDetail */
+        ExerciseDetail: {
+            /** Grader Revision */
+            grader_revision: number;
+            /** Id */
+            id: string;
+            /** Instructions */
+            instructions: string;
+            /** Lesson Id */
+            lesson_id: string;
+            /** Objective Id */
+            objective_id: string;
+            /** Requirements */
+            requirements: components["schemas"]["ExerciseRequirement"][];
+            /** Revision */
+            revision: number;
+            /** Source Url */
+            source_url: string;
+            /** Title */
+            title: string;
+        };
+        /** ExerciseDraftView */
+        ExerciseDraftView: {
+            /** Exercise Revision */
+            exercise_revision: number;
+            /** Manifest */
+            manifest: string;
+            /** Revision */
+            revision: number;
+            /** Updated At */
+            updated_at: string;
+        };
+        /** ExerciseFeedback */
+        ExerciseFeedback: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Message */
+            message: string;
+            /** Passed */
+            passed: boolean;
+        };
+        /** ExerciseLink */
+        ExerciseLink: {
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+        };
+        /** ExerciseRequirement */
+        ExerciseRequirement: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+        };
+        /** ExerciseResultView */
+        ExerciseResultView: {
+            /** Checked At */
+            checked_at: string;
+            /** Diagnostic */
+            diagnostic: string | null;
+            /** Exercise Id */
+            exercise_id: string;
+            /** Exercise Revision */
+            exercise_revision: number;
+            /** Feedback */
+            feedback: components["schemas"]["ExerciseFeedback"][];
+            /** Grader Revision */
+            grader_revision: number;
+            /** Id */
+            id: string;
+            /** Instructions */
+            instructions: string;
+            /**
+             * Label
+             * @constant
+             */
+            label: "manifest checked";
+            /** Manifest */
+            manifest: string;
+            /** Score */
+            score: number;
+            /** Title */
+            title: string;
+            /** Total */
+            total: number;
+        };
+        /** ExerciseSummary */
+        ExerciseSummary: {
+            /** Checked At */
+            checked_at: string;
+            /** Exercise Id */
+            exercise_id: string;
+            /** Exercise Revision */
+            exercise_revision: number;
+            /** Grader Revision */
+            grader_revision: number;
+            /** Id */
+            id: string;
+            /**
+             * Label
+             * @constant
+             */
+            label: "manifest checked";
+            /** Score */
+            score: number;
+            /** Title */
+            title: string;
+            /** Total */
+            total: number;
+        };
+        /** ExerciseWorkspaceResponse */
+        ExerciseWorkspaceResponse: {
+            draft: components["schemas"]["ExerciseDraftView"] | null;
+            exercise: components["schemas"]["ExerciseDetail"];
+            /** Results */
+            results: components["schemas"]["ExerciseSummary"][];
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -442,6 +637,8 @@ export interface components {
             domain: string;
             /** Domain Id */
             domain_id: string;
+            /** Exercises */
+            exercises: components["schemas"]["ExerciseLink"][];
             /** Id */
             id: string;
             /**
@@ -570,6 +767,10 @@ export interface components {
              * @enum {string}
              */
             coverage: "lesson_and_practice" | "lesson_only" | "practice_only" | "gap";
+            /** Exercise Count */
+            exercise_count: number;
+            /** Exercises */
+            exercises: components["schemas"]["ExerciseLink"][];
             /** Id */
             id: string;
             /** Lesson Count */
@@ -730,6 +931,15 @@ export interface components {
             explanation: string;
             /** Item Id */
             item_id: string;
+        };
+        /** SaveExerciseDraft */
+        SaveExerciseDraft: {
+            /** Exercise Revision */
+            exercise_revision: number;
+            /** Manifest */
+            manifest: string;
+            /** Revision */
+            revision: number;
         };
         /** ScheduleReviewInput */
         ScheduleReviewInput: {
@@ -1062,6 +1272,138 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SessionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_exercise_result_v1_exercise_results__result_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                result_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExerciseResultView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    exercise_workspace_v1_exercises__exercise_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exercise_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExerciseWorkspaceResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_exercise_v1_exercises__exercise_id__check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exercise_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckExerciseDraft"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExerciseResultView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_exercise_draft_v1_exercises__exercise_id__draft_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exercise_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveExerciseDraft"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExerciseDraftView"];
                 };
             };
             /** @description Validation Error */

@@ -1,5 +1,7 @@
 """Publish two real packs and reopen a learner's saved work across API restarts."""
 
+import hashlib
+import json
 import os
 import shutil
 import socket
@@ -16,6 +18,7 @@ import httpx
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "services/api/cloudforge"
+EXERCISE_ID = "cka-network-policy-ingress"
 IDENTITY = {"email": "upgrade@cloudforge.test", "password": "local-fixture-password"}
 
 
@@ -72,9 +75,84 @@ def network_policy_coverage(client, revision):
     return next(obj for domain in result["domains"] for obj in domain["objectives"] if obj["id"] == "networking-02")
 
 
+def verify_exercise_update(directory, env):
+    path = f"/v1/exercises/{EXERCISE_ID}"
+    manifest = """apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: study-api, namespace: study}
+spec:
+  podSelector: {matchLabels: {app: api}}
+  ingress:
+    - from: [{podSelector: {matchLabels: {role: client}}}]
+      ports: [{port: 8080}]
+"""
+    with running_api(env) as client:
+        authenticate(client)
+        original = client.get(path).raise_for_status().json()["exercise"]
+        assert original["revision"] == 1
+        draft = client.put(path + "/draft", json={
+            "exercise_revision": 1, "manifest": manifest, "revision": 0,
+        }).raise_for_status().json()
+        first = client.post(path + "/check", json={
+            "exercise_revision": 1, "draft_revision": draft["revision"],
+        }).raise_for_status().json()
+        assert first["score"] == first["total"] == 5 and first["label"] == "manifest checked"
+        # A subsequent ungraded edit must also survive the release.
+        saved = client.put(path + "/draft", json={
+            "exercise_revision": 1, "manifest": manifest + "# saved edit\n", "revision": draft["revision"],
+        }).raise_for_status().json()
+
+    # Ship a wording-only revision in this temporary installation.
+    exercises = directory / "cloudforge" / "exercises"
+    update = json.loads((exercises / f"{EXERCISE_ID}-v1.json").read_text())
+    update["revision"] = 2
+    update["title"] += " (revision 2 fixture)"
+    candidate = exercises / f"{EXERCISE_ID}-v2.json"
+    candidate.write_text(json.dumps(update))
+    index_path = exercises / "index.json"
+    index = json.loads(index_path.read_text())
+    index["revisions"].append({"file": candidate.name, "sha256": hashlib.sha256(candidate.read_bytes()).hexdigest()})
+    index_path.write_text(json.dumps(index))
+    second = None
+    for _ in range(2):
+        with running_api(env) as client:
+            authenticate(client)
+            page = client.get(path).raise_for_status().json()
+            assert page["exercise"]["revision"] == 2 and page["exercise"]["title"] == update["title"]
+            assert client.get("/v1/exercise-results/" + first["id"]).raise_for_status().json() == first
+            history = {row["id"] for row in page["results"]}
+            assert first["id"] in history
+            if second is None:
+                assert page["draft"] == saved
+                stale = client.post(path + "/check", json={
+                    "exercise_revision": 1, "draft_revision": saved["revision"],
+                })
+                assert stale.status_code == 409
+                adopted = client.put(path + "/draft", json={
+                    "exercise_revision": 2, "manifest": saved["manifest"], "revision": saved["revision"],
+                }).raise_for_status().json()
+                second = client.post(path + "/check", json={
+                    "exercise_revision": 2, "draft_revision": adopted["revision"],
+                }).raise_for_status().json()
+                assert second["id"] != first["id"] and second["exercise_revision"] == 2
+            else:
+                assert history == {first["id"], second["id"]}
+                assert client.get("/v1/exercise-results/" + second["id"]).raise_for_status().json() == second
+    print("Exercise update verified across two API restarts: saved draft and both original result snapshots reopened.")
+
+
 def verify(directory):
     # Each invocation owns a fresh package registry and a fresh database.
-    shutil.copytree(SOURCE, directory / "cloudforge", ignore=shutil.ignore_patterns("content_packs", "__pycache__"))
+    shutil.copytree(SOURCE, directory / "cloudforge", ignore=shutil.ignore_patterns("content_packs", "exercises", "__pycache__"))
+    # Start with the real revision-1 file and its published digest, even after
+    # later exercises or revisions have shipped in the source installation.
+    exercise_dir = directory / "cloudforge" / "exercises"
+    exercise_dir.mkdir()
+    name = f"{EXERCISE_ID}-v1.json"
+    shipped = json.loads((SOURCE / "exercises" / "index.json").read_text())
+    entry = next(item for item in shipped["revisions"] if item["file"] == name)
+    shutil.copy2(SOURCE / "exercises" / name, exercise_dir / name)
+    (exercise_dir / "index.json").write_text(json.dumps({"revisions": [entry]}))
     env = {**os.environ, "PYTHONPATH": str(directory), "CLOUDFORGE_DATABASE_URL": f"sqlite:///{directory}/progress.sqlite3"}
 
     def cli(*args):
@@ -125,6 +203,7 @@ def verify(directory):
             new = start_attempt(client, "cka-network-policy", "new-pack")
             assert new["pack_revision"] == 2
             client.post("/v1/auth/logout", json={}).raise_for_status()
+    verify_exercise_update(directory, env)
     print("Pack 1 → 2 verified across two new API processes. Saved result, active attempt, history and scheduled review matched.")
 
 

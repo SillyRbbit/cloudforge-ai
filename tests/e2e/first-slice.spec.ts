@@ -1,4 +1,4 @@
-import { expect, test, type APIResponse, type Page } from '@playwright/test';
+import { devices, expect, test, type APIResponse, type Page } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
 
 // These credentials are test fixtures only. Run against a disposable database.
@@ -160,6 +160,78 @@ async function newAttempt(page: Page, lessonId = serviceLesson) {
   expect(attempt.review).toBeNull();
   expectPrivateAnswerFieldsAbsent(attempt);
   return attempt;
+}
+
+
+type ManifestResult = {
+  id: string;
+  label: string;
+  manifest: string;
+  score: number;
+  total: number;
+  exercise_revision: number;
+  grader_revision: number;
+  diagnostic: string | null;
+  feedback: { id: string; label: string; passed: boolean; message: string }[];
+};
+
+const exerciseId = 'cka-network-policy-ingress';
+const canonicalManifest = `apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-api-clients
+  namespace: study
+spec:
+  podSelector:
+    matchLabels: {app: api}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: {role: client}
+      ports:
+        - protocol: TCP
+          port: 8080
+`;
+const equivalentManifest = `# The default protocol is TCP and this policy selects only ingress.
+kind: NetworkPolicy
+metadata: {namespace: study, name: allow-clients-another-way}
+apiVersion: networking.k8s.io/v1
+spec:
+  ingress:
+    - ports: [{port: 8080}]
+      from:
+        - podSelector:
+            matchExpressions: [{key: role, operator: In, values: [client]}]
+  podSelector:
+    matchExpressions: [{key: app, operator: In, values: [api]}]
+`;
+
+async function checkManifest(page: Page, manifest: string): Promise<ManifestResult> {
+  await page.getByRole('textbox', { name: 'YAML manifest', exact: true }).fill(manifest);
+  const responsePromise = page.waitForResponse(response =>
+    response.url().endsWith(`/exercises/${exerciseId}/check`) && response.request().method() === 'POST');
+  await page.getByRole('button', { name: 'Check manifest', exact: true }).click();
+  const response = await responsePromise;
+  expect(response.ok()).toBeTruthy();
+  const result = (await response.json()) as ManifestResult;
+  expect(result.label).toBe('manifest checked');
+  expect(result.manifest).toBe(manifest);
+  expect(result.total).toBe(5);
+  expect(result.exercise_revision).toBe(1);
+  expect(result.grader_revision).toBe(1);
+  expect(result.feedback.map(item => item.id).sort()).toEqual(['direction', 'ports', 'resource', 'sources', 'target']);
+  expect(result.score).toBe(result.feedback.filter(item => item.passed).length);
+  const panel = page.getByTestId('exercise-result');
+  await expect(panel.getByText('manifest checked', { exact: true })).toBeVisible();
+  for (const item of result.feedback) {
+    const row = panel.getByTestId(`feedback-${item.id}`);
+    expect(item.message.trim().length).toBeGreaterThan(0);
+    await expect(row).toContainText(item.label);
+    await expect(row).toContainText(item.message);
+    await expect(row).toContainText(item.passed ? 'Met' : 'Needs attention');
+  }
+  return result;
 }
 
 test.describe('CloudForge learning slices against a disposable database', () => {
@@ -477,6 +549,11 @@ test.describe('CloudForge learning slices against a disposable database', () => 
         const row = page.getByTestId(`objective-${objective.id}`);
         await expect(row.getByRole('heading', { name: objective.title, exact: true })).toBeVisible();
         expect(objective.lesson_count).toBe(objective.lesson_ids.length);
+        expect(objective.exercise_count).toBe(objective.id === 'networking-02' ? 1 : 0);
+        expect(objective.exercises).toHaveLength(objective.exercise_count);
+        await expect(row.getByLabel('Configuration exercise coverage', { exact: true })).toContainText(
+          objective.exercise_count === 1 ? '1 configuration exercise' : '0 configuration exercises',
+        );
         expect([objective.lesson_count, objective.question_count]).toEqual(directCounts[objective.id] ?? [0, 0]);
         const expectedCoverage = objective.lesson_count ? (objective.question_count ? 'lesson_and_practice' : 'lesson_only')
           : objective.question_count ? 'practice_only' : 'gap';
@@ -956,6 +1033,106 @@ test.describe('CloudForge learning slices against a disposable database', () => 
     await expect(page.getByTestId(`archived-attempt-${active.id}`)).toBeVisible();
     await expect(page.getByLabel(`Score: ${result.score} out of 5`, { exact: true })).toBeVisible();
   });
+
+  for (const profile of [
+    { name: 'desktop', width: 1440, height: 900, valid: canonicalManifest },
+    { name: 'mobile', width: 390, height: 844, valid: equivalentManifest },
+  ]) {
+    test.describe(profile.name, () => {
+      const viewport = { width: profile.width, height: profile.height };
+      test.use(profile.name === 'mobile'
+        ? { viewport, isMobile: true, hasTouch: true, userAgent: devices['Pixel 7'].userAgent }
+        : { viewport });
+
+      test(`NetworkPolicy exercise saves drafts and reopens exact graded feedback on ${profile.name}`, async ({ page }) => {
+        await loginViaUI(page);
+        const objectiveButton = page.getByRole('button', { name: 'Objective map', exact: true });
+        await objectiveButton.click();
+        const objective = page.getByTestId('objective-networking-02');
+        await expect(objective).toContainText('1 configuration exercise');
+        await expect(objective.getByLabel('Direct authored content', { exact: true })).toContainText('1 lesson');
+        await expect(objective.getByLabel('Direct authored content', { exact: true })).toContainText('5 questions');
+        const exerciseLink = objective.getByTestId(`objective-exercise-networking-02-${exerciseId}`);
+        if (profile.name === 'mobile') await exerciseLink.tap();
+        else await exerciseLink.click();
+        const editor = page.getByRole('textbox', { name: 'YAML manifest', exact: true });
+        const oversized = '#'.repeat(16_385);
+        await editor.fill(oversized);
+        await expect(page.getByRole('region', { name: 'YAML manifest', exact: true }).getByRole('alert')).toContainText('16,384');
+        await expect(editor).toHaveValue(oversized);
+        await expect(page.getByRole('button', { name: 'Save draft', exact: true })).toBeDisabled();
+        await expect(page.getByRole('button', { name: 'Check manifest', exact: true })).toBeDisabled();
+        const draftText = `# ${profile.name} saved work\n${profile.valid}`;
+        await editor.fill(draftText);
+        const save = page.waitForResponse(response =>
+          response.url().endsWith(`/exercises/${exerciseId}/draft`) && response.request().method() === 'PUT');
+        await page.getByRole('button', { name: 'Save draft', exact: true }).click();
+        expect((await save).ok()).toBeTruthy();
+        await expect(page.getByText('Draft saved to your account.', { exact: true })).toBeVisible();
+        await editor.scrollIntoViewIfNeeded();
+        await capture(page, `configuration-draft-${profile.name}`, false);
+        await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+        await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+        await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
+        await loginViaUI(page);
+        await openLesson(page, networkPolicyLesson);
+        await page.getByTestId(`lesson-exercise-${exerciseId}`).click();
+        await expect(editor).toHaveValue(draftText);
+
+        const invalid = profile.name === 'desktop'
+          ? 'spec: [unterminated'
+          : canonicalManifest + '    - {}\n'; // Additional rule allows all ingress sources and ports.
+        const failed = await checkManifest(page, invalid);
+        if (profile.name === 'desktop') {
+          expect(failed.score).toBe(0);
+          expect(failed.diagnostic).toBeTruthy();
+        } else {
+          expect(failed.feedback.find(item => item.id === 'sources')?.passed).toBe(false);
+          expect(failed.feedback.find(item => item.id === 'ports')?.passed).toBe(false);
+        }
+        await page.getByRole('button', { name: /Back to exercise$/ }).click();
+        const passed = await checkManifest(page, profile.valid);
+        expect(passed.id).not.toBe(failed.id);
+        expect(passed.score).toBe(5);
+        expect(passed.diagnostic).toBeNull();
+        // The denominator must share the numerator's display line at both widths.
+        const score = page.getByTestId('exercise-result').locator('.exercise-score > strong');
+        const fitsOnOneLine = await score.evaluate(element => {
+          const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+          const digits: DOMRect[] = [];
+          for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+            for (const match of (node.nodeValue ?? '').matchAll(/\d/g)) {
+              const range = document.createRange();
+              range.setStart(node, match.index);
+              range.setEnd(node, match.index + 1);
+              digits.push(range.getBoundingClientRect());
+            }
+          }
+          return digits.length === 2 && digits[0].height > 0 && digits[1].height > 0
+            && Math.min(digits[0].bottom, digits[1].bottom) > Math.max(digits[0].top, digits[1].top);
+        });
+        expect(fitsOnOneLine).toBe(true);
+        await capture(page, `configuration-result-${profile.name}`, false);
+        await page.reload();
+        await expect(page.getByTestId('exercise-result')).toBeVisible();
+        await expect(page).toHaveURL(new RegExp(`#exercise/${exerciseId}/${passed.id}$`));
+        await page.getByRole('button', { name: /Back to exercise$/ }).click();
+        const savedResult = page.getByTestId(`exercise-result-${failed.id}`);
+        await savedResult.scrollIntoViewIfNeeded();
+        await capture(page, `configuration-history-${profile.name}`, false);
+        await savedResult.click();
+        await expect(page).toHaveURL(new RegExp(`#exercise/${exerciseId}/${failed.id}$`));
+        const reopened = await page.request.get(`/api/v1/exercise-results/${failed.id}`);
+        expect(reopened.ok()).toBeTruthy();
+        expect(await reopened.json()).toEqual(failed);
+        const archivedPanel = page.getByTestId('exercise-result');
+        await archivedPanel.getByText('Submitted YAML and task', { exact: true }).click();
+        await expect(archivedPanel.locator('pre')).toHaveText(invalid);
+        for (const item of failed.feedback) await expect(page.getByTestId(`feedback-${item.id}`)).toContainText(item.message);
+        await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      });
+    });
+  }
 
   test('learner views remain usable on narrow screens and keyboard entry works', async ({ page }) => {
     const errors: string[] = [];

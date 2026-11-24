@@ -1,4 +1,29 @@
-# Implementation status — CKA objective coverage and versioned content
+# Implementation status — first graded CKA configuration exercise
+
+**Restrict ingress to the API Pods** is available from the NetworkPolicy lesson and objective `networking-02`. The exercise adds one configuration task to the seven lessons and 35 concept questions in pack 2. The objective map shows the three counts separately. A saved check can be reopened from the exercise’s **Saved checks** list or its result URL.
+
+## What the learner can do
+
+- Write one NetworkPolicy for the `study` namespace, save the YAML to the signed-in account and resume it after leaving. The editor can save outstanding edits when the learner selects **Check manifest**. A stale save preserves the local text and lets the learner compare it with the account draft.
+- See a **manifest checked** result with five findings covering resource identity, destination selection, traffic direction, allowed sources and ports. Invalid YAML receives a diagnostic. A failing policy remains available for comparison even after a successful submission.
+- Reopen the exact submitted manifest, task wording, requirement labels, feedback, score, check time and exercise/grader revisions. A later check creates a separate result. An identical retry of a checked draft revision returns the original record.
+
+## Grading and publication
+
+Exercise `cka-network-policy-ingress` revision 1 uses grader revision 1. An independent Codex workstream reviewed the task and five requirements against the Kubernetes NetworkPolicy and selector documentation. The checked-in definition includes the reviewer, date and evidence, and its SHA-256 digest is recorded in the exercise index. The API validates the definition and resolves its lesson and objective references. [Kubernetes Network Policies](https://kubernetes.io/docs/concepts/services-networking/network-policies/) · [Labels and selectors](https://kubernetes.io/docs/concepts/overview/working-with-objects/labels/)
+
+The server interprets the submitted policy locally. The task assumes one policy and ordinary Pod-to-Pod traffic. The exercise uses label selectors and numeric ports, a single YAML document and bounded parser input. Cluster admission, CNI enforcement and observed connectivity are outside the assessment. Exercise results are separate from lesson completion and quiz scores.
+
+## Verification for the configuration exercise
+
+- **Grader and API.** All 102 backend tests passed with SQLite and all 102 passed with PostgreSQL 17 configured on a disposable database. The suite includes 34 added exercise cases. They cover equivalent selectors and defaults, overly broad sources and ports, invalid YAML, parsing limits, ownership, stale drafts, duplicate and concurrent checks, release validation, and migration. Filesystem and explicitly SQLite-specific cases also run in the PostgreSQL-configured suite. Both runs emitted the existing test-client deprecation warning.
+- **Independent grading review.** A separate reviewer checked 33 example policies against the final grader. A single peer selector and a union of complementary peers can earn the same score. Omitting one subset, broadening a namespace, adding a rule that allows all ingress, or using the wrong protocol changes the appropriate feedback. The parser rejects unsupported input and the checker reports when a selector union exceeds its analysis budget. The final reviewed definition has SHA-256 `a6aede4f6c14edbfc65e159f2affb6e47ee67165a7f5902c5678a0652ebbd2a7`.
+- **Content update and restart.** `npm run test:content-upgrade` installed the shipped revision 1 in a temporary registry, saved a 5/5 result and a subsequent ungraded edit, and added a second exercise revision with a distinct title and digest. Two fresh API processes reopened the original result with identical fields. The account draft survived. After explicitly saving it against the new task, the learner could check it again and reopen both results. Revision 2 was a verification fixture. The app ships exercise revision 1.
+- **Existing accounts.** An independent check created a scored quiz and scheduled review using committed release `7ae6743`, then migrated that database to schema 3. All original account and learning rows, the reopened quiz result and the study plan matched. The personal SSD installation was backed up in `.data/backups/`, migrated and restarted. A read-only comparison confirmed that every pre-upgrade account and learning row remained present. The app returned a healthy response and required sign-in for the exercise.
+- **Desktop and mobile.** All 12 journeys passed in visible Chromium against the production build. The new exercise journeys ran at 1440 × 900 on desktop and 390 × 844 with Pixel 7 touch emulation. Both used the real API. They followed the map and lesson links, saved a draft, signed out and back in, checked failing and equivalent valid submissions, reloaded a result, and reopened a previous check with its submitted YAML and all five feedback messages. Visual QA identified a wrapping score denominator on mobile. The fix and regression check kept both numbers on one line at both sizes.
+- **Release checks.** Shared API definitions were regenerated. TypeScript checking, the production build, content digest validation and the whitespace check passed. Ten server-only feedback messages were checked against all ten public production JavaScript chunks. None appeared in the bundles. The final desktop and mobile draft, result and history screenshots are saved locally under `work/configuration-{draft,result,history}-{desktop,mobile}.png` using disposable account data.
+
+## Previous release — CKA objective coverage and versioned content
 
 Verified locally on November 24, 2026. The active pack contains seven lessons and 35 server-scored concept questions.
 

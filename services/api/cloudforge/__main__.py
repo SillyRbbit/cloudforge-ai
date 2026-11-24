@@ -14,7 +14,11 @@ def main():
     if args.command == "validate-content":
         from .content_registry import load_published
         packs, active = load_published()
-        print(f"Validated {len(packs)} immutable content packs; active revision {active}.")
+        from .exercise_registry import load_exercises
+        from .content_registry import load_curriculum
+        selected = next(pack for pack in packs if pack["revision"] == active)
+        exercises = load_exercises(selected, load_curriculum())
+        print(f"Validated {len(packs)} immutable content packs and {len(exercises)} active exercises; active pack revision {active}.")
         return
     if args.command == "publish-content":
         if not args.candidate:

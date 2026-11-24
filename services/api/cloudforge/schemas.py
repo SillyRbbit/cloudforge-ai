@@ -75,7 +75,87 @@ class Source(BaseModel):
     url: str
 
 
+class ExerciseLink(BaseModel):
+    id: str
+    title: str
+
+
+class ExerciseRequirement(BaseModel):
+    id: str
+    label: str
+
+
+class ExerciseDetail(ExerciseLink):
+    revision: int
+    grader_revision: int
+    lesson_id: str
+    objective_id: str
+    instructions: str
+    requirements: list[ExerciseRequirement]
+    source_url: str
+
+
+class ExerciseDraftView(BaseModel):
+    manifest: str
+    revision: int
+    exercise_revision: int
+    updated_at: str
+
+
+class SaveExerciseDraft(StrictInput):
+    manifest: str = Field(max_length=16384)
+    revision: int = Field(strict=True, ge=0)
+    exercise_revision: int = Field(strict=True, ge=1)
+
+    @field_validator("manifest")
+    @classmethod
+    def storable_text(cls, manifest):
+        if "\x00" in manifest:
+            raise ValueError("Use text without NUL characters")
+        try:
+            manifest.encode("utf-8")
+        except UnicodeEncodeError as exc:
+            raise ValueError("Use valid UTF-8 text") from exc
+        return manifest
+
+
+class CheckExerciseDraft(StrictInput):
+    draft_revision: int = Field(strict=True, ge=1)
+    exercise_revision: int = Field(strict=True, ge=1)
+
+
+class ExerciseSummary(BaseModel):
+    id: str
+    exercise_id: str
+    title: str
+    exercise_revision: int
+    grader_revision: int
+    checked_at: str
+    score: int
+    total: int
+    label: Literal["manifest checked"]
+
+
+class ExerciseFeedback(ExerciseRequirement):
+    passed: bool
+    message: str
+
+
+class ExerciseResultView(ExerciseSummary):
+    manifest: str
+    instructions: str
+    feedback: list[ExerciseFeedback]
+    diagnostic: str | None
+
+
+class ExerciseWorkspaceResponse(BaseModel):
+    exercise: ExerciseDetail
+    draft: ExerciseDraftView | None
+    results: list[ExerciseSummary]
+
+
 class LessonResponse(BaseModel):
+    exercises: list[ExerciseLink]
     id: str
     revision: int
     title: str
@@ -186,6 +266,8 @@ class LessonCatalogResponse(BaseModel):
 
 
 class ObjectiveOutcome(BaseModel):
+    exercises: list[ExerciseLink]
+    exercise_count: int
     id: str
     lesson_count: int
     question_count: int

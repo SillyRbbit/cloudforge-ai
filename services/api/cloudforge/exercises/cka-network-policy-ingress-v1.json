@@ -1,0 +1,39 @@
+{
+  "id": "cka-network-policy-ingress",
+  "revision": 1,
+  "grader_revision": 1,
+  "lesson_id": "cka-network-policy",
+  "objective_id": "networking-02",
+  "introduced_in_pack": 2,
+  "title": "Restrict ingress to the API Pods",
+  "instructions": "Write one named networking.k8s.io/v1 NetworkPolicy in the study namespace. Select exactly the Pods labeled app=api. For ordinary Pod-to-Pod connections, this policy should allow ingress only from Pods labeled role=client in study, on TCP port 8080. Leave egress isolation unchanged. Evaluate what this policy allows on its own. Assume there are no other policies. Cluster enforcement is outside this manifest check. Use label selectors and numeric ports. The checker supports matchLabels, In, NotIn, Exists and DoesNotExist. Rules and peers may cover the required group in combination. If a combination exceeds the local checker's complexity limit, simplify the selectors. Use one YAML document without anchors or explicit tags.",
+  "requirements": [
+    {
+      "id": "resource",
+      "label": "Define a named NetworkPolicy in study."
+    },
+    {
+      "id": "target",
+      "label": "Select exactly the destination Pods labeled app=api."
+    },
+    {
+      "id": "direction",
+      "label": "Isolate ingress and leave egress unchanged."
+    },
+    {
+      "id": "sources",
+      "label": "Allow exactly the study Pods labeled role=client as ingress sources."
+    },
+    {
+      "id": "ports",
+      "label": "Restrict every effective ingress rule to TCP port 8080."
+    }
+  ],
+  "source_url": "https://kubernetes.io/docs/concepts/services-networking/network-policies/",
+  "review": {
+    "status": "approved",
+    "evidence": "Checked the task and all five requirements against the official Kubernetes Network Policies and Labels and Selectors documentation for isolation defaults, additive allow rules, peer scope, selector equivalence, and local-check limits.",
+    "reviewed_by": "Codex independent exercise review",
+    "reviewed_on": "2026-11-24"
+  }
+}

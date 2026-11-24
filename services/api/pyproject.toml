@@ -12,6 +12,7 @@ dependencies = [
   "SQLAlchemy==2.1.9",
   "argon2-cffi==25.1.0",
   "pydantic==2.14.4",
+  "PyYAML==6.0.3",
 ]
 
 [project.optional-dependencies]
@@ -26,4 +27,4 @@ testpaths = ["tests"]
 addopts = "-q"
 
 [tool.setuptools.package-data]
-cloudforge = ["curriculum.json", "content_packs/*.json"]
+cloudforge = ["curriculum.json", "content_packs/*.json", "exercises/*.json"]

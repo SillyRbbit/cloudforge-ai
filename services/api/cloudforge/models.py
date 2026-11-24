@@ -1,6 +1,6 @@
-"""Schema version 2. Private assessment snapshots never cross the API boundary."""
+"""Schema version 3. Private assessment snapshots never cross the API boundary."""
 
-from sqlalchemy import JSON, Float, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy import JSON, Float, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -78,3 +78,29 @@ class StudyPlan(Base):
     weekly_minutes: Mapped[int] = mapped_column(Integer)
     start_date: Mapped[str] = mapped_column(String(10))
     entries: Mapped[list] = mapped_column(JSON)
+
+
+class ExerciseDraft(Base):
+    __tablename__ = "exercise_drafts"
+    owner_id: Mapped[str] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    exercise_id: Mapped[str] = mapped_column(String(80), primary_key=True)
+    exercise_revision: Mapped[int] = mapped_column(Integer)
+    revision: Mapped[int] = mapped_column(Integer)
+    manifest: Mapped[str] = mapped_column(Text)
+    updated_at: Mapped[float] = mapped_column(Float)
+
+
+class ExerciseResult(Base):
+    __tablename__ = "exercise_results"
+    __table_args__ = (UniqueConstraint("owner_id", "exercise_id", "draft_revision"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    owner_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    exercise_id: Mapped[str] = mapped_column(String(80))
+    draft_revision: Mapped[int] = mapped_column(Integer)
+    checked_at: Mapped[float] = mapped_column(Float)
+    title: Mapped[str] = mapped_column(String(250))
+    exercise_revision: Mapped[int] = mapped_column(Integer)
+    grader_revision: Mapped[int] = mapped_column(Integer)
+    score: Mapped[int] = mapped_column(Integer)
+    total: Mapped[int] = mapped_column(Integer)
+    snapshot: Mapped[dict] = mapped_column(JSON)

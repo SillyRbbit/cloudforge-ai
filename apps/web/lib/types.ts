@@ -15,3 +15,6 @@ export type StudyPlan = components["schemas"]["StudyPlan"];
 export type PlanEntry = components["schemas"]["PlanEntry"];
 export type PracticeHistoryItem = components["schemas"]["PracticeHistoryItem"];
 export type PracticeHistory = components["schemas"]["PracticeHistoryResponse"];
+export type ExerciseWorkspace = components["schemas"]["ExerciseWorkspaceResponse"];
+export type ExerciseDraft = components["schemas"]["ExerciseDraftView"];
+export type ExerciseResult = components["schemas"]["ExerciseResultView"];

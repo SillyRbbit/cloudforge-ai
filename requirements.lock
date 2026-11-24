@@ -22,6 +22,7 @@ pydantic==2.14.4
 pydantic-core==2.50.5
 pygments==2.21.0
 pytest==9.2.0
+pyyaml==6.0.3
 sqlalchemy==2.1.9
 starlette==1.10.0
 typing-extensions==4.16.0

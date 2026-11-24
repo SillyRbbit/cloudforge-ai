@@ -14,13 +14,14 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy import delete, select
 from sqlalchemy.exc import DBAPIError, IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, defer
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from . import config
-from .catalog import DEFAULT_LESSON_ID, LESSONS, LESSON_BY_ID, get_pack, historical_lesson_title, objective_projection, snapshot_questions
+from .exercise_registry import GRADERS, load_exercises
+from .catalog import CURRICULUM, DEFAULT_LESSON_ID, LESSONS, LESSON_BY_ID, get_pack, historical_lesson_title, objective_projection, snapshot_questions
 from .database import SCHEMA_VERSION, lock_owner, make_engine, write_session
-from .models import Attempt, AuthSession, Completion, IdempotencyRecord, LoginLimit, SchemaVersion, StudyPlan, User
+from .models import ExerciseDraft, ExerciseResult, Attempt, AuthSession, Completion, IdempotencyRecord, LoginLimit, SchemaVersion, StudyPlan, User
 from .planning import generate_entries, plan_view
 from .schemas import (
     AttemptResponse, CompletionInput, CompletionResponse, EmptyInput,
@@ -28,6 +29,7 @@ from .schemas import (
     SessionResponse, SetupInput, CreateAttemptInput, LessonCatalogResponse,
     ObjectiveMapResponse, PlanInput, PlanEntryInput, StudyPlanResponse,
     PracticeHistoryResponse, ScheduleReviewInput,
+    ExerciseWorkspaceResponse, ExerciseDraftView, SaveExerciseDraft, CheckExerciseDraft, ExerciseResultView,
 )
 
 COOKIE = "cf_session"
@@ -180,11 +182,23 @@ def completed_activity_ids(db, owner_id):
     return studied & submitted
 
 
+def exercise_draft_view(row):
+    return {"manifest": row.manifest, "revision": row.revision, "exercise_revision": row.exercise_revision,
+            "updated_at": iso(row.updated_at)}
+
+
+def exercise_summary(row):
+    return {"id": row.id, "exercise_id": row.exercise_id, "title": row.title, "checked_at": iso(row.checked_at),
+            "exercise_revision": row.exercise_revision, "grader_revision": row.grader_revision,
+            "label": "manifest checked", "score": row.score, "total": row.total}
+
+
 def create_app(url: str | None = None, origins: set[str] | None = None, pack_revision: int | None = None) -> FastAPI:
     selected_pack = get_pack(pack_revision)
+    exercises = load_exercises(selected_pack, CURRICULUM)
     catalog_lessons = selected_pack["lessons"]
     lesson_by_id = {lesson["id"]: lesson for lesson in catalog_lessons}
-    api = FastAPI(title="CloudForge AI local learning API", version="0.4.0")
+    api = FastAPI(title="CloudForge AI local learning API", version="0.5.0")
     api.state.content_pack = selected_pack
     api.state.engine = make_engine(url or config.database_url())
     api.state.allowed_origins = origins if origins is not None else config.allowed_origins()
@@ -341,7 +355,8 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
             auth = session_from_request(db, request, required=True)
             content = content_for(lesson_id, lesson_by_id)
             completion = db.get(Completion, (auth.user_id, lesson_id))
-            return {**content, "completed": completion is not None, "completed_at": iso(completion.completed_at) if completion else None}
+            links = [{"id": task["id"], "title": task["title"]} for task in exercises.values() if task["lesson_id"] == lesson_id]
+            return {**content, "exercises": links, "completed": completion is not None, "completed_at": iso(completion.completed_at) if completion else None}
 
     @api.put("/v1/lesson/completion", response_model=CompletionResponse)
     def completion(payload: CompletionInput, request: Request):
@@ -498,7 +513,92 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
             lock_owner(db, auth.user_id)
             completions, attempts = learning_state(db, auth.user_id, now())
             started = {attempt.lesson_id for attempt in attempts}
-            return objective_projection(selected_pack, completions, started)
+            objective_map = objective_projection(selected_pack, completions, started)
+            for domain in objective_map["domains"]:
+                for outcome in domain["objectives"]:
+                    links = [{"id": task["id"], "title": task["title"]} for task in exercises.values() if task["objective_id"] == outcome["id"]]
+                    outcome.update(exercises=links, exercise_count=len(links))
+            return objective_map
+
+    def current_exercise(exercise_id):
+        exercise = exercises.get(exercise_id)
+        if exercise is None:
+            raise APIError(404, "exercise_not_found", "The exercise could not be found.")
+        return exercise
+
+    @api.get("/v1/exercises/{exercise_id}", response_model=ExerciseWorkspaceResponse)
+    def exercise_workspace(exercise_id: str, request: Request):
+        with Session(api.state.engine) as db:
+            auth = session_from_request(db, request, required=True)
+            exercise = current_exercise(exercise_id)
+            draft = db.get(ExerciseDraft, (auth.user_id, exercise_id))
+            history = db.scalars(select(ExerciseResult).options(defer(ExerciseResult.snapshot)).where(
+                ExerciseResult.owner_id == auth.user_id, ExerciseResult.exercise_id == exercise_id,
+            ).order_by(ExerciseResult.checked_at.desc(), ExerciseResult.id.desc()))
+            return {"exercise": exercise, "draft": exercise_draft_view(draft) if draft else None,
+                    "results": [exercise_summary(row) for row in history]}
+
+    @api.put("/v1/exercises/{exercise_id}/draft", response_model=ExerciseDraftView)
+    def save_exercise_draft(exercise_id: str, payload: SaveExerciseDraft, request: Request):
+        with write_session(api.state.engine) as db:
+            auth = mutation_session(db, request)
+            lock_owner(db, auth.user_id)
+            exercise = current_exercise(exercise_id)
+            draft = db.get(ExerciseDraft, (auth.user_id, exercise_id))
+            if payload.exercise_revision != exercise["revision"]:
+                raise APIError(409, "exercise_changed", "The exercise changed. Reload its instructions before saving.")
+            if payload.revision != (draft.revision if draft else 0):
+                raise APIError(409, "draft_changed", "This draft changed. Reload the saved revision before editing.")
+            if draft is None:
+                draft = ExerciseDraft(owner_id=auth.user_id, exercise_id=exercise_id, revision=0)
+                db.add(draft)
+            if draft.manifest != payload.manifest or draft.exercise_revision != exercise["revision"]:
+                draft.manifest = payload.manifest
+                draft.exercise_revision = exercise["revision"]
+                draft.revision += 1
+                draft.updated_at = now()
+            return exercise_draft_view(draft)
+
+    @api.post("/v1/exercises/{exercise_id}/check", response_model=ExerciseResultView)
+    def check_exercise(exercise_id: str, payload: CheckExerciseDraft, request: Request):
+        with write_session(api.state.engine) as db:
+            auth = mutation_session(db, request)
+            lock_owner(db, auth.user_id)
+            # An identical retry returns its original snapshot even after an edit or update.
+            existing = db.scalar(select(ExerciseResult).where(
+                ExerciseResult.owner_id == auth.user_id, ExerciseResult.exercise_id == exercise_id,
+                ExerciseResult.draft_revision == payload.draft_revision,
+            ))
+            if existing is not None and existing.exercise_revision == payload.exercise_revision:
+                return {**exercise_summary(existing), **existing.snapshot}
+            exercise = current_exercise(exercise_id)
+            draft = db.get(ExerciseDraft, (auth.user_id, exercise_id))
+            if (draft is None or draft.revision != payload.draft_revision
+                    or payload.exercise_revision != exercise["revision"] or draft.exercise_revision != exercise["revision"]):
+                raise APIError(409, "draft_changed", "Review and save your draft for the current exercise before checking.")
+            grader = GRADERS[exercise_id, exercise["grader_revision"]]
+            feedback, diagnostic = grader(draft.manifest, exercise["requirements"])
+            result = ExerciseResult(
+                id=str(uuid.uuid4()), owner_id=auth.user_id, exercise_id=exercise_id,
+                draft_revision=draft.revision, exercise_revision=exercise["revision"],
+                grader_revision=exercise["grader_revision"], title=exercise["title"], checked_at=now(),
+                score=sum(row["passed"] for row in feedback), total=len(feedback),
+                snapshot={"manifest": draft.manifest, "instructions": exercise["instructions"],
+                          "feedback": feedback, "diagnostic": diagnostic},
+            )
+            db.add(result)
+            return {**exercise_summary(result), **result.snapshot}
+
+    @api.get("/v1/exercise-results/{result_id}", response_model=ExerciseResultView)
+    def read_exercise_result(result_id: str, request: Request):
+        with Session(api.state.engine) as db:
+            auth = session_from_request(db, request, required=True)
+            result = db.scalar(select(ExerciseResult).where(
+                ExerciseResult.id == result_id, ExerciseResult.owner_id == auth.user_id,
+            ))
+            if result is None:
+                raise APIError(404, "result_not_found", "The saved exercise result could not be found.")
+            return {**exercise_summary(result), **result.snapshot}
 
     @api.get("/v1/study-plan", response_model=StudyPlanResponse)
     def get_plan(request: Request):

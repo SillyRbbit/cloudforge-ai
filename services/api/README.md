@@ -22,7 +22,7 @@ PYTHONPATH=services/api .venv/bin/python -m cloudforge init-db
 PYTHONPATH=services/api .venv/bin/python -m uvicorn cloudforge.main:app --host 127.0.0.1 --port 8000
 ```
 
-`init-db` creates schema version 2 and no default owner or password. It also performs the explicit, transactional version-1-to-2 upgrade: add the lesson ID/revision to existing attempts with Service/revision-1 defaults, create the owner study-plan table, and update the schema version. Existing credentials, sessions, completions, answer snapshots, responses, scores, deadlines, and idempotency records remain intact. Repeating initialization is safe. Unknown future versions and unversioned application tables are rejected before schema changes.
+`init-db` creates schema version 3 and no default owner or password. It also performs the explicit, transactional version-1-to-2 upgrade: add the lesson ID/revision to existing attempts with Service/revision-1 defaults, create the owner study-plan table, and update the schema version. Existing credentials, sessions, completions, answer snapshots, responses, scores, deadlines, and idempotency records remain intact. The version-2-to-3 migration adds owner-scoped exercise drafts and immutable checked results. Repeating initialization is safe. Unknown future versions and unversioned application tables are rejected before schema changes.
 
 SQLite uses an explicit `BEGIN IMMEDIATE` for transactional schema changes; PostgreSQL uses a transaction, an initialization advisory lock, and a schema-row lock. A failure rolls back the complete upgrade, including the added columns. Back up private data before migration and stop the application while upgrading. This is a focused versioned initializer, not a general migration framework.
 
@@ -59,7 +59,20 @@ A review is a separate persisted plan entry identified by `source_attempt_id`; i
 
 Regeneration preserves existing reviews, including their dates, completion, and skip preferences. Generated lesson rows account for outstanding review minutes and occupied dates. If saved review work already exceeds a weekly budget, the existing overload warning remains visible. A new start date later than any saved review is rejected instead of discarding it. Reviews do not satisfy lesson prerequisites. Sign-out and application restarts preserve both finalized results and review entries.
 
-This addition uses the existing plan JSON storage and requires no schema migration; schema version remains 2.
+Scheduled reviews use the plan JSON storage introduced in schema version 2.
+
+## Configuration exercise
+
+The lesson and objective map expose exercise IDs and titles. Each objective reports separate lesson, question and exercise counts. The browser sends YAML and concurrency information. The backend owns the rubric, grading and stored result.
+
+| Route | Behavior |
+|---|---|
+| `GET /v1/exercises/{id}` | Current task, owner’s saved draft and summaries of earlier checks |
+| `PUT /v1/exercises/{id}/draft` | Save the manifest for the current task and draft revisions |
+| `POST /v1/exercises/{id}/check` | Check the saved draft and return one result per checked draft revision |
+| `GET /v1/exercise-results/{id}` | Read the owner’s original checked snapshot, including per-requirement feedback |
+
+The reviewed task and exercise index live in `cloudforge/exercises/`. Keep existing numbered definitions in place when adding a new revision. Register the new file and its SHA-256 digest in the index, run `npm run content:validate` from the repository root, and restart the API. Historical results retain their original prompt, submitted text and feedback. Changing grading semantics requires a new grader revision. The check does not invoke a Kubernetes client or execute user input.
 
 ## Integrity boundaries
 

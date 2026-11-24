@@ -36,8 +36,8 @@ export function LessonLibrary({ lessons, busy, onOpen }: {
   </>;
 }
 
-export function ObjectiveMapPanel({ map, lessons, busy, onOpen }: {
-  map: ObjectiveMap; lessons: LessonSummary[]; busy: boolean; onOpen: (id: string, practice?: boolean) => void;
+export function ObjectiveMapPanel({ map, lessons, busy, onOpen, onExercise }: {
+  map: ObjectiveMap; lessons: LessonSummary[]; busy: boolean; onOpen: (id: string, practice?: boolean) => void; onExercise: (id: string) => void;
 }) {
   const source = safeSourceUrl(map.source_url);
   const domainHeadings = useRef(new Map<string, HTMLHeadingElement>());
@@ -55,7 +55,7 @@ export function ObjectiveMapPanel({ map, lessons, busy, onOpen }: {
   return <>
     <div className="page-heading"><div><p className="eyebrow">CERTIFICATION CENTER / OBJECTIVE MAP</p><h1>{map.title}</h1><p className="lead">{map.scope}</p></div><span className="badge amber">Partial content coverage</span></div>
     <section className="objective-source" aria-labelledby="curriculum-source-title"><div><h2 id="curriculum-source-title">Pinned CKA curriculum</h2><dl className="curriculum-metadata"><div><dt>Curriculum:</dt><dd>{map.curriculum_revision}</dd></div><div><dt>Content pack:</dt><dd>revision {map.pack_revision}</dd></div><div><dt>Source checked:</dt><dd>{map.verified_on}</dd></div></dl><p>Each label paraphrases one bullet on page 2 of the official curriculum.</p></div>{source && <a href={source} target="_blank" rel="noopener noreferrer">View pinned official curriculum<span aria-hidden="true"> ↗</span><span className="sr-only"> (opens in a new tab)</span></a>}</section>
-    <div className="coverage-summary" aria-label="Authored curriculum coverage"><div><strong>{objectives.length}</strong><span>official objectives</span></div><div><strong>{objectives.length - gaps}</strong><span>with direct coverage</span></div><div><strong>{gaps}</strong><span>gaps</span></div></div>
+    <div className="coverage-summary" aria-label="Authored curriculum coverage"><div><strong>{objectives.length}</strong><span>official objectives</span></div><div><strong>{objectives.length - gaps}</strong><span>with lessons or questions</span></div><div><strong>{gaps}</strong><span>lesson and question gaps</span></div><div><strong>{objectives.filter((objective) => objective.exercise_count > 0).length}</strong><span>with configuration exercises</span></div></div>
     <p className="coverage-explanation">A lesson or question can map to several objectives. Supporting material is listed separately.</p>
     <nav className="objective-domain-nav" aria-label="Objective domains">{map.domains.map((domain) => <button key={domain.id} className="text-button" onClick={() => jumpToDomain(domain.id)}>{domain.title}</button>)}</nav>
     <div className="objective-domains">{map.domains.map((domain) => <section key={domain.id} className="objective-domain" aria-labelledby={`domain-${domain.id}`}>
@@ -63,6 +63,7 @@ export function ObjectiveMapPanel({ map, lessons, busy, onOpen }: {
       <ul>{domain.objectives.map((objective) => <li key={objective.id} data-testid={`objective-${objective.id}`}>
         <div className="objective-outcome"><h3>{objective.title}</h3><span className={`badge ${objective.coverage === "gap" ? "amber" : ""}`} data-testid={`coverage-${objective.id}`}>{coverageLabels[objective.coverage]}</span></div>
         <div className="objective-evidence"><div className="authored-coverage" aria-label="Direct authored content"><span className="evidence-label">Direct authored content</span><p><strong>{objective.lesson_count}</strong> {objective.lesson_count === 1 ? "lesson" : "lessons"}<span aria-hidden="true"> · </span><strong>{objective.question_count}</strong> {objective.question_count === 1 ? "question" : "questions"}</p></div><div className="learner-evidence" aria-label="Your learning progress"><span className="evidence-label">Your learning</span>{objective.total_lessons > 0 ? <><p>{objective.completed_lessons} / {objective.total_lessons} directly mapped lessons studied</p><span className={`learning-status ${objective.status === "studied" ? "teal-text" : ""}`}>{progressLabels[objective.status]}</span></> : <p>No linked lesson to study</p>}</div></div>
+        <div className="objective-exercise" aria-label="Configuration exercise coverage"><p><strong>{objective.exercise_count}</strong> configuration {objective.exercise_count === 1 ? "exercise" : "exercises"}</p>{objective.exercises.map((exercise) => <button key={exercise.id} className="text-button" data-testid={`objective-exercise-${objective.id}-${exercise.id}`} onClick={() => onExercise(exercise.id)} disabled={busy}>Open exercise: {exercise.title} <span aria-hidden="true">→</span></button>)}</div>
         {objective.coverage === "gap" && <p className="uncovered-note">No authored lesson or practice question is directly mapped to this objective yet.</p>}
         {(objective.lesson_ids.length > 0 || objective.practice_lesson_ids.length > 0) && <div className="objective-mapped-lessons" aria-label="Mapped learning activities">{Array.from(new Set([...objective.lesson_ids, ...objective.practice_lesson_ids])).map((id) => {
           const linked = lessons.find((lesson) => lesson.id === id);
