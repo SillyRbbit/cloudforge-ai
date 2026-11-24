@@ -1,0 +1,256 @@
+"""Public v1 contracts. Private question keys have no active-attempt schema field."""
+
+from datetime import date
+import re
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+
+class StrictInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class EmptyInput(StrictInput):
+    pass
+
+
+class LoginInput(StrictInput):
+    email: str = Field(min_length=3, max_length=254)
+    password: str = Field(min_length=12, max_length=128)
+
+    @field_validator("email")
+    @classmethod
+    def email_format(cls, value: str) -> str:
+        value = value.strip().lower()
+        if value.count("@") != 1 or any(c.isspace() for c in value):
+            raise ValueError("Enter a valid email address")
+        local, domain = value.split("@")
+        if not local or not domain or "." not in domain:
+            raise ValueError("Enter a valid email address")
+        return value
+
+
+class SetupInput(LoginInput):
+    display_name: str = Field(min_length=1, max_length=80)
+
+    @field_validator("display_name")
+    @classmethod
+    def nonempty_name(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Display name cannot be blank")
+        return value
+
+
+class UserView(BaseModel):
+    id: str
+    email: str
+    display_name: str
+
+
+class SessionResponse(BaseModel):
+    user: UserView | None
+    csrf_token: str
+    setup_required: bool
+
+
+class CompletionInput(StrictInput):
+    completed: bool
+
+
+class CompletionResponse(BaseModel):
+    completed: bool
+    completed_at: str | None
+
+
+class LessonSection(BaseModel):
+    heading: str
+    paragraphs: list[str]
+    code: str | None = None
+
+
+class Source(BaseModel):
+    title: str
+    url: str
+
+
+class LessonResponse(BaseModel):
+    id: str
+    revision: int
+    title: str
+    subtitle: str
+    minutes: int
+    domain: str
+    domain_id: str
+    objective_ids: list[str]
+    prerequisite_ids: list[str]
+    sections: list[LessonSection]
+    sources: list[Source]
+    completed: bool
+    completed_at: str | None
+
+
+class OptionView(BaseModel):
+    id: str
+    text: str
+
+
+class QuestionView(BaseModel):
+    id: str
+    prompt: str
+    options: list[OptionView]
+    selected_option_id: str | None
+
+
+class ReviewItem(BaseModel):
+    item_id: str
+    correct: bool
+    correct_option_id: str
+    explanation: str
+
+
+class AttemptResponse(BaseModel):
+    id: str
+    lesson_id: str
+    lesson_title: str
+    lesson_revision: int
+    status: Literal["in_progress", "submitted", "expired"]
+    revision: int
+    started_at: str
+    deadline_at: str
+    server_now: str
+    submitted_at: str | None
+    questions: list[QuestionView]
+    score: int | None
+    total: Literal[5]
+    review: list[ReviewItem] | None
+
+
+class ResponseInput(StrictInput):
+    option_id: str | None
+    revision: int = Field(ge=0)
+
+
+class ProgressResponse(BaseModel):
+    lesson_completed: bool
+    completed_at: str | None
+    attempt_count: int
+    best_score: int | None
+    total_questions: Literal[5]
+    latest_attempt: AttemptResponse | None
+    active_attempt_id: str | None
+    practical_evidence: Literal["not_assessed"]
+    completed_lessons: int
+    total_lessons: Literal[6]
+    available_questions: Literal[30]
+
+
+class HealthResponse(BaseModel):
+    status: Literal["ok"]
+
+
+class CreateAttemptInput(StrictInput):
+    lesson_id: str = "cka-service-selectors"
+
+
+class LessonSummary(BaseModel):
+    id: str
+    revision: int
+    title: str
+    subtitle: str
+    minutes: int
+    domain: str
+    domain_id: str
+    objective_ids: list[str]
+    prerequisite_ids: list[str]
+    completed: bool
+    completed_at: str | None
+    question_count: Literal[5]
+    best_score: int | None
+    attempt_count: int
+    active_attempt_id: str | None
+
+
+class LessonCatalogResponse(BaseModel):
+    lessons: list[LessonSummary]
+
+
+class ObjectiveOutcome(BaseModel):
+    id: str
+    title: str
+    lesson_ids: list[str]
+    status: Literal["not_covered", "not_started", "in_progress", "studied"]
+    completed_lessons: int
+    total_lessons: int
+
+
+class ObjectiveDomain(BaseModel):
+    id: str
+    title: str
+    weight_percent: int
+    objectives: list[ObjectiveOutcome]
+
+
+class ObjectiveMapResponse(BaseModel):
+    title: str
+    scope: str
+    source_url: str
+    verified_on: str
+    domains: list[ObjectiveDomain]
+
+
+def calendar_date(value: str) -> str:
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
+        raise ValueError("Use a date in YYYY-MM-DD format")
+    date.fromisoformat(value)
+    return value
+
+
+class PlanInput(StrictInput):
+    weekly_minutes: int = Field(strict=True, ge=30, le=600)
+    start_date: str
+    revision: int | None = Field(strict=True, ge=1)
+
+    _valid_date = field_validator("start_date")(calendar_date)
+
+
+class PlanEntryInput(StrictInput):
+    revision: int = Field(strict=True, ge=1)
+    scheduled_date: str | None = None
+    skipped: bool | None = Field(default=None, strict=True)
+
+    @field_validator("scheduled_date")
+    @classmethod
+    def valid_date(cls, value):
+        return calendar_date(value) if value is not None else value
+
+    @model_validator(mode="after")
+    def has_change(self):
+        changes = self.model_fields_set - {"revision"}
+        if not changes or any(getattr(self, field) is None for field in changes):
+            raise ValueError("Provide a scheduled_date or skipped value")
+        return self
+
+
+class PlanEntry(BaseModel):
+    id: str
+    lesson_id: str
+    title: str
+    estimated_minutes: int
+    scheduled_date: str
+    completed: bool
+    skipped: bool
+
+
+class StudyPlan(BaseModel):
+    revision: int
+    weekly_minutes: int
+    start_date: str
+    entries: list[PlanEntry]
+    remaining_minutes: int
+    warnings: list[str]
+
+
+class StudyPlanResponse(BaseModel):
+    plan: StudyPlan | None

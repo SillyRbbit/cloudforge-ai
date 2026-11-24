@@ -1,0 +1,88 @@
+# CloudForge API — learning catalog and study plan
+
+This is a local owner application with six original Kubernetes lessons and thirty original concept questions, five per lesson. It implements owner setup/sign-in, durable sessions, per-lesson completion and practice, server scoring, a partial objective map, and an editable persisted study plan. It does not implement OIDC, AI, practical labs, cloud execution, or certification readiness.
+
+The public contracts are `docs/API_CONTRACT.md` and its additive extension `docs/SLICE2_CONTRACT.md` at the repository root. `cloudforge.main:app` serves them; `create_app(url=None, origins=None)` creates an isolated app for tests or deployment configuration. Importing the app does not create or initialize a database.
+
+## Configuration
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `CLOUDFORGE_DATABASE_URL` | SQLite file in root `.data/cloudforge.sqlite3` | Persistent application state |
+| `CLOUDFORGE_ALLOWED_ORIGINS` | `http://127.0.0.1:3000,http://localhost:3000` | Exact allowed mutation origins |
+| `CLOUDFORGE_COOKIE_SECURE` | `false` | Set `true` only with HTTPS; local HTTP needs `false` |
+| `CLOUDFORGE_TEST_DATABASE_URL` | Unset; temporary SQLite per test | Disposable integration database, name must begin `cloudforge_test` |
+
+`postgresql://` URLs use the psycopg 3 driver; explicit `postgresql+psycopg://` works too. Install the `postgres` extra. Never log database URLs containing credentials. The API supports PostgreSQL code paths; the repository implementation status records which database configurations were actually verified.
+
+From the repository root after installing the backend package and dependencies:
+
+```sh
+PYTHONPATH=services/api .venv/bin/python -m cloudforge init-db
+PYTHONPATH=services/api .venv/bin/python -m uvicorn cloudforge.main:app --host 127.0.0.1 --port 8000
+```
+
+`init-db` creates schema version 2 and no default owner or password. It also performs the explicit, transactional version-1-to-2 upgrade: add the lesson ID/revision to existing attempts with Service/revision-1 defaults, create the owner study-plan table, and update the schema version. Existing credentials, sessions, completions, answer snapshots, responses, scores, deadlines, and idempotency records remain intact. Repeating initialization is safe. Unknown future versions and unversioned application tables are rejected before schema changes.
+
+SQLite uses an explicit `BEGIN IMMEDIATE` for transactional schema changes; PostgreSQL uses a transaction, an initialization advisory lock, and a schema-row lock. A failure rolls back the complete upgrade, including the added columns. Back up private data before migration and stop the application while upgrading. This is a focused versioned initializer, not a general migration framework.
+
+The first setup transaction creates the only owner; further setup requests fail. New SQLite parent directories use mode 0700 and the database file uses mode 0600.
+
+## Catalog, objective map, and plan
+
+The recommended prerequisite order is contexts → RBAC → Deployments → Services → storage → troubleshooting. All six lessons remain accessible, and each has its own five-question practice bank. These are starter lessons, not complete CKA curriculum coverage.
+
+| Route | Behavior |
+|---|---|
+| `GET /v1/lessons` | Catalog with owner-specific completion, scores, and active attempts |
+| `GET /v1/lessons/{lesson_id}` | Original lesson with sources, prerequisite IDs, and learning-outcome IDs |
+| `PUT /v1/lessons/{lesson_id}/completion` | Idempotent self-reported completion |
+| `GET /v1/objectives` | Fifteen original starter outcomes under five official CKA domains, including uncovered outcomes |
+| `POST /v1/attempts` | Select a lesson; omit `lesson_id` to retain the original Service default |
+| `GET /v1/study-plan` | Read the persisted plan; never create or regenerate on read |
+| `PUT /v1/study-plan` | Create or explicitly regenerate using weekly minutes, start date, and revision |
+| `PATCH /v1/study-plan/entries/{entry_id}` | Edit one date or skip preference with revision conflict protection |
+
+The original `/v1/lesson` and `/v1/lesson/completion` remain aliases for `cka-service-selectors`. Global progress preserves its old fields and adds the six-lesson/thirty-question totals; the legacy lesson-completion fields still refer specifically to Services.
+
+Generated schedules follow prerequisite order, assign at most one row per date, and fit a 30–600-minute budget into seven-day buckets anchored to the selected start date. Each row covers a lesson and ten-minute practice. A completed activity requires both a lesson self-report and a submitted practice attempt; an expired attempt alone does not complete the activity. Completed rows remain visible but consume no scheduling/remaining-work budget.
+
+Manual dates and skips persist across refresh, login, and unrelated learning changes. Budget overload and prerequisite-order conflicts produce warnings without moving other entries. Regeneration deliberately replaces edits. Revisions serialize concurrent changes; stale writes return 409. Skip status is an owner preference, not mastery. Objective status `studied` means lesson self-report only; the objective map does not calculate weighted readiness.
+
+## Integrity boundaries
+
+- Passwords are Argon2id hashes. Cookies contain random opaque tokens; only token hashes are stored. The database stores session-bound CSRF tokens. Sessions persist for 12 hours after sign-in and rotate on setup/login/logout; anonymous sessions expire in one hour.
+- Every mutation checks an exact allowed Origin and the session's CSRF token, including setup and login. Login failures are generic and recorded in a durable per-client limiter: five failures in a one-minute window trigger a one-minute block. With the local Next.js proxy, the backend client is normally the loopback proxy.
+- SQLite writes use `BEGIN IMMEDIATE`. PostgreSQL assessment writes lock the owner row, then the owned attempt. Initial setup and login serialize against the schema singleton row. Database uniqueness is an additional setup race guard.
+- A practice start freezes the selected lesson's five item revisions, shuffled options, opaque IDs, private keys, and explanations in the database. Active API projections omit all keys and rationales. One active attempt is allowed per owner per lesson. Reusing an idempotency key for a different lesson returns 409. A ten-minute server deadline and attempt revision govern accepted answers. Wrong options, stale revisions, foreign attempts, and extra client scoring fields are rejected.
+- Finalization is transactional and repeatable. Expired answer writes commit expiry before returning 409. Expiration is checked on retrieval, progress, creation, save, and submission; there is no background timer service.
+- `best_score` is a raw count out of five, not a percent or a readiness score. Repeating a lesson's five concepts is not new evidence. Lesson completion is a self-report; practical evidence always remains `not_assessed`.
+
+## Verification
+
+```sh
+PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=services/api .venv/bin/python -m pytest services/api/tests -p no:cacheprovider
+```
+
+Tests cover setup races, password hashing, session rotation/revocation/expiry, CSRF and Origin rejection, no-store responses, durable login limiting, restart persistence, hidden grading data, answer validation, idempotency, exact deadlines, foreign-owner access, concurrent creation, concurrent saves, and save-versus-submit races. Added coverage verifies all thirty scoring keys, per-lesson active attempts, objective mappings, deterministic budgets, completed-activity semantics, manual edits, invalid dates, plan conflicts, and concurrent plan creation/editing.
+
+Migration tests construct genuine version-1 tables independently of the current ORM, retain an active and a scored attempt, compare every original record field, reuse the old session, continue the old attempt, and replay old request keys. They also verify repeat initialization, future-version rejection without mutations, and complete rollback after an injected failure following `ALTER TABLE`.
+
+The optional PostgreSQL test URL causes the fixture to reset API tables in that explicitly selected disposable database. Never point it at personal application data. SQLite tests use separate temporary files.
+
+## Content provenance
+
+The lessons and questions are original teaching material, checked against official Kubernetes documentation on November 24, 2026. The five domain weights are from CNCF's official CKA page; the fifteen learning-outcome titles are original and do not reproduce or replace the full blueprint. No official exam questions are reproduced.
+
+- [Service](https://kubernetes.io/docs/concepts/services-networking/service/)
+- [EndpointSlices](https://kubernetes.io/docs/concepts/services-networking/endpoint-slices/)
+- [Debug Services](https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/)
+- [Organizing cluster access](https://kubernetes.io/docs/concepts/configuration/organize-cluster-access-kubeconfig/)
+- [RBAC authorization](https://kubernetes.io/docs/reference/access-authn-authz/rbac/)
+- [Deployments](https://kubernetes.io/docs/concepts/workloads/controllers/deployment/)
+- [Persistent volumes](https://kubernetes.io/docs/concepts/storage/persistent-volumes/)
+- [Debug Pods](https://kubernetes.io/docs/tasks/debug/debug-application/debug-pods/)
+- [CNCF CKA domains](https://www.cncf.io/training/certification/cka/)
+- [Official full curriculum repository](https://github.com/cncf/curriculum)
+
+The sample YAML is instructional content; this application does not run it.

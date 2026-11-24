@@ -1,0 +1,94 @@
+"""Explicit initialization and transactional serialization for SQLite and PostgreSQL."""
+
+from contextlib import contextmanager
+from pathlib import Path
+
+from sqlalchemy import create_engine, event, inspect, select, text
+from sqlalchemy.engine import make_url
+from sqlalchemy.orm import Session
+
+from .models import Base, SchemaVersion, StudyPlan
+
+SCHEMA_VERSION = 2
+
+
+def make_engine(url: str):
+    if url.startswith("postgresql://"):
+        url = url.replace("postgresql://", "postgresql+psycopg://", 1)
+    options = {}
+    if url.startswith("sqlite"):
+        options["connect_args"] = {"check_same_thread": False, "timeout": 15}
+    engine = create_engine(url, **options)
+    if engine.dialect.name == "sqlite":
+        @event.listens_for(engine, "connect")
+        def configure_sqlite(connection, _record):
+            cursor = connection.cursor()
+            cursor.execute("PRAGMA foreign_keys=ON")
+            cursor.execute("PRAGMA busy_timeout=15000")
+            cursor.close()
+    return engine
+
+
+def initialize(engine) -> None:
+    url = make_url(str(engine.url))
+    sqlite_path = None
+    if engine.dialect.name == "sqlite" and url.database and url.database != ":memory:":
+        sqlite_path = Path(url.database)
+        sqlite_path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    with engine.connect() as connection:
+        if engine.dialect.name == "sqlite":
+            # Explicit BEGIN makes SQLite schema changes transactional too.
+            connection.exec_driver_sql("BEGIN IMMEDIATE")
+        else:
+            connection.begin()
+            # Serialize first initialization even before a schema row exists.
+            connection.execute(text("SELECT pg_advisory_xact_lock(80432102)"))
+        try:
+            tables = set(inspect(connection).get_table_names())
+            if "schema_version" not in tables:
+                if tables.intersection(Base.metadata.tables):
+                    raise RuntimeError("Unversioned application tables found; refusing to modify them")
+                Base.metadata.create_all(connection)
+                connection.execute(SchemaVersion.__table__.insert().values(id=1, version=SCHEMA_VERSION))
+            else:
+                lock_clause = " FOR UPDATE" if engine.dialect.name == "postgresql" else ""
+                version = connection.execute(text("SELECT version FROM schema_version WHERE id = 1" + lock_clause)).scalar_one_or_none()
+                # Check before any CREATE/ALTER/UPDATE, including on future schemas.
+                if version not in (1, SCHEMA_VERSION):
+                    raise RuntimeError("Unsupported schema version; database left unchanged")
+                if version == 1:
+                    columns = {column["name"] for column in inspect(connection).get_columns("attempts")}
+                    if "lesson_id" not in columns:
+                        connection.execute(text("ALTER TABLE attempts ADD COLUMN lesson_id VARCHAR(80) NOT NULL DEFAULT 'cka-service-selectors'"))
+                    if "lesson_revision" not in columns:
+                        connection.execute(text("ALTER TABLE attempts ADD COLUMN lesson_revision INTEGER NOT NULL DEFAULT 1"))
+                    StudyPlan.__table__.create(connection, checkfirst=True)
+                    connection.execute(text("UPDATE schema_version SET version = 2 WHERE id = 1"))
+            connection.commit()
+        except Exception:
+            connection.rollback()
+            raise
+    if sqlite_path is not None:
+        sqlite_path.chmod(0o600)
+
+
+@contextmanager
+def write_session(engine):
+    with Session(engine, expire_on_commit=False) as session:
+        if engine.dialect.name == "sqlite":
+            session.execute(text("BEGIN IMMEDIATE"))
+        else:
+            session.begin()
+        try:
+            yield session
+            session.commit()
+        except Exception:
+            session.rollback()
+            raise
+
+
+def lock_owner(session, owner_id: str):
+    # PostgreSQL serializes a learner's create/save/submit operations here;
+    # SQLite BEGIN IMMEDIATE already serializes writers across connections.
+    from .models import User
+    return session.scalar(select(User).where(User.id == owner_id).with_for_update())

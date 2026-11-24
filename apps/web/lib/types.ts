@@ -1,0 +1,15 @@
+import type { components } from "../../../packages/contracts/schema";
+
+// Generated from the backend OpenAPI schema by npm run contracts:generate.
+export type User = components["schemas"]["UserView"];
+export type Session = components["schemas"]["SessionResponse"];
+export type Lesson = components["schemas"]["LessonResponse"];
+export type Question = components["schemas"]["QuestionView"];
+export type Attempt = components["schemas"]["AttemptResponse"];
+export type Progress = components["schemas"]["ProgressResponse"];
+export type LessonSummary = components["schemas"]["LessonSummary"];
+export type LessonCatalog = components["schemas"]["LessonCatalogResponse"];
+export type ObjectiveMap = components["schemas"]["ObjectiveMapResponse"];
+export type StudyPlanResponse = components["schemas"]["StudyPlanResponse"];
+export type StudyPlan = components["schemas"]["StudyPlan"];
+export type PlanEntry = components["schemas"]["PlanEntry"];

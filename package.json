@@ -1,0 +1,19 @@
+{
+  "name": "cloudforge-ai",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": ["apps/web"],
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "build": "npm run build --workspace apps/web",
+    "typecheck": "npm run typecheck --workspace apps/web",
+    "test:api": "PYTHONPATH=services/api .venv/bin/python -m pytest services/api/tests -q",
+    "test:e2e": "node scripts/test-e2e.mjs",
+    "contracts": "node scripts/contracts.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.61.0",
+    "openapi-typescript": "7.10.1"
+  },
+  "engines": {"node": ">=20.9.0"}
+}

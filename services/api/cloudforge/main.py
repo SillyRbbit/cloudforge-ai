@@ -1,0 +1,521 @@
+"""Authenticated local-first API. Run initialization explicitly before serving."""
+
+import hashlib
+import os
+import secrets
+import time
+import uuid
+from datetime import datetime, timezone
+
+from argon2 import PasswordHasher, Type
+from argon2.exceptions import InvalidHashError, VerificationError
+from fastapi import FastAPI, Request, Response
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from sqlalchemy import delete, select
+from sqlalchemy.exc import DBAPIError, IntegrityError
+from sqlalchemy.orm import Session
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+from . import config
+from .catalog import DEFAULT_LESSON_ID, LESSONS, LESSON_BY_ID, OBJECTIVE_DOMAINS, snapshot_questions
+from .database import SCHEMA_VERSION, lock_owner, make_engine, write_session
+from .models import Attempt, AuthSession, Completion, IdempotencyRecord, LoginLimit, SchemaVersion, StudyPlan, User
+from .planning import generate_entries, plan_view
+from .schemas import (
+    AttemptResponse, CompletionInput, CompletionResponse, EmptyInput,
+    HealthResponse, LessonResponse, LoginInput, ProgressResponse, ResponseInput,
+    SessionResponse, SetupInput, CreateAttemptInput, LessonCatalogResponse,
+    ObjectiveMapResponse, PlanInput, PlanEntryInput, StudyPlanResponse,
+)
+
+COOKIE = "cf_session"
+HASHER = PasswordHasher(time_cost=3, memory_cost=65536, parallelism=2, type=Type.ID)
+DUMMY_HASH = HASHER.hash("dummy-password-not-an-account")
+
+
+def now() -> float:
+    return time.time()
+
+
+def iso(timestamp: float | None) -> str | None:
+    if timestamp is None:
+        return None
+    return datetime.fromtimestamp(timestamp, timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+class APIError(Exception):
+    def __init__(self, status: int, code: str, message: str, details=None):
+        self.status, self.code, self.message, self.details = status, code, message, details
+
+
+def token_hash(value: str) -> str:
+    return hashlib.sha256(value.encode()).hexdigest()
+
+
+def session_from_request(db, request: Request, required=False):
+    value = request.cookies.get(COOKIE, "")
+    record = db.get(AuthSession, token_hash(value)) if value and len(value) < 256 else None
+    if record is None or record.expires_at <= now():
+        if required:
+            raise APIError(401, "authentication_required", "Sign in to continue.")
+        return None
+    if required and not record.user_id:
+        raise APIError(401, "authentication_required", "Sign in to continue.")
+    return record
+
+
+def mutation_session(db, request: Request, required=True):
+    origin = request.headers.get("origin", "")
+    if origin not in request.app.state.allowed_origins:
+        raise APIError(403, "origin_rejected", "This request origin is not permitted.")
+    record = session_from_request(db, request, required=required)
+    supplied = request.headers.get("x-csrf-token", "")
+    if not record or not supplied or len(supplied) > 128 or not supplied.isascii() or not secrets.compare_digest(record.csrf_token, supplied):
+        raise APIError(403, "csrf_rejected", "Refresh the session and retry.")
+    return record
+
+
+def new_session(db, request: Request, response: Response, user_id=None, previous=None):
+    if previous is not None:
+        db.delete(previous)
+        db.flush()
+    db.execute(delete(AuthSession).where(AuthSession.expires_at <= now()))
+    value = secrets.token_urlsafe(32)
+    lifetime = 43200 if user_id else 3600
+    record = AuthSession(
+        token_hash=token_hash(value), csrf_token=secrets.token_urlsafe(32),
+        user_id=user_id, expires_at=now() + lifetime,
+    )
+    db.add(record)
+    response.set_cookie(
+        COOKIE, value, max_age=lifetime, httponly=True,
+        secure=request.app.state.cookie_secure, samesite="strict", path="/",
+    )
+    return record
+
+
+def session_view(db, record):
+    user = db.get(User, record.user_id) if record.user_id else None
+    return {
+        "user": {"id": user.id, "email": user.email, "display_name": user.display_name} if user else None,
+        "csrf_token": record.csrf_token,
+        "setup_required": db.scalar(select(User.id).limit(1)) is None,
+    }
+
+
+def owned_attempt(db, owner_id: str, attempt_id: str):
+    lock_owner(db, owner_id)
+    attempt = db.scalar(select(Attempt).where(
+        Attempt.id == attempt_id, Attempt.owner_id == owner_id,
+    ).with_for_update())
+    if attempt is None:
+        raise APIError(404, "attempt_not_found", "Practice attempt not found.")
+    return attempt
+
+
+def finalize(attempt, status: str, timestamp: float):
+    if attempt.status != "in_progress":
+        return
+    attempt.score = sum(
+        attempt.responses.get(item["id"]) == item["correct_option_id"]
+        for item in attempt.snapshot
+    )
+    attempt.status = status
+    attempt.submitted_at = timestamp
+    attempt.revision += 1
+
+
+def expire_if_due(attempt, timestamp: float):
+    if attempt.status == "in_progress" and timestamp >= attempt.deadline_at:
+        finalize(attempt, "expired", attempt.deadline_at)
+
+
+def attempt_view(attempt, timestamp: float):
+    closed = attempt.status != "in_progress"
+    return {
+        "id": attempt.id, "status": attempt.status, "revision": attempt.revision,
+        "lesson_id": attempt.lesson_id, "lesson_title": LESSON_BY_ID[attempt.lesson_id]["title"],
+        "lesson_revision": attempt.lesson_revision,
+        "started_at": iso(attempt.started_at), "deadline_at": iso(attempt.deadline_at),
+        "server_now": iso(timestamp), "submitted_at": iso(attempt.submitted_at),
+        "questions": [{
+            "id": item["id"], "prompt": item["prompt"],
+            "options": [{"id": option["id"], "text": option["text"]} for option in item["options"]],
+            "selected_option_id": attempt.responses.get(item["id"]),
+        } for item in attempt.snapshot],
+        "score": attempt.score if closed else None,
+        "total": 5,
+        "review": [{
+            "item_id": item["id"],
+            "correct": attempt.responses.get(item["id"]) == item["correct_option_id"],
+            "correct_option_id": item["correct_option_id"],
+            "explanation": item["explanation"],
+        } for item in attempt.snapshot] if closed else None,
+    }
+
+
+def content_for(lesson_id):
+    content = LESSON_BY_ID.get(lesson_id)
+    if content is None:
+        raise APIError(404, "lesson_not_found", "Lesson not found.")
+    return content
+
+
+def learning_state(db, owner_id, timestamp):
+    completions = {record.lesson_id: record for record in db.scalars(select(Completion).where(Completion.owner_id == owner_id))}
+    attempts = list(db.scalars(select(Attempt).where(Attempt.owner_id == owner_id).order_by(Attempt.started_at.desc(), Attempt.id.desc())))
+    for attempt in attempts:
+        expire_if_due(attempt, timestamp)
+    return completions, attempts
+
+
+def completed_activity_ids(db, owner_id):
+    studied = set(db.scalars(select(Completion.lesson_id).where(Completion.owner_id == owner_id)))
+    submitted = set(db.scalars(select(Attempt.lesson_id).where(Attempt.owner_id == owner_id, Attempt.status == "submitted")))
+    return studied & submitted
+
+
+def create_app(url: str | None = None, origins: set[str] | None = None) -> FastAPI:
+    api = FastAPI(title="CloudForge AI local learning API", version="0.2.0")
+    api.state.engine = make_engine(url or config.database_url())
+    api.state.allowed_origins = origins if origins is not None else config.allowed_origins()
+    api.state.cookie_secure = os.getenv("CLOUDFORGE_COOKIE_SECURE", "false").lower() == "true"
+
+    @api.middleware("http")
+    async def private_responses(request, call_next):
+        response = await call_next(request)
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        return response
+
+    @api.exception_handler(APIError)
+    async def api_error(_request, exc):
+        body = {"code": exc.code, "message": exc.message}
+        if exc.details is not None:
+            body["details"] = exc.details
+        return JSONResponse(body, status_code=exc.status)
+
+    @api.exception_handler(RequestValidationError)
+    async def validation_error(_request, exc):
+        # Never echo invalid password or other submitted field values.
+        details = [{"location": list(e["loc"]), "message": e["msg"], "type": e["type"]} for e in exc.errors()]
+        return JSONResponse({"code": "invalid_request", "message": "Check the request fields.", "details": details}, status_code=422)
+
+    @api.exception_handler(StarletteHTTPException)
+    async def http_error(_request, exc):
+        code = "route_not_found" if exc.status_code == 404 else "http_error"
+        return JSONResponse({"code": code, "message": str(exc.detail)}, status_code=exc.status_code, headers=exc.headers)
+
+    @api.exception_handler(IntegrityError)
+    async def integrity_error(_request, _exc):
+        return JSONResponse({"code": "conflict", "message": "State changed. Refresh and retry."}, status_code=409)
+
+    @api.exception_handler(DBAPIError)
+    async def database_error(_request, _exc):
+        return JSONResponse({"code": "database_unavailable", "message": "The database is unavailable or needs initialization."}, status_code=503)
+
+    @api.get("/health", response_model=HealthResponse)
+    def health():
+        with Session(api.state.engine) as db:
+            version = db.get(SchemaVersion, 1)
+            if not version or version.version != SCHEMA_VERSION:
+                raise APIError(503, "schema_unavailable", "Initialize the supported database schema.")
+        return {"status": "ok"}
+
+    @api.get("/v1/auth/session", response_model=SessionResponse)
+    def get_session(request: Request, response: Response):
+        with write_session(api.state.engine) as db:
+            record = session_from_request(db, request)
+            if record is None:
+                record = new_session(db, request, response)
+            return session_view(db, record)
+
+    @api.post("/v1/auth/setup", response_model=SessionResponse)
+    def setup(payload: SetupInput, request: Request, response: Response):
+        with write_session(api.state.engine) as db:
+            record = mutation_session(db, request, required=False)
+            # Lock an existing singleton row even before the first owner exists.
+            db.scalar(select(SchemaVersion).where(SchemaVersion.id == 1).with_for_update())
+            if db.scalar(select(User.id).limit(1)) is not None:
+                raise APIError(409, "already_configured", "The owner account already exists. Sign in instead.")
+            user = User(
+                id=str(uuid.uuid4()), owner_slot=1, email=payload.email,
+                display_name=payload.display_name, password_hash=HASHER.hash(payload.password),
+            )
+            db.add(user)
+            db.flush()
+            record = new_session(db, request, response, user.id, record)
+            return session_view(db, record)
+
+    @api.post("/v1/auth/login", response_model=SessionResponse)
+    def login(payload: LoginInput, request: Request, response: Response):
+        denied = None
+        result = None
+        with write_session(api.state.engine) as db:
+            record = mutation_session(db, request, required=False)
+            db.scalar(select(SchemaVersion).where(SchemaVersion.id == 1).with_for_update())
+            timestamp = now()
+            key = request.client.host if request.client else "local"
+            limit = db.get(LoginLimit, key)
+            if limit is None:
+                limit = LoginLimit(key=key, failures=0, window_started=timestamp, blocked_until=0)
+                db.add(limit)
+            if limit.blocked_until > timestamp:
+                denied = APIError(429, "login_limited", "Too many sign-in attempts. Try again in a minute.")
+            else:
+                if timestamp - limit.window_started >= 60:
+                    limit.failures, limit.window_started, limit.blocked_until = 0, timestamp, 0
+                user = db.scalar(select(User).where(User.email == payload.email))
+                try:
+                    valid = HASHER.verify(user.password_hash if user else DUMMY_HASH, payload.password)
+                except (VerificationError, InvalidHashError):
+                    valid = False
+                if not user or not valid:
+                    limit.failures += 1
+                    if limit.failures >= 5:
+                        limit.blocked_until = timestamp + 60
+                    denied = APIError(401, "invalid_credentials", "Email or password is incorrect.")
+                else:
+                    limit.failures, limit.blocked_until = 0, 0
+                    if HASHER.check_needs_rehash(user.password_hash):
+                        user.password_hash = HASHER.hash(payload.password)
+                    record = new_session(db, request, response, user.id, record)
+                    result = session_view(db, record)
+        if denied:
+            raise denied
+        return result
+
+    @api.post("/v1/auth/logout", response_model=SessionResponse)
+    def logout(request: Request, response: Response):
+        with write_session(api.state.engine) as db:
+            record = mutation_session(db, request, required=False)
+            return session_view(db, new_session(db, request, response, previous=record))
+
+    @api.get("/v1/lesson", response_model=LessonResponse)
+    def lesson(request: Request):
+        return lesson_detail(DEFAULT_LESSON_ID, request)
+
+    @api.get("/v1/lessons", response_model=LessonCatalogResponse)
+    def catalog(request: Request):
+        with write_session(api.state.engine) as db:
+            auth = session_from_request(db, request, required=True)
+            lock_owner(db, auth.user_id)
+            completions, attempts = learning_state(db, auth.user_id, now())
+            summaries = []
+            for content in LESSONS:
+                record = completions.get(content["id"])
+                lesson_attempts = [attempt for attempt in attempts if attempt.lesson_id == content["id"]]
+                closed = [attempt for attempt in lesson_attempts if attempt.status != "in_progress"]
+                active = next((attempt for attempt in lesson_attempts if attempt.status == "in_progress"), None)
+                summaries.append({
+                    **{key: content[key] for key in ("id", "revision", "title", "subtitle", "minutes", "domain", "domain_id", "objective_ids", "prerequisite_ids")},
+                    "completed": record is not None, "completed_at": iso(record.completed_at) if record else None,
+                    "question_count": 5, "best_score": max((attempt.score for attempt in closed), default=None),
+                    "attempt_count": len(closed), "active_attempt_id": active.id if active else None,
+                })
+            return {"lessons": summaries}
+
+    @api.get("/v1/lessons/{lesson_id}", response_model=LessonResponse)
+    def lesson_detail(lesson_id: str, request: Request):
+        with Session(api.state.engine) as db:
+            auth = session_from_request(db, request, required=True)
+            content = content_for(lesson_id)
+            completion = db.get(Completion, (auth.user_id, lesson_id))
+            return {**content, "completed": completion is not None, "completed_at": iso(completion.completed_at) if completion else None}
+
+    @api.put("/v1/lesson/completion", response_model=CompletionResponse)
+    def completion(payload: CompletionInput, request: Request):
+        return lesson_completion(DEFAULT_LESSON_ID, payload, request)
+
+    @api.put("/v1/lessons/{lesson_id}/completion", response_model=CompletionResponse)
+    def lesson_completion(lesson_id: str, payload: CompletionInput, request: Request):
+        with write_session(api.state.engine) as db:
+            auth = mutation_session(db, request)
+            content_for(lesson_id)
+            lock_owner(db, auth.user_id)
+            record = db.get(Completion, (auth.user_id, lesson_id))
+            if payload.completed and record is None:
+                record = Completion(owner_id=auth.user_id, lesson_id=lesson_id, completed_at=now())
+                db.add(record)
+            elif not payload.completed and record is not None:
+                db.delete(record)
+                record = None
+            return {"completed": record is not None, "completed_at": iso(record.completed_at) if record else None}
+
+    @api.post("/v1/attempts", response_model=AttemptResponse)
+    def create_attempt(payload: CreateAttemptInput, request: Request):
+        key = request.headers.get("idempotency-key", "")
+        if not key or len(key) > 128 or not key.isascii() or any(ord(c) < 33 for c in key):
+            raise APIError(422, "invalid_idempotency_key", "Provide a nonempty Idempotency-Key of at most 128 printable ASCII characters.")
+        with write_session(api.state.engine) as db:
+            auth = mutation_session(db, request)
+            content = content_for(payload.lesson_id)
+            lock_owner(db, auth.user_id)
+            timestamp = now()
+            existing = db.scalar(select(IdempotencyRecord).where(
+                IdempotencyRecord.owner_id == auth.user_id, IdempotencyRecord.key == key,
+            ))
+            if existing:
+                attempt = db.get(Attempt, existing.attempt_id)
+                if attempt.lesson_id != payload.lesson_id:
+                    raise APIError(409, "idempotency_conflict", "This request key belongs to a different lesson.")
+                expire_if_due(attempt, timestamp)
+                return attempt_view(attempt, timestamp)
+            active = list(db.scalars(select(Attempt).where(
+                Attempt.owner_id == auth.user_id, Attempt.status == "in_progress", Attempt.lesson_id == payload.lesson_id,
+            ).order_by(Attempt.started_at.desc()).with_for_update()))
+            for item in active:
+                expire_if_due(item, timestamp)
+            attempt = next((item for item in active if item.status == "in_progress"), None)
+            if attempt is None:
+                attempt = Attempt(
+                    id=str(uuid.uuid4()), owner_id=auth.user_id, status="in_progress",
+                    lesson_id=payload.lesson_id, lesson_revision=content["revision"],
+                    revision=0, started_at=timestamp, deadline_at=timestamp + 600,
+                    snapshot=snapshot_questions(payload.lesson_id), responses={},
+                )
+                db.add(attempt)
+                db.flush()
+            db.add(IdempotencyRecord(owner_id=auth.user_id, key=key, attempt_id=attempt.id))
+            return attempt_view(attempt, timestamp)
+
+    @api.get("/v1/attempts/{attempt_id}", response_model=AttemptResponse)
+    def get_attempt(attempt_id: str, request: Request):
+        with write_session(api.state.engine) as db:
+            auth = session_from_request(db, request, required=True)
+            attempt = owned_attempt(db, auth.user_id, attempt_id)
+            timestamp = now()
+            expire_if_due(attempt, timestamp)
+            return attempt_view(attempt, timestamp)
+
+    @api.put("/v1/attempts/{attempt_id}/responses/{item_id}", response_model=AttemptResponse)
+    def save_response(attempt_id: str, item_id: str, payload: ResponseInput, request: Request):
+        closed = False
+        result = None
+        with write_session(api.state.engine) as db:
+            auth = mutation_session(db, request)
+            attempt = owned_attempt(db, auth.user_id, attempt_id)
+            timestamp = now()
+            expire_if_due(attempt, timestamp)
+            if attempt.status != "in_progress":
+                closed = True
+            else:
+                if payload.revision != attempt.revision:
+                    raise APIError(409, "stale_revision", "Answers changed. Reload this attempt before saving.")
+                item = next((q for q in attempt.snapshot if q["id"] == item_id), None)
+                if item is None or (payload.option_id is not None and payload.option_id not in {o["id"] for o in item["options"]}):
+                    raise APIError(422, "invalid_answer", "Select an option belonging to this question.")
+                attempt.responses = {**attempt.responses, item_id: payload.option_id}
+                attempt.revision += 1
+                result = attempt_view(attempt, timestamp)
+        # Expiration must commit even when the rejected write returns an error.
+        if closed:
+            raise APIError(409, "attempt_closed", "This attempt is closed. View the saved result.")
+        return result
+
+    @api.post("/v1/attempts/{attempt_id}/submit", response_model=AttemptResponse)
+    def submit(attempt_id: str, _payload: EmptyInput, request: Request):
+        with write_session(api.state.engine) as db:
+            auth = mutation_session(db, request)
+            attempt = owned_attempt(db, auth.user_id, attempt_id)
+            timestamp = now()
+            expire_if_due(attempt, timestamp)
+            finalize(attempt, "submitted", timestamp)
+            return attempt_view(attempt, timestamp)
+
+    @api.get("/v1/progress", response_model=ProgressResponse)
+    def progress(request: Request):
+        with write_session(api.state.engine) as db:
+            auth = session_from_request(db, request, required=True)
+            lock_owner(db, auth.user_id)
+            timestamp = now()
+            completions, attempts = learning_state(db, auth.user_id, timestamp)
+            completion = completions.get(DEFAULT_LESSON_ID)
+            closed = [a for a in attempts if a.status != "in_progress"]
+            active = next((a for a in attempts if a.status == "in_progress"), None)
+            return {
+                "lesson_completed": completion is not None,
+                "completed_at": iso(completion.completed_at) if completion else None,
+                "attempt_count": len(closed), "best_score": max((a.score for a in closed), default=None),
+                "total_questions": 5,
+                "latest_attempt": attempt_view(attempts[0], timestamp) if attempts else None,
+                "active_attempt_id": active.id if active else None,
+                "practical_evidence": "not_assessed",
+                "completed_lessons": len(set(completions) & set(LESSON_BY_ID)),
+                "total_lessons": 6, "available_questions": 30,
+            }
+
+    @api.get("/v1/objectives", response_model=ObjectiveMapResponse)
+    def objectives(request: Request):
+        with write_session(api.state.engine) as db:
+            auth = session_from_request(db, request, required=True)
+            lock_owner(db, auth.user_id)
+            completions, attempts = learning_state(db, auth.user_id, now())
+            started = {attempt.lesson_id for attempt in attempts}
+            domains = []
+            for domain in OBJECTIVE_DOMAINS:
+                outcomes = []
+                for outcome in domain["objectives"]:
+                    ids = set(outcome["lesson_ids"])
+                    completed = len(ids & set(completions))
+                    status = "not_covered" if not ids else "studied" if completed == len(ids) else "in_progress" if completed or ids & started else "not_started"
+                    outcomes.append({**outcome, "status": status, "completed_lessons": completed, "total_lessons": len(ids)})
+                domains.append({**domain, "objectives": outcomes})
+            return {
+                "title": "CKA starter learning map",
+                "scope": "Partial map of original CloudForge learning outcomes under the five official CKA domains. This is not the complete official objective blueprint. Studied means self-reported lesson completion; domain weights do not represent mastery or practical readiness.",
+                "source_url": "https://github.com/cncf/curriculum",
+                "verified_on": "2026-11-24", "domains": domains,
+            }
+
+    @api.get("/v1/study-plan", response_model=StudyPlanResponse)
+    def get_plan(request: Request):
+        with Session(api.state.engine) as db:
+            auth = session_from_request(db, request, required=True)
+            plan = db.get(StudyPlan, auth.user_id)
+            return {"plan": plan_view(plan, completed_activity_ids(db, auth.user_id)) if plan else None}
+
+    @api.put("/v1/study-plan", response_model=StudyPlanResponse)
+    def save_plan(payload: PlanInput, request: Request):
+        with write_session(api.state.engine) as db:
+            auth = mutation_session(db, request)
+            lock_owner(db, auth.user_id)
+            plan = db.get(StudyPlan, auth.user_id)
+            if (plan is None and payload.revision is not None) or (plan is not None and payload.revision != plan.revision):
+                raise APIError(409, "stale_plan", "The plan changed. Refresh before creating or regenerating it.")
+            completed = completed_activity_ids(db, auth.user_id)
+            try:
+                entries = generate_entries(auth.user_id, payload.start_date, payload.weekly_minutes, completed)
+            except OverflowError:
+                raise APIError(422, "invalid_schedule", "Choose a start date with enough remaining calendar days for all lessons.")
+            if plan is None:
+                plan = StudyPlan(owner_id=auth.user_id, revision=1, weekly_minutes=payload.weekly_minutes, start_date=payload.start_date, entries=entries)
+                db.add(plan)
+            else:
+                plan.revision += 1
+                plan.weekly_minutes, plan.start_date, plan.entries = payload.weekly_minutes, payload.start_date, entries
+            return {"plan": plan_view(plan, completed)}
+
+    @api.patch("/v1/study-plan/entries/{entry_id}", response_model=StudyPlanResponse)
+    def edit_plan_entry(entry_id: str, payload: PlanEntryInput, request: Request):
+        with write_session(api.state.engine) as db:
+            auth = mutation_session(db, request)
+            lock_owner(db, auth.user_id)
+            plan = db.get(StudyPlan, auth.user_id)
+            if plan is None or not any(entry["id"] == entry_id for entry in plan.entries):
+                raise APIError(404, "plan_entry_not_found", "Study plan entry not found.")
+            if payload.revision != plan.revision:
+                raise APIError(409, "stale_plan", "The plan changed. Refresh before editing it.")
+            if payload.scheduled_date is not None and payload.scheduled_date < plan.start_date:
+                raise APIError(422, "invalid_schedule", "Schedule entries on or after the plan's start date.")
+            changes = payload.model_dump(exclude_unset=True, exclude={"revision"})
+            plan.entries = [{**entry, **changes} if entry["id"] == entry_id else dict(entry) for entry in plan.entries]
+            plan.revision += 1
+            return {"plan": plan_view(plan, completed_activity_ids(db, auth.user_id))}
+
+    return api
+
+
+app = create_app()

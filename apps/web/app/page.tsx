@@ -1,0 +1,470 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { ApiError, request } from "../lib/api";
+import type { Attempt, Lesson, Progress, Session, LessonCatalog, LessonSummary, ObjectiveMap, StudyPlan, StudyPlanResponse } from "../lib/types";
+import { LessonLibrary, ObjectiveMapPanel, StudyPlanPanel, safeSourceUrl, calendarDate } from "../components/learning";
+
+type View = "dashboard" | "lessons" | "lesson" | "practice" | "objectives" | "plan";
+type Notice = { text: string; error: boolean } | null;
+
+function Icon({ name }: { name: "dashboard" | "lesson" | "practice" | "arrow" | "check" | "objectives" | "plan" }) {
+  const paths = {
+    dashboard: <><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></>,
+    lesson: <><path d="M12 5C9 3 5 3 2 4v15c3-1 7-1 10 1 3-2 7-2 10-1V4c-3-1-7-1-10 1Z" /><path d="M12 5v15" /></>,
+    practice: <><rect x="5" y="4" width="14" height="18" rx="2" /><path d="M9 4V2h6v2M9 10h6M9 14h6M9 18h3" /></>,
+    objectives: <><path d="M4 5h16M4 12h16M4 19h16" /><circle cx="8" cy="5" r="2" /><circle cx="16" cy="12" r="2" /><circle cx="10" cy="19" r="2" /></>,
+    plan: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M7 2v6M17 2v6M3 11h18m-13 5h3m4 0h2" /></>,
+    arrow: <path d="M4 12h16m-6-6 6 6-6 6" />,
+    check: <path d="m5 12 4 4L19 6" />,
+  };
+  return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">{paths[name]}</svg>;
+}
+
+function Brand() {
+  return <div className="brand"><span className="brand-mark" aria-hidden="true">C</span><span>CloudForge <em>AI LEARNING WORKSPACE</em></span></div>;
+}
+
+function dateLabel(value: string | null) {
+  if (!value) return "Not yet completed";
+  return new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" }).format(new Date(value));
+}
+
+export default function Home() {
+  const [session, setSession] = useState<Session | null>(null);
+  const sessionRef = useRef<Session | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [lesson, setLesson] = useState<Lesson | null>(null);
+  const [catalog, setCatalog] = useState<LessonSummary[]>([]);
+  const [objectives, setObjectives] = useState<ObjectiveMap | null>(null);
+  const [plan, setPlan] = useState<StudyPlan | null>(null);
+  const [planConflict, setPlanConflict] = useState(false);
+  const [planRefreshKey, setPlanRefreshKey] = useState(0);
+  const selectedLesson = useRef("cka-service-selectors");
+  const requestedAttempt = useRef<string | null>(null);
+  const selectionEpoch = useRef(0);
+  const attemptCache = useRef<Record<string, Attempt>>({});
+  const [progress, setProgress] = useState<Progress | null>(null);
+  const [attempt, setAttempt] = useState<Attempt | null>(null);
+  const attemptRef = useRef<Attempt | null>(null);
+  const [view, setView] = useState<View>("dashboard");
+  const [questionIndex, setQuestionIndex] = useState(0);
+  const [busy, setBusy] = useState<string | null>(null);
+  const busyRef = useRef(false);
+  const [notice, setNotice] = useState<Notice>(null);
+  const [saveStatus, setSaveStatus] = useState("Answers save when you choose an option.");
+  const [needsReconcile, setNeedsReconcile] = useState(false);
+  const [optimistic, setOptimistic] = useState<{ itemId: string; optionId: string | null } | null>(null);
+  const [clock, setClock] = useState(Date.now());
+  const serverOffset = useRef(0);
+  const expiryCheck = useRef<string | null>(null);
+  const startKey = useRef<{ lessonId: string; key: string } | null>(null);
+  const epoch = useRef(0);
+  const mainRef = useRef<HTMLElement>(null);
+  const questionHeadingRef = useRef<HTMLHeadingElement>(null);
+
+  const acceptSession = useCallback((next: Session) => {
+    sessionRef.current = next;
+    setSession(next);
+  }, []);
+
+  const acceptAttempt = useCallback((next: Attempt | null) => {
+    attemptRef.current = next;
+    setAttempt(next);
+    if (next) {
+      attemptCache.current[next.lesson_id] = next;
+      serverOffset.current = Date.parse(next.server_now) - Date.now();
+      if (next.status === "in_progress" && Date.parse(next.deadline_at) > Date.parse(next.server_now)) expiryCheck.current = null;
+      setClock(Date.now());
+    }
+  }, []);
+
+  const loadLearning = useCallback(async (signal?: AbortSignal, expectedEpoch?: number) => {
+    const [nextCatalog, nextProgress, nextObjectives, nextPlan] = await Promise.all([
+      request<LessonCatalog>("/lessons", { signal }), request<Progress>("/progress", { signal }),
+      request<ObjectiveMap>("/objectives", { signal }), request<StudyPlanResponse>("/study-plan", { signal }),
+    ]);
+    const selected = nextCatalog.lessons.find((item) => item.id === selectedLesson.current) ?? nextCatalog.lessons[0];
+    if (!selected) throw new Error("No lessons are available in this installation.");
+    const nextLesson = await request<Lesson>(`/lessons/${encodeURIComponent(selected.id)}`, { signal });
+    let nextAttempt = nextProgress.latest_attempt?.lesson_id === selected.id ? nextProgress.latest_attempt : null;
+    const attemptId = requestedAttempt.current ?? selected.active_attempt_id;
+    if (attemptId) {
+      try {
+        const found = await request<Attempt>(`/attempts/${encodeURIComponent(attemptId)}`, { signal });
+        if (found.lesson_id === selected.id) nextAttempt = found;
+      } catch (error) { if (!(error instanceof ApiError && error.status === 404)) throw error; }
+    }
+    if (signal?.aborted || (expectedEpoch !== undefined && expectedEpoch !== epoch.current)) return;
+    selectedLesson.current = selected.id;
+    setLesson(nextLesson); setCatalog(nextCatalog.lessons); setProgress(nextProgress);
+    setObjectives(nextObjectives); setPlan(nextPlan.plan); setPlanConflict(false);
+    acceptAttempt(nextAttempt);
+    if (nextAttempt?.status === "in_progress") {
+      const unanswered = nextAttempt.questions.findIndex((question) => question.selected_option_id === null);
+      setQuestionIndex(unanswered < 0 ? 0 : unanswered);
+    }
+  }, [acceptAttempt]);
+
+  const bootstrap = useCallback(async (signal?: AbortSignal) => {
+    const currentEpoch = ++epoch.current;
+    setLoading(true);
+    setNotice(null);
+    try {
+      const next = await request<Session>("/auth/session", { signal });
+      if (signal?.aborted || currentEpoch !== epoch.current) return;
+      acceptSession(next);
+      if (next.user) await loadLearning(signal, currentEpoch);
+      else { setLesson(null); setProgress(null); setCatalog([]); setObjectives(null); setPlan(null); acceptAttempt(null); }
+    } catch (error) {
+      if (signal?.aborted || currentEpoch !== epoch.current) return;
+      setNotice({ text: error instanceof Error ? error.message : "Unable to open the learning workspace.", error: true });
+    } finally {
+      if (!signal?.aborted && currentEpoch === epoch.current) setLoading(false);
+    }
+  }, [acceptSession, acceptAttempt, loadLearning]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const [hash, lessonId, attemptId] = window.location.hash.slice(1).split("/");
+    if (["lesson", "practice", "lessons", "objectives", "plan"].includes(hash)) setView(hash as View);
+    if ((hash === "lesson" || hash === "practice") && lessonId) {
+      try { selectedLesson.current = decodeURIComponent(lessonId); } catch { /* Keep the legacy default for an invalid URL. */ }
+    }
+    if (hash === "practice" && attemptId) {
+      try { requestedAttempt.current = decodeURIComponent(attemptId); } catch { /* Ignore an invalid URL component. */ }
+    }
+    void bootstrap(controller.signal);
+    return () => controller.abort();
+  }, [bootstrap]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setClock(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  async function recoverSession(error: unknown) {
+    if (error instanceof ApiError && error.status === 401 && sessionRef.current?.user) {
+      epoch.current += 1; selectionEpoch.current += 1;
+      setLesson(null); setProgress(null); setCatalog([]); setObjectives(null); setPlan(null); attemptCache.current = {}; acceptAttempt(null);
+      try { acceptSession(await request<Session>("/auth/session")); }
+      catch { acceptSession({ user: null, csrf_token: "", setup_required: false }); }
+      setNotice({ text: "Your session ended. Sign in to return to your saved work.", error: true });
+      return true;
+    }
+    return false;
+  }
+
+  async function refreshProgress() {
+    const currentEpoch = epoch.current;
+    const [nextProgress, nextCatalog, nextObjectives, nextPlan] = await Promise.all([
+      request<Progress>("/progress"), request<LessonCatalog>("/lessons"),
+      request<ObjectiveMap>("/objectives"), request<StudyPlanResponse>("/study-plan"),
+    ]);
+    if (currentEpoch !== epoch.current) return;
+    setProgress(nextProgress); setCatalog(nextCatalog.lessons); setObjectives(nextObjectives); setPlan(nextPlan.plan);
+  }
+
+  async function openLesson(lessonId: string, practice = false) {
+    if (busyRef.current) return;
+    busyRef.current = true; setBusy("lesson"); setNotice(null);
+    const ticket = ++selectionEpoch.current;
+    try {
+      const nextLesson = await request<Lesson>(`/lessons/${encodeURIComponent(lessonId)}`);
+      const summary = catalog.find((item) => item.id === lessonId);
+      let nextAttempt = attemptCache.current[lessonId] ?? (progress?.latest_attempt?.lesson_id === lessonId ? progress.latest_attempt : null);
+      const attemptId = summary?.active_attempt_id ?? nextAttempt?.id;
+      if (attemptId) nextAttempt = await request<Attempt>(`/attempts/${encodeURIComponent(attemptId)}`);
+      if (ticket !== selectionEpoch.current) return;
+      selectedLesson.current = lessonId; requestedAttempt.current = null;
+      setLesson(nextLesson); acceptAttempt(nextAttempt?.lesson_id === lessonId ? nextAttempt : null);
+      setQuestionIndex(0); setOptimistic(null); setNeedsReconcile(false);
+      setSaveStatus("Showing the latest saved answers.");
+      navigate(practice ? "practice" : "lesson");
+    } catch (error) {
+      if (ticket === selectionEpoch.current && !await recoverSession(error)) setNotice({ text: error instanceof Error ? error.message : "This lesson could not be opened. Please try again.", error: true });
+    } finally { busyRef.current = false; setBusy(null); }
+  }
+
+  async function refreshPlan() {
+    if (busyRef.current) return;
+    busyRef.current = true; setBusy("plan"); setNotice(null);
+    try {
+      setPlan((await request<StudyPlanResponse>("/study-plan")).plan); setPlanConflict(false); setPlanRefreshKey((key) => key + 1);
+      setNotice({ text: "Showing your saved study plan.", error: false });
+    } catch (error) {
+      if (!await recoverSession(error)) setNotice({ text: error instanceof Error ? error.message : "The study plan could not be refreshed.", error: true });
+    } finally { busyRef.current = false; setBusy(null); }
+  }
+
+  async function savePlan(weeklyMinutes: number, startDate: string, revision: number | null) {
+    if (busyRef.current || planConflict) return;
+    busyRef.current = true; setBusy("plan"); setNotice(null);
+    try {
+      const next = await request<StudyPlanResponse>("/study-plan", { method: "PUT", csrf: sessionRef.current?.csrf_token, body: { weekly_minutes: weeklyMinutes, start_date: startDate, revision } });
+      setPlan(next.plan); setPlanConflict(false);
+      setNotice({ text: revision === null ? "Study plan created and saved." : "Study plan regenerated and saved.", error: false });
+    } catch (error) {
+      if (!await recoverSession(error)) {
+        if (!(error instanceof ApiError && error.status === 422)) setPlanConflict(true);
+        setNotice({ text: error instanceof ApiError && error.status === 409 ? "This plan changed elsewhere. Refresh it before making another change." : error instanceof Error ? error.message : "The plan save could not be confirmed.", error: true });
+      }
+    } finally { busyRef.current = false; setBusy(null); }
+  }
+
+  async function editPlanEntry(id: string, changes: { scheduled_date?: string; skipped?: boolean }, revision: number) {
+    if (busyRef.current || planConflict) return;
+    busyRef.current = true; setBusy("plan"); setNotice(null);
+    try {
+      const next = await request<StudyPlanResponse>(`/study-plan/entries/${encodeURIComponent(id)}`, { method: "PATCH", csrf: sessionRef.current?.csrf_token, body: { revision, ...changes } });
+      setPlan(next.plan); setPlanConflict(false); setNotice({ text: "Study plan change saved.", error: false });
+    } catch (error) {
+      if (!await recoverSession(error)) {
+        if (!(error instanceof ApiError && error.status === 422)) setPlanConflict(true);
+        setNotice({ text: error instanceof ApiError && error.status === 409 ? "This plan changed elsewhere. Your edit was not applied; refresh the saved plan before trying again." : error instanceof Error ? error.message : "The plan edit could not be confirmed.", error: true });
+      }
+    } finally { busyRef.current = false; setBusy(null); }
+  }
+
+  async function refreshAttempt() {
+    const current = attemptRef.current;
+    if (!current || busyRef.current) return;
+    busyRef.current = true; setBusy("refresh"); setNotice(null);
+    try {
+      const next = await request<Attempt>(`/attempts/${encodeURIComponent(current.id)}`);
+      acceptAttempt(next);
+      setNeedsReconcile(false);
+      setSaveStatus("Showing the latest answers saved by the server.");
+      if (next.status !== "in_progress") await refreshProgress();
+    } catch (error) {
+      if (!await recoverSession(error)) setNotice({ text: error instanceof Error ? error.message : "Could not refresh this practice.", error: true });
+    } finally { busyRef.current = false; setBusy(null); }
+  }
+
+  const remainingSeconds = attempt?.status === "in_progress"
+    ? Math.max(0, Math.ceil((Date.parse(attempt.deadline_at) - (clock + serverOffset.current)) / 1000)) : 0;
+
+  useEffect(() => {
+    if (!attempt || attempt.status !== "in_progress" || remainingSeconds > 0 || busy) return;
+    if (expiryCheck.current === attempt.id) return;
+    expiryCheck.current = attempt.id;
+    void refreshAttempt();
+    // The deadline comes from the server. A failed expiry check remains recoverable via Refresh saved answers.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [attempt, remainingSeconds, busy]);
+
+  function navigate(next: View) {
+    selectionEpoch.current += 1;
+    setView(next);
+    const lessonPart = next === "lesson" || next === "practice" ? `/${encodeURIComponent(selectedLesson.current)}` : "";
+    const active = attemptRef.current;
+    const attemptPart = next === "practice" && active?.lesson_id === selectedLesson.current ? `/${encodeURIComponent(active.id)}` : "";
+    window.history.replaceState(null, "", `#${next}${lessonPart}${attemptPart}`);
+    setNotice(null);
+    window.requestAnimationFrame(() => mainRef.current?.focus({ preventScroll: true }));
+    window.scrollTo({ top: 0 });
+  }
+
+  async function authenticate(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busyRef.current || !sessionRef.current?.csrf_token) return;
+    const fields = new FormData(event.currentTarget);
+    const setup = sessionRef.current.setup_required;
+    busyRef.current = true; setBusy("auth"); setNotice(null);
+    try {
+      const next = await request<Session>(setup ? "/auth/setup" : "/auth/login", {
+        method: "POST", csrf: sessionRef.current.csrf_token,
+        body: { email: fields.get("email"), password: fields.get("password"), ...(setup ? { display_name: fields.get("display_name") } : {}) },
+      });
+      acceptSession(next);
+      const currentEpoch = ++epoch.current;
+      await loadLearning(undefined, currentEpoch);
+      navigate("dashboard");
+    } catch (error) {
+      setNotice({ text: error instanceof Error ? error.message : "Sign-in failed. Please try again.", error: true });
+    } finally { busyRef.current = false; setBusy(null); }
+  }
+
+  async function logout() {
+    if (busyRef.current) return;
+    busyRef.current = true; setBusy("logout"); setNotice(null);
+    try {
+      const next = await request<Session>("/auth/logout", { method: "POST", body: {}, csrf: sessionRef.current?.csrf_token });
+      epoch.current += 1; selectionEpoch.current += 1;
+      acceptSession(next); setLesson(null); setProgress(null); setCatalog([]); setObjectives(null); setPlan(null); setPlanConflict(false); attemptCache.current = {}; acceptAttempt(null);
+      setQuestionIndex(0); setOptimistic(null); setNeedsReconcile(false); setView("dashboard");
+      window.history.replaceState(null, "", window.location.pathname);
+    } catch (error) {
+      if (!await recoverSession(error)) setNotice({ text: error instanceof Error ? error.message : "Could not sign out. Please try again.", error: true });
+    } finally { busyRef.current = false; setBusy(null); }
+  }
+
+  async function toggleCompletion() {
+    if (!lesson || busyRef.current) return;
+    busyRef.current = true; setBusy("completion"); setNotice(null);
+    try {
+      const result = await request<{ completed: boolean; completed_at: string | null }>(`/lessons/${encodeURIComponent(lesson.id)}/completion`, {
+        method: "PUT", csrf: sessionRef.current?.csrf_token, body: { completed: !lesson.completed },
+      });
+      setLesson({ ...lesson, ...result });
+      await refreshProgress();
+      setNotice({ text: result.completed ? "Lesson completion saved to your account." : "Lesson marked incomplete in your account.", error: false });
+    } catch (error) {
+      if (!await recoverSession(error)) setNotice({ text: error instanceof Error ? error.message : "Completion could not be saved. Please try again.", error: true });
+    } finally { busyRef.current = false; setBusy(null); }
+  }
+
+  async function startPractice() {
+    if (busyRef.current) return;
+    busyRef.current = true; setBusy("start"); setNotice(null);
+    if (startKey.current?.lessonId !== selectedLesson.current) startKey.current = { lessonId: selectedLesson.current, key: crypto.randomUUID() };
+    try {
+      const next = await request<Attempt>("/attempts", { method: "POST", body: { lesson_id: selectedLesson.current }, csrf: sessionRef.current?.csrf_token, idempotencyKey: startKey.current.key });
+      acceptAttempt(next); setQuestionIndex(0); setNeedsReconcile(false); setSaveStatus("Answers save when you choose an option.");
+      startKey.current = null; expiryCheck.current = null;
+      await refreshProgress();
+      navigate("practice");
+    } catch (error) {
+      if (!await recoverSession(error)) setNotice({ text: error instanceof Error ? error.message : "Practice could not start. Please try again.", error: true });
+    } finally { busyRef.current = false; setBusy(null); }
+  }
+
+  async function saveAnswer(itemId: string, optionId: string | null) {
+    const current = attemptRef.current;
+    if (!current || current.status !== "in_progress" || busyRef.current || needsReconcile) return;
+    busyRef.current = true; setBusy("save"); setNotice(null);
+    setOptimistic({ itemId, optionId }); setSaveStatus("Saving your answer…");
+    try {
+      const next = await request<Attempt>(`/attempts/${encodeURIComponent(current.id)}/responses/${encodeURIComponent(itemId)}`, {
+        method: "PUT", csrf: sessionRef.current?.csrf_token, body: { option_id: optionId, revision: current.revision },
+      });
+      acceptAttempt(next); setNeedsReconcile(false); setSaveStatus("Answer saved to your account.");
+      if (next.status !== "in_progress") await refreshProgress();
+    } catch (error) {
+      if (!await recoverSession(error)) {
+        let reloaded = false;
+        try {
+          const latest = await request<Attempt>(`/attempts/${encodeURIComponent(current.id)}`);
+          acceptAttempt(latest); reloaded = true;
+          if (latest.status !== "in_progress") await refreshProgress();
+        } catch { /* Preserve the last confirmed server state if recovery is unavailable. */ }
+        setNeedsReconcile(!reloaded);
+        setSaveStatus(reloaded ? "Showing the latest saved answers. Check your selection before continuing." : "Save not confirmed. Refresh saved answers before continuing.");
+        setNotice({ text: error instanceof ApiError && error.status === 409
+          ? "This practice changed or closed. The latest saved answers have been requested; check your selection and choose again if needed."
+          : "The answer save could not be confirmed. Check the saved selection, then choose again if needed.", error: true });
+      }
+    } finally { setOptimistic(null); busyRef.current = false; setBusy(null); }
+  }
+
+  async function submitPractice(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const current = attemptRef.current;
+    if (!current || busyRef.current || current.status !== "in_progress" || needsReconcile) return;
+    busyRef.current = true; setBusy("submit"); setNotice(null);
+    try {
+      const next = await request<Attempt>(`/attempts/${encodeURIComponent(current.id)}/submit`, { method: "POST", body: {}, csrf: sessionRef.current?.csrf_token });
+      acceptAttempt(next);
+      await refreshProgress();
+      window.requestAnimationFrame(() => mainRef.current?.focus({ preventScroll: true }));
+    } catch (error) {
+      if (!await recoverSession(error)) setNotice({ text: error instanceof Error ? error.message : "Submission could not be confirmed. Refresh saved answers to check its status.", error: true });
+    } finally { busyRef.current = false; setBusy(null); }
+  }
+
+  function changeQuestion(index: number) {
+    setQuestionIndex(index);
+    window.requestAnimationFrame(() => questionHeadingRef.current?.focus({ preventScroll: true }));
+  }
+
+  const noticeElement = notice && <div className={`notice ${notice.error ? "error" : "success"}`} role={notice.error ? "alert" : "status"}>{notice.text}</div>;
+
+  if (loading) return <div className="boot-screen"><Brand /><main id="main-content"><div className="loading-line" aria-hidden="true" /><h1>Opening your workspace</h1><p role="status">Connecting to your saved learning progress…</p></main></div>;
+
+  if (!session || !session.user) return <div className="auth-shell">
+    <a className="skip-link" href="#main-content">Skip to main content</a>
+    <aside className="auth-story"><Brand /><div><span className="eyebrow">YOUR PERSONAL CLOUD WORKBENCH</span><h1>Understand it.<br />Put it to practice.</h1><p>A focused place to learn cloud concepts, check your understanding, and keep a record of your progress.</p><div className="auth-path"><span>01 <strong>Learn a concept</strong></span><span>02 <strong>Test your understanding</strong></span><span>03 <strong>See what to revisit</strong></span></div></div><small>CloudForge AI · Personal learning</small></aside>
+    <main id="main-content" className="auth-main">
+      <div className="auth-form-wrap"><span className="badge"><span className="status-dot" /> Personal workspace</span>
+        <h2>{session?.setup_required ? "Make this workspace yours." : "Welcome back."}</h2>
+        <p className="muted">{session?.setup_required ? "Create the owner account to begin. This installation has one personal account." : "Sign in to continue your lesson and saved practice."}</p>
+        {noticeElement}
+        {session?.csrf_token ? <form onSubmit={authenticate} className="auth-form">
+          {session.setup_required && <label>Display name<input name="display_name" autoComplete="name" required maxLength={80} disabled={!!busy} /></label>}
+          <label>Email<input name="email" type="email" autoComplete="username" required maxLength={254} disabled={!!busy} /></label>
+          <label>Password<input name="password" type="password" autoComplete={session.setup_required ? "new-password" : "current-password"} minLength={session.setup_required ? 12 : undefined} maxLength={128} required disabled={!!busy} aria-describedby={session.setup_required ? "password-help" : undefined} /></label>
+          {session.setup_required && <p id="password-help" className="field-help">Use 12–128 characters. Keep this password somewhere safe.</p>}
+          <button type="submit" className="button primary full-width" disabled={!!busy}>{busy === "auth" ? "Opening workspace…" : session.setup_required ? "Create account" : "Sign in"}<Icon name="arrow" /></button>
+        </form> : <button className="button primary" onClick={() => void bootstrap()}>Retry connection</button>}
+        {notice?.error && session?.csrf_token && <button className="text-button" disabled={!!busy} onClick={() => void bootstrap()}>Refresh connection</button>}
+        <p className="auth-footnote">Your lessons and results stay in this installation. AI tutoring and hands-on labs are not connected in this release.</p>
+      </div>
+    </main>
+  </div>;
+
+  const question = attempt?.questions[questionIndex];
+  const selected = question && optimistic?.itemId === question.id ? optimistic.optionId : question?.selected_option_id;
+  const answered = attempt?.questions.filter((item) => item.selected_option_id !== null).length ?? 0;
+  const firstName = session.user.display_name.trim().split(/\s+/)[0] || session.user.display_name;
+  const latest = progress?.latest_attempt;
+  const nextPlanEntry = plan?.entries.find((entry) => !entry.completed && !entry.skipped);
+  const recommended = catalog.find((item) => item.id === nextPlanEntry?.lesson_id) ?? catalog.find((item) => !item.completed) ?? catalog.find((item) => item.attempt_count === 0) ?? catalog[0];
+  const selectedSummary = catalog.find((item) => item.id === lesson?.id);
+
+  return <div className="app-shell">
+    <a className="skip-link" href="#main-content">Skip to main content</a>
+    <aside className="sidebar">
+      <Brand />
+      <p className="eyebrow nav-caption">LEARNING</p>
+      <nav aria-label="Main navigation">{([['dashboard', 'Dashboard'], ['lessons', 'Lessons'], ['practice', 'Practice'], ['objectives', 'Objective map'], ['plan', 'Study plan']] as const).map(([key, label]) => <button key={key} className={`nav-item ${view === key || (key === "lessons" && view === "lesson") ? "active" : ""}`} aria-current={view === key || (key === "lessons" && view === "lesson") ? "page" : undefined} disabled={!!busy} onClick={() => navigate(key)}><Icon name={key === "lessons" ? "lesson" : key} />{label}</button>)}</nav>
+      <div className="sidebar-footer"><span className="badge"><span className="status-dot" /> Personal edition</span><p>A steady learning rhythm.<br />A foundation to build on.</p><span className="version">CLOUDFORGE / 0.2</span></div>
+    </aside>
+    <div className="workspace">
+      <header className="topbar"><div className="breadcrumb">Workspace <span>/</span> <strong>{view === "dashboard" ? "Overview" : view === "lesson" || view === "lessons" ? "Learning center" : view === "objectives" ? "Objective map" : view === "plan" ? "Study plan" : "Concept practice"}</strong></div><div className="user-menu"><span className="avatar" aria-hidden="true">{session.user.display_name.slice(0, 1).toUpperCase()}</span><span className="user-name">{session.user.display_name}</span><button className="text-button" onClick={() => void logout()} disabled={!!busy}>Sign out</button></div></header>
+      <div className="release-strip"><span>CKA LEARNING STARTER</span><p>Six lessons and 30 concept questions. Partial curriculum; practical skills are not assessed.</p></div>
+      <main id="main-content" ref={mainRef} tabIndex={-1} className="main-content">
+        {noticeElement}
+        {!lesson || !progress ? <section className="empty-state"><h1>Your progress is unavailable</h1><p>We could not load the learning service. Your saved work has not been replaced.</p><button className="button primary" disabled={!!busy} onClick={() => void bootstrap()}>Retry connection</button></section> : <>
+          {view === "dashboard" && <>
+            <div className="page-heading"><div><p className="eyebrow">YOUR LEARNING WORKSPACE</p><h1>Keep building, {firstName}.</h1><p className="lead">Small steps. Clear understanding. A plan you can return to.</p></div><span className="badge">CKA · Starter curriculum</span></div>
+            <div className="stats-row" aria-label="Saved progress">
+              <div className="stat"><span>LESSONS STUDIED</span><strong>{progress.completed_lessons}<small> / {progress.total_lessons}</small></strong><p>Self-reported lesson completion</p></div>
+              <div className="stat"><span>CONCEPT PRACTICE</span><strong>{progress.attempt_count}<small> attempts</small></strong><p>{progress.available_questions} questions across the starter pack</p></div>
+              <div className="stat"><span>PRACTICAL EVIDENCE</span><strong className="stat-text">Not assessed</strong><p>Knowledge practice only</p></div>
+            </div>
+            {recommended && <section className="next-step"><div className="next-step-copy"><div className="section-kicker"><span className="eyebrow">YOUR NEXT STEP</span><span className="badge teal">{recommended.minutes} min lesson</span></div><h2>{recommended.title}</h2><p>{recommended.subtitle}</p><button className="button primary" disabled={!!busy} onClick={() => void openLesson(recommended.id)}>{recommended.completed ? "Review lesson" : "Open lesson"}<Icon name="arrow" /></button>{nextPlanEntry && <p className="next-date">Scheduled {calendarDate(nextPlanEntry.scheduled_date)}</p>}</div><div className="next-step-context"><span className="eyebrow">LEARN → PRACTICE → REFLECT</span><h3>{recommended.domain}</h3><p>{recommended.question_count} questions follow this lesson.</p><span className="badge">{recommended.completed ? "Lesson studied" : "Ready to study"}</span><button className="text-button" disabled={!!busy} onClick={() => navigate("lessons")}>Explore all lessons →</button></div></section>}
+            <div className="dashboard-bottom"><section><div className="section-title"><h2>Your study rhythm</h2><button className="text-button" disabled={!!busy} onClick={() => navigate("plan")}>{plan ? "Open study plan" : "Create a study plan"} →</button></div>{plan ? <><div className="plan-dashboard-stat"><strong>{plan.remaining_minutes}</strong><span>minutes remaining in your plan</span></div><p className="muted">{plan.weekly_minutes} minutes per week, starting {calendarDate(plan.start_date)}. Your dates and skipped activities stay as you set them.</p>{plan.warnings.length > 0 && <p className="small-note">Your plan has {plan.warnings.length} schedule {plan.warnings.length === 1 ? "warning" : "warnings"} to review.</p>}</> : <><p className="muted">Choose your weekly study time and a start date. Build a schedule for the six lessons, then adjust it as life changes.</p><button className="button secondary" disabled={!!busy} onClick={() => navigate("plan")}>Set your study rhythm<Icon name="arrow" /></button></>}<p className="small-note">Activity completion records study and a submitted practice. It does not measure practical competency.</p></section><section className="recent-section"><div className="section-title"><h2>Latest practice</h2><span>SAVED RECORD</span></div>{latest ? <><h3>{latest.lesson_title}</h3>{latest.status === "in_progress" ? <><div className="record-status"><span className="status-dot" /> Practice in progress</div><p className="muted">Your timer continues while you are away.</p></> : <><div className="latest-score">{latest.score}<span> / {latest.total}</span></div><p className="muted">{latest.status === "expired" ? "Time expired" : "Submitted"} · {dateLabel(latest.submitted_at)}</p></>}<button className="text-button" disabled={!!busy} onClick={() => void openLesson(latest.lesson_id, true)}>{latest.status === "in_progress" ? "Resume practice" : "Review answers"} →</button></> : <><div className="empty-symbol" aria-hidden="true"><Icon name="practice" /></div><p className="muted">No scored practice yet. Start with a lesson, then check your understanding.</p></>}</section></div>
+          </>}
+          {view === "lessons" && <LessonLibrary lessons={catalog} busy={!!busy} onOpen={(id, practice) => void openLesson(id, practice)} />}
+          {view === "objectives" && objectives && <ObjectiveMapPanel map={objectives} lessons={catalog} busy={!!busy} onOpen={(id) => void openLesson(id)} />}
+          {view === "plan" && <StudyPlanPanel plan={plan} refreshKey={planRefreshKey} busy={!!busy} conflict={planConflict} onGenerate={savePlan} onEdit={editPlanEntry} onRefresh={refreshPlan} onOpen={(id) => void openLesson(id)} />}
+
+          {view === "lesson" && <>
+            <button className="text-button back-link" disabled={!!busy} onClick={() => navigate("lessons")}>← Back to lessons</button>
+            <div className="page-heading"><div><p className="eyebrow">LEARNING CENTER / KUBERNETES</p><h1>{lesson.title}</h1><p className="lead">{lesson.subtitle}</p></div><span className={`badge ${lesson.completed ? "teal" : ""}`}>{lesson.completed ? "Completed" : `${lesson.minutes} min read`}</span></div>
+            <div className="lesson-layout"><article className="lesson-article"><div className="lesson-meta"><span>{lesson.domain}</span><span>Lesson revision {lesson.revision}</span></div>{lesson.sections.map((section, index) => <section key={`${section.heading}-${index}`}><h2>{section.heading}</h2>{section.paragraphs.map((paragraph, i) => <p key={i}>{paragraph}</p>)}{section.code && <pre><code>{section.code}</code></pre>}</section>)}<div className="completion-block"><div><h2>{lesson.completed ? "Lesson complete" : "Ready for a knowledge check?"}</h2><p>Marking complete records that you studied this lesson.</p></div><button className={`button ${lesson.completed ? "secondary" : "primary"}`} onClick={() => void toggleCompletion()} disabled={!!busy}>{busy === "completion" ? "Saving…" : lesson.completed ? "Mark lesson incomplete" : "Mark lesson complete"}{lesson.completed && <Icon name="check" />}</button></div><div className="lesson-next"><p>Put the concept into practice with five short questions.</p><button className="button secondary" onClick={() => navigate("practice")}>Open practice<Icon name="arrow" /></button></div></article><aside className="lesson-aside"><p className="eyebrow">OFFICIAL DOCUMENTATION</p><h2>Go to the source.</h2><p>Use the documentation to explore the concept in more detail.</p><ul className="source-list">{lesson.sources.map((source, index) => { const url = safeSourceUrl(source.url); return <li key={index}>{url ? <a href={url} target="_blank" rel="noopener noreferrer">{source.title}<span aria-hidden="true">↗</span><span className="sr-only"> (opens in a new tab)</span></a> : <span>{source.title} — link unavailable</span>}</li>; })}</ul><div className="scope-note"><span className="eyebrow">WHAT THIS COVERS</span><p>This lesson introduces one part of Kubernetes administration. It is not a complete CKA curriculum.</p></div></aside></div>
+          </>}
+
+          {view === "practice" && <>
+            <div className="page-heading"><div><p className="eyebrow">ASSESSMENT CENTER / CONCEPT PRACTICE</p><h1>{attempt && attempt.status !== "in_progress" ? "Practice results" : "Check your understanding."}</h1><p className="lead">A short knowledge check on the lesson. This is not a CKA exam simulation.</p></div><span className="badge">Knowledge only</span></div>
+            <div className="practice-lesson-picker"><label>Practice lesson<select value={lesson.id} disabled={!!busy} onChange={(event) => void openLesson(event.target.value, true)}>{catalog.map((item) => <option key={item.id} value={item.id}>{item.title}{item.active_attempt_id ? " · in progress" : ""}</option>)}</select></label><p>{selectedSummary?.attempt_count ?? 0} scored attempts for this lesson · Best: {selectedSummary?.best_score === null || selectedSummary?.best_score === undefined ? "Not assessed" : `${selectedSummary.best_score} / ${selectedSummary.question_count}`}</p></div>
+            {!attempt && <section className="practice-intro"><span className="large-line-icon" aria-hidden="true"><Icon name="practice" /></span><h2>Five questions. One focused concept.</h2><p className="practice-topic">{lesson.title}</p><p>Choose one answer per question. Each selection saves to your account, and explanations appear after you submit.</p><dl className="practice-rules"><div><dt>Questions</dt><dd>5</dd></div><div><dt>Time limit</dt><dd>10 minutes</dd></div><div><dt>Scoring</dt><dd>1 point per correct answer</dd></div></dl><p className="small-note">The timer continues if you leave. Unanswered questions receive no credit. Repeated practice uses the same small question bank and is not fresh readiness evidence.</p><div className="button-row"><button className="button primary" onClick={() => void startPractice()} disabled={!!busy}>{busy === "start" ? "Starting…" : "Start practice"}<Icon name="arrow" /></button><button className="text-button" onClick={() => navigate("lesson")}>Review the lesson</button></div></section>}
+
+            {attempt?.status === "in_progress" && question && <div className="practice-layout"><section className="question-panel"><div className="question-top"><h2 tabIndex={-1} ref={questionHeadingRef}>Question {questionIndex + 1} of {attempt.questions.length}</h2><span className={`timer ${remainingSeconds < 60 ? "urgent" : ""}`} aria-label={`${Math.floor(remainingSeconds / 60)} minutes ${remainingSeconds % 60} seconds remaining`}><span aria-hidden="true">◷</span> {String(Math.floor(remainingSeconds / 60)).padStart(2, "0")}:{String(remainingSeconds % 60).padStart(2, "0")}</span></div>{remainingSeconds === 0 && <p className="notice error" role="status">The time limit has been reached. Checking the saved result… If this does not update, refresh saved answers.</p>}<form onSubmit={submitPractice}><fieldset className="question-fieldset" disabled={!!busy || remainingSeconds === 0 || needsReconcile}><legend>{question.prompt}</legend><div className="answer-options">{question.options.map((option, index) => <label key={option.id} className={`answer-option ${selected === option.id ? "selected" : ""}`}><input type="radio" name={`question-${question.id}`} value={option.id} checked={selected === option.id} onChange={() => void saveAnswer(question.id, option.id)} /><span className="option-letter" aria-hidden="true">{String.fromCharCode(65 + index)}</span><span>{option.text}</span></label>)}</div></fieldset><div className="save-row"><span className="save-status" role="status">{saveStatus}</span><button type="button" className="text-button" disabled={!!busy || remainingSeconds === 0 || !selected || needsReconcile} onClick={() => void saveAnswer(question.id, null)}>Clear answer</button></div><div className="question-actions"><button type="button" className="button secondary" disabled={questionIndex === 0 || !!busy} onClick={() => changeQuestion(questionIndex - 1)}>Previous question</button>{questionIndex < attempt.questions.length - 1 ? <button key="next-question" type="button" className="button primary" disabled={!!busy} onClick={() => changeQuestion(questionIndex + 1)}>Next question<Icon name="arrow" /></button> : <button key="submit-answers" type="submit" className="button primary" disabled={!!busy || remainingSeconds === 0 || needsReconcile}>{busy === "submit" ? "Submitting…" : "Submit answers"}<Icon name="check" /></button>}</div>{questionIndex === attempt.questions.length - 1 && <p className="small-note">{answered} of {attempt.questions.length} answered. Submitting ends this attempt and reveals explanations.</p>}</form></section><aside className="practice-aside"><p className="eyebrow">YOUR ATTEMPT</p><h2>{answered} of {attempt.questions.length} answered</h2><div className="question-jumps" aria-label="Jump to a question">{attempt.questions.map((item, index) => <button key={item.id} disabled={!!busy} onClick={() => changeQuestion(index)} aria-label={`Go to question ${index + 1}${item.selected_option_id ? ", answered" : ", unanswered"}`} aria-current={index === questionIndex ? "step" : undefined} className={`${item.selected_option_id ? "answered" : ""} ${index === questionIndex ? "current" : ""}`}>{index + 1}</button>)}</div><p>Selections save as you go. You can revisit them before submitting.</p><button className="text-button" onClick={() => void refreshAttempt()} disabled={!!busy}>{busy === "refresh" ? "Refreshing…" : "Refresh saved answers"}</button><div className="scope-note"><span className="eyebrow">KEEP IT USEFUL</span><p>Use your own understanding first. Your result is a learning signal, not a certification readiness score.</p></div></aside></div>}
+
+            {attempt && attempt.status !== "in_progress" && <>
+              <section className="result-summary"><div><p className="eyebrow">{attempt.status === "expired" ? "TIME LIMIT REACHED" : "PRACTICE COMPLETE"}</p><div className="result-score" aria-label={`Score: ${attempt.score} out of ${attempt.total}`}>{attempt.score}<span> / {attempt.total}</span></div><p>Correct answers · {dateLabel(attempt.submitted_at)}</p></div><div className="result-copy"><h2>A result to learn from.</h2><p>Review the explanations below and revisit the lesson where needed. This small concept check does not assess practical skills.</p><div className="button-row"><button className="button secondary" onClick={() => navigate("lesson")}>Review lesson</button><button className="button primary" onClick={() => void startPractice()} disabled={!!busy}>{busy === "start" ? "Starting…" : "New practice"}<Icon name="arrow" /></button></div><p className="small-note">A new attempt uses the same question bank; repeated scores are not independent evidence.</p></div></section>
+              <section aria-label="Answer review" className="answer-review"><div className="section-title"><h2>Answer review</h2><span>REVIEW AND LEARN</span></div>{attempt.questions.map((item, index) => {
+                const review = attempt.review?.find((result) => result.item_id === item.id);
+                const chosen = item.options.find((option) => option.id === item.selected_option_id);
+                const correct = item.options.find((option) => option.id === review?.correct_option_id);
+                return <article className="review-item" key={item.id}><div className="review-heading"><span className="path-number">{String(index + 1).padStart(2, "0")}</span><h3>{item.prompt}</h3><span className={`badge ${review?.correct ? "teal" : "amber"}`}>{review ? review.correct ? "Correct" : chosen ? "Revisit" : "Unanswered" : "Review unavailable"}</span></div><dl><div><dt>Your answer</dt><dd>{chosen?.text ?? "No answer selected"}</dd></div>{correct && <div><dt>Correct answer</dt><dd>{correct.text}</dd></div>}</dl>{review && <p className="review-explanation">{review.explanation}</p>}</article>;
+              })}</section>
+            </>}
+          </>}
+          <footer className="page-footer"><span>CLOUDFORGE AI</span><p>Personal learning · Saved to your account · AI tutoring and labs are not connected</p></footer>
+        </>}
+      </main>
+    </div>
+  </div>;
+}
