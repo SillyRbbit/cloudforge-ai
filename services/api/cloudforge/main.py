@@ -27,6 +27,7 @@ from .schemas import (
     HealthResponse, LessonResponse, LoginInput, ProgressResponse, ResponseInput,
     SessionResponse, SetupInput, CreateAttemptInput, LessonCatalogResponse,
     ObjectiveMapResponse, PlanInput, PlanEntryInput, StudyPlanResponse,
+    PracticeHistoryResponse, ScheduleReviewInput,
 )
 
 COOKIE = "cf_session"
@@ -177,7 +178,7 @@ def completed_activity_ids(db, owner_id):
 
 
 def create_app(url: str | None = None, origins: set[str] | None = None) -> FastAPI:
-    api = FastAPI(title="CloudForge AI local learning API", version="0.2.0")
+    api = FastAPI(title="CloudForge AI local learning API", version="0.3.0")
     api.state.engine = make_engine(url or config.database_url())
     api.state.allowed_origins = origins if origins is not None else config.allowed_origins()
     api.state.cookie_secure = os.getenv("CLOUDFORGE_COOKIE_SECURE", "false").lower() == "true"
@@ -447,6 +448,32 @@ def create_app(url: str | None = None, origins: set[str] | None = None) -> FastA
                 "total_lessons": 6, "available_questions": 30,
             }
 
+    @api.get("/v1/practice-history", response_model=PracticeHistoryResponse)
+    def practice_history(request: Request):
+        with write_session(api.state.engine) as db:
+            auth = session_from_request(db, request, required=True)
+            lock_owner(db, auth.user_id)
+            timestamp = now()
+            overdue = db.scalars(select(Attempt).where(
+                Attempt.owner_id == auth.user_id, Attempt.status == "in_progress",
+                Attempt.deadline_at <= timestamp,
+            ).with_for_update())
+            for attempt in overdue:
+                expire_if_due(attempt, timestamp)
+            db.flush()
+            # History needs metadata only, not a lifetime of private grading snapshots.
+            closed = db.execute(select(
+                Attempt.id, Attempt.lesson_id, Attempt.status, Attempt.submitted_at, Attempt.score,
+            ).where(
+                Attempt.owner_id == auth.user_id, Attempt.status.in_(("submitted", "expired")),
+            ).order_by(Attempt.submitted_at.desc(), Attempt.id.desc())).all()
+            return {"attempts": [{
+                "id": attempt.id, "lesson_id": attempt.lesson_id,
+                "lesson_title": LESSON_BY_ID[attempt.lesson_id]["title"],
+                "status": attempt.status, "submitted_at": iso(attempt.submitted_at),
+                "score": attempt.score, "total": 5,
+            } for attempt in closed]}
+
     @api.get("/v1/objectives", response_model=ObjectiveMapResponse)
     def objectives(request: Request):
         with write_session(api.state.engine) as db:
@@ -486,8 +513,11 @@ def create_app(url: str | None = None, origins: set[str] | None = None) -> FastA
             if (plan is None and payload.revision is not None) or (plan is not None and payload.revision != plan.revision):
                 raise APIError(409, "stale_plan", "The plan changed. Refresh before creating or regenerating it.")
             completed = completed_activity_ids(db, auth.user_id)
+            reviews = [dict(entry) for entry in plan.entries if entry.get("source_attempt_id") is not None] if plan else []
+            if any(entry["scheduled_date"] < payload.start_date for entry in reviews):
+                raise APIError(422, "review_before_start", "The new start date would exclude a saved review. Move that review first or keep an earlier start date.")
             try:
-                entries = generate_entries(auth.user_id, payload.start_date, payload.weekly_minutes, completed)
+                entries = generate_entries(auth.user_id, payload.start_date, payload.weekly_minutes, completed, reviews) + reviews
             except OverflowError:
                 raise APIError(422, "invalid_schedule", "Choose a start date with enough remaining calendar days for all lessons.")
             if plan is None:
@@ -497,6 +527,32 @@ def create_app(url: str | None = None, origins: set[str] | None = None) -> FastA
                 plan.revision += 1
                 plan.weekly_minutes, plan.start_date, plan.entries = payload.weekly_minutes, payload.start_date, entries
             return {"plan": plan_view(plan, completed)}
+
+    @api.post("/v1/study-plan/reviews", response_model=StudyPlanResponse)
+    def schedule_review(payload: ScheduleReviewInput, request: Request):
+        with write_session(api.state.engine) as db:
+            auth = mutation_session(db, request)
+            attempt = owned_attempt(db, auth.user_id, payload.attempt_id)
+            expire_if_due(attempt, now())
+            if attempt.status == "in_progress":
+                raise APIError(409, "attempt_not_finalized", "Finish this practice before scheduling a review.")
+            plan = db.get(StudyPlan, auth.user_id)
+            if plan is None:
+                raise APIError(409, "plan_required", "Create a study plan before scheduling a review.")
+            if payload.revision != plan.revision:
+                raise APIError(409, "stale_plan", "The plan changed. Refresh before scheduling a review.")
+            if any(entry.get("source_attempt_id") == attempt.id for entry in plan.entries):
+                raise APIError(409, "review_already_scheduled", "This practice already has a review in your plan. Edit the existing review instead.")
+            if payload.scheduled_date < plan.start_date:
+                raise APIError(422, "invalid_schedule", "Schedule reviews on or after the plan's start date.")
+            review = {
+                "id": str(uuid.uuid5(uuid.NAMESPACE_URL, f"cloudforge-review:{auth.user_id}:{attempt.id}")),
+                "lesson_id": attempt.lesson_id, "source_attempt_id": attempt.id,
+                "scheduled_date": payload.scheduled_date, "skipped": False, "completed": False,
+            }
+            plan.entries = [dict(entry) for entry in plan.entries] + [review]
+            plan.revision += 1
+            return {"plan": plan_view(plan, completed_activity_ids(db, auth.user_id))}
 
     @api.patch("/v1/study-plan/entries/{entry_id}", response_model=StudyPlanResponse)
     def edit_plan_entry(entry_id: str, payload: PlanEntryInput, request: Request):
@@ -510,6 +566,9 @@ def create_app(url: str | None = None, origins: set[str] | None = None) -> FastA
                 raise APIError(409, "stale_plan", "The plan changed. Refresh before editing it.")
             if payload.scheduled_date is not None and payload.scheduled_date < plan.start_date:
                 raise APIError(422, "invalid_schedule", "Schedule entries on or after the plan's start date.")
+            current = next(entry for entry in plan.entries if entry["id"] == entry_id)
+            if "completed" in payload.model_fields_set and current.get("source_attempt_id") is None:
+                raise APIError(422, "lesson_completion_derived", "Lesson activity completion comes from the lesson and submitted practice. Only review completion can be edited here.")
             changes = payload.model_dump(exclude_unset=True, exclude={"revision"})
             plan.entries = [{**entry, **changes} if entry["id"] == entry_id else dict(entry) for entry in plan.entries]
             plan.revision += 1

@@ -25,6 +25,7 @@ type Attempt = {
   started_at: string;
   deadline_at: string;
   server_now: string;
+  submitted_at: string | null;
   score: number | null;
   total: number;
   questions: {
@@ -42,12 +43,24 @@ type Attempt = {
 };
 type PlanEntry = {
   id: string;
+  source_attempt_id: string | null;
   lesson_id: string;
   title: string;
   estimated_minutes: number;
   scheduled_date: string;
   completed: boolean;
   skipped: boolean;
+};
+type PracticeHistory = {
+  attempts: {
+    id: string;
+    lesson_id: string;
+    lesson_title: string;
+    status: 'submitted' | 'expired';
+    submitted_at: string;
+    score: number;
+    total: number;
+  }[];
 };
 type StudyPlan = {
   revision: number;
@@ -116,9 +129,23 @@ async function openLesson(page: Page, lessonId: string) {
   await page.getByTestId(`lesson-${lessonId}`).getByRole('button', { name: 'Open lesson', exact: true }).click();
 }
 
-async function capture(page: Page, name: string) {
+async function capture(page: Page, name: string, fullPage = true) {
   await mkdir('work', { recursive: true });
-  await page.screenshot({ path: `work/${name}.png`, fullPage: true, animations: 'disabled' });
+  await page.screenshot({ path: `work/${name}.png`, fullPage, animations: 'disabled' });
+}
+
+async function jumpToScheduledReview(page: Page, attemptId: string, screenshotName: string) {
+  const archive = page.getByTestId(`archived-attempt-${attemptId}`);
+  await expect(archive).toBeVisible();
+  await page.evaluate(() => window.scrollTo({ top: 0, left: 0, behavior: 'instant' }));
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  await archive.getByRole('button', { name: 'View scheduled review', exact: true }).click();
+  const target = page.getByTestId(`plan-review-${attemptId}`);
+  // Assertions never scroll a destination into view. No click, fill, or scroll on the plan
+  // may precede these checks or this viewport-only screenshot.
+  await expect(target).toBeInViewport({ ratio: 0.75 });
+  await expect(target).toBeFocused();
+  await capture(page, screenshotName, false);
 }
 
 async function newAttempt(page: Page, lessonId = serviceLesson) {
@@ -533,6 +560,220 @@ test.describe('CloudForge learning slices against a disposable database', () => 
     expect(saved).toEqual(regenerated);
   });
 
+  test('an exact archived result becomes a persistent review without replacing plan edits or active practice', async ({ page }) => {
+    test.setTimeout(75_000);
+    await loginViaUI(page);
+
+    // Make real learner edits first; scheduling a review must append to these, not regenerate them.
+    await page.getByRole('button', { name: 'Study plan', exact: true }).click();
+    const startingPlan = (await page.request.get('/api/v1/study-plan').then(response => response.json())).plan as StudyPlan;
+    const editedLesson = startingPlan.entries.find(entry => entry.lesson_id === 'cka-rbac' && !entry.source_attempt_id)!;
+    const editedRow = page.getByTestId(`plan-entry-${editedLesson.lesson_id}`);
+    const manualDate = '2030-02-18';
+    await editedRow.getByLabel(`Scheduled date for ${editedLesson.title}`, { exact: true }).fill(manualDate);
+    const datePromise = page.waitForResponse(response =>
+      response.url().endsWith(`/study-plan/entries/${editedLesson.id}`) && response.request().method() === 'PATCH');
+    await editedRow.getByRole('button', { name: 'Save date', exact: true }).click();
+    expect((await datePromise).status()).toBe(200);
+    const skipPromise = page.waitForResponse(response =>
+      response.url().endsWith(`/study-plan/entries/${editedLesson.id}`) && response.request().method() === 'PATCH');
+    await editedRow.getByRole('button', { name: 'Skip', exact: true }).click();
+    const originalPlan = (await (await skipPromise).json()).plan as StudyPlan;
+    expect(originalPlan.entries.find(entry => entry.id === editedLesson.id)).toMatchObject({
+      scheduled_date: manualDate, skipped: true,
+    });
+
+    // Keep an unfinished attempt to detect archive navigation corrupting current practice.
+    await openLesson(page, serviceLesson);
+    await page.getByRole('button', { name: 'Practice', exact: true }).click();
+    const startPromise = page.waitForResponse(response =>
+      response.url().endsWith('/api/v1/attempts') && response.request().method() === 'POST');
+    await page.getByRole('button', { name: /^(Start practice|New practice)$/ }).click();
+    const started = (await (await startPromise).json()) as Attempt;
+    const selected = started.questions[0].options[0];
+    const answerPromise = page.waitForResponse(response =>
+      response.url().endsWith(`/attempts/${started.id}/responses/${started.questions[0].id}`) && response.request().method() === 'PUT');
+    await page.getByRole('radio', { name: selected.text, exact: true }).check();
+    expect((await answerPromise).status()).toBe(200);
+    await expect(page.getByText('Answer saved to your account.', { exact: true })).toBeVisible();
+    const activeBefore = (await page.request.get(`/api/v1/attempts/${started.id}`).then(response => response.json())) as Attempt;
+    expectPrivateAnswerFieldsAbsent(activeBefore);
+
+    await page.getByRole('button', { name: 'History', exact: true }).click();
+    const historyPromise = page.waitForResponse(response =>
+      response.url().endsWith('/api/v1/practice-history') && response.request().method() === 'GET');
+    await page.getByRole('button', { name: 'Refresh history', exact: true }).click();
+    const historyResponse = await historyPromise;
+    expect(historyResponse.status()).toBe(200);
+    expect(historyResponse.headers()['cache-control']).toContain('no-store');
+    const history = (await historyResponse.json()) as PracticeHistory;
+    expect(history.attempts).toHaveLength(5);
+    expect(history.attempts.some(item => item.id === started.id)).toBe(false);
+    expectPrivateAnswerFieldsAbsent(history);
+    expect(history.attempts.map(item => Date.parse(item.submitted_at))).toEqual(
+      history.attempts.map(item => Date.parse(item.submitted_at)).sort((a, b) => b - a),
+    );
+    for (const item of history.attempts) {
+      const row = page.getByTestId(`history-attempt-${item.id}`);
+      await expect(row).toBeVisible();
+      await expect(row).toContainText(item.lesson_title);
+    }
+    await capture(page, 'slice3-practice-history');
+
+    // The first run answered one question; later runs include full-score and blank results.
+    // Choose that older record so a route accidentally opening "latest" cannot pass.
+    const candidates = await Promise.all(history.attempts.filter(item => item.lesson_id === serviceLesson)
+      .map(item => page.request.get(`/api/v1/attempts/${item.id}`).then(response => response.json() as Promise<Attempt>)));
+    const archived = candidates.find(item => item.questions.filter(question => question.selected_option_id !== null).length === 1)!;
+    expect(archived).toBeDefined();
+    expect(archived.id).not.toBe(history.attempts[0].id);
+    expect(archived.status).toBe('submitted');
+    const archivePromise = page.waitForResponse(response => response.url().endsWith(`/api/v1/attempts/${archived.id}`));
+    await page.getByTestId(`history-attempt-${archived.id}`).getByRole('button', { name: 'Open result', exact: true }).click();
+    expect((await archivePromise).status()).toBe(200);
+    const archive = page.getByTestId(`archived-attempt-${archived.id}`);
+    await expect(archive).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Saved practice result', exact: true })).toBeVisible();
+    await expect(archive.getByLabel(`Score: ${archived.score} out of ${archived.total}`, { exact: true })).toBeVisible();
+    for (const question of archived.questions) {
+      const review = archived.review!.find(item => item.item_id === question.id)!;
+      const row = archive.getByTestId(`saved-question-${question.id}`);
+      await expect(row).toContainText(question.prompt);
+      await expect(row).toContainText(review.explanation);
+      await expect(row).toContainText(question.options.find(option => option.id === review.correct_option_id)!.text);
+      await expect(row).toContainText(question.options.find(option => option.id === question.selected_option_id)?.text ?? 'No answer selected');
+    }
+    await archive.getByRole('button', { name: 'Missed answers', exact: true }).click();
+    for (const question of archived.questions) {
+      const missed = question.selected_option_id !== null && !archived.review!.find(item => item.item_id === question.id)!.correct;
+      await expect(archive.getByTestId(`saved-question-${question.id}`)).toBeVisible({ visible: missed });
+    }
+    await archive.getByRole('button', { name: 'Unanswered', exact: true }).click();
+    for (const question of archived.questions) {
+      await expect(archive.getByTestId(`saved-question-${question.id}`)).toBeVisible({ visible: question.selected_option_id === null });
+    }
+    await archive.getByRole('button', { name: 'All answers', exact: true }).click();
+    await expect(archive.locator('[data-testid^="saved-question-"]')).toHaveCount(5);
+    await capture(page, 'slice3-archived-result');
+
+    const reviewDate = '2030-03-04';
+    await archive.getByLabel('Review date', { exact: true }).fill(reviewDate);
+    const schedulePromise = page.waitForResponse(response =>
+      response.url().endsWith('/api/v1/study-plan/reviews') && response.request().method() === 'POST');
+    await archive.getByRole('button', { name: 'Schedule follow-up', exact: true }).click();
+    const scheduleResponse = await schedulePromise;
+    expect(scheduleResponse.status()).toBe(200);
+    const scheduled = (await scheduleResponse.json()).plan as StudyPlan;
+    expect(scheduled.entries.filter(entry => !entry.source_attempt_id)).toEqual(originalPlan.entries);
+    expect(scheduled.weekly_minutes).toBe(originalPlan.weekly_minutes);
+    expect(scheduled.start_date).toBe(originalPlan.start_date);
+    expect(scheduled.remaining_minutes).toBe(originalPlan.remaining_minutes + 10);
+    const reviewEntry = scheduled.entries.find(entry => entry.source_attempt_id === archived.id)!;
+    expect(reviewEntry).toMatchObject({
+      lesson_id: serviceLesson, source_attempt_id: archived.id, scheduled_date: reviewDate,
+      estimated_minutes: 10, completed: false, skipped: false,
+    });
+    expect(scheduled.entries.filter(entry => entry.source_attempt_id === archived.id)).toHaveLength(1);
+    const reviewRow = page.getByTestId(`plan-review-${archived.id}`);
+    await jumpToScheduledReview(page, archived.id, 'slice3-review-jump-desktop-initial');
+    await expect(reviewRow).toContainText('Review session');
+    await expect(reviewRow.getByLabel(`Scheduled date for ${reviewEntry.title}`, { exact: true })).toHaveValue(reviewDate);
+    await expect(editedRow.getByLabel(`Scheduled date for ${editedLesson.title}`, { exact: true })).toHaveValue(manualDate);
+    await expect(editedRow.getByRole('button', { name: 'Include in plan', exact: true })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Practice', exact: true }).click();
+    await page.getByRole('button', { name: 'Go to question 1, answered', exact: true }).click();
+    await expect(page.getByRole('radio', { name: selected.text, exact: true })).toBeChecked();
+    const activeAfter = (await page.request.get(`/api/v1/attempts/${started.id}`).then(response => response.json())) as Attempt;
+    expect(activeAfter).toMatchObject({
+      id: activeBefore.id, status: 'in_progress', revision: activeBefore.revision,
+      deadline_at: activeBefore.deadline_at, score: null, review: null, questions: activeBefore.questions,
+    });
+    expectPrivateAnswerFieldsAbsent(activeAfter);
+
+    await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
+    await loginViaUI(page);
+    await page.getByRole('button', { name: 'Study plan', exact: true }).click();
+    await expect(reviewRow.getByRole('button', { name: 'Mark review complete', exact: true })).toBeVisible();
+    await page.reload();
+    await expect(reviewRow.getByLabel(`Scheduled date for ${reviewEntry.title}`, { exact: true })).toHaveValue(reviewDate);
+    const afterLogin = (await page.request.get('/api/v1/study-plan').then(response => response.json())).plan as StudyPlan;
+    expect(afterLogin).toEqual(scheduled);
+    await capture(page, 'slice3-saved-review');
+
+    // Returning from the persisted plan must reopen the same saved result, including on reload.
+    await reviewRow.getByRole('button', { name: 'Open saved result', exact: true }).click();
+    await expect(archive).toBeVisible();
+    await page.reload();
+    await expect(archive).toBeVisible();
+    await expect(archive.getByLabel(`Score: ${archived.score} out of ${archived.total}`, { exact: true })).toBeVisible();
+    for (const review of archived.review!) {
+      await expect(archive.getByTestId(`saved-question-${review.item_id}`)).toContainText(review.explanation);
+    }
+    await jumpToScheduledReview(page, archived.id, 'slice3-review-jump-desktop-return');
+    const progressBefore = await page.request.get('/api/v1/progress').then(response => response.json());
+    const completePromise = page.waitForResponse(response =>
+      response.url().endsWith(`/study-plan/entries/${reviewEntry.id}`) && response.request().method() === 'PATCH');
+    await reviewRow.getByRole('button', { name: 'Mark review complete', exact: true }).click();
+    const completedPlan = (await (await completePromise).json()).plan as StudyPlan;
+    const completedReview = completedPlan.entries.find(entry => entry.id === reviewEntry.id)!;
+    expect(completedReview.completed).toBe(true);
+    expect(completedPlan.entries.filter(entry => !entry.source_attempt_id)).toEqual(originalPlan.entries);
+    expect(completedPlan.remaining_minutes).toBe(scheduled.remaining_minutes - reviewEntry.estimated_minutes);
+    await page.reload();
+    await expect(reviewRow.getByRole('button', { name: 'Reopen review', exact: true })).toBeVisible();
+    const progressAfter = await page.request.get('/api/v1/progress').then(response => response.json());
+    // Each response includes a fresh server clock; all persisted progress must stay identical.
+    expect(progressAfter).toEqual({
+      ...progressBefore,
+      latest_attempt: { ...progressBefore.latest_attempt, server_now: expect.any(String) },
+    });
+
+    // Regeneration is explicit and must retain an existing review's identity, date and completion.
+    await page.getByRole('button', { name: 'Regenerate plan', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Confirm regeneration', exact: true })).toBeVisible();
+    expect((await page.request.get('/api/v1/study-plan').then(response => response.json())).plan).toEqual(completedPlan);
+    const regeneratePromise = page.waitForResponse(response =>
+      response.url().endsWith('/api/v1/study-plan') && response.request().method() === 'PUT');
+    await page.getByRole('button', { name: 'Confirm regeneration', exact: true }).click();
+    const regenerated = (await (await regeneratePromise).json()).plan as StudyPlan;
+    expect(regenerated.entries.filter(entry => entry.source_attempt_id === archived.id)).toEqual([completedReview]);
+    await page.reload();
+    await expect(reviewRow.getByRole('button', { name: 'Reopen review', exact: true })).toBeVisible();
+    expect((await page.request.get('/api/v1/study-plan').then(response => response.json())).plan).toEqual(regenerated);
+
+    // Give the plan two review rows with the same lesson title. A jump to the first
+    // matching title or to a generic plan section must fail the exact-ID focus check.
+    const competingAttempt = candidates.find(item => item.id !== archived.id && item.score === item.total)!;
+    expect(competingAttempt).toBeDefined();
+    expect(competingAttempt.lesson_title).toBe(archived.lesson_title);
+    await page.getByRole('button', { name: 'History', exact: true }).click();
+    await page.getByTestId(`history-attempt-${competingAttempt.id}`).getByRole('button', { name: 'Open result', exact: true }).click();
+    const competingArchive = page.getByTestId(`archived-attempt-${competingAttempt.id}`);
+    await competingArchive.getByLabel('Review date', { exact: true }).fill('2030-03-11');
+    const competingPromise = page.waitForResponse(response =>
+      response.url().endsWith('/api/v1/study-plan/reviews') && response.request().method() === 'POST');
+    await competingArchive.getByRole('button', { name: 'Schedule follow-up', exact: true }).click();
+    const competingResponse = await competingPromise;
+    expect(competingResponse.status()).toBe(200);
+    const planWithTwoReviews = (await competingResponse.json()).plan as StudyPlan;
+    expect(planWithTwoReviews.entries.filter(entry => entry.source_attempt_id).map(entry => entry.source_attempt_id))
+      .toEqual([archived.id, competingAttempt.id]);
+
+    for (const viewport of [
+      { name: 'desktop', width: 1440, height: 900 },
+      { name: 'mobile', width: 390, height: 844 },
+    ]) {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      for (const target of [{ name: 'original', id: archived.id }, { name: 'second', id: competingAttempt.id }]) {
+        await page.getByRole('button', { name: 'History', exact: true }).click();
+        await page.getByTestId(`history-attempt-${target.id}`).getByRole('button', { name: 'Open result', exact: true }).click();
+        await jumpToScheduledReview(page, target.id, `slice3-review-jump-${viewport.name}-${target.name}`);
+      }
+    }
+  });
+
   test('learner views remain usable on narrow screens and keyboard entry works', async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', error => errors.push(error.message));
@@ -545,7 +786,7 @@ test.describe('CloudForge learning slices against a disposable database', () => 
     await expect(page.locator('main')).toBeFocused();
     for (const width of [1440, 768, 390, 320]) {
       await page.setViewportSize({ width, height: 1000 });
-      for (const screen of ['Dashboard', 'Lessons', 'Practice', 'Objective map', 'Study plan']) {
+      for (const screen of ['Dashboard', 'Lessons', 'Practice', 'History', 'Objective map', 'Study plan']) {
         await page.getByRole('button', { name: screen, exact: true }).click();
         await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       }

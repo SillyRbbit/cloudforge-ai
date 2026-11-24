@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { LessonSummary, ObjectiveMap, PlanEntry, StudyPlan } from "../lib/types";
 
 export function safeSourceUrl(url: string) {
@@ -55,16 +55,27 @@ export function ObjectiveMapPanel({ map, lessons, busy, onOpen }: {
   </>;
 }
 
-export function StudyPlanPanel({ plan, refreshKey, busy, conflict, onGenerate, onEdit, onRefresh, onOpen }: {
-  plan: StudyPlan | null; refreshKey: number; busy: boolean; conflict: boolean;
+export function StudyPlanPanel({ plan, focusRequest, refreshKey, busy, conflict, onGenerate, onEdit, onRefresh, onOpen, onArchive }: {
+  plan: StudyPlan | null; focusRequest: { entryId: string; sequence: number } | null; refreshKey: number; busy: boolean; conflict: boolean;
   onGenerate: (weeklyMinutes: number, startDate: string, revision: number | null) => Promise<void>;
-  onEdit: (id: string, changes: { scheduled_date?: string; skipped?: boolean }, revision: number) => Promise<void>;
-  onRefresh: () => Promise<void>; onOpen: (id: string) => void;
+  onEdit: (id: string, changes: { scheduled_date?: string; skipped?: boolean; completed?: boolean }, revision: number) => Promise<void>;
+  onRefresh: () => Promise<void>; onOpen: (id: string) => void; onArchive: (id: string) => void;
 }) {
   const [weeklyMinutes, setWeeklyMinutes] = useState(plan?.weekly_minutes ?? 120);
   const [startDate, setStartDate] = useState(plan?.start_date ?? "");
   const [dates, setDates] = useState<Record<string, string>>({});
   const [confirm, setConfirm] = useState(false);
+  const entryRefs = useRef(new Map<string, HTMLElement>());
+  const focusedSequence = useRef<number | null>(null);
+  useEffect(() => {
+    if (!focusRequest || focusedSequence.current === focusRequest.sequence) return;
+    const entry = entryRefs.current.get(focusRequest.entryId);
+    if (!entry) return;
+    // Wait for the exact entry to be committed; later saves must not steal focus.
+    focusedSequence.current = focusRequest.sequence;
+    entry.scrollIntoView({ block: "center", behavior: "auto" });
+    entry.focus({ preventScroll: true });
+  }, [focusRequest, plan]);
   useEffect(() => {
     setWeeklyMinutes(plan?.weekly_minutes ?? 120);
     setStartDate(plan?.start_date ?? localToday());
@@ -89,17 +100,17 @@ export function StudyPlanPanel({ plan, refreshKey, busy, conflict, onGenerate, o
     <div className="page-heading"><div><p className="eyebrow">YOUR STUDY PLAN</p><h1>Make room for steady progress.</h1><p className="lead">Fit a lesson and its practice into your week. Move a session or skip it when your plans change.</p></div><span className="badge">Saved to your account</span></div>
     <section className="plan-settings" aria-labelledby="plan-settings-heading"><div><h2 id="plan-settings-heading">Your study rhythm</h2><p>Weekly time includes the lesson and a 10-minute practice. Creating a plan schedules up to one activity per day.</p></div>
       <form onSubmit={submitSettings} className="plan-settings-form"><label>Weekly study time (minutes)<input type="number" min={30} max={600} step={1} required value={weeklyMinutes} onChange={(event) => { setWeeklyMinutes(Number(event.target.value)); setConfirm(false); }} disabled={busy || conflict} /></label><label>Plan start date<input type="date" required value={startDate} onChange={(event) => { setStartDate(event.target.value); setConfirm(false); }} disabled={busy || conflict} /></label><button type="submit" className="button primary" disabled={busy || conflict}>{busy ? "Saving…" : plan ? "Regenerate plan" : "Create study plan"}</button></form>
-      {confirm && plan && <div className="regeneration-confirm" role="alert"><h3>Replace your current schedule?</h3><p>Regenerating uses {weeklyMinutes} minutes per week from {calendarDate(startDate)}. It replaces manually edited dates and skipped choices. Lesson completion and past practice results are kept.</p><div className="button-row"><button type="button" className="button primary" disabled={busy || conflict} onClick={() => void onGenerate(weeklyMinutes, startDate, plan.revision)}>Confirm regeneration</button><button type="button" className="button secondary" disabled={busy} onClick={() => setConfirm(false)}>Cancel</button></div></div>}
+      {confirm && plan && <div className="regeneration-confirm" role="alert"><h3>Replace your current schedule?</h3><p>Regenerating uses {weeklyMinutes} minutes per week from {calendarDate(startDate)}. It replaces manually edited lesson dates and skipped lesson choices. Scheduled reviews keep their dates, skipped choices, and completion. Lesson completion and past practice results are kept.</p><div className="button-row"><button type="button" className="button primary" disabled={busy || conflict} onClick={() => void onGenerate(weeklyMinutes, startDate, plan.revision)}>Confirm regeneration</button><button type="button" className="button secondary" disabled={busy} onClick={() => setConfirm(false)}>Cancel</button></div></div>}
     </section>
     {conflict && <div className="notice error" role="alert"><p>This plan changed elsewhere or a save could not be confirmed. Refresh the saved plan before editing again. Refreshing replaces the unsaved dates shown here.</p><button className="button secondary" disabled={busy} onClick={() => void onRefresh()}>Refresh plan</button></div>}
     {plan ? <>
       <div className="plan-overview"><span><strong>{plan.remaining_minutes}</strong> min remaining</span><span>{plan.weekly_minutes} min each week</span><span>From {calendarDate(plan.start_date)}</span>{!conflict && <button className="text-button" disabled={busy} onClick={() => void onRefresh()}>Refresh plan</button>}</div>
       {plan.warnings.length > 0 && <aside className="plan-warnings" aria-label="Schedule warnings"><h2>Check your schedule</h2><ul>{plan.warnings.map((warning, index) => <li key={index}>{warning}</li>)}</ul><p>Your chosen dates have been kept.</p></aside>}
-      <div className="plan-entries">{plan.entries.map((entry, index) => <article key={entry.id} className={`plan-entry ${entry.skipped ? "skipped" : ""}`} data-testid={`plan-entry-${entry.lesson_id}`} aria-label={entry.title}>
-        <div className="plan-entry-heading"><span className="path-number">{String(index + 1).padStart(2, "0")}</span><div><h2>{entry.title}</h2><p>{entry.estimated_minutes} min · Lesson and concept practice</p></div><span className={`badge ${entry.completed ? "teal" : ""}`}>{entry.completed ? "Activity complete" : entry.skipped ? "Skipped" : "Planned"}</span></div>
-        <div className="plan-entry-controls"><form onSubmit={(event) => saveDate(event, entry)}><label><span className="sr-only">Scheduled date for {entry.title}</span><input aria-label={`Scheduled date for ${entry.title}`} type="date" min={plan.start_date} required value={dates[entry.id] ?? entry.scheduled_date} onChange={(event) => setDates((current) => ({ ...current, [entry.id]: event.target.value }))} disabled={busy || conflict} /></label><button type="submit" className="button secondary" disabled={busy || conflict || (dates[entry.id] ?? entry.scheduled_date) === entry.scheduled_date}>Save date</button></form><div className="button-row"><button className="text-button" disabled={busy || conflict} onClick={() => void onEdit(entry.id, { skipped: !entry.skipped }, plan.revision)}>{entry.skipped ? "Include in plan" : "Skip"}</button><button className="text-button" disabled={busy} onClick={() => onOpen(entry.lesson_id)}>Open lesson →</button></div></div>
+      <div className="plan-entries">{plan.entries.map((entry, index) => <article key={entry.id} tabIndex={-1} ref={(node) => { if (node) entryRefs.current.set(entry.id, node); else entryRefs.current.delete(entry.id); }} className={`plan-entry ${entry.skipped ? "skipped" : ""}`} data-testid={entry.source_attempt_id ? `plan-review-${entry.source_attempt_id}` : `plan-entry-${entry.lesson_id}`} aria-label={entry.title}>
+        <div className="plan-entry-heading"><span className="path-number">{String(index + 1).padStart(2, "0")}</span><div><h2>{entry.title}</h2><p>{entry.estimated_minutes} min · {entry.source_attempt_id ? "Review session" : "Lesson and concept practice"}</p></div><span className={`badge ${entry.completed ? "teal" : ""}`}>{entry.completed ? entry.source_attempt_id ? "Review complete" : "Activity complete" : entry.skipped ? "Skipped" : "Planned"}</span></div>
+        <div className="plan-entry-controls"><form onSubmit={(event) => saveDate(event, entry)}><label><span className="sr-only">Scheduled date for {entry.title}</span><input aria-label={`Scheduled date for ${entry.title}`} type="date" min={plan.start_date} required value={dates[entry.id] ?? entry.scheduled_date} onChange={(event) => setDates((current) => ({ ...current, [entry.id]: event.target.value }))} disabled={busy || conflict} /></label><button type="submit" className="button secondary" disabled={busy || conflict || (dates[entry.id] ?? entry.scheduled_date) === entry.scheduled_date}>Save date</button></form><div className="button-row"><button className="text-button" disabled={busy || conflict} onClick={() => void onEdit(entry.id, { skipped: !entry.skipped }, plan.revision)}>{entry.skipped ? "Include in plan" : "Skip"}</button>{entry.source_attempt_id ? <><button className="text-button" disabled={busy || conflict} onClick={() => void onEdit(entry.id, { completed: !entry.completed }, plan.revision)}>{entry.completed ? "Reopen review" : "Mark review complete"}</button><button className="text-button" disabled={busy} onClick={() => onArchive(entry.source_attempt_id!)}>Open saved result</button></> : <button className="text-button" disabled={busy} onClick={() => onOpen(entry.lesson_id)}>Open lesson →</button>}</div></div>
       </article>)}</div>
-      <p className="small-note">An activity is complete after its lesson is marked studied and a practice is submitted. An expired practice alone does not complete the activity. This is a study checklist, not a skills or readiness assessment. Weeks are seven-day periods starting on the plan start date.</p>
+      <p className="small-note">A lesson activity is complete after its lesson is marked studied and a practice is submitted. An expired practice alone does not complete it. Review sessions are marked complete by you and do not change the original practice result. This is a study checklist, not a skills or readiness assessment. Weeks are seven-day periods starting on the plan start date.</p>
     </> : <section className="plan-empty"><h2>A manageable path through the starter pack.</h2><p>Choose your weekly study time and start date to create six scheduled activities. Your plan is created only when you select “Create study plan.”</p></section>}
   </>;
 }

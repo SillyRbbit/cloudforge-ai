@@ -1,6 +1,6 @@
 # CloudForge API — learning catalog and study plan
 
-This is a local owner application with six original Kubernetes lessons and thirty original concept questions, five per lesson. It implements owner setup/sign-in, durable sessions, per-lesson completion and practice, server scoring, a partial objective map, and an editable persisted study plan. It does not implement OIDC, AI, practical labs, cloud execution, or certification readiness.
+This is a local owner application with six original Kubernetes lessons and thirty original concept questions, five per lesson. It implements owner setup/sign-in, durable sessions, per-lesson completion and practice, server scoring, a partial objective map, practice history, and an editable persisted study plan with saved review activities. It does not implement OIDC, AI, practical labs, cloud execution, or certification readiness.
 
 The public contracts are `docs/API_CONTRACT.md` and its additive extension `docs/SLICE2_CONTRACT.md` at the repository root. `cloudforge.main:app` serves them; `create_app(url=None, origins=None)` creates an isolated app for tests or deployment configuration. Importing the app does not create or initialize a database.
 
@@ -39,6 +39,8 @@ The recommended prerequisite order is contexts → RBAC → Deployments → Serv
 | `PUT /v1/lessons/{lesson_id}/completion` | Idempotent self-reported completion |
 | `GET /v1/objectives` | Fifteen original starter outcomes under five official CKA domains, including uncovered outcomes |
 | `POST /v1/attempts` | Select a lesson; omit `lesson_id` to retain the original Service default |
+| `GET /v1/practice-history` | Owner-only finalized practice summaries, newest first; no grading keys |
+| `POST /v1/study-plan/reviews` | Add one ten-minute review per finalized source attempt to an existing plan |
 | `GET /v1/study-plan` | Read the persisted plan; never create or regenerate on read |
 | `PUT /v1/study-plan` | Create or explicitly regenerate using weekly minutes, start date, and revision |
 | `PATCH /v1/study-plan/entries/{entry_id}` | Edit one date or skip preference with revision conflict protection |
@@ -48,6 +50,16 @@ The original `/v1/lesson` and `/v1/lesson/completion` remain aliases for `cka-se
 Generated schedules follow prerequisite order, assign at most one row per date, and fit a 30–600-minute budget into seven-day buckets anchored to the selected start date. Each row covers a lesson and ten-minute practice. A completed activity requires both a lesson self-report and a submitted practice attempt; an expired attempt alone does not complete the activity. Completed rows remain visible but consume no scheduling/remaining-work budget.
 
 Manual dates and skips persist across refresh, login, and unrelated learning changes. Budget overload and prerequisite-order conflicts produce warnings without moving other entries. Regeneration deliberately replaces edits. Revisions serialize concurrent changes; stale writes return 409. Skip status is an owner preference, not mastery. Objective status `studied` means lesson self-report only; the objective map does not calculate weighted readiness.
+
+## Saved practice reviews
+
+Practice history returns submitted and expired attempts, with server scores and finalization times. Reading history finalizes overdue active attempts, then loads summary columns rather than all historical answer snapshots. The existing owned attempt endpoint supplies the complete frozen result when a review is opened.
+
+A review is a separate persisted plan entry identified by `source_attempt_id`; it costs ten minutes and begins incomplete. Completion of a review is an explicit self-report, independent of lesson activity completion or quiz scores. Only review entries accept `completed` changes through the plan-entry PATCH route. Review dates and skip preferences can also be edited. Duplicate review scheduling and stale plan revisions return 409; foreign attempts and entries return 404.
+
+Regeneration preserves existing reviews, including their dates, completion, and skip preferences. Generated lesson rows account for outstanding review minutes and occupied dates. If saved review work already exceeds a weekly budget, the existing overload warning remains visible. A new start date later than any saved review is rejected instead of discarding it. Reviews do not satisfy lesson prerequisites. Sign-out and application restarts preserve both finalized results and review entries.
+
+This addition uses the existing plan JSON storage and requires no schema migration; schema version remains 2.
 
 ## Integrity boundaries
 
@@ -64,7 +76,7 @@ Manual dates and skips persist across refresh, login, and unrelated learning cha
 PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=services/api .venv/bin/python -m pytest services/api/tests -p no:cacheprovider
 ```
 
-Tests cover setup races, password hashing, session rotation/revocation/expiry, CSRF and Origin rejection, no-store responses, durable login limiting, restart persistence, hidden grading data, answer validation, idempotency, exact deadlines, foreign-owner access, concurrent creation, concurrent saves, and save-versus-submit races. Added coverage verifies all thirty scoring keys, per-lesson active attempts, objective mappings, deterministic budgets, completed-activity semantics, manual edits, invalid dates, plan conflicts, and concurrent plan creation/editing.
+Tests cover setup races, password hashing, session rotation/revocation/expiry, CSRF and Origin rejection, no-store responses, durable login limiting, restart persistence, hidden grading data, answer validation, idempotency, exact deadlines, foreign-owner access, concurrent creation, concurrent saves, and save-versus-submit races. Added coverage verifies all thirty scoring keys, per-lesson active attempts, objective mappings, deterministic budgets, completed-activity semantics, manual edits, invalid dates, plan conflicts, and concurrent plan creation/editing. Review tests cover private history projections, automatic expiry, ownership, duplicate/concurrent scheduling, manual completion, fixed-review regeneration, and sign-out/login/restart persistence.
 
 Migration tests construct genuine version-1 tables independently of the current ORM, retain an active and a scored attempt, compare every original record field, reuse the old session, continue the old attempt, and replay old request keys. They also verify repeat initialization, future-version rejection without mutations, and complete rollback after an injected failure following `ALTER TABLE`.
 

@@ -29,6 +29,7 @@ The launcher initializes schema version 2 or transactionally upgrades version 1 
 - Self-reported completion and practice progress saved separately for each lesson.
 - Five concept-practice questions per lesson, 30 total, with shuffled opaque option IDs, saved answers, refresh/resume, a ten-minute server-owned deadline and explicit submission. You can have one active attempt per lesson.
 - Server-only grading keys and final scoring. Wrong/blank answers receive zero; explanations are released after submission or expiry.
+- Practice history across all six lessons. Reopen a submitted or expired attempt to review its saved answers and explanations. Schedule a ten-minute follow-up for a date you choose in your study plan.
 - A dashboard and lesson catalog showing actual completion, attempts and per-lesson best scores.
 - A partial map of 15 original learning outcomes across the five official CKA domains. Uncovered topics remain visible; domain weights are not mastery scores.
 - A deterministic study plan using your weekly time budget and start date. Adjust dates, skip or restore activities, and explicitly regenerate the schedule when needed. Conflicting edits require a refresh rather than overwriting another saved change.
@@ -38,9 +39,11 @@ Lesson completion and question scores remain separate from practical evidence. R
 
 ## Study plan behavior
 
-Each scheduled activity combines a lesson and ten minutes of concept practice. Initial schedules follow the suggested lesson order, use at most one activity per day, and fit the chosen 30–600 minute weekly budget. A week is seven days starting from your chosen plan start date. Time estimates are planning estimates, not measured study time.
+Each regular activity combines a lesson and ten minutes of concept practice. Initial schedules follow the suggested lesson order, use at most one activity per day, and fit the chosen 30–600 minute weekly budget. A week is seven days starting from your chosen plan start date. Time estimates are planning estimates, not measured study time.
 
-An activity is complete only after you mark its lesson studied and submit a practice attempt for that lesson. A score of zero still records that you did the activity; an expired attempt alone does not complete it. Completed and skipped activities do not count toward remaining minutes. Manual date edits stay saved even when they create a time-budget or prerequisite warning. Regeneration replaces edited dates and skips only after explicit confirmation; it preserves lessons, answers and scores.
+A regular activity is complete only after you mark its lesson studied and submit a practice attempt for that lesson. A score of zero still records that you did the activity; an expired attempt alone does not complete it. Completed and skipped activities do not count toward remaining minutes. Manual date edits stay saved even when they create a time-budget or prerequisite warning. Regeneration replaces edited dates and skips only after explicit confirmation; it preserves lessons, answers and scores.
+
+A follow-up review links to the original attempt. You can move, skip, or mark that review complete independently. Each finalized attempt can have one follow-up. A saved review keeps its date when you regenerate the lesson schedule.
 
 ## Data and privacy
 

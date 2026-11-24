@@ -628,6 +628,17 @@
             "title": "Skipped",
             "type": "boolean"
           },
+          "source_attempt_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Attempt Id"
+          },
           "title": {
             "title": "Title",
             "type": "string"
@@ -648,6 +659,17 @@
       "PlanEntryInput": {
         "additionalProperties": false,
         "properties": {
+          "completed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed"
+          },
           "revision": {
             "minimum": 1.0,
             "title": "Revision",
@@ -714,6 +736,70 @@
           "revision"
         ],
         "title": "PlanInput",
+        "type": "object"
+      },
+      "PracticeHistoryItem": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "lesson_id": {
+            "title": "Lesson Id",
+            "type": "string"
+          },
+          "lesson_title": {
+            "title": "Lesson Title",
+            "type": "string"
+          },
+          "score": {
+            "title": "Score",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "submitted",
+              "expired"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "submitted_at": {
+            "title": "Submitted At",
+            "type": "string"
+          },
+          "total": {
+            "const": 5,
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "lesson_id",
+          "lesson_title",
+          "status",
+          "submitted_at",
+          "score",
+          "total"
+        ],
+        "title": "PracticeHistoryItem",
+        "type": "object"
+      },
+      "PracticeHistoryResponse": {
+        "properties": {
+          "attempts": {
+            "items": {
+              "$ref": "#/components/schemas/PracticeHistoryItem"
+            },
+            "title": "Attempts",
+            "type": "array"
+          }
+        },
+        "required": [
+          "attempts"
+        ],
+        "title": "PracticeHistoryResponse",
         "type": "object"
       },
       "ProgressResponse": {
@@ -901,6 +987,31 @@
           "explanation"
         ],
         "title": "ReviewItem",
+        "type": "object"
+      },
+      "ScheduleReviewInput": {
+        "additionalProperties": false,
+        "properties": {
+          "attempt_id": {
+            "title": "Attempt Id",
+            "type": "string"
+          },
+          "revision": {
+            "minimum": 1.0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "scheduled_date": {
+            "title": "Scheduled Date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "attempt_id",
+          "scheduled_date",
+          "revision"
+        ],
+        "title": "ScheduleReviewInput",
         "type": "object"
       },
       "SessionResponse": {
@@ -1110,7 +1221,7 @@
   },
   "info": {
     "title": "CloudForge AI local learning API",
-    "version": "0.2.0"
+    "version": "0.3.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -1608,6 +1719,24 @@
         "summary": "Objectives"
       }
     },
+    "/v1/practice-history": {
+      "get": {
+        "operationId": "practice_history_v1_practice_history_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PracticeHistoryResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Practice History"
+      }
+    },
     "/v1/progress": {
       "get": {
         "operationId": "progress_v1_progress_get",
@@ -1727,6 +1856,44 @@
           }
         },
         "summary": "Edit Plan Entry"
+      }
+    },
+    "/v1/study-plan/reviews": {
+      "post": {
+        "operationId": "schedule_review_v1_study_plan_reviews_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScheduleReviewInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudyPlanResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Schedule Review"
       }
     }
   }

@@ -219,6 +219,7 @@ class PlanEntryInput(StrictInput):
     revision: int = Field(strict=True, ge=1)
     scheduled_date: str | None = None
     skipped: bool | None = Field(default=None, strict=True)
+    completed: bool | None = Field(default=None, strict=True)
 
     @field_validator("scheduled_date")
     @classmethod
@@ -229,12 +230,13 @@ class PlanEntryInput(StrictInput):
     def has_change(self):
         changes = self.model_fields_set - {"revision"}
         if not changes or any(getattr(self, field) is None for field in changes):
-            raise ValueError("Provide a scheduled_date or skipped value")
+            raise ValueError("Provide a scheduled_date, skipped, or completed value")
         return self
 
 
 class PlanEntry(BaseModel):
     id: str
+    source_attempt_id: str | None = None
     lesson_id: str
     title: str
     estimated_minutes: int
@@ -254,3 +256,25 @@ class StudyPlan(BaseModel):
 
 class StudyPlanResponse(BaseModel):
     plan: StudyPlan | None
+
+
+class PracticeHistoryItem(BaseModel):
+    id: str
+    lesson_id: str
+    lesson_title: str
+    status: Literal["submitted", "expired"]
+    submitted_at: str
+    score: int
+    total: Literal[5]
+
+
+class PracticeHistoryResponse(BaseModel):
+    attempts: list[PracticeHistoryItem]
+
+
+class ScheduleReviewInput(StrictInput):
+    attempt_id: str
+    scheduled_date: str
+    revision: int = Field(strict=True, ge=1)
+
+    _valid_date = field_validator("scheduled_date")(calendar_date)

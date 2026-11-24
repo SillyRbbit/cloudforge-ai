@@ -13,3 +13,5 @@ export type ObjectiveMap = components["schemas"]["ObjectiveMapResponse"];
 export type StudyPlanResponse = components["schemas"]["StudyPlanResponse"];
 export type StudyPlan = components["schemas"]["StudyPlan"];
 export type PlanEntry = components["schemas"]["PlanEntry"];
+export type PracticeHistoryItem = components["schemas"]["PracticeHistoryItem"];
+export type PracticeHistory = components["schemas"]["PracticeHistoryResponse"];

@@ -259,6 +259,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/practice-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Practice History */
+        get: operations["practice_history_v1_practice_history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/progress": {
         parameters: {
             query?: never;
@@ -309,6 +326,23 @@ export interface paths {
         head?: never;
         /** Edit Plan Entry */
         patch: operations["edit_plan_entry_v1_study_plan_entries__entry_id__patch"];
+        trace?: never;
+    };
+    "/v1/study-plan/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Schedule Review */
+        post: operations["schedule_review_v1_study_plan_reviews_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
 }
@@ -536,11 +570,15 @@ export interface components {
             scheduled_date: string;
             /** Skipped */
             skipped: boolean;
+            /** Source Attempt Id */
+            source_attempt_id?: string | null;
             /** Title */
             title: string;
         };
         /** PlanEntryInput */
         PlanEntryInput: {
+            /** Completed */
+            completed?: boolean | null;
             /** Revision */
             revision: number;
             /** Scheduled Date */
@@ -556,6 +594,34 @@ export interface components {
             start_date: string;
             /** Weekly Minutes */
             weekly_minutes: number;
+        };
+        /** PracticeHistoryItem */
+        PracticeHistoryItem: {
+            /** Id */
+            id: string;
+            /** Lesson Id */
+            lesson_id: string;
+            /** Lesson Title */
+            lesson_title: string;
+            /** Score */
+            score: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "submitted" | "expired";
+            /** Submitted At */
+            submitted_at: string;
+            /**
+             * Total
+             * @constant
+             */
+            total: 5;
+        };
+        /** PracticeHistoryResponse */
+        PracticeHistoryResponse: {
+            /** Attempts */
+            attempts: components["schemas"]["PracticeHistoryItem"][];
         };
         /** ProgressResponse */
         ProgressResponse: {
@@ -621,6 +687,15 @@ export interface components {
             explanation: string;
             /** Item Id */
             item_id: string;
+        };
+        /** ScheduleReviewInput */
+        ScheduleReviewInput: {
+            /** Attempt Id */
+            attempt_id: string;
+            /** Revision */
+            revision: number;
+            /** Scheduled Date */
+            scheduled_date: string;
         };
         /** SessionResponse */
         SessionResponse: {
@@ -1116,6 +1191,26 @@ export interface operations {
             };
         };
     };
+    practice_history_v1_practice_history_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeHistoryResponse"];
+                };
+            };
+        };
+    };
     progress_v1_progress_get: {
         parameters: {
             query?: never;
@@ -1201,6 +1296,39 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["PlanEntryInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudyPlanResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    schedule_review_v1_study_plan_reviews_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScheduleReviewInput"];
             };
         };
         responses: {

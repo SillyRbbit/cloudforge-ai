@@ -1,4 +1,20 @@
-# Implementation status — second MVP slice
+# Implementation status — practice history and targeted review
+
+The History screen lists the owner's submitted and expired practices across all six lessons, newest result first. Selecting a result opens its saved choices, score and explanations. An incorrect-selection filter and an unanswered filter support targeted review. Opening an older attempt keeps a newer active attempt available.
+
+With an existing study plan, the owner can schedule one ten-minute follow-up per finalized attempt. Each review links back to the exact result and supports editing the date, skipping, and manually marking completion. The plan counts outstanding review minutes toward the weekly budget. Schedule regeneration keeps review dates and reports a conflict if a proposed start date would exclude one. Earlier lesson entries use the same schema version 2. The history list is currently unpaginated.
+
+## Verification for this slice
+
+- Additional visual QA used screenshot-guided mouse and keyboard input in visible Chromium on an isolated installation. A Services practice with one correct selection, one incorrect selection and three blanks displayed 1/5 and the expected explanation. Its November 25 follow-up survived sign-out/sign-in and reopened the same result. The completed review was readable at a 390 px viewport. This check originally found that “View scheduled review” opened the top of the study plan.
+- The button now brings the selected review into view and gives its card keyboard focus. A Chromium regression check reproduced zero visibility on the previous UI, then verified both reviews for the same lesson at 1440 × 900 and 390 × 844 on the updated UI. Assertions checked the exact focused row and at least 75% visibility before interacting with the plan. All 9 browser tests and the production build passed.
+
+- All 48 backend tests passed on SQLite and in the disposable PostgreSQL 17 run. The suite includes owner isolation, answer-key privacy, expiry, duplicate and concurrent scheduling, plan revisions and persistence. One pre-existing initialization test explicitly uses SQLite in both runs.
+- An independent check created a scored attempt and an edited plan with the committed version (7b1341f), stopped the API, and opened the database with this version. The new history returned the original explanations. Signing out, restarting the API again and signing back in restored the new follow-up, the score and every original plan-entry value.
+- All 9 browser tests passed on a disposable account and database, including exact archived result selection during active practice, missed and unanswered filters, scheduling, sign-out/sign-in, reloading and review completion.
+- Shared API types were regenerated and the final production build passed. The personal app restarted successfully on DevSSD, served its web page, and required sign-in for practice history.
+
+## Previous release — second MVP slice
 
 Verified locally on November 24, 2026. Scope: six CKA lessons, thirty concept questions, a partial objective map and a saved study plan in the standalone personal app. These features use the real API and database; no mock progress or simulated integrations are shown.
 
