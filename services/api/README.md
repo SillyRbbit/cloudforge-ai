@@ -61,7 +61,7 @@ Regeneration preserves existing reviews, including their dates, completion, and 
 
 Scheduled reviews use the plan JSON storage introduced in schema version 2.
 
-## Configuration exercise
+## Configuration exercises
 
 The lesson and objective map expose exercise IDs and titles. Each objective reports separate lesson, question and exercise counts. The browser sends YAML and concurrency information. The backend owns the rubric, grading and stored result.
 
@@ -72,7 +72,9 @@ The lesson and objective map expose exercise IDs and titles. Each objective repo
 | `POST /v1/exercises/{id}/check` | Check the saved draft and return one result per checked draft revision |
 | `GET /v1/exercise-results/{id}` | Read the owner’s original checked snapshot, including per-requirement feedback |
 
-The reviewed task and exercise index live in `cloudforge/exercises/`. Keep existing numbered definitions in place when adding a new revision. Register the new file and its SHA-256 digest in the index, run `npm run content:validate` from the repository root, and restart the API. Historical results retain their original prompt, submitted text and feedback. Changing grading semantics requires a new grader revision. The check does not invoke a Kubernetes client or execute user input.
+Two exercises use these routes. The NetworkPolicy grader checks a single resource. The ConfigMap exercise accepts exactly one ConfigMap and one Deployment in either document order, and checks the target container’s `env[].valueFrom.configMapKeyRef` against the submitted ConfigMap. Exercise coverage belongs to the exercise’s objective. Hosting a task on a lesson adds a navigation link without increasing that objective’s lesson or question count.
+
+The reviewed definitions and exercise index live in `cloudforge/exercises/`. Keep existing numbered definitions in place when adding a new revision. Register the new file and its SHA-256 digest in the index, run `npm run content:validate` from the repository root, and restart the API. Historical results retain their original prompt, submitted text and feedback. Changing grading semantics requires a new grader revision. The check does not invoke a Kubernetes client or execute user input.
 
 ## Integrity boundaries
 

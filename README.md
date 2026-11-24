@@ -1,6 +1,6 @@
 # CloudForge AI
 
-A standalone personal learning app: sign in to your owner account, study seven original CKA concept lessons, practice with 35 questions, check a NetworkPolicy manifest, explore the objective map, and return to your saved study plan and progress. This is a working starter curriculum, not the full platform or a complete certification course.
+A standalone personal learning app: sign in to your owner account, study seven original CKA concept lessons, practice with 35 questions, check NetworkPolicy and ConfigMap-backed Deployment manifests, explore the objective map, and return to your saved study plan and progress. This is a working starter curriculum, not the full platform or a complete certification course.
 
 ## Start
 
@@ -37,11 +37,13 @@ The launcher initializes schema version 3 or transactionally upgrades versions 1
 
 Lesson completion and question scores remain separate from practical evidence. Repeating the same small question bank is useful practice, not fresh evidence that you can pass CKA. The app does not execute the example commands.
 
-## Check a NetworkPolicy manifest
+## Configuration exercises
 
 Open **Restrict ingress to the API Pods** from the NetworkPolicy lesson or its objective in the map. Write one NetworkPolicy for the study namespace and save your YAML to your account. Choose **Check manifest** for five requirement-level findings covering resource identity, destination Pods, traffic direction, source Pods and allowed ports.
 
-Each **manifest checked** result keeps the submitted text, score, feedback and the exercise and grader revisions. Reopen a previous check from the exercise to compare it with your current draft. The check runs locally against the task's documented selector and port rules. It never applies the manifest to a cluster or measures traffic enforcement.
+Open **Configure a Deployment from a ConfigMap** from the Deployments lesson or objective `workloads-02`. Submit a ConfigMap and a Deployment as two YAML documents separated by `---`, in either order. The checker follows the named container’s environment variable back to the submitted ConfigMap and reports where the namespace, object name, key or reference differs from the task. In the objective map this is **Exercise only** coverage, with zero directly mapped lessons and zero practice questions.
+
+Each **manifest checked** result keeps the submitted text, score, feedback and the exercise and grader revisions. Reopen a previous check from the exercise to compare it with your current draft. Each check runs locally against the task’s requirements. No manifest is applied, image fetched, or rollout executed.
 
 ## Curriculum and content revisions
 

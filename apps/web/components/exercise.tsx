@@ -151,20 +151,20 @@ function DraftEditor({ initial, csrf, onResult, onSessionError, onDraftChange }:
 
   return <>
     <div className="page-heading"><div><p className="eyebrow">CONFIGURATION EXERCISE</p><h1>{exercise.title}</h1>
-      <p className="lead">Write a Kubernetes manifest and check it against the requirements. The local checker reads your YAML without applying it to a cluster.</p>
+      <p className="lead">Save your YAML to resume later, or check it against the task requirements. The checker runs locally.</p>
     </div><span className="badge">Exercise revision {exercise.revision}</span></div>
     <div className="exercise-layout">
       <section className="exercise-brief" aria-labelledby="exercise-task">
         <h2 id="exercise-task">Your task</h2><p className="exercise-instructions">{exercise.instructions}</p>
         <h3>Requirements</h3><ul>{exercise.requirements.map((item) => <li key={item.id}>{item.label}</li>)}</ul>
-        {source && <a href={source} target="_blank" rel="noopener noreferrer">Kubernetes NetworkPolicy documentation <span aria-hidden="true">↗</span><span className="sr-only"> (opens in a new tab)</span></a>}
+        {source && <a href={source} target="_blank" rel="noopener noreferrer">Kubernetes documentation <span aria-hidden="true">↗</span><span className="sr-only"> (opens in a new tab)</span></a>}
       </section>
       <section className="manifest-editor" aria-labelledby="manifest-heading">
         <h2 id="manifest-heading"><label htmlFor="exercise-yaml">YAML manifest</label></h2>
         {staleTask && <p className="notice" role="status">This draft was saved for exercise revision {draft.exercise_revision}. Review the current requirements and save your draft for revision {exercise.revision} before checking.</p>}
         <textarea ref={editor} id="exercise-yaml" spellCheck={false} autoCapitalize="off" autoCorrect="off"
           rows={14} value={manifest} onChange={(event) => edit(event.target.value)} readOnly={!!operation}
-          aria-invalid={overLimit || undefined} aria-describedby={overLimit ? "draft-status manifest-size-error" : "draft-status"} placeholder={"apiVersion: networking.k8s.io/v1\nkind: NetworkPolicy\nmetadata:\n  name: "}/>
+          aria-invalid={overLimit || undefined} aria-describedby={overLimit ? "draft-status manifest-size-error" : "draft-status"} placeholder={"apiVersion: …\nkind: …\nmetadata:\n  name: …"}/>
         {overLimit && <p className="notice error" id="manifest-size-error" role="alert">Your manifest exceeds 16,384 characters. Shorten it before saving or checking. Your pasted text is still in the editor.</p>}
         <p className="manifest-save-status" id="draft-status" role="status">{operation === "save" ? "Saving draft…" : operation === "check" ? "Checking manifest…" : draftStatus}</p>
         <div className="button-row">
@@ -206,7 +206,7 @@ export function CheckedManifest({ exerciseId, resultId, onBack, onSessionError }
           <p className="lead"><time dateTime={data.checked_at}>{whenChecked(data.checked_at)}</time> · Exercise revision {data.exercise_revision} · Grader revision {data.grader_revision}</p>
         </div><span className="badge teal">{data.label}</span></div>
         <div className="exercise-score"><strong>{data.score}<small> / {data.total}</small></strong>
-          <div><h2>Requirements met</h2><p>Static check of the submitted YAML. Cluster connectivity was not tested.</p></div></div>
+          <div><h2>Requirements met</h2><p>The local checker evaluated the submitted YAML against the requirements below.</p></div></div>
         {data.diagnostic && <p className="notice error" aria-label="Manifest diagnostic">{data.diagnostic}</p>}
         <section className="exercise-feedback" aria-labelledby="feedback-heading">
           <h2 id="feedback-heading">Requirement feedback</h2>

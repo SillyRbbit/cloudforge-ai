@@ -1,0 +1,43 @@
+{
+  "id": "cka-configmap-deployment",
+  "revision": 1,
+  "grader_revision": 1,
+  "lesson_id": "cka-deployments",
+  "objective_id": "workloads-02",
+  "introduced_in_pack": 2,
+  "title": "Configure a Deployment from a ConfigMap",
+  "instructions": "Supply two YAML documents separated by ---, in either order. In namespace study, create a v1 ConfigMap named app-settings with the text entry LOG_LEVEL set to info. Create an apps/v1 Deployment named api in the same namespace. Its nonempty selector must match its Pod template labels. Choose an image for the container named api. Set that container’s APP_LOG_LEVEL environment variable from the supplied ConfigMap using valueFrom.configMapKeyRef. This local exercise checks the stated fields and the reference between the two documents. It does not run a rollout or fetch an image. Use plain YAML without anchors, aliases or explicit tags.",
+  "requirements": [
+    {
+      "id": "resources",
+      "label": "Supply one v1 ConfigMap and an apps/v1 Deployment named api with a selector matching its Pod template."
+    },
+    {
+      "id": "namespace",
+      "label": "Place both resources explicitly in the study namespace."
+    },
+    {
+      "id": "configmap",
+      "label": "Name the supplied ConfigMap app-settings."
+    },
+    {
+      "id": "key",
+      "label": "Set the ConfigMap data entry LOG_LEVEL to the text info."
+    },
+    {
+      "id": "environment",
+      "label": "Define APP_LOG_LEVEL once on the container named api and specify its image."
+    },
+    {
+      "id": "reference",
+      "label": "Read APP_LOG_LEVEL from LOG_LEVEL in the supplied app-settings ConfigMap."
+    }
+  ],
+  "source_url": "https://kubernetes.io/docs/concepts/configuration/configmap/",
+  "review": {
+    "status": "approved",
+    "evidence": "Independently checked the two-document task and six requirements against the official Kubernetes ConfigMaps, Configure a Pod to Use a ConfigMap, and Deployments documentation. Confirmed namespace-local references, the named application container, text data key/value, selector-to-template match, and explicit env.valueFrom.configMapKeyRef semantics.",
+    "reviewed_by": "Codex independent exercise review",
+    "reviewed_on": "2026-11-24"
+  }
+}

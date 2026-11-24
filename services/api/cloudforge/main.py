@@ -577,7 +577,7 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
                     or payload.exercise_revision != exercise["revision"] or draft.exercise_revision != exercise["revision"]):
                 raise APIError(409, "draft_changed", "Review and save your draft for the current exercise before checking.")
             grader = GRADERS[exercise_id, exercise["grader_revision"]]
-            feedback, diagnostic = grader(draft.manifest, exercise["requirements"])
+            feedback, diagnostic = grader.check(draft.manifest, exercise["requirements"])
             result = ExerciseResult(
                 id=str(uuid.uuid4()), owner_id=auth.user_id, exercise_id=exercise_id,
                 draft_revision=draft.revision, exercise_revision=exercise["revision"],

@@ -176,6 +176,26 @@ type ManifestResult = {
 };
 
 const exerciseId = 'cka-network-policy-ingress';
+const configExercise = 'cka-configmap-deployment';
+const configRequirements = ['configmap', 'environment', 'key', 'namespace', 'reference', 'resources'];
+const configMapDocument = `apiVersion: v1
+kind: ConfigMap
+metadata: {name: app-settings, namespace: study}
+data: {LOG_LEVEL: info}`;
+const deploymentDocument = `apiVersion: apps/v1
+kind: Deployment
+metadata: {name: api, namespace: study}
+spec:
+  selector: {matchLabels: {app: api}}
+  template:
+    metadata: {labels: {app: api, part: example}}
+    spec:
+      containers:
+        - name: api
+          image: example.invalid/api:test
+          env:
+            - name: APP_LOG_LEVEL
+              valueFrom: {configMapKeyRef: {name: app-settings, key: LOG_LEVEL}}`;
 const canonicalManifest = `apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -207,20 +227,25 @@ spec:
     matchExpressions: [{key: app, operator: In, values: [api]}]
 `;
 
-async function checkManifest(page: Page, manifest: string): Promise<ManifestResult> {
+async function checkManifest(
+  page: Page,
+  manifest: string,
+  id = exerciseId,
+  requirements = ['direction', 'ports', 'resource', 'sources', 'target'],
+): Promise<ManifestResult> {
   await page.getByRole('textbox', { name: 'YAML manifest', exact: true }).fill(manifest);
   const responsePromise = page.waitForResponse(response =>
-    response.url().endsWith(`/exercises/${exerciseId}/check`) && response.request().method() === 'POST');
+    response.url().endsWith(`/exercises/${id}/check`) && response.request().method() === 'POST');
   await page.getByRole('button', { name: 'Check manifest', exact: true }).click();
   const response = await responsePromise;
   expect(response.ok()).toBeTruthy();
   const result = (await response.json()) as ManifestResult;
   expect(result.label).toBe('manifest checked');
   expect(result.manifest).toBe(manifest);
-  expect(result.total).toBe(5);
+  expect(result.total).toBe(requirements.length);
   expect(result.exercise_revision).toBe(1);
   expect(result.grader_revision).toBe(1);
-  expect(result.feedback.map(item => item.id).sort()).toEqual(['direction', 'ports', 'resource', 'sources', 'target']);
+  expect(result.feedback.map(item => item.id).sort()).toEqual(requirements);
   expect(result.score).toBe(result.feedback.filter(item => item.passed).length);
   const panel = page.getByTestId('exercise-result');
   await expect(panel.getByText('manifest checked', { exact: true })).toBeVisible();
@@ -549,7 +574,7 @@ test.describe('CloudForge learning slices against a disposable database', () => 
         const row = page.getByTestId(`objective-${objective.id}`);
         await expect(row.getByRole('heading', { name: objective.title, exact: true })).toBeVisible();
         expect(objective.lesson_count).toBe(objective.lesson_ids.length);
-        expect(objective.exercise_count).toBe(objective.id === 'networking-02' ? 1 : 0);
+        expect(objective.exercise_count).toBe(['networking-02', 'workloads-02'].includes(objective.id) ? 1 : 0);
         expect(objective.exercises).toHaveLength(objective.exercise_count);
         await expect(row.getByLabel('Configuration exercise coverage', { exact: true })).toContainText(
           objective.exercise_count === 1 ? '1 configuration exercise' : '0 configuration exercises',
@@ -558,7 +583,8 @@ test.describe('CloudForge learning slices against a disposable database', () => 
         const expectedCoverage = objective.lesson_count ? (objective.question_count ? 'lesson_and_practice' : 'lesson_only')
           : objective.question_count ? 'practice_only' : 'gap';
         expect(objective.coverage).toBe(expectedCoverage);
-        await expect(row.getByText(labels[expectedCoverage], { exact: true })).toBeVisible();
+        const badge = objective.id === 'workloads-02' ? 'Exercise only' : labels[expectedCoverage];
+        await expect(row.getByText(badge, { exact: true })).toBeVisible();
         await expect(row.getByLabel('Direct authored content', { exact: true })).toContainText(`${objective.lesson_count} ${objective.lesson_count === 1 ? 'lesson' : 'lessons'}`);
         await expect(row.getByLabel('Direct authored content', { exact: true })).toContainText(`${objective.question_count} ${objective.question_count === 1 ? 'question' : 'questions'}`);
         await expect(row).toContainText('Your learning');
@@ -1129,6 +1155,84 @@ test.describe('CloudForge learning slices against a disposable database', () => 
         await archivedPanel.getByText('Submitted YAML and task', { exact: true }).click();
         await expect(archivedPanel.locator('pre')).toHaveText(invalid);
         for (const item of failed.feedback) await expect(page.getByTestId(`feedback-${item.id}`)).toContainText(item.message);
+        await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      });
+      test(`ConfigMap and Deployment exercise checks linked YAML and keeps saved work on ${profile.name}`, async ({ page }) => {
+        await loginViaUI(page);
+        const networkPath = `/api/v1/exercises/${exerciseId}`;
+        const networkBefore = await page.request.get(networkPath).then(response => response.json());
+        expect(networkBefore.draft.manifest.length).toBeGreaterThan(0);
+        expect(networkBefore.results.length).toBeGreaterThan(0);
+
+        await page.getByRole('button', { name: 'Objective map', exact: true }).click();
+        const objective = page.getByTestId('objective-workloads-02');
+        await expect(objective.getByText('Exercise only', { exact: true })).toBeVisible();
+        await expect(objective.getByLabel('Direct authored content', { exact: true })).toContainText('0 lessons');
+        await expect(objective.getByLabel('Direct authored content', { exact: true })).toContainText('0 questions');
+        await expect(objective.getByLabel('Configuration exercise coverage', { exact: true })).toContainText('1 configuration exercise');
+        await objective.scrollIntoViewIfNeeded();
+        await capture(page, `configmap-objective-${profile.name}`, false);
+        const link = objective.getByTestId(`objective-exercise-workloads-02-${configExercise}`);
+        if (profile.name === 'mobile') await link.tap();
+        else await link.click();
+        await expect(page.getByRole('heading', { name: 'Configure a Deployment from a ConfigMap', exact: true })).toBeVisible();
+        await expect(page.getByRole('link', { name: 'Kubernetes documentation', exact: false }))
+          .toHaveAttribute('href', /kubernetes\.io\/docs\/.+configmap/);
+
+        function documents(deployment: string) {
+          return (profile.name === 'desktop' ? [configMapDocument, deployment] : [deployment, configMapDocument]).join('\n---\n') + '\n';
+        }
+        const valid = documents(deploymentDocument);
+        const draft = `# ${profile.name} ConfigMap exercise draft\n${valid}`;
+        const editor = page.getByRole('textbox', { name: 'YAML manifest', exact: true });
+        await editor.fill(draft);
+        await page.getByRole('button', { name: 'Save draft', exact: true }).click();
+        await expect(page.getByText('Draft saved to your account.', { exact: true })).toBeVisible();
+        await editor.scrollIntoViewIfNeeded();
+        await capture(page, `configmap-draft-${profile.name}`, false);
+        await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+        await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
+        await loginViaUI(page);
+        await openLesson(page, 'cka-deployments');
+        await page.getByTestId(`lesson-exercise-${configExercise}`).click();
+        await expect(editor).toHaveValue(draft);
+
+        const wrongReference = deploymentDocument.replace('name: app-settings, key: LOG_LEVEL', 'name: other-settings, key: LOG_LEVEL');
+        const hardCoded = deploymentDocument.replace('valueFrom: {configMapKeyRef: {name: app-settings, key: LOG_LEVEL}}', 'value: info');
+        const wrongKey = deploymentDocument.replace('key: LOG_LEVEL', 'key: LOG_MODE');
+        const wrongNamespace = deploymentDocument.replace('namespace: study', 'namespace: other');
+        const errors = profile.name === 'desktop' ? [
+          { manifest: wrongReference, id: 'reference', detail: /app-settings|ConfigMap name/i },
+          { manifest: hardCoded, id: 'reference', detail: /hard.?cod|literal|valueFrom|configMapKeyRef/i },
+        ] : [
+          { manifest: wrongKey, id: 'reference', detail: /LOG_LEVEL|key/i },
+          { manifest: wrongNamespace, id: 'namespace', detail: /namespace|study/i },
+        ];
+        let earlier: ManifestResult | undefined;
+        for (const variant of errors) {
+          const result = await checkManifest(page, documents(variant.manifest), configExercise, configRequirements);
+          expect(result.score).toBeLessThan(result.total);
+          const feedback = result.feedback.find(item => item.id === variant.id);
+          expect(feedback?.passed).toBe(false);
+          expect(feedback?.message).toMatch(variant.detail);
+          earlier = result;
+          await page.getByRole('button', { name: /Back to exercise$/ }).click();
+        }
+
+        const passed = await checkManifest(page, valid, configExercise, configRequirements);
+        expect(passed.score).toBe(6);
+        expect(passed.diagnostic).toBeNull();
+        await capture(page, `configmap-result-${profile.name}`, false);
+        await page.reload();
+        await expect(page.getByTestId('exercise-result')).toBeVisible();
+        await expect(page).toHaveURL(new RegExp(`#exercise/${configExercise}/${passed.id}$`));
+        await page.getByRole('button', { name: /Back to exercise$/ }).click();
+        await page.getByTestId(`exercise-result-${earlier!.id}`).click();
+        const reopened = await page.request.get(`/api/v1/exercise-results/${earlier!.id}`);
+        expect(await reopened.json()).toEqual(earlier);
+        await page.getByTestId('exercise-result').getByText('Submitted YAML and task', { exact: true }).click();
+        await expect(page.getByTestId('exercise-result').locator('pre')).toHaveText(earlier!.manifest);
+        expect(await page.request.get(networkPath).then(response => response.json())).toEqual(networkBefore);
         await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       });
     });

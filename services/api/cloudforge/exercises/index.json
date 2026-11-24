@@ -3,6 +3,10 @@
     {
       "file": "cka-network-policy-ingress-v1.json",
       "sha256": "a6aede4f6c14edbfc65e159f2affb6e47ee67165a7f5902c5678a0652ebbd2a7"
+    },
+    {
+      "file": "cka-configmap-deployment-v1.json",
+      "sha256": "6b817c65acf8c92ee89bb0809f992fd1dd76fce004bb4d7832db8c1a0db075f2"
     }
   ]
 }

@@ -5,13 +5,27 @@ import json
 import re
 from datetime import date
 from pathlib import Path
+from typing import Callable, NamedTuple
 
-from .network_policy import REQUIREMENTS, check_manifest
+from . import configmap_deployment, network_policy
 from .schemas import ExerciseDetail
 
 
 DIRECTORY = Path(__file__).with_name("exercises")
-GRADERS = {("cka-network-policy-ingress", 1): check_manifest}
+
+
+class Grader(NamedTuple):
+    check: Callable
+    requirements: tuple[str, ...]
+    source_url: str
+
+
+GRADERS = {
+    ("cka-network-policy-ingress", 1): Grader(network_policy.check_manifest, network_policy.REQUIREMENTS,
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"),
+    ("cka-configmap-deployment", 1): Grader(configmap_deployment.check_manifest, configmap_deployment.REQUIREMENTS,
+        "https://kubernetes.io/docs/concepts/configuration/configmap/"),
+}
 
 
 def load_exercises(pack, curriculum, directory=DIRECTORY):
@@ -37,9 +51,10 @@ def load_exercises(pack, curriculum, directory=DIRECTORY):
         if (review.get("status") != "approved" or not review.get("reviewed_by", "").strip()
                 or not review.get("evidence", "").strip() or not date.fromisoformat(review["reviewed_on"])):
             raise ValueError(f"Exercise revision requires editorial review: {name}")
+        grader = GRADERS[identifier, exercise["grader_revision"]]
         if (not 1 <= len(exercise["title"].strip()) <= 250 or not exercise["instructions"].strip()
-                or exercise["source_url"] != "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
-                or tuple(row["id"] for row in exercise["requirements"]) != REQUIREMENTS
+                or exercise["source_url"] != grader.source_url
+                or tuple(row["id"] for row in exercise["requirements"]) != grader.requirements
                 or not all(row["label"].strip() for row in exercise["requirements"])):
             raise ValueError(f"Invalid exercise content or grading requirements in {name}")
         if exercise["objective_id"] not in objectives:
@@ -55,8 +70,8 @@ def load_exercises(pack, curriculum, directory=DIRECTORY):
     for (identifier, _revision), (introduction, exercise) in sorted(versions.items()):
         if introduction > pack["revision"]:
             continue
-        lesson = lessons.get(exercise["lesson_id"])
-        if not lesson or exercise["objective_id"] not in lesson["objective_ids"]:
-            raise ValueError(f"Broken lesson/objective reference for {identifier}")
+        # A lesson can host an exercise for an objective it does not directly teach.
+        if exercise["lesson_id"] not in lessons:
+            raise ValueError(f"Unknown exercise host lesson for {identifier}")
         active[identifier] = exercise
     return active

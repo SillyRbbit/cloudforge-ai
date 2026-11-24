@@ -19,6 +19,7 @@ import httpx
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "services/api/cloudforge"
 EXERCISE_ID = "cka-network-policy-ingress"
+CONFIGMAP_ID = "cka-configmap-deployment"
 IDENTITY = {"email": "upgrade@cloudforge.test", "password": "local-fixture-password"}
 
 
@@ -75,6 +76,18 @@ def network_policy_coverage(client, revision):
     return next(obj for domain in result["domains"] for obj in domain["objectives"] if obj["id"] == "networking-02")
 
 
+def install_shipped_exercise(directory, exercise_id):
+    name = f"{exercise_id}-v1.json"
+    shipped_dir = SOURCE / "exercises"
+    shipped = json.loads((shipped_dir / "index.json").read_text())
+    entry = next(item for item in shipped["revisions"] if item["file"] == name)
+    shutil.copy2(shipped_dir / name, directory / name)
+    index_path = directory / "index.json"
+    index = json.loads(index_path.read_text()) if index_path.exists() else {"revisions": []}
+    index["revisions"].append(entry)
+    index_path.write_text(json.dumps(index))
+
+
 def verify_exercise_update(directory, env):
     path = f"/v1/exercises/{EXERCISE_ID}"
     manifest = """apiVersion: networking.k8s.io/v1
@@ -88,6 +101,7 @@ spec:
 """
     with running_api(env) as client:
         authenticate(client)
+        assert client.get(f"/v1/exercises/{CONFIGMAP_ID}").status_code == 404
         original = client.get(path).raise_for_status().json()["exercise"]
         assert original["revision"] == 1
         draft = client.put(path + "/draft", json={
@@ -102,8 +116,28 @@ spec:
             "exercise_revision": 1, "manifest": manifest + "# saved edit\n", "revision": draft["revision"],
         }).raise_for_status().json()
 
-    # Ship a wording-only revision in this temporary installation.
+    # Install the second task without replacing the existing NetworkPolicy revision.
     exercises = directory / "cloudforge" / "exercises"
+    install_shipped_exercise(exercises, CONFIGMAP_ID)
+    with running_api(env) as client:
+        authenticate(client)
+        previous = client.get(path).raise_for_status().json()
+        assert previous["draft"] == saved and previous["exercise"] == original
+        assert [row["id"] for row in previous["results"]] == [first["id"]]
+        assert client.get("/v1/exercise-results/" + first["id"]).raise_for_status().json() == first
+        configmap_path = f"/v1/exercises/{CONFIGMAP_ID}"
+        new_task = client.get(configmap_path).raise_for_status().json()
+        assert new_task["draft"] is None and new_task["results"] == []
+        assert new_task["exercise"]["objective_id"] == "workloads-02"
+        configmap_draft = client.put(configmap_path + "/draft", json={
+            "exercise_revision": 1, "manifest": "kind: ConfigMap\n---\nkind: Deployment\n", "revision": 0,
+        }).raise_for_status().json()
+        configmap_result = client.post(configmap_path + "/check", json={
+            "exercise_revision": 1, "draft_revision": configmap_draft["revision"],
+        }).raise_for_status().json()
+        assert configmap_result["exercise_id"] == CONFIGMAP_ID and configmap_result["score"] < configmap_result["total"]
+
+    # Ship a wording-only revision in this temporary installation.
     update = json.loads((exercises / f"{EXERCISE_ID}-v1.json").read_text())
     update["revision"] = 2
     update["title"] += " (revision 2 fixture)"
@@ -118,6 +152,8 @@ spec:
         with running_api(env) as client:
             authenticate(client)
             page = client.get(path).raise_for_status().json()
+            assert client.get(configmap_path).raise_for_status().json()["draft"] == configmap_draft
+            assert client.get("/v1/exercise-results/" + configmap_result["id"]).raise_for_status().json() == configmap_result
             assert page["exercise"]["revision"] == 2 and page["exercise"]["title"] == update["title"]
             assert client.get("/v1/exercise-results/" + first["id"]).raise_for_status().json() == first
             history = {row["id"] for row in page["results"]}
@@ -138,7 +174,7 @@ spec:
             else:
                 assert history == {first["id"], second["id"]}
                 assert client.get("/v1/exercise-results/" + second["id"]).raise_for_status().json() == second
-    print("Exercise update verified across two API restarts: saved draft and both original result snapshots reopened.")
+    print("Installed the ConfigMap exercise and reopened both tasks’ saved drafts and original results across API restarts.")
 
 
 def verify(directory):
@@ -148,11 +184,7 @@ def verify(directory):
     # later exercises or revisions have shipped in the source installation.
     exercise_dir = directory / "cloudforge" / "exercises"
     exercise_dir.mkdir()
-    name = f"{EXERCISE_ID}-v1.json"
-    shipped = json.loads((SOURCE / "exercises" / "index.json").read_text())
-    entry = next(item for item in shipped["revisions"] if item["file"] == name)
-    shutil.copy2(SOURCE / "exercises" / name, exercise_dir / name)
-    (exercise_dir / "index.json").write_text(json.dumps({"revisions": [entry]}))
+    install_shipped_exercise(exercise_dir, EXERCISE_ID)
     env = {**os.environ, "PYTHONPATH": str(directory), "CLOUDFORGE_DATABASE_URL": f"sqlite:///{directory}/progress.sqlite3"}
 
     def cli(*args):
