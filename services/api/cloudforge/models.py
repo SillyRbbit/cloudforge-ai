@@ -1,4 +1,4 @@
-"""Schema version 3. Private assessment snapshots never cross the API boundary."""
+"""Schema version 4. Private assessment snapshots never cross the API boundary."""
 
 from sqlalchemy import JSON, Float, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
@@ -104,3 +104,12 @@ class ExerciseResult(Base):
     score: Mapped[int] = mapped_column(Integer)
     total: Mapped[int] = mapped_column(Integer)
     snapshot: Mapped[dict] = mapped_column(JSON)
+
+class CoachSession(Base):
+    __tablename__ = "coach_sessions"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    owner_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    started_at: Mapped[float] = mapped_column(Float)
+    status: Mapped[str] = mapped_column(String(16))
+    revision: Mapped[int] = mapped_column(Integer)
+    state: Mapped[dict] = mapped_column(JSON)

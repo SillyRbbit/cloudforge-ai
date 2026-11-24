@@ -16,6 +16,7 @@ class EnvBinding:
     key: str
     variable: str
     ref_field: str
+    workload: str = "api"
 
 
 def object_field(parent, key, path):
@@ -68,23 +69,23 @@ def deployment_findings(provider, deployment, binding):
     problems = []
     if provider.get("apiVersion") != "v1":
         problems.append(f"Use apiVersion v1 on the {binding.kind}.")
-    if deployment.get("apiVersion") != "apps/v1" or deployed.get("name") != "api":
-        problems.append("Use apps/v1 and name the Deployment api.")
+    if deployment.get("apiVersion") != "apps/v1" or deployed.get("name") != binding.workload:
+        problems.append(f"Use apps/v1 and name the Deployment {binding.workload}.")
     if not selector_matches(spec, template):
         problems.append("Give the Deployment a nonempty selector that matches its Pod template labels.")
     misplaced = [kind for kind, meta in ((binding.kind, provided), ("Deployment", deployed))
                  if meta.get("namespace") != "study"]
-    containers = named_entries(pod, "containers", "api", "spec.template.spec.containers")
-    entries = named_entries(containers[0], "env", binding.variable, "the api container's env") if len(containers) == 1 else []
+    containers = named_entries(pod, "containers", binding.workload, "spec.template.spec.containers")
+    entries = named_entries(containers[0], "env", binding.variable, f"the {binding.workload} container's env") if len(containers) == 1 else []
     entry = entries[0] if len(entries) == 1 else None
     if len(containers) != 1:
-        environment = False, "Define exactly one regular container named api under spec.template.spec.containers."
+        environment = False, f"Define exactly one regular container named {binding.workload} under spec.template.spec.containers."
     elif not isinstance(containers[0].get("image"), str) or not containers[0]["image"].strip():
-        environment = False, "Specify the image for the api container."
+        environment = False, f"Specify the image for the {binding.workload} container."
     elif entry is None:
-        environment = False, f"Define {binding.variable} exactly once in the api container's env list."
+        environment = False, f"Define {binding.variable} exactly once in the {binding.workload} container's env list."
     else:
-        environment = True, f"The named api container has an image and one {binding.variable} environment variable."
+        environment = True, f"The named {binding.workload} container has an image and one {binding.variable} environment variable."
     findings = {
         "resources": (not problems, " ".join(problems) or "The resource versions, Deployment name and selector match."),
         "namespace": (not misplaced, f"Set metadata.namespace to study on: {', '.join(misplaced)}."
@@ -97,12 +98,12 @@ def deployment_findings(provider, deployment, binding):
 def reference_feedback(binding, entry, provided, deployed, has_key):
     variable, field, kind = binding.variable, binding.ref_field, binding.kind
     if entry is None:
-        return False, f"Define one {variable} entry on the api container before checking its {kind} reference."
+        return False, f"Define one {variable} entry on the {binding.workload} container before checking its {kind} reference."
     source = entry.get("valueFrom")
     if "value" in entry and (entry["value"] not in (None, "") or (entry["value"] == "" and source is None)):
         return False, f"{variable} has a hard-coded value. Replace value with valueFrom.{field}."
     if kind == "Secret" and isinstance(source, dict) and source.get("configMapKeyRef") is not None:
-        return False, "Replace configMapKeyRef with secretKeyRef so APP_TOKEN reads the supplied Secret."
+        return False, f"Replace configMapKeyRef with secretKeyRef so {variable} reads the supplied Secret."
     if not isinstance(source, dict) or {k for k, v in source.items() if v is not None} != {field}:
         return False, f"Set {variable} with valueFrom.{field} as its only value source."
     ref = source[field]
@@ -119,7 +120,7 @@ def reference_feedback(binding, entry, provided, deployed, has_key):
         problems.append(f"The reference crosses namespaces. The Pod can only read a {kind} in its own namespace.")
     if problems:
         return False, " ".join(problems)
-    return True, f"The api container reads the supplied {kind}'s {binding.key} key through {variable}."
+    return True, f"The {binding.workload} container reads the supplied {kind}'s {binding.key} key through {variable}."
 
 
 def check_pair(manifest, requirements, kind, evaluate):

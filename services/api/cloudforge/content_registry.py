@@ -171,6 +171,7 @@ def load_published(directory=PACK_DIRECTORY, curriculum=None):
 def publish_pack(candidate_path, directory=PACK_DIRECTORY, curriculum=None):
     """Validate before any write; register a new immutable file and atomic index."""
     import fcntl
+    from .exercise_registry import load_exercises
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
     curriculum = curriculum or load_curriculum()
@@ -183,6 +184,7 @@ def publish_pack(candidate_path, directory=PACK_DIRECTORY, curriculum=None):
         expected = max((pack["revision"] for pack in prior), default=0) + 1
         if candidate["revision"] != expected:
             raise ValueError(f"Next published revision must be {expected}")
+        load_exercises(candidate, curriculum)
         name = f"cka-starter-v{expected}.json"
         raw = canonical_bytes(candidate)
         target = directory / name

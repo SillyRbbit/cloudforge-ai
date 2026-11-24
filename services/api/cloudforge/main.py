@@ -17,14 +17,14 @@ from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.orm import Session, defer
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import config
-from .exercise_registry import GRADERS, load_exercises
+from . import config, coach
+from .exercise_registry import GRADERS, TRANSFER_ID, load_exercises
 from .catalog import CURRICULUM, DEFAULT_LESSON_ID, LESSONS, LESSON_BY_ID, get_pack, historical_lesson_title, objective_projection, snapshot_questions
 from .database import SCHEMA_VERSION, lock_owner, make_engine, write_session
 from .models import ExerciseDraft, ExerciseResult, Attempt, AuthSession, Completion, IdempotencyRecord, LoginLimit, SchemaVersion, StudyPlan, User
 from .planning import generate_entries, plan_view
 from .schemas import (
-    AttemptResponse, CompletionInput, CompletionResponse, EmptyInput,
+    CoachResponse, CoachCommand, AttemptResponse, CompletionInput, CompletionResponse, EmptyInput,
     HealthResponse, LessonResponse, LoginInput, ProgressResponse, ResponseInput,
     SessionResponse, SetupInput, CreateAttemptInput, LessonCatalogResponse,
     ObjectiveMapResponse, PlanInput, PlanEntryInput, StudyPlanResponse,
@@ -196,6 +196,8 @@ def exercise_summary(row):
 def create_app(url: str | None = None, origins: set[str] | None = None, pack_revision: int | None = None) -> FastAPI:
     selected_pack = get_pack(pack_revision)
     exercises = load_exercises(selected_pack, CURRICULUM)
+    # Keep the independent check out of the lesson practice catalog.
+    catalog_exercises = [task for key, task in exercises.items() if key != TRANSFER_ID]
     catalog_lessons = selected_pack["lessons"]
     lesson_by_id = {lesson["id"]: lesson for lesson in catalog_lessons}
     api = FastAPI(title="CloudForge AI local learning API", version="0.5.0")
@@ -355,7 +357,8 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
             auth = session_from_request(db, request, required=True)
             content = content_for(lesson_id, lesson_by_id)
             completion = db.get(Completion, (auth.user_id, lesson_id))
-            links = [{"id": task["id"], "title": task["title"]} for task in exercises.values() if task["lesson_id"] == lesson_id]
+            links = [{"id": task["id"], "title": task["title"]} for task in catalog_exercises
+                     if task["lesson_id"] == lesson_id or task["id"] in content.get("exercise_ids", ())]
             return {**content, "exercises": links, "completed": completion is not None, "completed_at": iso(completion.completed_at) if completion else None}
 
     @api.put("/v1/lesson/completion", response_model=CompletionResponse)
@@ -375,6 +378,7 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
             elif not payload.completed and record is not None:
                 db.delete(record)
                 record = None
+            coach.activity_saved(db, auth.user_id, lesson_id)
             return {"completed": record is not None, "completed_at": iso(record.completed_at) if record else None}
 
     @api.post("/v1/attempts", response_model=AttemptResponse)
@@ -456,6 +460,7 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
             timestamp = now()
             expire_if_due(attempt, timestamp)
             finalize(attempt, "submitted", timestamp)
+            coach.activity_saved(db, auth.user_id, attempt.lesson_id)
             return attempt_view(attempt, timestamp)
 
     @api.get("/v1/progress", response_model=ProgressResponse)
@@ -516,7 +521,7 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
             objective_map = objective_projection(selected_pack, completions, started)
             for domain in objective_map["domains"]:
                 for outcome in domain["objectives"]:
-                    links = [{"id": task["id"], "title": task["title"]} for task in exercises.values() if task["objective_id"] == outcome["id"]]
+                    links = [{"id": task["id"], "title": task["title"]} for task in catalog_exercises if task["objective_id"] == outcome["id"]]
                     outcome.update(exercises=links, exercise_count=len(links))
             return objective_map
 
@@ -590,6 +595,7 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
                           "feedback": feedback, "diagnostic": diagnostic},
             )
             db.add(result)
+            coach.activity_saved(db, auth.user_id, exercise_id, result)
             return {**exercise_summary(result), **result.snapshot}
 
     @api.get("/v1/exercise-results/{result_id}", response_model=ExerciseResultView)
@@ -602,6 +608,42 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
             if result is None:
                 raise APIError(404, "result_not_found", "The saved exercise result could not be found.")
             return {**exercise_summary(result), **result.snapshot}
+
+    def require_coach_pack():
+        if coach.LESSON not in lesson_by_id or coach.TRANSFER not in exercises:
+            raise APIError(404, "coach_unavailable", "This content pack does not include the configuration coach.")
+
+    @api.get("/v1/coach", response_model=CoachResponse)
+    def read_coach(request: Request):
+        with Session(api.state.engine) as db:
+            auth = session_from_request(db, request, required=True)
+            require_coach_pack()
+            return coach.view(coach.latest_session(db, auth.user_id))
+
+    @api.post("/v1/coach/start", response_model=CoachResponse)
+    def start_coach(_payload: EmptyInput, request: Request):
+        with write_session(api.state.engine) as db:
+            auth = mutation_session(db, request)
+            require_coach_pack()
+            lock_owner(db, auth.user_id)
+            return coach.view(coach.start(db, auth.user_id, now()))
+
+    @api.post("/v1/coach/session", response_model=CoachResponse)
+    def update_coach(payload: CoachCommand, request: Request):
+        with write_session(api.state.engine) as db:
+            auth = mutation_session(db, request)
+            require_coach_pack()
+            lock_owner(db, auth.user_id)
+            row = coach.latest_session(db, auth.user_id)
+            if row is None or row.id != payload.session_id:
+                raise APIError(404, "coach_not_found", "This coaching session is unavailable.")
+            if row.revision != payload.revision or row.status != "active":
+                raise APIError(409, "coach_changed", "Your coaching session changed. Reopen the saved decision.")
+            try:
+                coach.command(db, row, payload, now())
+            except ValueError as exc:
+                raise APIError(409, "coach_action_unavailable", str(exc)) from exc
+            return coach.view(row)
 
     @api.get("/v1/study-plan", response_model=StudyPlanResponse)
     def get_plan(request: Request):

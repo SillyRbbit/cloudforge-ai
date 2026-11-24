@@ -378,3 +378,37 @@ class ScheduleReviewInput(StrictInput):
     revision: int = Field(strict=True, ge=1)
 
     _valid_date = field_validator("scheduled_date")(calendar_date)
+
+
+CoachAction = Literal["diagnostic", "lesson", "original", "repair", "transfer", "complete"]
+CoachRedirect = Literal["diagnostic", "lesson", "original"]
+
+
+class CoachCommand(StrictInput):
+    session_id: str = Field(min_length=1, max_length=36)
+    revision: int = Field(strict=True, ge=1)
+    command: Literal["refresh", "hint", "redirect", "end"]
+    target: CoachRedirect | None = None
+
+    @model_validator(mode="after")
+    def validate_target(self):
+        if (self.command == "redirect") != (self.target is not None):
+            raise ValueError("Supply a target only when redirecting the session")
+        return self
+
+
+class CoachSessionView(BaseModel):
+    id: str
+    revision: int
+    status: Literal["active", "ended"]
+    action: CoachAction
+    target_id: str | None
+    reason: str
+    hint: str | None
+    hints_shown: int
+    repair_outcome: Literal["assisted", "unassisted"] | None
+    transfer_outcome: Literal["first_unassisted", "after_retry", "assisted"] | None
+
+
+class CoachResponse(BaseModel):
+    session: CoachSessionView | None

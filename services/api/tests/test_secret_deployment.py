@@ -179,7 +179,7 @@ def test_discovery_draft_and_frozen_submission(client, pair):
     assert {item["id"] for item in links} == {"cka-configmap-deployment", ID}
     domains = client.get("/v1/objectives").raise_for_status().json()["domains"]
     objective = next(row for domain in domains for row in domain["objectives"] if row["id"] == "workloads-02")
-    assert (objective["lesson_count"], objective["question_count"], objective["exercise_count"]) == (0, 0, 2)
+    assert (objective["lesson_count"], objective["question_count"], objective["exercise_count"]) == (1, 5, 2)
     assert objective["exercises"] == links
     manifest = yaml.safe_dump_all(pair)
     draft = client.put(URL + "/draft", json={"manifest": manifest, "revision": 0, "exercise_revision": 1})
@@ -191,3 +191,32 @@ def test_discovery_draft_and_frozen_submission(client, pair):
     assert result["score"] == result["total"] == 6 and result["label"] == "manifest checked"
     assert result["exercise_revision"] == result["grader_revision"] == 1
     assert client.get("/v1/exercise-results/" + result["id"]).raise_for_status().json() == result
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+@pytest.mark.parametrize("encoded", [False, True])
+def test_worker_transfer_is_distinct_and_checks_its_own_binding(client, pair, reverse, encoded):
+    url = URL + "-transfer"
+    exercise = client.get(url).raise_for_status().json()["exercise"]
+    assert VALUE in exercise["input_notice"]
+    manifest = yaml.safe_dump_all(pair)
+    original = client.put(url + "/draft", json={"manifest": manifest, "revision": 0, "exercise_revision": 1}).raise_for_status().json()
+    first = client.post(url + "/check", json={"draft_revision": original["revision"], "exercise_revision": 1}).raise_for_status().json()
+    assert first["score"] < first["total"]
+    for row in first["feedback"]:
+        assert row["passed"] == (row["id"] == "namespace")
+
+    secret, deployment = pair
+    secret["metadata"]["name"] = "worker-credentials"
+    del secret["stringData"]
+    secret["data" if encoded else "stringData"] = {"queue-token": ENCODED if encoded else VALUE}
+    deployment["metadata"]["name"] = "worker"
+    container = target_container(pair)
+    container["name"] = "worker"
+    container["env"] = [{"name": "QUEUE_TOKEN", "valueFrom": {"secretKeyRef": {"name": "worker-credentials", "key": "queue-token"}}}]
+    manifest = yaml.safe_dump_all(reversed(pair) if reverse else pair)
+    current = client.put(url + "/draft", json={"manifest": manifest, "revision": original["revision"], "exercise_revision": 1}).raise_for_status().json()
+    checked = client.post(url + "/check", json={"draft_revision": current["revision"], "exercise_revision": 1}).raise_for_status().json()
+    assert checked["score"] == checked["total"] == 6
+    assert checked["label"] == "manifest checked" and checked["manifest"] == manifest
+    assert client.get(URL).raise_for_status().json()["draft"] is None

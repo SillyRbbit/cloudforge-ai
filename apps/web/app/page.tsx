@@ -7,9 +7,11 @@ import { LessonLibrary, ObjectiveMapPanel, StudyPlanPanel, safeSourceUrl, calend
 import { PracticeHistoryPanel, SavedResultPanel } from "../components/history";
 
 import { ExerciseEditor, CheckedManifest } from "../components/exercise";
+import { CoachPanel, CoachActivity, type CoachCommand, type RedirectTarget } from "../components/coach";
+import type { CoachResponse, CoachSession } from "../lib/types";
 
 type ExerciseRoute = { id: string; resultId: string | null };
-type View = "dashboard" | "lessons" | "lesson" | "practice" | "objectives" | "plan" | "history" | "review" | "exercise";
+type View = "dashboard" | "lessons" | "lesson" | "practice" | "objectives" | "plan" | "history" | "review" | "exercise" | "coach";
 type Notice = { text: string; error: boolean } | null;
 
 function Icon({ name }: { name: "dashboard" | "lesson" | "practice" | "arrow" | "check" | "objectives" | "plan" | "history" }) {
@@ -60,6 +62,8 @@ export default function Home() {
   const [attempt, setAttempt] = useState<Attempt | null>(null);
   const attemptRef = useRef<Attempt | null>(null);
   const [view, setView] = useState<View>("dashboard");
+  const [coach, setCoach] = useState<CoachSession | null>(null);
+  const [coachActivity, setCoachActivity] = useState(false);
   const [exerciseRoute, setExerciseRoute] = useState<ExerciseRoute | null>(null);
   const unsavedManifest = useRef(false);
   const recordDraftChange = useCallback((unsaved: boolean) => { unsavedManifest.current = unsaved; }, []);
@@ -100,6 +104,23 @@ export default function Home() {
       request<ObjectiveMap>("/objectives", { signal }), request<StudyPlanResponse>("/study-plan", { signal }),
       request<PracticeHistory>("/practice-history", { signal }),
     ]);
+    const coachMarker = new URLSearchParams(window.location.search).get("coach");
+    const restoreCoachPage = window.location.hash === "#coach";
+    let savedCoach: CoachSession | null = null;
+    if (restoreCoachPage || coachMarker) {
+      savedCoach = (await request<CoachResponse>("/coach", { signal })).session;
+      if (restoreCoachPage && savedCoach?.status === "active") {
+        try {
+          savedCoach = (await request<CoachResponse>("/coach/session", {
+            method: "POST", csrf: sessionRef.current?.csrf_token, signal,
+            body: { session_id: savedCoach.id, revision: savedCoach.revision, command: "refresh" },
+          })).session;
+        } catch (error) {
+          if (!(error instanceof ApiError && error.status === 409)) throw error;
+          savedCoach = (await request<CoachResponse>("/coach", { signal })).session;
+        }
+      }
+    }
     const selected = nextCatalog.lessons.find((item) => item.id === selectedLesson.current) ?? nextCatalog.lessons[0];
     if (!selected) throw new Error("No lessons are available in this installation.");
     const nextLesson = await request<Lesson>(`/lessons/${encodeURIComponent(selected.id)}`, { signal });
@@ -119,6 +140,8 @@ export default function Home() {
       } catch (error) { if (!(error instanceof ApiError && error.status === 404)) throw error; }
     }
     if (signal?.aborted || (expectedEpoch !== undefined && expectedEpoch !== epoch.current)) return;
+    setCoach(savedCoach);
+    setCoachActivity(!!savedCoach && coachMarker === savedCoach.id);
     selectedLesson.current = selected.id;
     setLesson(nextLesson); setCatalog(nextCatalog.lessons); setProgress(nextProgress);
     setObjectives(nextObjectives); setPlan(nextPlan.plan); setPlanConflict(false); setHistory(nextHistory.attempts);
@@ -151,7 +174,7 @@ export default function Home() {
   useEffect(() => {
     const controller = new AbortController();
     const [hash, lessonId, attemptId] = window.location.hash.slice(1).split("/");
-    if (["lesson", "practice", "lessons", "objectives", "plan", "history"].includes(hash)) setView(hash as View);
+    if (["lesson", "practice", "lessons", "objectives", "plan", "history", "coach"].includes(hash)) setView(hash as View);
     if ((hash === "lesson" || hash === "practice") && lessonId) {
       try { selectedLesson.current = decodeURIComponent(lessonId); } catch { /* Keep the legacy default for an invalid URL. */ }
     }
@@ -201,22 +224,23 @@ export default function Home() {
     setProgress(nextProgress); setCatalog(nextCatalog.lessons); setObjectives(nextObjectives); setPlan(nextPlan.plan); setHistory(nextHistory.attempts);
   }
 
-  async function openLesson(lessonId: string, practice = false) {
+  async function openLesson(lessonId: string, practice = false, fromCoach = false) {
     if (busyRef.current) return;
     busyRef.current = true; setBusy("lesson"); setNotice(null);
     const ticket = ++selectionEpoch.current;
     try {
       const nextLesson = await request<Lesson>(`/lessons/${encodeURIComponent(lessonId)}`);
       const summary = catalog.find((item) => item.id === lessonId);
-      let nextAttempt = attemptCache.current[lessonId] ?? (progress?.latest_attempt?.lesson_id === lessonId ? progress.latest_attempt : null);
+      let nextAttempt: Attempt | null = attemptCache.current[lessonId] ?? (progress?.latest_attempt?.lesson_id === lessonId ? progress.latest_attempt : null);
       const attemptId = summary?.active_attempt_id ?? nextAttempt?.id;
       if (attemptId) nextAttempt = await request<Attempt>(`/attempts/${encodeURIComponent(attemptId)}`);
       if (ticket !== selectionEpoch.current) return;
+      if (fromCoach && practice && nextAttempt?.status !== "in_progress") nextAttempt = null;
       selectedLesson.current = lessonId; requestedAttempt.current = null;
       setLesson(nextLesson); acceptAttempt(nextAttempt?.lesson_id === lessonId ? nextAttempt : null);
       setQuestionIndex(0); setOptimistic(null); setNeedsReconcile(false);
       setSaveStatus("Showing the latest saved answers.");
-      navigate(practice ? "practice" : "lesson");
+      navigate(practice ? "practice" : "lesson", undefined, undefined, fromCoach);
     } catch (error) {
       if (ticket === selectionEpoch.current && !await recoverSession(error)) setNotice({ text: error instanceof Error ? error.message : "This lesson could not be opened. Please try again.", error: true });
     } finally { busyRef.current = false; setBusy(null); }
@@ -338,8 +362,8 @@ export default function Home() {
     navigate("exercise", undefined, { id, resultId });
   }
 
-  function navigate(next: View, planEntryId?: string, nextExercise?: ExerciseRoute) {
-    if (!allowLeavingDraft()) return;
+  function navigate(next: View, planEntryId?: string, nextExercise?: ExerciseRoute, fromCoach = false) {
+    if (!allowLeavingDraft()) return false;
     if (nextExercise) setExerciseRoute(nextExercise);
     selectionEpoch.current += 1;
     if (navigationFocusFrame.current !== null) window.cancelAnimationFrame(navigationFocusFrame.current);
@@ -357,7 +381,17 @@ export default function Home() {
     const destination = nextExercise
       ? `#exercise/${encodeURIComponent(nextExercise.id)}${nextExercise.resultId ? "/" + encodeURIComponent(nextExercise.resultId) : ""}`
       : route;
-    window.history.replaceState(null, "", destination);
+    const continueActivity = coachActivity && (
+      (next === "exercise" && view === "exercise" && nextExercise?.id === exerciseRoute?.id)
+      || (next === "practice" && view === "practice" && selectedLesson.current === coach?.target_id)
+    );
+    const linked = !!coach && (fromCoach || continueActivity);
+    setCoachActivity(linked);
+    const url = new URL(window.location.href);
+    if (linked) url.searchParams.set("coach", coach.id);
+    else url.searchParams.delete("coach");
+    url.hash = destination;
+    window.history.replaceState(null, "", url);
     setNotice(null);
     if (!targetPlanEntry) {
       navigationFocusFrame.current = window.requestAnimationFrame(() => {
@@ -365,6 +399,42 @@ export default function Home() {
         navigationFocusFrame.current = null;
       });
       window.scrollTo({ top: 0 });
+    }
+    return true;
+  }
+
+  async function coachCommand(command: CoachCommand, target?: RedirectTarget) {
+    if (busyRef.current || (command !== "start" && !coach)) return;
+    busyRef.current = true; setBusy("coach"); setNotice(null);
+    try {
+      const starting = command === "start";
+      const next = await request<CoachResponse>(starting ? "/coach/start" : "/coach/session", {
+        method: "POST", csrf: sessionRef.current?.csrf_token,
+        body: starting ? {} : { session_id: coach!.id, revision: coach!.revision, command, ...(target ? { target } : {}) },
+      });
+      setCoach(next.session);
+      if (starting) navigate("coach");
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 409) {
+        try {
+          const current = await request<CoachResponse>("/coach");
+          setCoach(current.session);
+          if (command !== "refresh") setNotice({ text: "Your coaching session changed. Review the latest step before trying again.", error: true });
+        } catch (reloadError) {
+          if (!await recoverSession(reloadError)) setNotice({ text: "Refresh the page to load your saved coaching session.", error: true });
+        }
+      } else if (!await recoverSession(error)) {
+        setNotice({ text: error instanceof Error ? error.message : "The coaching session could not be loaded.", error: true });
+      }
+    } finally { busyRef.current = false; setBusy(null); }
+  }
+
+  function openCoachAction() {
+    if (!coach?.target_id) return;
+    if (coach.action === "diagnostic" || coach.action === "lesson") {
+      void openLesson(coach.target_id, coach.action === "diagnostic", true);
+    } else {
+      navigate("exercise", undefined, { id: coach.target_id, resultId: null }, true);
     }
   }
 
@@ -382,7 +452,7 @@ export default function Home() {
       acceptSession(next);
       const currentEpoch = ++epoch.current;
       await loadLearning(undefined, currentEpoch);
-      if (view !== "exercise" || !exerciseRoute) navigate("dashboard");
+      if (view !== "coach" && !(view === "exercise" && exerciseRoute) && !new URLSearchParams(window.location.search).has("coach")) navigate("dashboard");
     } catch (error) {
       setNotice({ text: error instanceof Error ? error.message : "Sign-in failed. Please try again.", error: true });
     } finally { busyRef.current = false; setBusy(null); }
@@ -395,7 +465,7 @@ export default function Home() {
       const next = await request<Session>("/auth/logout", { method: "POST", body: {}, csrf: sessionRef.current?.csrf_token });
       epoch.current += 1; selectionEpoch.current += 1;
       acceptSession(next); setLesson(null); setProgress(null); setCatalog([]); setObjectives(null); setPlan(null); setPlanConflict(false); setHistory([]); setArchivedAttempt(null); archivedRef.current = null; requestedArchive.current = null; attemptCache.current = {}; acceptAttempt(null);
-      setQuestionIndex(0); setOptimistic(null); setNeedsReconcile(false); setView("dashboard");
+      setQuestionIndex(0); setOptimistic(null); setNeedsReconcile(false); setCoach(null); setCoachActivity(false); setView("dashboard");
       window.history.replaceState(null, "", window.location.pathname);
     } catch (error) {
       if (!await recoverSession(error)) setNotice({ text: error instanceof Error ? error.message : "Could not sign out. Please try again.", error: true });
@@ -512,6 +582,7 @@ export default function Home() {
   const latest = progress?.latest_attempt;
   const nextPlanEntry = plan?.entries.filter((entry) => !entry.completed && !entry.skipped).sort((a, b) => a.scheduled_date.localeCompare(b.scheduled_date))[0];
   const recommended = catalog.find((item) => item.id === nextPlanEntry?.lesson_id) ?? catalog.find((item) => !item.completed) ?? catalog.find((item) => item.attempt_count === 0) ?? catalog[0];
+  const coachAvailable = catalog.some((item) => item.id === "cka-application-configuration");
   const selectedSummary = catalog.find((item) => item.id === lesson?.id);
 
   return <div className="app-shell">
@@ -523,11 +594,16 @@ export default function Home() {
       <div className="sidebar-footer"><span className="badge"><span className="status-dot" /> Personal edition</span><p>A steady learning rhythm.<br />A foundation to build on.</p><span className="version">CLOUDFORGE / 0.3</span></div>
     </aside>
     <div className="workspace">
-      <header className="topbar"><div className="breadcrumb">Workspace <span>/</span> <strong>{view === "dashboard" ? "Overview" : view === "lesson" || view === "lessons" ? "Learning center" : view === "exercise" ? "Configuration exercise" : view === "objectives" ? "Objective map" : view === "plan" ? "Study plan" : view === "history" || view === "review" ? "Practice history" : "Concept practice"}</strong></div><div className="user-menu"><span className="avatar" aria-hidden="true">{session.user.display_name.slice(0, 1).toUpperCase()}</span><span className="user-name">{session.user.display_name}</span><button className="text-button" onClick={() => void logout()} disabled={!!busy}>Sign out</button></div></header>
+      <header className="topbar"><div className="breadcrumb">Workspace <span>/</span> <strong>{view === "dashboard" ? "Overview" : view === "coach" ? "Learning coach" : view === "lesson" || view === "lessons" ? "Learning center" : view === "exercise" ? "Configuration exercise" : view === "objectives" ? "Objective map" : view === "plan" ? "Study plan" : view === "history" || view === "review" ? "Practice history" : "Concept practice"}</strong></div><div className="user-menu"><span className="avatar" aria-hidden="true">{session.user.display_name.slice(0, 1).toUpperCase()}</span><span className="user-name">{session.user.display_name}</span><button className="text-button" onClick={() => void logout()} disabled={!!busy}>Sign out</button></div></header>
       <div className="release-strip"><span>CKA LEARNING STARTER</span><p>{progress && <>{progress.total_lessons} lessons and {progress.available_questions} concept questions. </>}Partial curriculum; practical skills are not assessed.</p></div>
       <main id="main-content" ref={mainRef} tabIndex={-1} className="main-content">
         {noticeElement}
         {!lesson || !progress ? <section className="empty-state"><h1>Your progress is unavailable</h1><p>We could not load the learning service. Your saved work has not been replaced.</p><button className="button primary" disabled={!!busy} onClick={() => void bootstrap()}>Retry connection</button></section> : <>
+          {view === "coach" && <CoachPanel coach={coach} busy={!!busy} onAction={openCoachAction} onCommand={(command, target) => void coachCommand(command, target)} />}
+          {coachActivity && coach && (view === "lesson" || view === "practice" || view === "exercise") &&
+            <CoachActivity coach={coach} busy={!!busy} checked={!!exerciseRoute?.resultId && view === "exercise"}
+              onReturn={() => { if (navigate("coach") && coach.status === "active") void coachCommand("refresh"); }}
+              onHint={() => void coachCommand("hint")} />}
           {view === "dashboard" && <>
             <div className="page-heading"><div><p className="eyebrow">YOUR LEARNING WORKSPACE</p><h1>Keep building, {firstName}.</h1><p className="lead">Small steps. Clear understanding. A plan you can return to.</p></div><span className="badge">CKA · Starter curriculum</span></div>
             <div className="stats-row" aria-label="Saved progress">
@@ -535,11 +611,15 @@ export default function Home() {
               <div className="stat"><span>CONCEPT PRACTICE</span><strong>{progress.attempt_count}<small> attempts</small></strong><p>{progress.available_questions} questions across the starter pack</p></div>
               <div className="stat"><span>PRACTICAL EVIDENCE</span><strong className="stat-text">Not assessed</strong><p>Knowledge practice only</p></div>
             </div>
+            {coachAvailable && <section className="coach-entry" aria-label="Coached study">
+              <div><h2>Work on ConfigMaps and Secrets</h2><p>Your saved practice and manifest checks guide the next step.</p></div>
+              <button className="button primary" data-testid="dashboard-coach" disabled={!!busy} onClick={() => void coachCommand("start")}>Coach my next 15 minutes <Icon name="arrow" /></button>
+            </section>}
             {recommended && <section className="next-step"><div className="next-step-copy"><div className="section-kicker"><span className="eyebrow">YOUR NEXT STEP</span><span className="badge teal">{nextPlanEntry?.source_attempt_id ? `${nextPlanEntry.estimated_minutes} min review` : `${recommended.minutes} min lesson`}</span></div><h2>{nextPlanEntry?.source_attempt_id ? nextPlanEntry.title : recommended.title}</h2><p>{nextPlanEntry?.source_attempt_id ? "Revisit the choices and explanations saved with this practice." : recommended.subtitle}</p><button className="button primary" disabled={!!busy} onClick={() => nextPlanEntry?.source_attempt_id ? void openArchived(nextPlanEntry.source_attempt_id) : void openLesson(recommended.id)}>{nextPlanEntry?.source_attempt_id ? "Open saved result" : recommended.completed ? "Review lesson" : "Open lesson"}<Icon name="arrow" /></button>{nextPlanEntry && <p className="next-date">Scheduled {calendarDate(nextPlanEntry.scheduled_date)}</p>}</div><div className="next-step-context"><span className="eyebrow">LEARN → PRACTICE → REFLECT</span><h3>{recommended.domain}</h3><p>{recommended.question_count} questions follow this lesson.</p><span className="badge">{recommended.completed ? "Lesson studied" : "Ready to study"}</span><button className="text-button" disabled={!!busy} onClick={() => navigate("lessons")}>Explore all lessons →</button></div></section>}
             <div className="dashboard-bottom"><section><div className="section-title"><h2>Your study rhythm</h2><button className="text-button" disabled={!!busy} onClick={() => navigate("plan")}>{plan ? "Open study plan" : "Create a study plan"} →</button></div>{plan ? <><div className="plan-dashboard-stat"><strong>{plan.remaining_minutes}</strong><span>minutes remaining in your plan</span></div><p className="muted">{plan.weekly_minutes} minutes per week, starting {calendarDate(plan.start_date)}. Your dates and skipped activities stay as you set them.</p>{plan.warnings.length > 0 && <p className="small-note">Your plan has {plan.warnings.length} schedule {plan.warnings.length === 1 ? "warning" : "warnings"} to review.</p>}</> : <><p className="muted">Choose your weekly study time and a start date. Build a schedule for the {catalog.length} lessons, then adjust it as life changes.</p><button className="button secondary" disabled={!!busy} onClick={() => navigate("plan")}>Set your study rhythm<Icon name="arrow" /></button></>}<p className="small-note">Activity completion records study and a submitted practice. It does not measure practical competency.</p></section><section className="recent-section"><div className="section-title"><h2>Latest practice</h2><span>SAVED RECORD</span></div>{latest ? <><h3>{latest.lesson_title}</h3>{latest.status === "in_progress" ? <><div className="record-status"><span className="status-dot" /> Practice in progress</div><p className="muted">Your timer continues while you are away.</p></> : <><div className="latest-score">{latest.score}<span> / {latest.total}</span></div><p className="muted">{latest.status === "expired" ? "Time expired" : "Submitted"} · {dateLabel(latest.submitted_at)}</p></>}<button className="text-button" disabled={!!busy} onClick={() => latest.status === "in_progress" ? void openLesson(latest.lesson_id, true) : void openArchived(latest.id)}>{latest.status === "in_progress" ? "Resume practice" : "Review answers"} →</button></> : <><div className="empty-symbol" aria-hidden="true"><Icon name="practice" /></div><p className="muted">No scored practice yet. Start with a lesson, then check your understanding.</p></>}</section></div>
           </>}
           {view === "lessons" && <LessonLibrary lessons={catalog} busy={!!busy} onOpen={(id, practice) => void openLesson(id, practice)} />}
-          {view === "objectives" && objectives && <ObjectiveMapPanel map={objectives} lessons={catalog} busy={!!busy} onExercise={openExercise} onOpen={(id, practice) => void openLesson(id, practice)} />}
+          {view === "objectives" && objectives && <ObjectiveMapPanel map={objectives} lessons={catalog} busy={!!busy} onExercise={openExercise} onCoach={coachAvailable ? () => void coachCommand("start") : undefined} onOpen={(id, practice) => void openLesson(id, practice)} />}
           {view === "history" && <PracticeHistoryPanel history={history} busy={!!busy} onOpen={(id) => void openArchived(id)} onRefresh={refreshHistory} onLessons={() => navigate("lessons")} />}
           {view === "review" && (archivedAttempt ? <SavedResultPanel key={archivedAttempt.id} attempt={archivedAttempt} plan={plan} busy={!!busy} conflict={planConflict} onHistory={() => navigate("history")} onLesson={(id) => void openLesson(id)} onPlan={() => navigate("plan")} onScheduledReview={(entryId) => navigate("plan", entryId)} onSchedule={scheduleReview} onRefreshPlan={refreshPlan} /> : <section className="empty-state"><h1>Saved result unavailable</h1><p>This result could not be opened. It may be unfinished or unavailable to this account.</p><button className="button secondary" disabled={!!busy} onClick={() => navigate("history")}>Back to history</button></section>)}
           {view === "plan" && <>{archivedAttempt && <button className="text-button back-link" disabled={!!busy} onClick={() => void openArchived(archivedAttempt.id)}>← Return to saved result</button>}<StudyPlanPanel plan={plan} lessonCount={catalog.length} focusRequest={planFocusRequest} refreshKey={planRefreshKey} busy={!!busy} conflict={planConflict} onGenerate={savePlan} onEdit={editPlanEntry} onRefresh={refreshPlan} onOpen={(id) => void openLesson(id)} onArchive={(id) => void openArchived(id)} /></>}
@@ -551,7 +631,7 @@ export default function Home() {
           {view === "lesson" && <>
             <button className="text-button back-link" disabled={!!busy} onClick={() => navigate("lessons")}>← Back to lessons</button>
             <div className="page-heading"><div><p className="eyebrow">LEARNING CENTER / KUBERNETES</p><h1>{lesson.title}</h1><p className="lead">{lesson.subtitle}</p></div><span className={`badge ${lesson.completed ? "teal" : ""}`}>{lesson.completed ? "Completed" : `${lesson.minutes} min read`}</span></div>
-            <div className="lesson-layout"><article className="lesson-article"><div className="lesson-meta"><span>{lesson.domain}</span><span>Lesson revision {lesson.revision}</span></div>{lesson.sections.map((section, index) => <section key={`${section.heading}-${index}`}><h2>{section.heading}</h2>{section.paragraphs.map((paragraph, i) => <p key={i}>{paragraph}</p>)}{section.code && <pre><code>{section.code}</code></pre>}</section>)}<div className="completion-block"><div><h2>{lesson.completed ? "Lesson complete" : "Ready for a knowledge check?"}</h2><p>Marking complete records that you studied this lesson.</p></div><button className={`button ${lesson.completed ? "secondary" : "primary"}`} onClick={() => void toggleCompletion()} disabled={!!busy}>{busy === "completion" ? "Saving…" : lesson.completed ? "Mark lesson incomplete" : "Mark lesson complete"}{lesson.completed && <Icon name="check" />}</button></div>{lesson.exercises.map((exercise) => <section className="lesson-exercise" key={exercise.id}><div><p className="eyebrow">Configuration exercise</p><h2>{exercise.title}</h2></div><button className="button secondary" data-testid={`lesson-exercise-${exercise.id}`} disabled={!!busy} onClick={() => openExercise(exercise.id)}>Open exercise <Icon name="arrow" /></button></section>)}<div className="lesson-next"><p>Put the concept into practice{selectedSummary ? ` with ${selectedSummary.question_count} questions` : ""}.</p><button className="button secondary" onClick={() => navigate("practice")}>Open practice<Icon name="arrow" /></button></div></article><aside className="lesson-aside"><p className="eyebrow">OFFICIAL DOCUMENTATION</p><h2>Go to the source.</h2><p>Use the documentation to explore the concept in more detail.</p><ul className="source-list">{lesson.sources.map((source, index) => { const url = safeSourceUrl(source.url); return <li key={index}>{url ? <a href={url} target="_blank" rel="noopener noreferrer">{source.title}<span aria-hidden="true">↗</span><span className="sr-only"> (opens in a new tab)</span></a> : <span>{source.title} — link unavailable</span>}</li>; })}</ul><div className="scope-note"><span className="eyebrow">WHAT THIS COVERS</span><p>This lesson introduces one part of Kubernetes administration. It is not a complete CKA curriculum.</p></div></aside></div>
+            <div className="lesson-layout"><article className="lesson-article"><div className="lesson-meta"><span>{lesson.domain}</span><span>Lesson revision {lesson.revision}</span></div>{lesson.sections.map((section, index) => <section key={`${section.heading}-${index}`}><h2>{section.heading}</h2>{section.paragraphs.map((paragraph, i) => <p key={i}>{paragraph}</p>)}{section.code && <pre><code>{section.code}</code></pre>}</section>)}<div className="completion-block"><div><h2>{lesson.completed ? "Lesson complete" : "Ready for a knowledge check?"}</h2><p>Marking complete records that you studied this lesson.</p></div><button className={`button ${lesson.completed ? "secondary" : "primary"}`} onClick={() => void toggleCompletion()} disabled={!!busy}>{busy === "completion" ? "Saving…" : lesson.completed ? "Mark lesson incomplete" : "Mark lesson complete"}{lesson.completed && <Icon name="check" />}</button></div>{lesson.exercises.map((exercise) => <section className="lesson-exercise" key={exercise.id}><div><p className="eyebrow">Configuration exercise</p><h2>{exercise.title}</h2></div><button className="button secondary" data-testid={`lesson-exercise-${exercise.id}`} aria-label={`Open exercise: ${exercise.title}`} disabled={!!busy} onClick={() => openExercise(exercise.id)}>Open exercise <Icon name="arrow" /></button></section>)}<div className="lesson-next"><p>Put the concept into practice{selectedSummary ? ` with ${selectedSummary.question_count} questions` : ""}.</p><button className="button secondary" onClick={() => navigate("practice")}>Open practice<Icon name="arrow" /></button></div></article><aside className="lesson-aside"><p className="eyebrow">OFFICIAL DOCUMENTATION</p><h2>Go to the source.</h2><p>Use the documentation to explore the concept in more detail.</p><ul className="source-list">{lesson.sources.map((source, index) => { const url = safeSourceUrl(source.url); return <li key={index}>{url ? <a href={url} target="_blank" rel="noopener noreferrer">{source.title}<span aria-hidden="true">↗</span><span className="sr-only"> (opens in a new tab)</span></a> : <span>{source.title} — link unavailable</span>}</li>; })}</ul><div className="scope-note"><span className="eyebrow">WHAT THIS COVERS</span><p>This lesson introduces one part of Kubernetes administration. It is not a complete CKA curriculum.</p></div></aside></div>
           </>}
 
           {view === "practice" && <>

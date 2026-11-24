@@ -11,6 +11,10 @@
     {
       "file": "cka-secret-deployment-v1.json",
       "sha256": "3716352ec8c2cb4f418b01542c1c2538e8a30d4a55031243c997ff52cbb98f09"
+    },
+    {
+      "file": "cka-secret-deployment-transfer-v1.json",
+      "sha256": "dbfcba735216c4cc03f1623d44ddb5d252a491b1054b957baaeab46785d119c8"
     }
   ]
 }

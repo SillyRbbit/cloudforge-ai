@@ -1,6 +1,6 @@
 # CloudForge AI
 
-A standalone personal learning app: sign in to your owner account, study seven original CKA concept lessons, practice with 35 questions, check NetworkPolicy, ConfigMap and Secret manifests, explore the objective map, and return to your saved study plan and progress. This is a working starter curriculum, not the full platform or a complete certification course.
+A standalone personal learning app: sign in to your owner account, study eight original CKA concept lessons, practice with 40 questions, check NetworkPolicy, ConfigMap and Secret manifests, explore the objective map, and return to your saved study plan and progress. This is a working starter curriculum, not the full platform or a complete certification course.
 
 ## Start
 
@@ -20,14 +20,14 @@ npm run dev
 
 Open [CloudForge AI](http://127.0.0.1:3000). On the first visit, choose your owner display name, email and password. There is no default account or password, no email is sent, and setup closes after the first owner is created. Later visits use Sign in. Keep your password safely; account recovery is not included yet.
 
-The launcher initializes schema version 3 or transactionally upgrades versions 1 and 2 without deleting existing data, then starts the API on port 8000 and web app on port 3000. Both bind to `127.0.0.1`. Stop both with Ctrl+C. If a port is already occupied, set `CLOUDFORGE_WEB_PORT` / `CLOUDFORGE_API_PORT` before starting. Use the same hostname consistently so your browser uses the same session cookie.
+The launcher initializes schema version 4 or transactionally upgrades versions 1–3 without deleting existing data, then starts the API on port 8000 and web app on port 3000. Both bind to `127.0.0.1`. Stop both with Ctrl+C. If a port is already occupied, set `CLOUDFORGE_WEB_PORT` / `CLOUDFORGE_API_PORT` before starting. Use the same hostname consistently so your browser uses the same session cookie.
 
 ## What works
 
 - Local owner setup, password sign-in and sign-out, Argon2id password hashing, persistent sessions, CSRF/Origin checks and basic login throttling.
-- Seven original lessons cover contexts and namespaces, RBAC, Deployments, Service selectors, storage, Pod troubleshooting and NetworkPolicy, with official documentation links.
+- Eight original lessons cover contexts and namespaces, RBAC, Deployments, Service selectors, storage, Pod troubleshooting, NetworkPolicy and application configuration, with official documentation links.
 - Self-reported completion and practice progress saved separately for each lesson.
-- Five concept-practice questions per lesson, 35 total, with shuffled opaque option IDs, saved answers, refresh/resume, a ten-minute server-owned deadline and explicit submission. You can have one active attempt per lesson.
+- Five concept-practice questions per lesson, 40 total, with shuffled opaque option IDs, saved answers, refresh/resume, a ten-minute server-owned deadline and explicit submission. You can have one active attempt per lesson.
 - Server-only grading keys and final scoring. Wrong/blank answers receive zero; explanations are released after submission or expiry.
 - Practice history across all lessons. Reopen a submitted or expired attempt to review its saved answers and explanations. Schedule a ten-minute follow-up for a date you choose in your study plan.
 - A dashboard and lesson catalog showing actual completion, attempts and per-lesson best scores.
@@ -37,19 +37,25 @@ The launcher initializes schema version 3 or transactionally upgrades versions 1
 
 Lesson completion and question scores remain separate from practical evidence. Repeating the same small question bank is useful practice, not fresh evidence that you can pass CKA. The app does not execute the example commands.
 
+## Coach my next 15 minutes
+
+Open the coach from the dashboard or the `workloads-02` objective row. It recommends one activity and explains the saved evidence behind it. A learner with no submitted configuration quiz starts with five questions. A score of at least 4/5 paired with a failed original manifest check leads back to the learner’s saved draft. Requesting the targeted hint records it on the account. You can redirect the session or end it.
+
+After a successful repair, the coach can offer a separate worker Deployment exercise with a new Secret name, key and environment variable. Use only `cloudforge-demo-only`. The session distinguishes a repair completed with a hint from a first successful check on the unseen variation without a coach hint. A failed first check followed by a successful retry is recorded separately. The 15 minutes are a study budget. You can return to saved work later. All decisions and manifest checks run locally.
+
 ## Configuration exercises
 
 Open **Restrict ingress to the API Pods** from the NetworkPolicy lesson or its objective in the map. Write one NetworkPolicy for the study namespace and save your YAML to your account. Choose **Check manifest** for five requirement-level findings covering resource identity, destination Pods, traffic direction, source Pods and allowed ports.
 
-Open **Configure a Deployment from a ConfigMap** from the Deployments lesson or objective `workloads-02`. Submit a ConfigMap and a Deployment as two YAML documents separated by `---`, in either order. The checker follows the named container’s environment variable back to the submitted ConfigMap and reports where the namespace, object name, key or reference differs from the task. In the objective map this is **Exercise only** coverage, with zero directly mapped lessons and zero practice questions.
+Open **Configure a Deployment from a ConfigMap** from the application configuration lesson, the Deployments lesson, or objective `workloads-02`. Submit a ConfigMap and a Deployment as two YAML documents separated by `---`, in either order. The checker follows the named container’s environment variable back to the submitted ConfigMap and reports where the namespace, object name, key or reference differs from the task.
 
-Open **Configure a Deployment from a Secret** from the Deployments lesson or objective `workloads-02`. **Use only the supplied synthetic value `cloudforge-demo-only`. Your drafts and submitted YAML are saved to your account.** Define the exercise value in `stringData` or its standard base64 representation in `data`. The checker follows the target container’s `secretKeyRef` to the submitted Secret. You can submit the Deployment first or second. The objective now has two configuration exercises, zero directly mapped lessons and zero practice questions.
+Open **Configure a Deployment from a Secret** from the application configuration lesson, the Deployments lesson, or objective `workloads-02`. **Use only the supplied synthetic value `cloudforge-demo-only`. Your drafts and submitted YAML are saved to your account.** Define the exercise value in `stringData` or its standard base64 representation in `data`. The checker follows the target container’s `secretKeyRef` to the submitted Secret. You can submit the Deployment first or second. The objective map lists one directly mapped lesson, five practice questions and two exercises.
 
 Each **manifest checked** result keeps the submitted text, score, feedback and the exercise and grader revisions. Reopen a previous check from the exercise to compare it with your current draft. Each check runs locally against the task’s requirements. No manifest is applied, image fetched, or rollout executed.
 
 ## Curriculum and content revisions
 
-Content pack 1 catalogs the six original lessons and 30 questions. Pack 2 adds a NetworkPolicy lesson and five original questions for objective `networking-02`. Each objective label paraphrases one bullet on page 2 of the [official CNCF CKA v1.37 curriculum](https://github.com/cncf/curriculum/blob/f5ab45e0ed85cb38a23252a71eb05891e513da66/CKA_Curriculum_v1.37.pdf). IDs such as `networking-02` identify that bullet within CloudForge.
+Content pack 1 catalogs the six original lessons and 30 questions. Pack 2 adds a NetworkPolicy lesson and five original questions for objective `networking-02`. Pack 3 adds **Supply application configuration using ConfigMaps and Secrets** and five original questions for `workloads-02`. Both worked examples lead to the corresponding graded exercises. Each objective label paraphrases one bullet on page 2 of the [official CNCF CKA v1.37 curriculum](https://github.com/cncf/curriculum/blob/f5ab45e0ed85cb38a23252a71eb05891e513da66/CKA_Curriculum_v1.37.pdf). IDs such as `networking-02` identify that bullet within CloudForge.
 
 The objective map shows whether any lesson or question directly addresses a topic. A linked lesson may teach only part of a broad objective. Foundational material can support another topic without increasing its direct coverage counts. Practice results and self-reported lesson completion remain available separately.
 
@@ -80,7 +86,7 @@ A follow-up review links to the original attempt. You can move, skip, or mark th
 
 The default database is `.data/cloudforge.sqlite3`, ignored by Git. It contains the owner password hash, session records, completions, private attempt snapshots and study plan. Back it up securely before upgrades. The easiest consistent manual copy is made after stopping the app. Do not delete it to restart the server; normal starts preserve it.
 
-The supported version 1 → 2 upgrade adds lesson identity to existing attempts and creates the study-plan table. The version 2 → 3 upgrade adds storage for exercise drafts and checked results. Old attempts retain their original Service lesson, revision, answers, score and deadline. Migration is repeatable and rejects unknown future schema versions before changing tables. A general migration framework, automatic backups and cross-database data transfer are future work.
+The supported version 1 → 2 upgrade adds lesson identity to existing attempts and creates the study-plan table. The version 2 → 3 upgrade adds storage for exercise drafts and checked results. Version 3 → 4 adds owner-scoped coaching sessions. Old attempts retain their original Service lesson, revision, answers, score and deadline. Migration is repeatable and rejects unknown future schema versions before changing tables. A general migration framework, automatic backups and cross-database data transfer are future work.
 
 The browser receives an opaque HttpOnly SameSite=Strict cookie. Cookies are not marked Secure for local HTTP; set `CLOUDFORGE_COOKIE_SECURE=true` only when a future HTTPS deployment is configured. This profile is for local use and is not ready for public internet deployment. OIDC, account recovery, public registration and multi-user operations are not implemented.
 

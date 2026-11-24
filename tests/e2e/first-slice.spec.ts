@@ -20,6 +20,7 @@ type Attempt = {
   lesson_id: string;
   lesson_title: string;
   lesson_revision: number;
+  pack_revision: number;
   status: 'in_progress' | 'submitted' | 'expired';
   revision: number;
   started_at: string;
@@ -30,6 +31,8 @@ type Attempt = {
   total: number;
   questions: {
     id: string;
+    item_id: string;
+    item_revision: number;
     prompt: string;
     options: { id: string; text: string }[];
     selected_option_id: string | null;
@@ -123,7 +126,8 @@ function expectPrivateAnswerFieldsAbsent(value: unknown) {
 
 const serviceLesson = 'cka-service-selectors';
 const networkPolicyLesson = 'cka-network-policy';
-const lessonIds = ['cka-contexts', 'cka-rbac', 'cka-deployments', serviceLesson, 'cka-storage', 'cka-troubleshooting', networkPolicyLesson];
+const applicationLesson = 'cka-application-configuration';
+const lessonIds = ['cka-contexts', 'cka-rbac', 'cka-deployments', serviceLesson, 'cka-storage', 'cka-troubleshooting', networkPolicyLesson, applicationLesson];
 
 async function openLesson(page: Page, lessonId: string) {
   await page.getByRole('button', { name: 'Lessons', exact: true }).click();
@@ -544,7 +548,7 @@ test.describe('CloudForge learning slices against a disposable database', () => 
     const map = await response.json();
     const pinnedSource = 'https://github.com/cncf/curriculum/blob/f5ab45e0ed85cb38a23252a71eb05891e513da66/CKA_Curriculum_v1.37.pdf';
     expect(map.curriculum_revision).toBe('v1.37');
-    expect(map.pack_revision).toBe(2);
+    expect(map.pack_revision).toBe(3);
     expect(map.source_url).toBe(pinnedSource);
     expect(map.scope).toMatch(/partial|concept|practical/i);
     const domainExpectations = {
@@ -556,14 +560,14 @@ test.describe('CloudForge learning slices against a disposable database', () => 
     const objectives = map.domains.flatMap((domain: { objectives: object[] }) => domain.objectives);
     expect(objectives).toHaveLength(27);
     expect(new Set(objectives.map((objective: { id: string }) => objective.id)).size).toBe(27);
-    // Independently counted from reviewed v2 direct mappings, excluding prerequisites.
+    // Independently counted from reviewed v3 direct mappings, excluding prerequisites.
     const directCounts: Record<string, [number, number]> = {
-      'cluster-01': [1, 6], 'workloads-01': [1, 3], 'workloads-04': [1, 2],
+      'cluster-01': [1, 6], 'workloads-01': [1, 3], 'workloads-02': [1, 5], 'workloads-04': [1, 2],
       'networking-02': [1, 5], 'networking-03': [1, 3],
       'storage-01': [1, 1], 'storage-02': [1, 1], 'storage-03': [1, 3],
       'troubleshooting-04': [1, 2], 'troubleshooting-05': [1, 2],
     };
-    expect(objectives.filter((objective: { coverage: string }) => objective.coverage === 'gap')).toHaveLength(17);
+    expect(objectives.filter((objective: { coverage: string }) => objective.coverage === 'gap')).toHaveLength(16);
     const labels = { lesson_and_practice: 'Lesson + practice', lesson_only: 'Lesson only', practice_only: 'Practice only', gap: 'Gap' };
     for (const domain of map.domains) {
       const expected = domainExpectations[domain.id as keyof typeof domainExpectations];
@@ -587,8 +591,7 @@ test.describe('CloudForge learning slices against a disposable database', () => 
         const expectedCoverage = objective.lesson_count ? (objective.question_count ? 'lesson_and_practice' : 'lesson_only')
           : objective.question_count ? 'practice_only' : 'gap';
         expect(objective.coverage).toBe(expectedCoverage);
-        const badge = objective.id === 'workloads-02' ? 'Exercise only' : labels[expectedCoverage];
-        await expect(row.getByText(badge, { exact: true })).toBeVisible();
+        await expect(row.getByText(labels[expectedCoverage], { exact: true })).toBeVisible();
         await expect(row.getByLabel('Direct authored content', { exact: true })).toContainText(`${objective.lesson_count} ${objective.lesson_count === 1 ? 'lesson' : 'lessons'}`);
         await expect(row.getByLabel('Direct authored content', { exact: true })).toContainText(`${objective.question_count} ${objective.question_count === 1 ? 'question' : 'questions'}`);
         await expect(row).toContainText('Your learning');
@@ -631,7 +634,7 @@ test.describe('CloudForge learning slices against a disposable database', () => 
     expect(rbac.completed_lessons).toBe(0); // Studying the supporting contexts lesson is not direct RBAC completion.
     await expect(page.getByText('Pinned CKA curriculum', { exact: true })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Pinned CKA curriculum', exact: true }).getByText('Curriculum:', { exact: true }).locator('..')).toContainText('v1.37');
-    await expect(page.getByRole('region', { name: 'Pinned CKA curriculum', exact: true }).getByText('Content pack:', { exact: true }).locator('..')).toContainText('revision 2');
+    await expect(page.getByRole('region', { name: 'Pinned CKA curriculum', exact: true }).getByText('Content pack:', { exact: true }).locator('..')).toContainText('revision 3');
     await expect(page.getByRole('link', { name: /^View pinned official curriculum/ })).toHaveAttribute('href', pinnedSource);
     await expect(page.locator('main')).toContainText(/paraphras/i);
     await expect(page.locator('main')).toContainText(/not.*(mastery|readiness)|self.report|studied/i);
@@ -1074,6 +1077,74 @@ test.describe('CloudForge learning slices against a disposable database', () => 
         ? { viewport, isMobile: true, hasTouch: true, userAgent: devices['Pixel 7'].userAgent }
         : { viewport });
 
+      test(`revision 3 teaches and scores application configuration on ${profile.name}`, async ({ page }) => {
+        await loginViaUI(page);
+        await page.getByRole('button', { name: 'Objective map', exact: true }).click();
+        const objective = page.getByTestId('objective-workloads-02');
+        await expect(objective.getByTestId('coverage-workloads-02')).toHaveText('Lesson + practice');
+        await expect(objective.getByLabel('Direct authored content')).toContainText('1 lesson · 5 questions');
+        await expect(objective.getByLabel('Configuration exercise coverage')).toContainText('2 configuration exercises');
+        await objective.scrollIntoViewIfNeeded();
+        await capture(page, `pack3-objective-${profile.name}`, false);
+        const lessonLink = objective.getByTestId(`objective-lesson-workloads-02-${applicationLesson}`);
+        if (profile.name === 'mobile') await lessonLink.tap();
+        else await lessonLink.click();
+        await expect(page.getByRole('heading', { level: 1 })).toHaveText('Supply application configuration using ConfigMaps and Secrets');
+        await expect(page.getByRole('article')).toContainText('cloudforge-demo-only');
+        await expect(page.getByRole('article')).toContainText('saved to your account');
+        await expect(page.locator('article code').filter({ hasText: 'secretKeyRef:' })).toContainText('configMapKeyRef:');
+        await capture(page, `pack3-lesson-${profile.name}`, false);
+
+        for (const [index, kind] of ['ConfigMap', 'Secret'].entries()) {
+          if (index > 0) await openLesson(page, applicationLesson);
+          const title = `Configure a Deployment from a ${kind}`;
+          await page.getByRole('button', { name: `Open exercise: ${title}`, exact: true }).click();
+          await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
+          await expect(page).toHaveURL(new RegExp(`#exercise/${kind === 'ConfigMap' ? configExercise : secretExercise}$`));
+        }
+
+        await page.getByRole('button', { name: 'Objective map', exact: true }).click();
+        await objective.getByTestId(`objective-practice-workloads-02-${applicationLesson}`).click();
+        const started = page.waitForResponse(response =>
+          response.url().endsWith('/api/v1/attempts') && response.request().method() === 'POST');
+        await page.getByRole('button', { name: /^(Start practice|New practice)$/ }).click();
+        const attempt = await (await started).json() as Attempt;
+        expect(attempt).toMatchObject({ status: 'in_progress', lesson_id: applicationLesson, lesson_revision: 1, pack_revision: 3, score: null, review: null });
+        expectPrivateAnswerFieldsAbsent(attempt);
+        const choices = [
+          profile.name === 'desktop' ? 'A ConfigMap for the log level and a Secret for the token' : 'One ConfigMap for both, with the token base64-encoded',
+          'name APP_LOG_LEVEL with configMapKeyRef name app-settings and key LOG_LEVEL',
+          'Provision the intended Secret and key in study',
+          'Move the APP_TOKEN env entry from metrics to api',
+          'Change secretKeyRef.key to api-token',
+        ];
+        expect(attempt.questions).toHaveLength(choices.length);
+        for (const [index, question] of attempt.questions.entries()) {
+          expect(question.item_id).toBe(`${applicationLesson}-q0${index + 1}`);
+          expect(question.item_revision).toBe(1);
+          await page.getByRole('button', { name: `Go to question ${index + 1}, unanswered`, exact: true }).click();
+          const saved = page.waitForResponse(response =>
+            response.url().endsWith(`/attempts/${attempt.id}/responses/${question.id}`) && response.request().method() === 'PUT');
+          await page.getByRole('radio', { name: choices[index], exact: true }).check();
+          expect((await saved).ok()).toBe(true);
+        }
+        const submitted = page.waitForResponse(response =>
+          response.url().endsWith(`/attempts/${attempt.id}/submit`) && response.request().method() === 'POST');
+        await page.getByRole('button', { name: 'Submit answers', exact: true }).click();
+        const result = await (await submitted).json() as Attempt;
+        const expectedScore = profile.name === 'desktop' ? 5 : 4;
+        expect(result).toMatchObject({ id: attempt.id, status: 'submitted', score: expectedScore, total: 5, pack_revision: 3 });
+        expect(result.review).toHaveLength(5);
+        await expect(page.getByLabel(`Score: ${expectedScore} out of 5`, { exact: true })).toBeVisible();
+        const review = page.getByRole('region', { name: 'Answer review' });
+        for (const item of result.review!) {
+          expect(item.explanation.trim()).not.toBe('');
+          await expect(review.getByText(item.explanation, { exact: true })).toBeVisible();
+        }
+        await capture(page, `pack3-result-${profile.name}`, false);
+        await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      });
+
       test(`NetworkPolicy exercise saves drafts and reopens exact graded feedback on ${profile.name}`, async ({ page }) => {
         await loginViaUI(page);
         const objectiveButton = page.getByRole('button', { name: 'Objective map', exact: true });
@@ -1170,9 +1241,9 @@ test.describe('CloudForge learning slices against a disposable database', () => 
 
         await page.getByRole('button', { name: 'Objective map', exact: true }).click();
         const objective = page.getByTestId('objective-workloads-02');
-        await expect(objective.getByText('Exercise only', { exact: true })).toBeVisible();
-        await expect(objective.getByLabel('Direct authored content', { exact: true })).toContainText('0 lessons');
-        await expect(objective.getByLabel('Direct authored content', { exact: true })).toContainText('0 questions');
+        await expect(objective.getByText('Lesson + practice', { exact: true })).toBeVisible();
+        await expect(objective.getByLabel('Direct authored content', { exact: true })).toContainText('1 lesson');
+        await expect(objective.getByLabel('Direct authored content', { exact: true })).toContainText('5 questions');
         await expect(objective.getByLabel('Configuration exercise coverage', { exact: true })).toContainText('2 configuration exercises');
         await objective.scrollIntoViewIfNeeded();
         await capture(page, `configmap-objective-${profile.name}`, false);
@@ -1255,9 +1326,9 @@ test.describe('CloudForge learning slices against a disposable database', () => 
         const before = await Promise.all(previousIds.map(priorWork));
         await page.getByRole('button', { name: 'Objective map', exact: true }).click();
         const objective = page.getByTestId('objective-workloads-02');
-        await expect(objective.getByText('Exercise only', { exact: true })).toBeVisible();
-        await expect(objective.getByLabel('Direct authored content', { exact: true })).toContainText('0 lessons');
-        await expect(objective.getByLabel('Direct authored content', { exact: true })).toContainText('0 questions');
+        await expect(objective.getByText('Lesson + practice', { exact: true })).toBeVisible();
+        await expect(objective.getByLabel('Direct authored content', { exact: true })).toContainText('1 lesson');
+        await expect(objective.getByLabel('Direct authored content', { exact: true })).toContainText('5 questions');
         await expect(objective.getByLabel('Configuration exercise coverage', { exact: true })).toContainText('2 configuration exercises');
         await expect(objective.getByTestId(`objective-exercise-workloads-02-${configExercise}`)).toBeVisible();
         const link = objective.getByTestId(`objective-exercise-workloads-02-${secretExercise}`);

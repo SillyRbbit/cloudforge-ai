@@ -157,6 +157,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/coach": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Coach */
+        get: operations["read_coach_v1_coach_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/coach/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Update Coach */
+        post: operations["update_coach_v1_coach_session_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/coach/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start Coach */
+        post: operations["start_coach_v1_coach_start_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/exercise-results/{result_id}": {
         parameters: {
             query?: never;
@@ -466,6 +517,53 @@ export interface components {
             draft_revision: number;
             /** Exercise Revision */
             exercise_revision: number;
+        };
+        /** CoachCommand */
+        CoachCommand: {
+            /**
+             * Command
+             * @enum {string}
+             */
+            command: "refresh" | "hint" | "redirect" | "end";
+            /** Revision */
+            revision: number;
+            /** Session Id */
+            session_id: string;
+            /** Target */
+            target?: ("diagnostic" | "lesson" | "original") | null;
+        };
+        /** CoachResponse */
+        CoachResponse: {
+            session: components["schemas"]["CoachSessionView"] | null;
+        };
+        /** CoachSessionView */
+        CoachSessionView: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "diagnostic" | "lesson" | "original" | "repair" | "transfer" | "complete";
+            /** Hint */
+            hint: string | null;
+            /** Hints Shown */
+            hints_shown: number;
+            /** Id */
+            id: string;
+            /** Reason */
+            reason: string;
+            /** Repair Outcome */
+            repair_outcome: ("assisted" | "unassisted") | null;
+            /** Revision */
+            revision: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "active" | "ended";
+            /** Target Id */
+            target_id: string | null;
+            /** Transfer Outcome */
+            transfer_outcome: ("first_unassisted" | "after_retry" | "assisted") | null;
         };
         /** CompletionInput */
         CompletionInput: {
@@ -1274,6 +1372,92 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SessionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_coach_v1_coach_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoachResponse"];
+                };
+            };
+        };
+    };
+    update_coach_v1_coach_session_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoachCommand"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoachResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_coach_v1_coach_start_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmptyInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoachResponse"];
                 };
             };
             /** @description Validation Error */

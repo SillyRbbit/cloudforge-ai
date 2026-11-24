@@ -152,7 +152,7 @@ def test_conflicting_configmap_sources():
     assert "binaryData" in diagnostic and not any(r["passed"] for r in rows.values())
 
 
-def test_exercise_only_coverage_and_saved_results(client):
+def test_configuration_coverage_and_saved_results(client):
     workspace = client.get(URL).raise_for_status().json()
     link = {"id": ID, "title": workspace["exercise"]["title"]}
     assert workspace["draft"] is None and workspace["results"] == []
@@ -160,7 +160,7 @@ def test_exercise_only_coverage_and_saved_results(client):
     assert link in lesson_links
     rows = [row for domain in client.get("/v1/objectives").json()["domains"] for row in domain["objectives"]]
     objective = next(row for row in rows if row["id"] == "workloads-02")
-    assert objective["lesson_count"] == objective["question_count"] == 0
+    assert (objective["lesson_count"], objective["question_count"]) == (1, 5)
     assert objective["exercises"] == lesson_links and objective["exercise_count"] == 2
     assert sum(row["exercise_count"] for row in rows) == 3
     text = yaml.safe_dump_all(reversed(resources()))

@@ -166,6 +166,181 @@
         "title": "CheckExerciseDraft",
         "type": "object"
       },
+      "CoachCommand": {
+        "additionalProperties": false,
+        "properties": {
+          "command": {
+            "enum": [
+              "refresh",
+              "hint",
+              "redirect",
+              "end"
+            ],
+            "title": "Command",
+            "type": "string"
+          },
+          "revision": {
+            "minimum": 1.0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "session_id": {
+            "maxLength": 36,
+            "minLength": 1,
+            "title": "Session Id",
+            "type": "string"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "enum": [
+                  "diagnostic",
+                  "lesson",
+                  "original"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target"
+          }
+        },
+        "required": [
+          "session_id",
+          "revision",
+          "command"
+        ],
+        "title": "CoachCommand",
+        "type": "object"
+      },
+      "CoachResponse": {
+        "properties": {
+          "session": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CoachSessionView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "session"
+        ],
+        "title": "CoachResponse",
+        "type": "object"
+      },
+      "CoachSessionView": {
+        "properties": {
+          "action": {
+            "enum": [
+              "diagnostic",
+              "lesson",
+              "original",
+              "repair",
+              "transfer",
+              "complete"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "hint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hint"
+          },
+          "hints_shown": {
+            "title": "Hints Shown",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "repair_outcome": {
+            "anyOf": [
+              {
+                "enum": [
+                  "assisted",
+                  "unassisted"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Repair Outcome"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "ended"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "target_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Id"
+          },
+          "transfer_outcome": {
+            "anyOf": [
+              {
+                "enum": [
+                  "first_unassisted",
+                  "after_retry",
+                  "assisted"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transfer Outcome"
+          }
+        },
+        "required": [
+          "id",
+          "revision",
+          "status",
+          "action",
+          "target_id",
+          "reason",
+          "hint",
+          "hints_shown",
+          "repair_outcome",
+          "transfer_outcome"
+        ],
+        "title": "CoachSessionView",
+        "type": "object"
+      },
       "CompletionInput": {
         "additionalProperties": false,
         "properties": {
@@ -2066,6 +2241,100 @@
           }
         },
         "summary": "Setup"
+      }
+    },
+    "/v1/coach": {
+      "get": {
+        "operationId": "read_coach_v1_coach_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoachResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Read Coach"
+      }
+    },
+    "/v1/coach/session": {
+      "post": {
+        "operationId": "update_coach_v1_coach_session_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CoachCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoachResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Coach"
+      }
+    },
+    "/v1/coach/start": {
+      "post": {
+        "operationId": "start_coach_v1_coach_start_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmptyInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoachResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Coach"
       }
     },
     "/v1/exercise-results/{result_id}": {

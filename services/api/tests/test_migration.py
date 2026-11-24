@@ -8,7 +8,7 @@ from sqlalchemy import Column, Float, ForeignKey, Integer, JSON, MetaData, Strin
 
 import cloudforge.main as main
 from cloudforge.content import snapshot_questions
-from cloudforge.database import initialize
+from cloudforge.database import SCHEMA_VERSION, initialize
 from cloudforge.models import Base
 from conftest import ORIGIN, PASSWORD
 
@@ -78,7 +78,7 @@ def test_real_v1_migration_preserves_values_and_active_session(legacy):
     initialize(legacy["engine"])
     assert old_values(legacy) == before
     with legacy["engine"].connect() as connection:
-        assert connection.execute(text("SELECT version FROM schema_version WHERE id = 1")).scalar_one() == 3
+        assert connection.execute(text("SELECT version FROM schema_version WHERE id = 1")).scalar_one() == SCHEMA_VERSION
         assert set(connection.execute(text("SELECT lesson_id, lesson_revision FROM attempts")).all()) == {("cka-service-selectors", 1)}
     restarted = main.create_app(legacy["engine"].url.render_as_string(hide_password=False), {ORIGIN})
     client = TestClient(restarted)

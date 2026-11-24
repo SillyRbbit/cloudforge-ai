@@ -1,0 +1,1371 @@
+{
+  "pack_id": "cloudforge-cka-starter",
+  "revision": 3,
+  "curriculum_revision": "v1.37",
+  "source_commit": "f5ab45e0ed85cb38a23252a71eb05891e513da66",
+  "source_sha256": "634b793704485c2ac424a90902e0f8b28f7348a49814393434f808e3e78ec18c",
+  "attribution": "Original CloudForge lessons and concept questions, informed by cited official documentation. No official exam questions or exam dumps are reproduced.",
+  "publication_review": {
+    "status": "approved",
+    "reviewed_by": "Codex independent content review",
+    "reviewed_on": "2026-11-24",
+    "evidence": "Compared the added workloads-02 lesson and all five original items with the three official Kubernetes sources cited in the lesson. Independently verified the response keys, alternatives, rationales, synthetic-only examples, source namespace and container scope, exact keys, resource selection, and RBAC wording. Each lesson example paired with the Deployment earned 6/6 in its shipped grader. The 40 prompts are distinct and all revision-2 content is preserved."
+  },
+  "lessons": [
+    {
+      "id": "cka-contexts",
+      "revision": 1,
+      "title": "Choose the right cluster and namespace",
+      "subtitle": "Check the destination before running a Kubernetes command.",
+      "minutes": 10,
+      "domain": "Cluster Architecture, Installation & Configuration",
+      "domain_id": "cluster",
+      "objective_ids": [],
+      "prerequisite_ids": [],
+      "sections": [
+        {
+          "heading": "1. Inspect the current context",
+          "paragraphs": [
+            "A kubeconfig context links a cluster, a user identity, and a namespace. Its name is a convenient label, not proof of which cluster is behind it. Inspect the selected context before making changes.",
+            "These examples use a practice environment. CloudForge displays commands for study and does not execute them. Never paste production credentials into lesson notes."
+          ],
+          "code": "kubectl config current-context\nkubectl config get-contexts\nkubectl config view --minify"
+        },
+        {
+          "heading": "2. Be explicit about the destination",
+          "paragraphs": [
+            "Use --context to select a context for one command and -n to select a namespace. A namespace flag applies to namespaced resources; it does not turn cluster-scoped resources into namespaced ones.",
+            "Choosing a different namespace does not grant access. Authentication identifies the caller; authorization determines what that caller may do."
+          ],
+          "code": "kubectl --context=study -n practice get pods"
+        },
+        {
+          "heading": "3. Treat access files as sensitive input",
+          "paragraphs": [
+            "A kubeconfig can include credentials and executable authentication configuration. Inspect unfamiliar files before using them; a file received from someone else is not automatically safe.",
+            "Checkpoint: identify the cluster, identity, and namespace that a command will use. Reading this lesson is a self-report, not evidence of safe cluster administration."
+          ]
+        }
+      ],
+      "sources": [
+        {
+          "title": "Kubernetes: Organizing cluster access",
+          "url": "https://kubernetes.io/docs/concepts/configuration/organize-cluster-access-kubeconfig/"
+        },
+        {
+          "title": "Kubernetes: Namespaces",
+          "url": "https://kubernetes.io/docs/concepts/overview/working-with-objects/namespaces/"
+        }
+      ],
+      "supporting_objective_ids": [
+        "cluster-01"
+      ],
+      "mapping_note": "Prerequisite context, identity, and namespace knowledge supports RBAC; this is not a standalone official contexts objective."
+    },
+    {
+      "id": "cka-rbac",
+      "revision": 1,
+      "title": "Reason about access with Roles and bindings",
+      "subtitle": "Separate permissions, subjects, and namespace scope.",
+      "minutes": 15,
+      "domain": "Cluster Architecture, Installation & Configuration",
+      "domain_id": "cluster",
+      "objective_ids": [
+        "cluster-01"
+      ],
+      "prerequisite_ids": [
+        "cka-contexts"
+      ],
+      "sections": [
+        {
+          "heading": "1. Describe the permission",
+          "paragraphs": [
+            "A Role describes allowed actions on resources in a namespace. For a read-only Pod inspection task, think in terms of verbs such as get and list on pods. The Role alone does not assign those permissions to a person or ServiceAccount.",
+            "A ClusterRole can describe reusable permissions or access to cluster-scoped resources. Avoid using cluster-admin to solve an ordinary namespace task."
+          ]
+        },
+        {
+          "heading": "2. Bind the intended subject",
+          "paragraphs": [
+            "A RoleBinding connects subjects to a Role in the same namespace or to a ClusterRole. When a RoleBinding references a ClusterRole, the binding still grants namespaced access only within its own namespace.",
+            "A ClusterRoleBinding grants its referenced ClusterRole at cluster scope. Names and scope must match the intended access boundary; similarly named identities are not interchangeable."
+          ]
+        },
+        {
+          "heading": "3. Check the exact operation",
+          "paragraphs": [
+            "Use an authorization query to check a specific operation as the current identity. A positive result for listing Pods does not prove permission to read Secrets or create Deployments.",
+            "Checkpoint: explain which subject, resource, verb, and namespace a proposed binding affects before applying it."
+          ],
+          "code": "kubectl auth can-i list pods -n practice\nkubectl auth can-i create deployments -n practice"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Kubernetes: RBAC authorization",
+          "url": "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+        },
+        {
+          "title": "Kubernetes: Authorization overview",
+          "url": "https://kubernetes.io/docs/reference/access-authn-authz/authorization/"
+        }
+      ],
+      "supporting_objective_ids": [],
+      "mapping_note": "Introductory Role and binding scope supports part of this objective; it does not cover every RBAC administration task."
+    },
+    {
+      "id": "cka-deployments",
+      "revision": 1,
+      "title": "Read desired state and follow a rollout",
+      "subtitle": "Connect a Deployment's template, replicas, and observed status.",
+      "minutes": 15,
+      "domain": "Workloads & Scheduling",
+      "domain_id": "workloads",
+      "objective_ids": [
+        "workloads-01",
+        "workloads-04"
+      ],
+      "prerequisite_ids": [
+        "cka-rbac"
+      ],
+      "sections": [
+        {
+          "heading": "1. Describe the desired workload",
+          "paragraphs": [
+            "A Deployment manages ReplicaSets, which maintain the desired number of Pods. The replica count is a request for desired state, not a promise that all Pods are currently healthy.",
+            "The Deployment selector must match labels on its Pod template. Read the template to identify the container image and configuration that replacement Pods will use."
+          ]
+        },
+        {
+          "heading": "2. Distinguish scaling from replacing Pods",
+          "paragraphs": [
+            "Changing the Pod template, such as a container image, triggers a rollout. Changing only the replica count changes scale; it does not by itself create a new template revision.",
+            "Manually deleting a controller-managed Pod generally causes its controller to create a replacement. Fix the desired configuration instead of treating Pod deletion as a durable configuration change."
+          ]
+        },
+        {
+          "heading": "3. Observe before declaring success",
+          "paragraphs": [
+            "Inspect rollout status, replicas, and Pod events. An accepted API update does not guarantee a successful rollout; a bad image or a readiness failure may prevent healthy replacement Pods.",
+            "Checkpoint: compare desired and available replicas, then explain what evidence is still missing."
+          ],
+          "code": "kubectl -n practice get deployment catalog\nkubectl -n practice rollout status deployment/catalog --timeout=60s\nkubectl -n practice describe deployment catalog"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Kubernetes: Deployments",
+          "url": "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+        },
+        {
+          "title": "Kubernetes: ReplicaSet",
+          "url": "https://kubernetes.io/docs/concepts/workloads/controllers/replicaset/"
+        }
+      ],
+      "supporting_objective_ids": [],
+      "mapping_note": "Covers desired state, template rollouts, and controller replacement concepts; rollback and practical recovery require additional material."
+    },
+    {
+      "id": "cka-service-selectors",
+      "revision": 1,
+      "title": "Trace a Kubernetes Service to its Pods",
+      "subtitle": "Use labels, selectors, and EndpointSlices to explain where traffic goes.",
+      "minutes": 12,
+      "domain": "Services & Networking",
+      "sections": [
+        {
+          "heading": "1. Give changing Pods a stable entry point",
+          "paragraphs": [
+            "Pods can be replaced, and their IP addresses can change. A Service describes a stable way to reach a logical set of backends. A ClusterIP Service is intended for access within the cluster; creating one does not by itself publish your application to the internet.",
+            "This lesson covers ordinary Services with selectors. Services without selectors and ExternalName Services have different behavior and are outside this exercise."
+          ]
+        },
+        {
+          "heading": "2. Match labels, not names",
+          "paragraphs": [
+            "A Service selector matches labels on Pods in the Service's namespace. The controller does not infer a match from the Deployment name, container image, or Service name. Every selector key and value must match.",
+            "For example, a Service selecting app: catalog reaches Pods labeled app: catalog. A Pod labeled app: catalog-api does not match that selector. Inspect actual Pod labels before changing the Service."
+          ],
+          "code": "kubectl get service catalog -o yaml\nkubectl get pods --show-labels\nkubectl get pods -l app=catalog"
+        },
+        {
+          "heading": "3. Separate the Service port from the target port",
+          "paragraphs": [
+            "A client connects to the Service's port. The targetPort identifies the destination port on the backend. These numbers may differ: a Service can accept TCP port 80 while forwarding to an application listening on TCP port 8080.",
+            "A matching selector alone does not prove the application is reachable. Check that the process listens on the intended address and port, and then inspect readiness, EndpointSlices, and network policy."
+          ],
+          "code": "apiVersion: v1\nkind: Service\nmetadata:\n  name: catalog\nspec:\n  selector:\n    app: catalog\n  ports:\n    - port: 80\n      targetPort: 8080"
+        },
+        {
+          "heading": "4. Inspect the evidence before changing configuration",
+          "paragraphs": [
+            "EndpointSlices record backend addresses and conditions for a Service. Start with the Service's selector, compare it with Pod labels, then inspect the associated EndpointSlices. No selected Pods is a different problem from selected Pods that are not ready.",
+            "For a normal selector-based Service using default readiness behavior, unready Pods should not receive regular Service traffic. Readiness exceptions such as publishNotReadyAddresses require separate analysis. A successful concept quiz cannot demonstrate that you can troubleshoot a live cluster."
+          ],
+          "code": "kubectl get endpointslices -l kubernetes.io/service-name=catalog\nkubectl describe service catalog\nkubectl get pods -l app=catalog -o wide"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Kubernetes: Service",
+          "url": "https://kubernetes.io/docs/concepts/services-networking/service/"
+        },
+        {
+          "title": "Kubernetes: EndpointSlices",
+          "url": "https://kubernetes.io/docs/concepts/services-networking/endpoint-slices/"
+        },
+        {
+          "title": "Kubernetes: Debug Services",
+          "url": "https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/"
+        }
+      ],
+      "domain_id": "networking",
+      "objective_ids": [
+        "networking-03",
+        "troubleshooting-05"
+      ],
+      "prerequisite_ids": [
+        "cka-deployments"
+      ],
+      "supporting_objective_ids": [],
+      "mapping_note": "Covers ClusterIP, selectors, ports, and endpoint inspection; NodePort, LoadBalancer, and broader network troubleshooting remain outside this lesson."
+    },
+    {
+      "id": "cka-storage",
+      "revision": 1,
+      "title": "Trace a storage claim to its volume",
+      "subtitle": "Distinguish requests, backing storage, and provisioning.",
+      "minutes": 15,
+      "domain": "Storage",
+      "domain_id": "storage",
+      "objective_ids": [
+        "storage-01",
+        "storage-02",
+        "storage-03"
+      ],
+      "prerequisite_ids": [
+        "cka-service-selectors"
+      ],
+      "sections": [
+        {
+          "heading": "1. Separate the request from the resource",
+          "paragraphs": [
+            "A PersistentVolume is a cluster-scoped storage resource. A PersistentVolumeClaim is a namespaced request for storage. A Pod references a claim in its namespace; the claim binds to suitable backing storage.",
+            "Inspect requested capacity, access modes, and storage class when a claim remains Pending. The status alone does not identify a single root cause."
+          ]
+        },
+        {
+          "heading": "2. Understand provisioning and access modes",
+          "paragraphs": [
+            "A StorageClass describes a provisioning policy and its provisioner. Dynamic provisioning depends on a working provisioner and compatible configuration; merely creating a claim does not guarantee that a volume can be created.",
+            "ReadWriteOnce means read-write mounting by a single node. It does not mean exactly one Pod: multiple Pods on that node may share access where the storage supports it."
+          ]
+        },
+        {
+          "heading": "3. Check lifecycle implications",
+          "paragraphs": [
+            "Before deleting a claim, examine the volume's reclaim policy and the storage provider's behavior. A successful practice score cannot establish that your real data is backed up or recoverable.",
+            "Checkpoint: identify the claim, bound volume, and storage class, and explain which part is still pending."
+          ],
+          "code": "kubectl -n practice get pvc\nkubectl -n practice describe pvc catalog-data\nkubectl get pv\nkubectl get storageclass"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Kubernetes: Persistent volumes",
+          "url": "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+        },
+        {
+          "title": "Kubernetes: Storage classes",
+          "url": "https://kubernetes.io/docs/concepts/storage/storage-classes/"
+        }
+      ],
+      "supporting_objective_ids": [],
+      "mapping_note": "Introduces claims, provisioning, access modes, and reclaim-policy awareness; content presence is not complete objective mastery."
+    },
+    {
+      "id": "cka-troubleshooting",
+      "revision": 1,
+      "title": "Collect evidence for a failing Pod",
+      "subtitle": "Use status, events, and the right container logs to narrow a failure.",
+      "minutes": 20,
+      "domain": "Troubleshooting",
+      "domain_id": "troubleshooting",
+      "objective_ids": [
+        "troubleshooting-04"
+      ],
+      "prerequisite_ids": [
+        "cka-storage"
+      ],
+      "sections": [
+        {
+          "heading": "1. Start with what the system reports",
+          "paragraphs": [
+            "Check the namespace, Pod status, and events before editing manifests. A Pending Pod may be waiting for scheduling or resources; describe output helps locate the reason.",
+            "ImagePullBackOff directs attention to image retrieval, such as the image reference, registry access, or credentials. It is not proof that application code started and crashed."
+          ],
+          "code": "kubectl -n practice get pods -o wide\nkubectl -n practice describe pod catalog-example"
+        },
+        {
+          "heading": "2. Choose the right logs",
+          "paragraphs": [
+            "For a restarting container, inspect current logs and, when available, logs from its previous terminated instance. With multiple containers, name the container explicitly so you inspect the intended process.",
+            "CrashLoopBackOff describes repeated restarts with backoff. Logs, exit state, and events help investigate the cause; the label itself is not a diagnosis."
+          ],
+          "code": "kubectl -n practice logs catalog-example -c app\nkubectl -n practice logs catalog-example -c app --previous"
+        },
+        {
+          "heading": "3. Make one evidence-backed change",
+          "paragraphs": [
+            "State a hypothesis, identify the observation that supports it, and make a limited change in a practice environment. Recheck the original failure after the change rather than assuming success from a command exit code.",
+            "Checkpoint: record the symptom, relevant evidence, proposed cause, and next check. This starter lesson does not cover full node or control-plane recovery."
+          ]
+        }
+      ],
+      "sources": [
+        {
+          "title": "Kubernetes: Debug Pods",
+          "url": "https://kubernetes.io/docs/tasks/debug/debug-application/debug-pods/"
+        },
+        {
+          "title": "Kubernetes: Debug running Pods",
+          "url": "https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/"
+        }
+      ],
+      "supporting_objective_ids": [
+        "workloads-04",
+        "workloads-05"
+      ],
+      "mapping_note": "Directly introduces container log selection. Pod failure states are supporting groundwork for resilient workloads and scheduling, not cluster/node recovery coverage."
+    },
+    {
+      "id": "cka-network-policy",
+      "revision": 1,
+      "title": "Read a focused NetworkPolicy allowlist",
+      "subtitle": "Reason about selected Pods, permitted peers, and enforcement prerequisites.",
+      "minutes": 15,
+      "domain": "Services & Networking",
+      "domain_id": "networking",
+      "objective_ids": [
+        "networking-02"
+      ],
+      "prerequisite_ids": [
+        "cka-service-selectors"
+      ],
+      "sections": [
+        {
+          "heading": "1. Separate the policy from its enforcement",
+          "paragraphs": [
+            "A NetworkPolicy selects Pods within its namespace and describes permitted traffic for specified directions. The cluster networking implementation must support NetworkPolicy enforcement; accepting the API object is not proof that traffic is filtered.",
+            "The example isolates ingress to selected API Pods. It does not establish an egress restriction, encrypt traffic, or configure application authentication. CloudForge displays this example and does not apply it."
+          ]
+        },
+        {
+          "heading": "2. Read the selected destination and allowed peer",
+          "paragraphs": [
+            "Here the destination Pods have app: catalog-api in practice. The peer podSelector allows Pods labeled role: frontend in that same namespace to connect on TCP port 8080. It does not select similarly labeled Pods in every namespace.",
+            "For Pod-to-Pod traffic, source egress and destination ingress must both permit the connection when those directions are isolated. Application health and other network controls can still affect reachability."
+          ],
+          "code": "apiVersion: networking.k8s.io/v1\nkind: NetworkPolicy\nmetadata:\n  name: catalog-ingress\n  namespace: practice\nspec:\n  podSelector:\n    matchLabels:\n      app: catalog-api\n  policyTypes:\n    - Ingress\n  ingress:\n    - from:\n        - podSelector:\n            matchLabels:\n              role: frontend\n      ports:\n        - protocol: TCP\n          port: 8080"
+        },
+        {
+          "heading": "3. Inspect all applicable policies",
+          "paragraphs": [
+            "Policies that select the same Pod for a direction combine their permitted traffic additively. A restrictive-looking policy does not override another policy that allows more traffic.",
+            "Checkpoint: identify the selected destination, allowed peer namespace, protocol, and port. In a separate practice cluster, verify an allowed and a disallowed path with a supported plugin. This concept lesson does not test live enforcement or every networking exception."
+          ],
+          "code": "kubectl -n practice get networkpolicy\nkubectl -n practice describe networkpolicy catalog-ingress"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Kubernetes: Network Policies",
+          "url": "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+        }
+      ],
+      "supporting_objective_ids": [],
+      "mapping_note": "Direct introduction to NetworkPolicy selectors, direction, additive allows, and enforcement requirements. Live validation and the full range of policy behavior remain outside this concept lesson."
+    },
+    {
+      "id": "cka-application-configuration",
+      "revision": 1,
+      "title": "Supply application configuration using ConfigMaps and Secrets",
+      "subtitle": "Follow two settings from a container's environment to their namespaced sources.",
+      "minutes": 15,
+      "domain": "Workloads & Scheduling",
+      "domain_id": "workloads",
+      "objective_ids": [
+        "workloads-02"
+      ],
+      "supporting_objective_ids": [],
+      "prerequisite_ids": [
+        "cka-deployments"
+      ],
+      "exercise_ids": [
+        "cka-configmap-deployment",
+        "cka-secret-deployment"
+      ],
+      "sections": [
+        {
+          "heading": "Choose a resource for each setting",
+          "paragraphs": [
+            "An API container needs a log level and a credential. The log level is ordinary application configuration. Put it in a ConfigMap so operators can manage it separately from the image. Use a Secret for the credential and restrict who can read that Secret or create Pods that consume it.",
+            "For Secret values, use only the supplied synthetic value cloudforge-demo-only in these examples and the linked exercises. Drafts and submitted YAML are saved to your account. A Secret accepts text through stringData or base64-encoded bytes through data. Base64 is reversible encoding. Protect real Secrets through access controls and encryption at rest."
+          ],
+          "code": "apiVersion: v1\nkind: ConfigMap\nmetadata: {name: app-settings, namespace: study}\ndata: {LOG_LEVEL: info}\n---\napiVersion: v1\nkind: Secret\nmetadata: {name: app-credentials, namespace: study}\ntype: Opaque\nstringData: {api-token: cloudforge-demo-only}"
+        },
+        {
+          "heading": "Trace the variable from its consumer",
+          "paragraphs": [
+            "Start at the Deployment namespace, then find the container by name under spec.template.spec.containers. Each container has its own env list. In the api container, APP_LOG_LEVEL is the name the application reads. Follow valueFrom.configMapKeyRef to the ConfigMap named app-settings in study and read its LOG_LEVEL key.",
+            "Trace APP_TOKEN the same way. Its source field is secretKeyRef, so look for a Secret named app-credentials in study and find the exact api-token key. The Pod receives the decoded value. The environment variable and the resource key can have different names."
+          ],
+          "code": "apiVersion: apps/v1\nkind: Deployment\nmetadata: {name: api, namespace: study}\nspec:\n  selector: {matchLabels: {app: api}}\n  template:\n    metadata: {labels: {app: api}}\n    spec:\n      containers:\n        - name: api\n          image: nginx:stable\n          env:\n            - name: APP_LOG_LEVEL\n              valueFrom:\n                configMapKeyRef:\n                  name: app-settings\n                  key: LOG_LEVEL\n            - name: APP_TOKEN\n              valueFrom:\n                secretKeyRef:\n                  name: app-credentials\n                  key: api-token"
+        },
+        {
+          "heading": "Diagnose a required reference",
+          "paragraphs": [
+            "A required key reference must resolve before the container can start. If a new Pod reports a configuration error, inspect its events and trace the affected container's env entry. Check the reference kind, the resource name in the Pod's namespace, and the exact spelling and case of the key. An object with the same name elsewhere cannot satisfy this lookup.",
+            "If the app container instead starts with a missing variable, check which container owns the env entry. Putting APP_TOKEN on a sidecar gives that sidecar the variable. Move the reference to the container that runs the application. In each linked exercise, check one resource and its Deployment together."
+          ]
+        }
+      ],
+      "sources": [
+        {
+          "title": "Kubernetes ConfigMaps",
+          "url": "https://kubernetes.io/docs/concepts/configuration/configmap/"
+        },
+        {
+          "title": "Kubernetes Secrets",
+          "url": "https://kubernetes.io/docs/concepts/configuration/secret/"
+        },
+        {
+          "title": "Use Secret data in container environment variables",
+          "url": "https://kubernetes.io/docs/tasks/inject-data-application/distribute-credentials-secure/"
+        }
+      ],
+      "mapping_note": "Direct instruction on choosing a ConfigMap or Secret and resolving a named key into a container environment variable."
+    }
+  ],
+  "questions": [
+    {
+      "revision": 1,
+      "prompt": "Which combination is grouped by a kubeconfig context?",
+      "options": [
+        "Cluster, user identity, and namespace",
+        "Deployment, Service, and image",
+        "Node CPU, memory, and disk",
+        "Role, ClusterRole, and password"
+      ],
+      "answer": 0,
+      "explanation": "A context groups access settings for a cluster, identity, and namespace. Its label alone does not verify those settings.",
+      "id": "cka-contexts-q01",
+      "lesson_id": "cka-contexts",
+      "objective_ids": [],
+      "supporting_objective_ids": [
+        "cluster-01"
+      ],
+      "mapping_note": "Supporting prerequisite knowledge for the linked objective; excluded from direct coverage counts.",
+      "source_urls": [
+        "https://kubernetes.io/docs/concepts/configuration/organize-cluster-access-kubeconfig/",
+        "https://kubernetes.io/docs/concepts/overview/working-with-objects/namespaces/"
+      ]
+    },
+    {
+      "revision": 1,
+      "prompt": "Before changing a workload, which command directly reports the currently selected context?",
+      "options": [
+        "kubectl get pods",
+        "kubectl config current-context",
+        "kubectl delete context",
+        "kubectl get nodes --all-namespaces"
+      ],
+      "answer": 1,
+      "explanation": "current-context reports the selected kubeconfig context. Inspect its associated configuration before making changes.",
+      "id": "cka-contexts-q02",
+      "lesson_id": "cka-contexts",
+      "objective_ids": [],
+      "supporting_objective_ids": [
+        "cluster-01"
+      ],
+      "mapping_note": "Supporting prerequisite knowledge for the linked objective; excluded from direct coverage counts.",
+      "source_urls": [
+        "https://kubernetes.io/docs/concepts/configuration/organize-cluster-access-kubeconfig/",
+        "https://kubernetes.io/docs/concepts/overview/working-with-objects/namespaces/"
+      ]
+    },
+    {
+      "revision": 1,
+      "prompt": "You want one Pod-list request to use namespace practice. Which flag selects it?",
+      "options": [
+        "--image=practice",
+        "--replicas=practice",
+        "-n practice",
+        "--container=practice"
+      ],
+      "answer": 2,
+      "explanation": "The namespace flag selects the namespace for namespaced resources in that request.",
+      "id": "cka-contexts-q03",
+      "lesson_id": "cka-contexts",
+      "objective_ids": [],
+      "supporting_objective_ids": [
+        "cluster-01"
+      ],
+      "mapping_note": "Supporting prerequisite knowledge for the linked objective; excluded from direct coverage counts.",
+      "source_urls": [
+        "https://kubernetes.io/docs/concepts/configuration/organize-cluster-access-kubeconfig/",
+        "https://kubernetes.io/docs/concepts/overview/working-with-objects/namespaces/"
+      ]
+    },
+    {
+      "revision": 1,
+      "prompt": "A colleague sends an unfamiliar kubeconfig. What should happen before using it?",
+      "options": [
+        "Publish it in your study notes",
+        "Assume it contains only harmless names",
+        "Run it against production to validate it",
+        "Inspect its source and configuration, including credential execution settings"
+      ],
+      "answer": 3,
+      "explanation": "Kubeconfig may contain secrets and executable authentication configuration. Treat it as sensitive, trusted-source input.",
+      "id": "cka-contexts-q04",
+      "lesson_id": "cka-contexts",
+      "objective_ids": [],
+      "supporting_objective_ids": [
+        "cluster-01"
+      ],
+      "mapping_note": "Supporting prerequisite knowledge for the linked objective; excluded from direct coverage counts.",
+      "source_urls": [
+        "https://kubernetes.io/docs/concepts/configuration/organize-cluster-access-kubeconfig/",
+        "https://kubernetes.io/docs/concepts/overview/working-with-objects/namespaces/"
+      ]
+    },
+    {
+      "revision": 1,
+      "prompt": "Does selecting a namespace grant permission to create Pods there?",
+      "options": [
+        "Yes, selection grants administrator access",
+        "No, authorization still checks the caller's permissions",
+        "Yes, but only for ten minutes",
+        "Only if the namespace name matches the context"
+      ],
+      "answer": 1,
+      "explanation": "Destination selection and authorization are separate. Choosing a namespace does not change the identity's permissions.",
+      "id": "cka-contexts-q05",
+      "lesson_id": "cka-contexts",
+      "objective_ids": [
+        "cluster-01"
+      ],
+      "supporting_objective_ids": [],
+      "mapping_note": "Direct concept check for the linked objective; it does not establish practical performance.",
+      "source_urls": [
+        "https://kubernetes.io/docs/concepts/configuration/organize-cluster-access-kubeconfig/",
+        "https://kubernetes.io/docs/concepts/overview/working-with-objects/namespaces/"
+      ]
+    },
+    {
+      "revision": 1,
+      "prompt": "A Role lists get and list on pods in practice. What else grants those permissions to a ServiceAccount?",
+      "options": [
+        "A matching Pod image",
+        "A Service selector",
+        "A RoleBinding to the intended subject",
+        "Renaming the namespace"
+      ],
+      "answer": 2,
+      "explanation": "A Role defines permissions; a binding assigns the referenced permissions to specified subjects.",
+      "id": "cka-rbac-q01",
+      "lesson_id": "cka-rbac",
+      "objective_ids": [
+        "cluster-01"
+      ],
+      "supporting_objective_ids": [],
+      "mapping_note": "Direct concept check for the linked objective; it does not establish practical performance.",
+      "source_urls": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/",
+        "https://kubernetes.io/docs/reference/access-authn-authz/authorization/"
+      ]
+    },
+    {
+      "revision": 1,
+      "prompt": "A RoleBinding in practice references a ClusterRole permitting Pod reads. Where does this binding grant that namespaced access?",
+      "options": [
+        "In every namespace",
+        "Only on the control-plane node",
+        "Only for external clients",
+        "In practice"
+      ],
+      "answer": 3,
+      "explanation": "Referencing a ClusterRole from a RoleBinding does not turn the binding into a cluster-wide grant.",
+      "id": "cka-rbac-q02",
+      "lesson_id": "cka-rbac",
+      "objective_ids": [
+        "cluster-01"
+      ],
+      "supporting_objective_ids": [],
+      "mapping_note": "Direct concept check for the linked objective; it does not establish practical performance.",
+      "source_urls": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/",
+        "https://kubernetes.io/docs/reference/access-authn-authz/authorization/"
+      ]
+    },
+    {
+      "revision": 1,
+      "prompt": "Which binding grants a referenced ClusterRole at cluster scope?",
+      "options": [
+        "ClusterRoleBinding",
+        "RoleBinding",
+        "EndpointSlice",
+        "PersistentVolumeClaim"
+      ],
+      "answer": 0,
+      "explanation": "ClusterRoleBinding is the cluster-scoped binding type. Use it only when the required access calls for that scope.",
+      "id": "cka-rbac-q03",
+      "lesson_id": "cka-rbac",
+      "objective_ids": [
+        "cluster-01"
+      ],
+      "supporting_objective_ids": [],
+      "mapping_note": "Direct concept check for the linked objective; it does not establish practical performance.",
+      "source_urls": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/",
+        "https://kubernetes.io/docs/reference/access-authn-authz/authorization/"
+      ]
+    },
+    {
+      "revision": 1,
+      "prompt": "Which command checks whether your current identity can list Pods in practice?",
+      "options": [
+        "kubectl get roles --all-namespaces",
+        "kubectl auth can-i list pods -n practice",
+        "kubectl config rename-context practice",
+        "kubectl explain pod --recursive"
+      ],
+      "answer": 1,
+      "explanation": "The authorization query checks the requested action and namespace for the current identity.",
+      "id": "cka-rbac-q04",
+      "lesson_id": "cka-rbac",
+      "objective_ids": [
+        "cluster-01"
+      ],
+      "supporting_objective_ids": [],
+      "mapping_note": "Direct concept check for the linked objective; it does not establish practical performance.",
+      "source_urls": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/",
+        "https://kubernetes.io/docs/reference/access-authn-authz/authorization/"
+      ]
+    },
+    {
+      "revision": 1,
+      "prompt": "A user can list Pods. What can you conclude about reading Secrets?",
+      "options": [
+        "All read actions are permitted",
+        "The user must be cluster-admin",
+        "Nothing without checking that separate resource permission",
+        "Secrets inherit the Pod name's permissions"
+      ],
+      "answer": 2,
+      "explanation": "Authorization is evaluated for the operation and resource. Pod-list permission does not imply Secret-read permission.",
+      "id": "cka-rbac-q05",
+      "lesson_id": "cka-rbac",
+      "objective_ids": [
+        "cluster-01"
+      ],
+      "supporting_objective_ids": [],
+      "mapping_note": "Direct concept check for the linked objective; it does not establish practical performance.",
+      "source_urls": [
+        "https://kubernetes.io/docs/reference/access-authn-authz/rbac/",
+        "https://kubernetes.io/docs/reference/access-authn-authz/authorization/"
+      ]
+    },
+    {
+      "revision": 1,
+      "prompt": "A Deployment specifies three replicas but only two are available. What does replicas: 3 represent?",
+      "options": [
+        "A guarantee that three applications are healthy",
+        "Desired replica count",
+        "A maximum of three namespaces",
+        "Three completed rollouts"
+      ],
+      "answer": 1,
+      "explanation": "The replica field describes desired state. Observed availability must be checked separately.",
+      "id": "cka-deployments-q01",
+      "lesson_id": "cka-deployments",
+      "objective_ids": [
+        "workloads-04"
+      ],
+      "supporting_objective_ids": [],
+      "mapping_note": "Direct concept check for the linked objective; it does not establish practical performance.",
+      "source_urls": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/",
+        "https://kubernetes.io/docs/concepts/workloads/controllers/replicaset/"
+      ]
+    },
+    {
+      "revision": 1,
+      "prompt": "Which change directly triggers a new Deployment rollout?",
+      "options": [
+        "Changing a local context name",
+        "Listing its Pods",
+        "Changing only the replica count",
+        "Changing a container image in its Pod template"
+      ],
+      "answer": 3,
+      "explanation": "A Pod-template change triggers a Deployment rollout; scaling alone does not change the template revision.",
+      "id": "cka-deployments-q02",
+      "lesson_id": "cka-deployments",
+      "objective_ids": [
+        "workloads-01"
+      ],
+      "supporting_objective_ids": [],
+      "mapping_note": "Direct concept check for the linked objective; it does not establish practical performance.",
+      "source_urls": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/",
+        "https://kubernetes.io/docs/concepts/workloads/controllers/replicaset/"
+      ]
+    },
+    {
+      "revision": 1,
+      "prompt": "What should a Deployment selector match?",
+      "options": [
+        "Labels on its Pod template",
+        "The user's email address",
+        "The storage provisioner's name",
+        "Every Pod in every namespace"
+      ],
+      "answer": 0,
+      "explanation": "The selector identifies the managed workload through template labels. It must match the Pod template.",
+      "id": "cka-deployments-q03",
+      "lesson_id": "cka-deployments",
+      "objective_ids": [
+        "workloads-01"
+      ],
+      "supporting_objective_ids": [],
+      "mapping_note": "Direct concept check for the linked objective; it does not establish practical performance.",
+      "source_urls": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/",
+        "https://kubernetes.io/docs/concepts/workloads/controllers/replicaset/"
+      ]
+    },
+    {
+      "revision": 1,
+      "prompt": "Which observation most directly follows a Deployment rollout's progress?",
+      "options": [
+        "The local shell prompt",
+        "The image tag text alone",
+        "kubectl rollout status deployment/catalog",
+        "The number of kubeconfig files"
+      ],
+      "answer": 2,
+      "explanation": "Rollout status reports progress, while Pod events and readiness provide detail when a rollout stalls.",
+      "id": "cka-deployments-q04",
+      "lesson_id": "cka-deployments",
+      "objective_ids": [
+        "workloads-01"
+      ],
+      "supporting_objective_ids": [],
+      "mapping_note": "Direct concept check for the linked objective; it does not establish practical performance.",
+      "source_urls": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/",
+        "https://kubernetes.io/docs/concepts/workloads/controllers/replicaset/"
+      ]
+    },
+    {
+      "revision": 1,
+      "prompt": "You delete a Pod managed by a healthy ReplicaSet whose desired count is unchanged. What normally follows?",
+      "options": [
+        "The Deployment permanently loses one desired replica",
+        "The controller creates a replacement Pod",
+        "The Service becomes a public load balancer",
+        "All rollout history is deleted"
+      ],
+      "answer": 1,
+      "explanation": "Controllers reconcile desired state. Deleting one managed Pod does not change the desired replica count.",
+      "id": "cka-deployments-q05",
+      "lesson_id": "cka-deployments",
+      "objective_ids": [
+        "workloads-04"
+      ],
+      "supporting_objective_ids": [],
+      "mapping_note": "Direct concept check for the linked objective; it does not establish practical performance.",
+      "source_urls": [
+        "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/",
+        "https://kubernetes.io/docs/concepts/workloads/controllers/replicaset/"
+      ]
+    },
+    {
+      "revision": 1,
+      "prompt": "A Service in namespace study selects app: catalog. Which Pod is selected?",
+      "options": [
+        "A Pod in study labeled app: catalog",
+        "A Pod in study named catalog with no labels",
+        "A Pod in production labeled app: catalog",
+        "A Pod in study labeled app: catalog-api"
+      ],
+      "answer": 0,
+      "explanation": "For an ordinary selector-based Service, Pod labels must match the selector in the Service's namespace. Pod names and partial label matches do not establish membership.",
+      "id": "cka-service-selectors-q01",
+      "lesson_id": "cka-service-selectors",
+      "objective_ids": [
+        "networking-03"
+      ],
+      "supporting_objective_ids": [],
+      "mapping_note": "Direct concept check for the linked objective; it does not establish practical performance.",
+      "source_urls": [
+        "https://kubernetes.io/docs/concepts/services-networking/service/",
+        "https://kubernetes.io/docs/concepts/services-networking/endpoint-slices/",
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/"
+      ]
+    },
+    {
+      "revision": 1,
+      "prompt": "A Service exposes port 80 with targetPort 8080. On which destination port should the backend application listen for this mapping?",
+      "options": [
+        "80",
+        "8080",
+        "443",
+        "The Service assigns a random application port"
+      ],
+      "answer": 1,
+      "explanation": "Clients use the Service's port 80. Its targetPort maps that traffic to port 8080 on the backend. The application must actually listen there.",
+      "id": "cka-service-selectors-q02",
+      "lesson_id": "cka-service-selectors",
+      "objective_ids": [
+        "networking-03"
+      ],
+      "supporting_objective_ids": [],
+      "mapping_note": "Direct concept check for the linked objective; it does not establish practical performance.",
+      "source_urls": [
+        "https://kubernetes.io/docs/concepts/services-networking/service/",
+        "https://kubernetes.io/docs/concepts/services-networking/endpoint-slices/",
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/"
+      ]
+    },
+    {
+      "revision": 1,
+      "prompt": "A Deployment is called catalog, but its Pods have app: catalog-api. A Service selecting app: catalog has no selected Pods. What is the most direct configuration issue?",
+      "options": [
+        "The Deployment and Service use the same name",
+        "The Service selector does not match the Pod labels",
+        "ClusterIP Services cannot select Deployments",
+        "The Service needs a public IP address"
+      ],
+      "answer": 1,
+      "explanation": "The Service selects Pods by their labels, not by their Deployment's name. Compare the intended membership and align the selector or labels after confirming the desired design.",
+      "id": "cka-service-selectors-q03",
+      "lesson_id": "cka-service-selectors",
+      "objective_ids": [
+        "troubleshooting-05"
+      ],
+      "supporting_objective_ids": [],
+      "mapping_note": "Direct concept check for the linked objective; it does not establish practical performance.",
+      "source_urls": [
+        "https://kubernetes.io/docs/concepts/services-networking/service/",
+        "https://kubernetes.io/docs/concepts/services-networking/endpoint-slices/",
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/"
+      ]
+    },
+    {
+      "revision": 1,
+      "prompt": "You want to inspect backend addresses and readiness conditions for Service catalog. Which resource is the most direct evidence?",
+      "options": [
+        "The namespace's ResourceQuota",
+        "The ServiceAccount token",
+        "EndpointSlices labeled kubernetes.io/service-name=catalog",
+        "The Deployment's name alone"
+      ],
+      "answer": 2,
+      "explanation": "Associated EndpointSlices describe the backend addresses and conditions used for Service routing. They help distinguish selection problems from readiness problems.",
+      "id": "cka-service-selectors-q04",
+      "lesson_id": "cka-service-selectors",
+      "objective_ids": [
+        "troubleshooting-05"
+      ],
+      "supporting_objective_ids": [],
+      "mapping_note": "Direct concept check for the linked objective; it does not establish practical performance.",
+      "source_urls": [
+        "https://kubernetes.io/docs/concepts/services-networking/service/",
+        "https://kubernetes.io/docs/concepts/services-networking/endpoint-slices/",
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/"
+      ]
+    },
+    {
+      "revision": 1,
+      "prompt": "You create an ordinary ClusterIP Service. What does that action alone provide?",
+      "options": [
+        "An internet-accessible load balancer",
+        "A stable Service entry point inside the cluster",
+        "A guarantee that every selected application is healthy",
+        "An automatic public DNS record"
+      ],
+      "answer": 1,
+      "explanation": "ClusterIP supplies a cluster-internal Service entry point. External exposure, public DNS, and working application health require additional configuration and verification.",
+      "id": "cka-service-selectors-q05",
+      "lesson_id": "cka-service-selectors",
+      "objective_ids": [
+        "networking-03"
+      ],
+      "supporting_objective_ids": [],
+      "mapping_note": "Direct concept check for the linked objective; it does not establish practical performance.",
+      "source_urls": [
+        "https://kubernetes.io/docs/concepts/services-networking/service/",
+        "https://kubernetes.io/docs/concepts/services-networking/endpoint-slices/",
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/"
+      ]
+    },
+    {
+      "revision": 1,
+      "prompt": "Which object is a namespaced request for persistent storage?",
+      "options": [
+        "PersistentVolumeClaim",
+        "Node",
+        "PersistentVolume",
+        "ClusterRole"
+      ],
+      "answer": 0,
+      "explanation": "A PVC is a namespaced storage request. A PV represents cluster-scoped backing storage.",
+      "id": "cka-storage-q01",
+      "lesson_id": "cka-storage",
+      "objective_ids": [
+        "storage-03"
+      ],
+      "supporting_objective_ids": [],
+      "mapping_note": "Direct concept check for the linked objective; it does not establish practical performance.",
+      "source_urls": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/",
+        "https://kubernetes.io/docs/concepts/storage/storage-classes/"
+      ]
+    },
+    {
+      "revision": 1,
+      "prompt": "A Pod in practice references claim catalog-data. Where must that claim exist?",
+      "options": [
+        "Only in kube-system",
+        "In practice",
+        "In any namespace with that name",
+        "In the cluster-wide namespace"
+      ],
+      "answer": 1,
+      "explanation": "A Pod's PVC reference uses a claim in the Pod's own namespace.",
+      "id": "cka-storage-q02",
+      "lesson_id": "cka-storage",
+      "objective_ids": [
+        "storage-03"
+      ],
+      "supporting_objective_ids": [],
+      "mapping_note": "Direct concept check for the linked objective; it does not establish practical performance.",
+      "source_urls": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/",
+        "https://kubernetes.io/docs/concepts/storage/storage-classes/"
+      ]
+    },
+    {
+      "revision": 1,
+      "prompt": "What does a StorageClass describe?",
+      "options": [
+        "A Pod's replica count",
+        "A user's authorization role",
+        "A storage provisioning policy and provisioner",
+        "A Service's public address"
+      ],
+      "answer": 2,
+      "explanation": "StorageClass configuration guides dynamic storage provisioning; the provisioner must also work.",
+      "id": "cka-storage-q03",
+      "lesson_id": "cka-storage",
+      "objective_ids": [
+        "storage-01"
+      ],
+      "supporting_objective_ids": [],
+      "mapping_note": "Direct concept check for the linked objective; it does not establish practical performance.",
+      "source_urls": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/",
+        "https://kubernetes.io/docs/concepts/storage/storage-classes/"
+      ]
+    },
+    {
+      "revision": 1,
+      "prompt": "What does ReadWriteOnce mean for a volume access mode?",
+      "options": [
+        "Exactly one Pod may ever read it",
+        "Every node may write simultaneously",
+        "The data is automatically backed up once",
+        "Read-write mounting by a single node"
+      ],
+      "answer": 3,
+      "explanation": "ReadWriteOnce refers to a single node, not necessarily a single Pod on that node.",
+      "id": "cka-storage-q04",
+      "lesson_id": "cka-storage",
+      "objective_ids": [
+        "storage-02"
+      ],
+      "supporting_objective_ids": [],
+      "mapping_note": "Direct concept check for the linked objective; it does not establish practical performance.",
+      "source_urls": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/",
+        "https://kubernetes.io/docs/concepts/storage/storage-classes/"
+      ]
+    },
+    {
+      "revision": 1,
+      "prompt": "A PVC remains Pending. Which next step gathers relevant evidence?",
+      "options": [
+        "Assume data has been deleted",
+        "Inspect the claim's events, requested class, capacity, and access modes",
+        "Grant cluster-admin to every application",
+        "Change the Service port"
+      ],
+      "answer": 1,
+      "explanation": "Pending is a status, not a complete diagnosis. Check binding/provisioning requirements and events before changing configuration.",
+      "id": "cka-storage-q05",
+      "lesson_id": "cka-storage",
+      "objective_ids": [
+        "storage-03"
+      ],
+      "supporting_objective_ids": [],
+      "mapping_note": "Direct concept check for the linked objective; it does not establish practical performance.",
+      "source_urls": [
+        "https://kubernetes.io/docs/concepts/storage/persistent-volumes/",
+        "https://kubernetes.io/docs/concepts/storage/storage-classes/"
+      ]
+    },
+    {
+      "revision": 1,
+      "prompt": "A Pod is Pending and has not been assigned a node. Which evidence is useful first?",
+      "options": [
+        "The Service's public DNS name",
+        "The previous exam score",
+        "The Pod's scheduling events and resource constraints",
+        "A random image update"
+      ],
+      "answer": 2,
+      "explanation": "Scheduling events help explain why a Pod has not been placed, such as unmet resources or constraints.",
+      "id": "cka-troubleshooting-q01",
+      "lesson_id": "cka-troubleshooting",
+      "objective_ids": [],
+      "supporting_objective_ids": [
+        "workloads-05"
+      ],
+      "mapping_note": "Supporting prerequisite knowledge for the linked objective; excluded from direct coverage counts.",
+      "source_urls": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-pods/",
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/"
+      ]
+    },
+    {
+      "revision": 1,
+      "prompt": "ImagePullBackOff most directly points to which stage?",
+      "options": [
+        "Retrieving the container image",
+        "Scoring a practice exam",
+        "Binding a Role to a user",
+        "Completing an application request"
+      ],
+      "answer": 0,
+      "explanation": "Investigate the image reference, registry access, and credentials rather than assuming the application ran.",
+      "id": "cka-troubleshooting-q02",
+      "lesson_id": "cka-troubleshooting",
+      "objective_ids": [],
+      "supporting_objective_ids": [
+        "workloads-04"
+      ],
+      "mapping_note": "Supporting prerequisite knowledge for the linked objective; excluded from direct coverage counts.",
+      "source_urls": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-pods/",
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/"
+      ]
+    },
+    {
+      "revision": 1,
+      "prompt": "A container restarted. Which logs option can retrieve its previous terminated instance's output when available?",
+      "options": [
+        "--all-namespaces",
+        "--previous",
+        "--replicas",
+        "--selector-only"
+      ],
+      "answer": 1,
+      "explanation": "kubectl logs --previous can retrieve output from the previous terminated container instance when it is available.",
+      "id": "cka-troubleshooting-q03",
+      "lesson_id": "cka-troubleshooting",
+      "objective_ids": [
+        "troubleshooting-04"
+      ],
+      "supporting_objective_ids": [],
+      "mapping_note": "Direct concept check for the linked objective; it does not establish practical performance.",
+      "source_urls": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-pods/",
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/"
+      ]
+    },
+    {
+      "revision": 1,
+      "prompt": "A Pod has app and sidecar containers. How can you explicitly request app's logs?",
+      "options": [
+        "Set the Service targetPort",
+        "Rename the Deployment",
+        "Change the namespace's labels",
+        "Pass -c app to kubectl logs"
+      ],
+      "answer": 3,
+      "explanation": "The container flag chooses the intended container so the collected evidence matches the process under investigation.",
+      "id": "cka-troubleshooting-q04",
+      "lesson_id": "cka-troubleshooting",
+      "objective_ids": [
+        "troubleshooting-04"
+      ],
+      "supporting_objective_ids": [],
+      "mapping_note": "Direct concept check for the linked objective; it does not establish practical performance.",
+      "source_urls": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-pods/",
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/"
+      ]
+    },
+    {
+      "revision": 1,
+      "prompt": "What does CrashLoopBackOff prove by itself?",
+      "options": [
+        "The registry password is wrong",
+        "The storage class is missing",
+        "The container is repeatedly restarting with backoff; the cause still needs investigation",
+        "The cluster must be rebuilt"
+      ],
+      "answer": 2,
+      "explanation": "Repeated restart state does not identify the underlying cause. Combine logs, exit state, events, and configuration.",
+      "id": "cka-troubleshooting-q05",
+      "lesson_id": "cka-troubleshooting",
+      "objective_ids": [],
+      "supporting_objective_ids": [
+        "workloads-04"
+      ],
+      "mapping_note": "Supporting prerequisite knowledge for the linked objective; excluded from direct coverage counts.",
+      "source_urls": [
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-pods/",
+        "https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/"
+      ]
+    },
+    {
+      "revision": 1,
+      "prompt": "The API accepts a NetworkPolicy, but you have not checked the network plugin. What can you conclude?",
+      "options": [
+        "Every packet is now filtered as intended",
+        "Enforcement still needs a compatible network implementation and verification",
+        "All Pod traffic is encrypted",
+        "No other policy can affect these Pods"
+      ],
+      "answer": 1,
+      "explanation": "A stored NetworkPolicy object does not by itself prove enforcement. The networking implementation must support it, and behavior should be verified.",
+      "id": "cka-network-policy-q01",
+      "lesson_id": "cka-network-policy",
+      "objective_ids": [
+        "networking-02"
+      ],
+      "supporting_objective_ids": [],
+      "mapping_note": "Direct concept check for NetworkPolicy definition/enforcement; no live practical validation is claimed.",
+      "source_urls": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "revision": 1,
+      "prompt": "A policy lists policyTypes: [Ingress]. Which direction does that policy isolate for its selected Pods?",
+      "options": [
+        "Only their egress",
+        "Both ingress and egress automatically",
+        "Their ingress",
+        "Every direction on every node"
+      ],
+      "answer": 2,
+      "explanation": "Ingress applies to incoming traffic to selected Pods. An ingress-only policy does not by itself isolate their egress.",
+      "id": "cka-network-policy-q02",
+      "lesson_id": "cka-network-policy",
+      "objective_ids": [
+        "networking-02"
+      ],
+      "supporting_objective_ids": [],
+      "mapping_note": "Direct concept check for NetworkPolicy definition/enforcement; no live practical validation is claimed.",
+      "source_urls": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "revision": 1,
+      "prompt": "Inside an ingress from entry, a lone podSelector matches role: frontend. Which peers does it select?",
+      "options": [
+        "Matching Pods in the policy namespace",
+        "Matching Pods in every namespace",
+        "Only Pods on the control-plane node",
+        "Namespaces whose names are frontend"
+      ],
+      "answer": 0,
+      "explanation": "A peer podSelector without a namespaceSelector selects matching Pods in the NetworkPolicy namespace.",
+      "id": "cka-network-policy-q03",
+      "lesson_id": "cka-network-policy",
+      "objective_ids": [
+        "networking-02"
+      ],
+      "supporting_objective_ids": [],
+      "mapping_note": "Direct concept check for NetworkPolicy definition/enforcement; no live practical validation is claimed.",
+      "source_urls": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "revision": 1,
+      "prompt": "Two ingress policies select the same Pod. One allows peer A and another allows peer B. How do the policies combine?",
+      "options": [
+        "Only the newer policy applies",
+        "Only the more restrictive policy applies",
+        "The policies cancel each other",
+        "Their permitted traffic is combined, allowing A or B when other required controls permit"
+      ],
+      "answer": 3,
+      "explanation": "NetworkPolicy allows combine additively for the selected direction. Policy ordering is not a deny-overrides mechanism.",
+      "id": "cka-network-policy-q04",
+      "lesson_id": "cka-network-policy",
+      "objective_ids": [
+        "networking-02"
+      ],
+      "supporting_objective_ids": [],
+      "mapping_note": "Direct concept check for NetworkPolicy definition/enforcement; no live practical validation is claimed.",
+      "source_urls": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "revision": 1,
+      "prompt": "A destination ingress policy permits a Pod-to-Pod connection, but the source is egress-isolated and its policies do not allow that connection. What is expected?",
+      "options": [
+        "Destination ingress permission overrides source egress",
+        "The connection remains blocked by the source egress restriction",
+        "The source becomes cluster-admin",
+        "The policy automatically opens every destination port"
+      ],
+      "answer": 1,
+      "explanation": "When both directions are isolated, the source egress and destination ingress rules must both permit the traffic. Destination permission alone is insufficient.",
+      "id": "cka-network-policy-q05",
+      "lesson_id": "cka-network-policy",
+      "objective_ids": [
+        "networking-02"
+      ],
+      "supporting_objective_ids": [],
+      "mapping_note": "Direct concept check for NetworkPolicy definition/enforcement; no live practical validation is claimed.",
+      "source_urls": [
+        "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+      ]
+    },
+    {
+      "id": "cka-application-configuration-q01",
+      "revision": 1,
+      "lesson_id": "cka-application-configuration",
+      "prompt": "A team wants to manage an API's log level and its authentication token independently of its image. Which resource choice fits each setting?",
+      "options": [
+        "One ConfigMap for both, with the token base64-encoded",
+        "A ConfigMap for the log level and a Secret for the token",
+        "A Secret for the log level and a ConfigMap for the token",
+        "Pod labels for the log level and a Pod annotation for the token"
+      ],
+      "answer": 1,
+      "explanation": "Use a ConfigMap for ordinary settings and a Secret for sensitive data. Base64 is reversible. RBAC can grant access to ConfigMaps and Secrets separately.",
+      "objective_ids": [
+        "workloads-02"
+      ],
+      "supporting_objective_ids": [],
+      "mapping_note": "Direct concept check on supplying application configuration using ConfigMaps and Secrets.",
+      "source_urls": [
+        "https://kubernetes.io/docs/concepts/configuration/configmap/",
+        "https://kubernetes.io/docs/concepts/configuration/secret/"
+      ]
+    },
+    {
+      "id": "cka-application-configuration-q02",
+      "revision": 1,
+      "lesson_id": "cka-application-configuration",
+      "prompt": "The api container needs APP_LOG_LEVEL. The ConfigMap app-settings in the Pod's namespace has a key named LOG_LEVEL. Which env entry connects them?",
+      "options": [
+        "name APP_LOG_LEVEL with secretKeyRef name app-settings and key LOG_LEVEL",
+        "name LOG_LEVEL with configMapKeyRef name app-settings and key APP_LOG_LEVEL",
+        "name APP_LOG_LEVEL with configMapKeyRef name LOG_LEVEL and key app-settings",
+        "name APP_LOG_LEVEL with configMapKeyRef name app-settings and key LOG_LEVEL"
+      ],
+      "answer": 3,
+      "explanation": "The env entry names the container variable. configMapKeyRef.name selects the ConfigMap, and configMapKeyRef.key selects its stored value.",
+      "objective_ids": [
+        "workloads-02"
+      ],
+      "supporting_objective_ids": [],
+      "mapping_note": "Direct concept check on supplying application configuration using ConfigMaps and Secrets.",
+      "source_urls": [
+        "https://kubernetes.io/docs/concepts/configuration/configmap/"
+      ]
+    },
+    {
+      "id": "cka-application-configuration-q03",
+      "revision": 1,
+      "lesson_id": "cka-application-configuration",
+      "prompt": "A Deployment runs in study. Its api container requires api-token from the Secret app-credentials. The only Secret with that name and key is in staging. How can the team keep the Deployment in study and make the reference resolve?",
+      "options": [
+        "Provision the intended Secret and key in study",
+        "Add namespace: staging inside secretKeyRef",
+        "Prefix secretKeyRef.name with staging/",
+        "Set the Deployment's selector to match the Secret"
+      ],
+      "answer": 0,
+      "explanation": "A Pod reads a Secret key reference in its own namespace. Provision the appropriate Secret alongside that Pod. A key reference has no namespace override.",
+      "objective_ids": [
+        "workloads-02"
+      ],
+      "supporting_objective_ids": [],
+      "mapping_note": "Direct concept check on supplying application configuration using ConfigMaps and Secrets.",
+      "source_urls": [
+        "https://kubernetes.io/docs/concepts/configuration/secret/",
+        "https://kubernetes.io/docs/tasks/inject-data-application/distribute-credentials-secure/"
+      ]
+    },
+    {
+      "id": "cka-application-configuration-q04",
+      "revision": 1,
+      "lesson_id": "cka-application-configuration",
+      "prompt": "A Pod has api and metrics containers. Only metrics declares APP_TOKEN using the correct secretKeyRef. The Pod starts, but the api process cannot find APP_TOKEN. Only api should receive the variable. What change meets that requirement?",
+      "options": [
+        "Rename the Secret to api",
+        "Add APP_TOKEN to the Deployment's metadata labels",
+        "Move the APP_TOKEN env entry from metrics to api",
+        "Mount the Secret into metrics as a volume"
+      ],
+      "answer": 2,
+      "explanation": "Each container receives the variables in its own env list. Moving the entry delivers the Secret key to api and removes that variable from metrics.",
+      "objective_ids": [
+        "workloads-02"
+      ],
+      "supporting_objective_ids": [],
+      "mapping_note": "Direct concept check on supplying application configuration using ConfigMaps and Secrets.",
+      "source_urls": [
+        "https://kubernetes.io/docs/tasks/inject-data-application/distribute-credentials-secure/",
+        "https://kubernetes.io/docs/concepts/configuration/secret/"
+      ]
+    },
+    {
+      "id": "cka-application-configuration-q05",
+      "revision": 1,
+      "lesson_id": "cka-application-configuration",
+      "prompt": "The required APP_TOKEN reference on the api container names the Secret app-credentials and the key API_TOKEN. In the same namespace, that Secret defines only stringData.api-token. Which edit repairs the lookup while preserving the application variable and stored key?",
+      "options": [
+        "Rename the env variable to api-token",
+        "Change secretKeyRef.key to api-token",
+        "Switch secretKeyRef to configMapKeyRef",
+        "Change secretKeyRef.name to api-token"
+      ],
+      "answer": 1,
+      "explanation": "Key lookup uses the exact stored key, including case and punctuation. stringData makes api-token available as a Secret key. APP_TOKEN remains the name exposed to the process.",
+      "objective_ids": [
+        "workloads-02"
+      ],
+      "supporting_objective_ids": [],
+      "mapping_note": "Direct concept check on supplying application configuration using ConfigMaps and Secrets.",
+      "source_urls": [
+        "https://kubernetes.io/docs/concepts/configuration/secret/",
+        "https://kubernetes.io/docs/tasks/inject-data-application/distribute-credentials-secure/"
+      ]
+    }
+  ]
+}

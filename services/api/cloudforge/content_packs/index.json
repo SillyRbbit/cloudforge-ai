@@ -9,7 +9,12 @@
       "revision": 2,
       "file": "cka-starter-v2.json",
       "sha256": "de6fd4ed8916f94d8125e39bfb2888f6d30e5c8ebb327ca3fe18fa62d0f8ba85"
+    },
+    {
+      "revision": 3,
+      "file": "cka-starter-v3.json",
+      "sha256": "ce5dbdbe5c98b9a34e8ad7b3c98406e3225ff96f3b27462f5d925425eefe94a0"
     }
   ],
-  "active_revision": 2
+  "active_revision": 3
 }

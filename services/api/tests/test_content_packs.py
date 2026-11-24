@@ -30,10 +30,19 @@ def write_candidate(tmp_path, pack):
     return path
 
 
-def test_two_published_packs_are_pinned_and_runtime_immutable(raw_packs):
-    first, second = raw_packs
+def test_published_packs_are_pinned_and_runtime_immutable(raw_packs):
+    first, second, third = raw_packs
     assert (len(first['lessons']), len(first['questions'])) == (6, 30)
     assert (len(second['lessons']), len(second['questions'])) == (7, 35)
+    assert (len(third['lessons']), len(third['questions'])) == (8, 40)
+    assert third['lessons'][:7] == second['lessons']
+    assert third['questions'][:35] == second['questions']
+    lesson = third['lessons'][-1]
+    assert lesson['id'] == 'cka-application-configuration' and lesson['revision'] == 1
+    for number, question in enumerate(third['questions'][-5:], start=1):
+        assert question['id'] == f"{lesson['id']}-q{number:02}"
+        assert question['lesson_id'] == lesson['id'] and question['revision'] == 1
+        assert question['objective_ids'] == lesson['objective_ids'] == ['workloads-02']
     assert second['lessons'][:6] == first['lessons']
     assert second['questions'][:30] == first['questions']
     assert second['source_sha256'] == registry.load_curriculum()['source_sha256']
@@ -79,6 +88,39 @@ def test_invalid_candidates_are_rejected_without_publication(raw_packs, tmp_path
     assert not list(directory.glob('cka-starter-v*.json'))
 
 
+@pytest.mark.parametrize('links', [
+    'cka-configmap-deployment',
+    ['cka-missing-exercise'],
+    ['cka-secret-deployment', 'cka-secret-deployment'],
+])
+def test_publication_checks_lesson_exercise_links_before_writing(raw_packs, tmp_path, links):
+    directory = tmp_path / 'published'
+    for prior in raw_packs[:2]:
+        registry.publish_pack(write_candidate(tmp_path, prior), directory)
+    index_before = (directory / 'index.json').read_bytes()
+    candidate = deepcopy(raw_packs[2])
+    candidate['lessons'][-1]['exercise_ids'] = links
+    with pytest.raises(ValueError, match='must link distinct exercises available'):
+        registry.publish_pack(write_candidate(tmp_path, candidate), directory)
+    assert (directory / 'index.json').read_bytes() == index_before
+    assert not (directory / 'cka-starter-v3.json').exists()
+
+
+def test_application_configuration_and_deployments_link_same_exercises(client):
+    lesson_id = 'cka-application-configuration'
+    configuration = client.get(f'/v1/lessons/{lesson_id}').raise_for_status().json()
+    deployments = client.get('/v1/lessons/cka-deployments').raise_for_status().json()
+    assert {row['id'] for row in configuration['exercises']} == {
+        'cka-configmap-deployment', 'cka-secret-deployment',
+    }
+    assert configuration['exercises'] == deployments['exercises']
+    objective = next(row for domain in client.get('/v1/objectives').json()['domains']
+                     for row in domain['objectives'] if row['id'] == 'workloads-02')
+    assert objective['lesson_ids'] == objective['practice_lesson_ids'] == [lesson_id]
+    assert objective['exercises'] == configuration['exercises']
+    assert (objective['lesson_count'], objective['question_count'], objective['exercise_count']) == (1, 5, 2)
+
+
 def test_duplicate_curriculum_ids_are_rejected():
     curriculum = registry.load_curriculum()
     duplicate_domain = deepcopy(curriculum)
@@ -93,6 +135,7 @@ def test_duplicate_curriculum_ids_are_rejected():
 
 def test_asset_revision_drift_removal_and_rollback_are_rejected(raw_packs):
     curriculum = registry.load_curriculum()
+    raw_packs = raw_packs[:2]
     candidate = deepcopy(raw_packs[1])
     candidate['revision'] = 3
     changed = deepcopy(candidate)
@@ -166,7 +209,7 @@ def outcomes(pack):
 def test_full_official_map_direct_support_and_all_coverage_states(raw_packs, client):
     projection = client.get('/v1/objectives').json()
     assert projection['source_url'] == registry.load_curriculum()['source_url']
-    assert projection['pack_revision'] == 2 and projection['curriculum_revision'] == 'v1.37'
+    assert projection['pack_revision'] == 3 and projection['curriculum_revision'] == 'v1.37'
     assert sum(domain['weight_percent'] for domain in projection['domains']) == 100
     first, second = outcomes(raw_packs[0]), outcomes(raw_packs[1])
     assert len(first) == len(second) == 27
@@ -202,6 +245,8 @@ def test_full_official_map_direct_support_and_all_coverage_states(raw_packs, cli
 def test_pack_upgrade_keeps_attempts_reviews_and_old_plan_until_explicit_regeneration(app, client):
     url = app.state.engine.url.render_as_string(hide_password=False)
     first_app = main.create_app(url, {ORIGIN}, pack_revision=1)
+    second_app = main.create_app(url, {ORIGIN}, pack_revision=2)
+    client = clone_client(second_app, client)
     first = clone_client(first_app, client)
     assert first.get('/v1/progress').json()['total_lessons'] == 6
     plan = create_plan(first, 60)
@@ -243,6 +288,7 @@ def test_pack_upgrade_keeps_attempts_reviews_and_old_plan_until_explicit_regener
     assert len(regenerated['entries']) == 8
     assert regenerated['entries'][-1] == edited['entries'][-1]
     first_app.state.engine.dispose()
+    second_app.state.engine.dispose()
 
 
 def test_prepack_snapshot_stays_unmodified_and_reports_legacy_identity(app, client):

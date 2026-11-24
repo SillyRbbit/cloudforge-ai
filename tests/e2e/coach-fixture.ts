@@ -1,0 +1,112 @@
+import { type ChildProcess, spawn, execFileSync } from 'node:child_process';
+import { once } from 'node:events';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { createServer, request } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { createInterface } from 'node:readline';
+import { expect, test as base } from '@playwright/test';
+
+type LocalCoachApp = { url: string; restart: () => Promise<void> };
+
+// Each device needs its own first-ever transfer result and a real process restart.
+// Forward the normal Next.js pages and the temporary owner’s API on one loopback origin.
+export const test = base.extend<{ coachApp: LocalCoachApp }>({
+  coachApp: async ({ baseURL }, use) => {
+    const frontend = new URL(baseURL!);
+    if (frontend.protocol !== 'http:' || !['127.0.0.1', 'localhost', '[::1]'].includes(frontend.hostname)) {
+      throw new Error('The coach fixture requires a loopback HTTP frontend.');
+    }
+    const directory = await mkdtemp(join(tmpdir(), 'cloudforge-coach-e2e-'));
+    const python = resolve('.venv/bin/python');
+    let apiURL = '';
+    let child: ChildProcess | undefined;
+    const proxy = createServer((incoming, outgoing) => {
+      const path = incoming.url ?? '/';
+      if (!path.startsWith('/') || path.startsWith('//') || path.includes('\\')) {
+        outgoing.writeHead(400); outgoing.end(); return;
+      }
+      const isAPI = path.startsWith('/api/v1/');
+      const upstreamOrigin = isAPI ? new URL(apiURL) : frontend;
+      const upstream = request(upstreamOrigin, {
+        method: incoming.method, path: isAPI ? path.slice(4) : path,
+        headers: { ...incoming.headers, host: upstreamOrigin.host },
+      }, reply => {
+        outgoing.writeHead(reply.statusCode!, reply.headers);
+        reply.pipe(outgoing);
+      });
+      upstream.on('error', () => { outgoing.writeHead(502); outgoing.end(); });
+      incoming.pipe(upstream);
+    });
+    // The Next development runtime waits for its HMR handshake before hydration.
+    const webSockets = new Set<import('node:net').Socket>();
+    proxy.on('upgrade', (incoming, browserSocket, head) => {
+      const path = incoming.url ?? '';
+      if (path.split('?')[0] !== '/_next/hmr') { browserSocket.destroy(); return; }
+      const upgrade = request(frontend, {
+        path, headers: { ...incoming.headers, host: frontend.host, origin: frontend.origin },
+      });
+      upgrade.on('upgrade', (reply, devSocket, initial) => {
+        webSockets.add(devSocket);
+        devSocket.on('close', () => { webSockets.delete(devSocket); browserSocket.destroy(); });
+        browserSocket.on('close', () => devSocket.destroy());
+        browserSocket.on('error', () => devSocket.destroy());
+        devSocket.on('error', () => browserSocket.destroy());
+        const headers = reply.rawHeaders.reduce<string[]>((lines, value, i, raw) => {
+          if (i % 2 === 0) lines.push(value + ': ' + raw[i + 1]);
+          return lines;
+        }, []);
+        browserSocket.write(['HTTP/1.1 101 Switching Protocols', ...headers, '', ''].join('\r\n'));
+        if (head.length) devSocket.write(head);
+        if (initial.length) browserSocket.write(initial);
+        browserSocket.pipe(devSocket).pipe(browserSocket);
+      });
+      upgrade.on('error', () => browserSocket.destroy());
+      upgrade.on('response', response => { response.resume(); browserSocket.destroy(); });
+      upgrade.end();
+    });
+    proxy.listen(0, '127.0.0.1');
+    await once(proxy, 'listening');
+    const url = `http://127.0.0.1:${(proxy.address() as AddressInfo).port}`;
+    const env = {
+      ...process.env,
+      PYTHONPATH: resolve('services/api'),
+      CLOUDFORGE_DATABASE_URL: 'sqlite:///' + join(directory, 'account.sqlite3'),
+      CLOUDFORGE_ALLOWED_ORIGINS: url,
+    };
+    async function stop() {
+      if (child && child.exitCode === null && child.signalCode === null) {
+        const stopped = once(child, 'exit');
+        child.kill('SIGTERM');
+        await stopped;
+      }
+    }
+    async function start() {
+      child = spawn(python, ['-m', 'uvicorn', 'cloudforge.main:app', '--host', '127.0.0.1', '--port', '0'], { env, stdio: ['ignore', 'ignore', 'pipe'] });
+      const lines = createInterface({ input: child.stderr! });
+      const messages: string[] = [];
+      for await (const line of lines) {
+        messages.push(line);
+        const ready = line.match(/Uvicorn running on (http:\/\/127\.0\.0\.1:\d+)/);
+        if (ready) { apiURL = ready[1]; return; }
+      }
+      throw new Error('Temporary API did not start. ' + messages.join('\n'));
+    }
+    try {
+      execFileSync(python, ['-m', 'cloudforge', 'init-db'], { env, stdio: 'pipe' });
+      await start();
+      await use({ url, restart: async () => { await stop(); await start(); } });
+    } finally {
+      await stop();
+      const closed = once(proxy, 'close');
+      proxy.close();
+      for (const socket of webSockets) socket.destroy();
+      proxy.closeAllConnections();
+      await closed;
+      await rm(directory, { recursive: true, force: true });
+    }
+  },
+});
+
+export { expect };

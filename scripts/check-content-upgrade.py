@@ -1,4 +1,4 @@
-"""Publish two real packs and reopen a learner's saved work across API restarts."""
+"""Publish real packs and reopen a learner's saved work across API restarts."""
 
 import hashlib
 import json
@@ -220,6 +220,64 @@ spec:
     print("Installed the ConfigMap exercise and reopened both tasks’ saved drafts and original results across API restarts.")
 
 
+def save_pack_two_practice(client):
+    """Save both a reviewed attempt and a partially answered attempt before publication."""
+    def answer_one(lesson_id, key):
+        attempt = start_attempt(client, lesson_id, key)
+        assert attempt["pack_revision"] == 2
+        question = attempt["questions"][0]
+        path = f"/v1/attempts/{attempt['id']}"
+        client.put(path + "/responses/" + question["id"], json={
+            "revision": attempt["revision"], "option_id": question["options"][0]["id"],
+        }).raise_for_status()
+        return path
+
+    closed = answer_one("cka-deployments", "revision-two-reviewed")
+    result = client.post(closed + "/submit", json={}).raise_for_status().json()
+    plan = client.get("/v1/study-plan").raise_for_status().json()["plan"]
+    updated = client.post("/v1/study-plan/reviews", json={
+        "attempt_id": result["id"], "revision": plan["revision"],
+        "scheduled_date": (date.today() + timedelta(days=21)).isoformat(),
+    }).raise_for_status().json()["plan"]
+    assert any(entry["source_attempt_id"] == result["id"] for entry in updated["entries"])
+    return answer_one("cka-rbac", "revision-two-unfinished")
+
+
+def saved_account_work(client, active_path):
+    def read(path):
+        return client.get(path).raise_for_status().json()
+
+    history = read("/v1/practice-history")
+    plan = read("/v1/study-plan")["plan"]
+    # Warnings are recalculated from the current catalog, while plan entries are saved.
+    plan.pop("warnings")
+    review_ids = {entry["source_attempt_id"] for entry in plan["entries"] if entry["source_attempt_id"]}
+    history_ids = {attempt["id"] for attempt in history["attempts"]}
+    assert review_ids and review_ids <= history_ids
+    work = {"plan": plan, "history": history, active_path: saved_fields(read(active_path))}
+    for attempt_id in history_ids:
+        path = "/v1/attempts/" + attempt_id
+        work[path] = saved_fields(read(path))
+    for exercise_id in (EXERCISE_ID, CONFIGMAP_ID, "cka-secret-deployment"):
+        path = "/v1/exercises/" + exercise_id
+        workspace = read(path)
+        assert workspace["draft"] and workspace["results"]
+        work[path] = workspace
+        for row in workspace["results"]:
+            result_path = "/v1/exercise-results/" + row["id"]
+            work[result_path] = read(result_path)
+            assert work[result_path]["label"] == "manifest checked"
+    return work
+
+
+def configuration_counts(client, revision):
+    objective_map = client.get("/v1/objectives").raise_for_status().json()
+    assert objective_map["pack_revision"] == revision
+    objective = next(row for domain in objective_map["domains"] for row in domain["objectives"]
+                     if row["id"] == "workloads-02")
+    return objective["lesson_count"], objective["question_count"], objective["exercise_count"]
+
+
 def verify(directory):
     # Each invocation owns a fresh package registry and a fresh database.
     shutil.copytree(SOURCE, directory / "cloudforge", ignore=shutil.ignore_patterns("content_packs", "exercises", "__pycache__"))
@@ -280,6 +338,27 @@ def verify(directory):
             client.post("/v1/auth/logout", json={}).raise_for_status()
     verify_exercise_update(directory, env)
     print("Pack 1 → 2 verified across two new API processes. Saved result, active attempt, history and scheduled review matched.")
+
+    with running_api(env) as client:
+        authenticate(client)
+        assert configuration_counts(client, 2) == (0, 0, 2)
+        active_path = save_pack_two_practice(client)
+        before = saved_account_work(client, active_path)
+    install_shipped_exercise(exercise_dir, "cka-secret-deployment-transfer")
+    publish(3)
+    cli("validate-content")
+    coach = None
+    for _ in range(2):
+        with running_api(env) as client:
+            authenticate(client)
+            assert configuration_counts(client, 3) == (1, 5, 2)
+            assert saved_account_work(client, active_path) == before
+            if coach is None:
+                coach = client.post("/v1/coach/start", json={}).raise_for_status().json()["session"]
+                assert coach["action"] == "diagnostic" and coach["reason"]
+            else:
+                assert client.get("/v1/coach").raise_for_status().json()["session"] == coach
+    print("Pack 2 → 3 verified across two API restarts. Prior attempts, review entries, all three drafts and checked results matched.")
 
 
 if __name__ == "__main__":

@@ -14,7 +14,7 @@ import cloudforge.main as main
 from cloudforge.catalog import CURRICULUM, get_pack
 from cloudforge.database import initialize, write_session
 from cloudforge.exercise_registry import DIRECTORY, load_exercises
-from cloudforge.models import AuthSession, ExerciseDraft, ExerciseResult, User
+from cloudforge.models import AuthSession, CoachSession, ExerciseDraft, ExerciseResult, User
 from cloudforge.network_policy import check_manifest
 from conftest import ORIGIN, anonymous_client
 
@@ -241,6 +241,7 @@ def test_revision_registry_and_old_draft_conflict_after_update(app, client, tmp_
 
 def test_v2_upgrade_retains_session_and_is_repeatable(app, client):
     with app.state.engine.begin() as connection:
+        CoachSession.__table__.drop(connection)
         ExerciseResult.__table__.drop(connection)
         ExerciseDraft.__table__.drop(connection)
         connection.execute(text("UPDATE schema_version SET version = 2 WHERE id = 1"))
