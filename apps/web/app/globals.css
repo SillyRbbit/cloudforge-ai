@@ -124,3 +124,13 @@ select{font:inherit;color:var(--text);background:var(--side);border:1px solid va
 .coach-hint p { margin: 4px 0 0; line-height: 1.55; }
 .coach-activity { padding-block: 12px; }
 .coach-activity > .text-button, .coach-map-entry { margin-top: 12px; }
+
+.delayed-review p { max-width: 70ch; }
+.delayed-review .button { margin-top: 8px; }
+.delayed-date { align-items: flex-start; }
+.delayed-date .button-row { align-items: center; }
+.delayed-list { margin: 0 0 26px; }
+.delayed-list .coach-entry { margin-bottom: 12px; }
+.delayed-list .coach-entry h3 { font-size: 16px; }
+.delayed-outcome { color: var(--teal); font-weight: 600; }
+.delayed-offer { margin-top: 26px; }

@@ -5,6 +5,7 @@ from uuid import uuid4
 
 from sqlalchemy import select
 
+from . import followups
 from .models import Attempt, CoachSession, Completion, ExerciseDraft, ExerciseResult
 
 
@@ -92,6 +93,7 @@ def update_repair(db, owner, state):
         ExerciseResult.draft_revision > focus["revision"], ExerciseResult.score == ExerciseResult.total,
     ).order_by(ExerciseResult.draft_revision).limit(1))
     if passed:
+        followups.offer(db, passed, focus["hinted"])
         state["repair_outcome"] = "assisted" if focus["hinted"] else "unassisted"
         state["repair_result_id"] = passed.id
         state.pop("repair_focus")

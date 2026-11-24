@@ -9,7 +9,7 @@ import yaml
 
 from cloudforge.catalog import CURRICULUM, get_pack
 from cloudforge.exercise_registry import DIRECTORY, load_exercises
-from cloudforge.secret_deployment import check_manifest
+from cloudforge.secret_deployment import check_followup, check_manifest, check_transfer
 
 
 ID = "cka-secret-deployment"
@@ -220,3 +220,31 @@ def test_worker_transfer_is_distinct_and_checks_its_own_binding(client, pair, re
     assert checked["score"] == checked["total"] == 6
     assert checked["label"] == "manifest checked" and checked["manifest"] == manifest
     assert client.get(URL).raise_for_status().json()["draft"] is None
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+@pytest.mark.parametrize("encoded", [False, True])
+def test_delayed_reporting_binding_is_distinct_from_both_earlier_tasks(pair, reverse, encoded):
+    secret, deployment = pair
+    secret["metadata"]["name"] = "report-access"
+    del secret["stringData"]
+    secret["data" if encoded else "stringData"] = {"export-token": ENCODED if encoded else VALUE}
+    deployment["metadata"]["name"] = "reporter"
+    container = target_container(pair)
+    container["name"] = "reporter"
+    ref = {"name": "report-access", "key": "export-token"}
+    container["env"] = [{"name": "EXPORT_TOKEN", "valueFrom": {"secretKeyRef": ref}}]
+
+    def findings(check):
+        manifest = yaml.safe_dump_all(reversed(pair) if reverse else pair)
+        rows, diagnostic = check(manifest, REQUIREMENTS)
+        assert diagnostic is None
+        return {row["id"]: row for row in rows}
+
+    assert all(row["passed"] for row in findings(check_followup).values())
+    for older in (check_manifest, check_transfer):
+        assert not findings(older)["reference"]["passed"]
+    ref["key"] = "queue-token"
+    mismatch = findings(check_followup)
+    assert [key for key, row in mismatch.items() if not row["passed"]] == ["reference"]
+    assert "export-token" in mismatch["reference"]["message"]

@@ -10,6 +10,7 @@ from .deployment_pair import EnvBinding, check_pair, deployment_findings, object
 REQUIREMENTS = ("resources", "namespace", "secret", "key", "environment", "reference")
 BINDING = EnvBinding("Secret", "app-credentials", "api-token", "APP_TOKEN", "secretKeyRef")
 TRANSFER_BINDING = EnvBinding("Secret", "worker-credentials", "queue-token", "QUEUE_TOKEN", "secretKeyRef", "worker")
+FOLLOWUP_BINDING = EnvBinding("Secret", "report-access", "export-token", "EXPORT_TOKEN", "secretKeyRef", "reporter")
 SYNTHETIC = b"cloudforge-demo-only"
 
 
@@ -65,3 +66,4 @@ def check_manifest(manifest, requirements, *, binding=BINDING):
 
 
 check_transfer = partial(check_manifest, binding=TRANSFER_BINDING)
+check_followup = partial(check_manifest, binding=FOLLOWUP_BINDING)

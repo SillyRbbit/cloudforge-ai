@@ -21,9 +21,13 @@ class Grader(NamedTuple):
 
 
 TRANSFER_ID = "cka-secret-deployment-transfer"
+FOLLOWUP_ID = "cka-secret-deployment-followup"
+COACH_EXERCISE_IDS = (TRANSFER_ID, FOLLOWUP_ID)
 
 
 GRADERS = {
+    (FOLLOWUP_ID, 1): Grader(secret_deployment.check_followup, secret_deployment.REQUIREMENTS,
+        "https://kubernetes.io/docs/concepts/configuration/secret/"),
     (TRANSFER_ID, 1): Grader(secret_deployment.check_transfer, secret_deployment.REQUIREMENTS,
         "https://kubernetes.io/docs/concepts/configuration/secret/"),
     ("cka-secret-deployment", 1): Grader(secret_deployment.check_manifest, secret_deployment.REQUIREMENTS,
@@ -64,7 +68,7 @@ def load_exercises(pack, curriculum, directory=DIRECTORY):
                 or tuple(row["id"] for row in exercise["requirements"]) != grader.requirements
                 or not all(row["label"].strip() for row in exercise["requirements"])):
             raise ValueError(f"Invalid exercise content or grading requirements in {name}")
-        if identifier in ("cka-secret-deployment", TRANSFER_ID) and not (exercise.get("input_notice") or "").strip():
+        if identifier in ("cka-secret-deployment", *COACH_EXERCISE_IDS) and not (exercise.get("input_notice") or "").strip():
             raise ValueError(f"Secret exercise requires a synthetic-value and account-storage notice: {name}")
         if exercise["objective_id"] not in objectives:
             raise ValueError(f"Unknown exercise objective in {name}")

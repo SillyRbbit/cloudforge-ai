@@ -1,0 +1,207 @@
+"use client";
+
+import { useEffect, useState, type FormEvent } from "react";
+import { ApiError, request } from "../lib/api";
+import type { FollowupView } from "../lib/types";
+import { calendarDate, localToday } from "./learning";
+import { CheckedManifest, ExerciseEditor } from "./exercise";
+
+export type FollowupRoute = { id: string; screen: "detail" | "exercise" | "result"; resultId?: string };
+type Surface = "coach" | "dashboard" | "plan" | "detail";
+type Command = "accept" | "reschedule" | "skip";
+type ChangeDate = (review: FollowupView, command: Command, date?: string) => Promise<void>;
+
+const statuses: Record<FollowupView["status"], string> = {
+  offered: "Offered", skipped: "Skipped", scheduled: "Scheduled", needs_repair: "Needs repair", completed: "Completed",
+};
+const outcomes = {
+  first_unassisted: "First delayed check passed without a coach hint.",
+  after_repair: "Follow-up passed after a repair.",
+  practice_pass: "Practice check passed.",
+};
+
+function ScheduleControls({ review, busy, onChange }: { review: FollowupView; busy: boolean; onChange: ChangeDate }) {
+  const offer = review.status === "offered";
+  const [date, setDate] = useState(review.scheduled_date ?? review.suggested_date);
+  const today = localToday();
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    void onChange(review, offer ? "accept" : "reschedule", date);
+  }
+  return <form className="follow-up-form delayed-date" onSubmit={submit}>
+    <label>Review date<input type="date" data-testid="followup-date" value={date} min={today} required
+      disabled={busy} onChange={(event) => setDate(event.target.value)} /></label>
+    <div className="button-row">
+      <button type="submit" className={offer ? "button primary" : "button secondary"}
+        data-testid={offer ? "followup-accept" : "followup-reschedule"}
+        disabled={busy || !date || (!offer && date === review.scheduled_date)}>{offer ? "Schedule review" : "Save new date"}</button>
+      <button type="button" className="text-button" data-testid="followup-skip" disabled={busy}
+        onClick={() => void onChange(review, "skip")}>Skip review</button>
+    </div>
+  </form>;
+}
+
+function ReviewEvidence({ review }: { review: FollowupView }) {
+  return <p data-testid="followup-evidence">{review.reason}</p>;
+}
+
+function ReviewOutcome({ review }: { review: FollowupView }) {
+  return <>
+    {review.outcome && <p className="delayed-outcome" data-testid="followup-outcome">{outcomes[review.outcome]}</p>}
+    {review.recommendation && <p data-testid="followup-recommendation">{review.recommendation}</p>}
+  </>;
+}
+
+type Props = {
+  surface: Surface;
+  route?: FollowupRoute;
+  coachRevision?: number;
+  csrf: string;
+  onOpen: (route: FollowupRoute) => void;
+  onPlan: () => void;
+  onSessionError: (error: unknown) => Promise<boolean>;
+  onDraftChange: (dirty: boolean) => void;
+};
+
+export function CoachFollowups({ surface, route, coachRevision, csrf, onOpen, onPlan, onSessionError, onDraftChange }: Props) {
+  const [reviews, setReviews] = useState<FollowupView[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [reload, setReload] = useState(0);
+  const detail = surface === "detail";
+  const id = route?.id;
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const opts = { signal: controller.signal };
+    setLoading(true);
+    setError("");
+    const task = detail && id
+      ? request<FollowupView>(`/coach/followups/${encodeURIComponent(id)}`, opts).then((review) => [review])
+      : request<{ reviews: FollowupView[] }>("/coach/followups", opts).then((data) => data.reviews);
+    task.then((items) => {
+      if (!controller.signal.aborted) setReviews(items);
+    }).catch(async (problem: unknown) => {
+      if (!controller.signal.aborted && !await onSessionError(problem)) setError(problem instanceof Error ? problem.message : "Your coach reviews could not be loaded.");
+    }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [surface, id, route?.screen, route?.resultId, coachRevision, reload, detail, onSessionError]);
+
+  // An open schedule can become due while the learner is away from this tab.
+  useEffect(() => {
+    if (route?.screen === "exercise" || route?.screen === "result") return;
+    let day = localToday();
+    let timer: number;
+    function checkDay() {
+      const now = new Date();
+      const current = localToday();
+      if (current !== day) {
+        day = current;
+        setReload((value) => value + 1);
+      }
+      window.clearTimeout(timer);
+      const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+      timer = window.setTimeout(checkDay, midnight.getTime() - now.getTime() + 50);
+    }
+    checkDay();
+    window.addEventListener("focus", checkDay);
+    document.addEventListener("visibilitychange", checkDay);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("focus", checkDay);
+      document.removeEventListener("visibilitychange", checkDay);
+    };
+  }, [route?.screen]);
+
+  async function change(review: FollowupView, command: Command, date?: string) {
+    if (busy) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const saved = await request<FollowupView>(`/coach/followups/${encodeURIComponent(review.id)}`, {
+        method: "POST", csrf, body: { revision: review.revision, command, ...(date ? { scheduled_date: date } : {}) },
+      });
+      setReviews((items) => items.map((item) => item.id === saved.id ? saved : item));
+      setNotice(saved.status === "skipped" ? "Coach follow-up skipped." : `Coach follow-up scheduled for ${calendarDate(saved.scheduled_date!)}.`);
+    } catch (problem) {
+      if (!await onSessionError(problem)) {
+        setError(problem instanceof Error ? problem.message : "Your review could not be saved.");
+        if (problem instanceof ApiError && problem.status === 409) {
+          setNotice("This review changed elsewhere. Check its saved date before editing again.");
+          setReload((value) => value + 1);
+        }
+      }
+    } finally { setBusy(false); }
+  }
+
+  const feedback = <>
+    {notice && <p className="notice success" role="status">{notice}</p>}
+    {error && <div className="notice error" role="alert">{error} <button className="text-button" onClick={() => setReload((value) => value + 1)}>Reload reviews</button></div>}
+  </>;
+  if (detail && route) {
+    const review = reviews.find((item) => item.id === route.id);
+    if (loading || !review) return <>{feedback}{loading && <p role="status">Opening your coach review…</p>}
+      {!loading && <button className="text-button" onClick={onPlan}>Back to study plan</button>}</>;
+    const toDetail = () => onOpen({ id: review.id, screen: "detail" });
+    const toExercise = () => onOpen({ id: review.id, screen: "exercise" });
+    const toResult = (resultId: string) => onOpen({ id: review.id, screen: "result", resultId });
+    const canWork = review.available && (review.status === "scheduled" || review.status === "needs_repair");
+    const workButton = canWork && <button className="button primary" data-testid="followup-enter" onClick={toExercise}>
+      {review.status === "needs_repair" ? "Repair saved draft" : "Start delayed check"}</button>;
+    if (route.screen === "exercise" && canWork) return <>
+      {feedback}
+      <ExerciseEditor key={review.exercise_id} exerciseId={review.exercise_id} csrf={csrf} onResult={toResult}
+        onMap={toDetail} backLabel="Back to coach review" backTestId="followup-back" onSessionError={onSessionError} onDraftChange={onDraftChange} />
+    </>;
+    if (route.screen === "result" && route.resultId) return <>
+      {feedback}
+      <button className="text-button back-link" data-testid="followup-back" onClick={toDetail}>← Back to coach review</button>
+      {route.resultId === review.last_result_id && <aside className="coach-activity" aria-label="Delayed review next step">
+        <ReviewOutcome review={review} />{review.status === "needs_repair" && workButton}</aside>}
+      <CheckedManifest exerciseId={review.exercise_id} resultId={route.resultId} onBack={toDetail} hideBack onSessionError={onSessionError} />
+    </>;
+    return <section data-testid="followup-detail">
+      <button className="text-button back-link" onClick={onPlan}>← Study plan</button>
+      <div className="page-heading"><div><p className="eyebrow">CKA · WORKLOADS-02</p><h1>Delayed configuration review</h1></div>
+        <span className="badge">{statuses[review.status]}</span></div>
+      {feedback}
+      <article className="coach-step delayed-review">
+        {review.scheduled_date && <h2>Review for <time dateTime={review.scheduled_date}>{calendarDate(review.scheduled_date)}</time></h2>}
+        <ReviewEvidence review={review} /><ReviewOutcome review={review} />
+        {workButton}
+        {(!review.available && review.status === "scheduled") && <p className="muted">The manifest task opens on the scheduled date.</p>}
+        {review.first_result_id && <div className="button-row">
+          <button className="text-button" data-testid={`followup-result-${review.first_result_id}`}
+            onClick={() => toResult(review.first_result_id!)}>Open first checked result →</button>
+          {review.last_result_id && review.last_result_id !== review.first_result_id &&
+            <button className="text-button" data-testid={`followup-result-${review.last_result_id}`}
+              onClick={() => toResult(review.last_result_id!)}>Open latest checked result →</button>}
+        </div>}
+      </article>
+      {(review.status === "offered" || review.status === "scheduled") &&
+        <ScheduleControls key={review.revision} review={review} busy={busy} onChange={change} />}
+    </section>;
+  }
+
+  const visible = surface === "coach"
+    ? reviews.filter((r) => r.status === "offered")
+    : reviews.filter((r) => r.scheduled_date && r.status !== "skipped" && r.status !== "offered")
+      .sort((a, b) => a.scheduled_date!.localeCompare(b.scheduled_date!) || a.id.localeCompare(b.id));
+  if (!visible.length) return feedback;
+  if (surface === "coach") return <>{feedback}{visible.map((r) =>
+    <section className="follow-up-panel delayed-offer" data-testid="followup-offer" key={r.id} aria-label="Delayed review offer">
+      <div><h2>Schedule a follow-up review</h2><ReviewEvidence review={r} />
+        <p>Suggested for <time dateTime={r.suggested_date}>{calendarDate(r.suggested_date)}</time>.</p></div>
+      <ScheduleControls key={r.revision} review={r} busy={busy} onChange={change} />
+    </section>)}</>;
+  return <section className="delayed-list" aria-label="Coach follow-up reviews">
+    <h2>Coach follow-up reviews</h2>{feedback}
+    {visible.map((r) => <article className="coach-entry" key={r.id} data-testid={`${surface}-followup-${r.id}`}>
+      <div><h3>Delayed configuration review</h3><p><time dateTime={r.scheduled_date!}>{calendarDate(r.scheduled_date!)}</time>
+        {" · "}{r.status === "scheduled" && r.available ? "Ready to start" : statuses[r.status]}</p></div>
+      <button className="button secondary" data-testid={`followup-open-${r.id}`}
+        onClick={() => onOpen({ id: r.id, screen: "detail" })}>Open review →</button>
+    </article>)}
+  </section>;
+}

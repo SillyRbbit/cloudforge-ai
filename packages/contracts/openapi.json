@@ -727,6 +727,173 @@
         "title": "ExerciseWorkspaceResponse",
         "type": "object"
       },
+      "FollowupCommand": {
+        "additionalProperties": false,
+        "properties": {
+          "command": {
+            "enum": [
+              "accept",
+              "reschedule",
+              "skip"
+            ],
+            "title": "Command",
+            "type": "string"
+          },
+          "revision": {
+            "minimum": 1.0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "scheduled_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scheduled Date"
+          }
+        },
+        "required": [
+          "command",
+          "revision"
+        ],
+        "title": "FollowupCommand",
+        "type": "object"
+      },
+      "FollowupList": {
+        "properties": {
+          "reviews": {
+            "items": {
+              "$ref": "#/components/schemas/FollowupView"
+            },
+            "title": "Reviews",
+            "type": "array"
+          }
+        },
+        "required": [
+          "reviews"
+        ],
+        "title": "FollowupList",
+        "type": "object"
+      },
+      "FollowupView": {
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "exercise_id": {
+            "title": "Exercise Id",
+            "type": "string"
+          },
+          "first_result_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Result Id"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "last_result_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Result Id"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "enum": [
+                  "first_unassisted",
+                  "after_repair",
+                  "practice_pass"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "recommendation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recommendation"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "scheduled_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scheduled Date"
+          },
+          "status": {
+            "enum": [
+              "offered",
+              "skipped",
+              "scheduled",
+              "needs_repair",
+              "completed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "suggested_date": {
+            "title": "Suggested Date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "revision",
+          "status",
+          "reason",
+          "suggested_date",
+          "scheduled_date",
+          "available",
+          "exercise_id",
+          "first_result_id",
+          "last_result_id",
+          "outcome",
+          "recommendation"
+        ],
+        "title": "FollowupView",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -2259,6 +2426,110 @@
           }
         },
         "summary": "Read Coach"
+      }
+    },
+    "/v1/coach/followups": {
+      "get": {
+        "operationId": "list_followups_v1_coach_followups_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowupList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Followups"
+      }
+    },
+    "/v1/coach/followups/{review_id}": {
+      "get": {
+        "operationId": "read_followup_v1_coach_followups__review_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "review_id",
+            "required": true,
+            "schema": {
+              "title": "Review Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowupView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Followup"
+      },
+      "post": {
+        "operationId": "edit_followup_v1_coach_followups__review_id__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "review_id",
+            "required": true,
+            "schema": {
+              "title": "Review Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FollowupCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowupView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Edit Followup"
       }
     },
     "/v1/coach/session": {

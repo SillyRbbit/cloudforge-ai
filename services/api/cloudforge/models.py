@@ -1,4 +1,4 @@
-"""Schema version 4. Private assessment snapshots never cross the API boundary."""
+"""Schema version 5. Private assessment snapshots never cross the API boundary."""
 
 from sqlalchemy import JSON, Float, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
@@ -113,3 +113,20 @@ class CoachSession(Base):
     status: Mapped[str] = mapped_column(String(16))
     revision: Mapped[int] = mapped_column(Integer)
     state: Mapped[dict] = mapped_column(JSON)
+
+
+class FollowupReview(Base):
+    __tablename__ = "followup_reviews"
+    # One offer per repaired result, even when a later coach session inherits it.
+    id: Mapped[str] = mapped_column(ForeignKey("exercise_results.id"), primary_key=True)
+    owner_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    repaired_on: Mapped[str] = mapped_column(String(10))
+    reason: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(16))
+    revision: Mapped[int] = mapped_column(Integer)
+    scheduled_date: Mapped[str | None] = mapped_column(String(10))
+    opened_on: Mapped[str | None] = mapped_column(String(10))
+    first_result_id: Mapped[str | None] = mapped_column(ForeignKey("exercise_results.id"))
+    last_result_id: Mapped[str | None] = mapped_column(ForeignKey("exercise_results.id"))
+    outcome: Mapped[str | None] = mapped_column(String(24))
+    recommendation: Mapped[str | None] = mapped_column(Text)

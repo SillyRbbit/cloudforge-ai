@@ -174,6 +174,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/coach/followups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Followups */
+        get: operations["list_followups_v1_coach_followups_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/coach/followups/{review_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Followup */
+        get: operations["read_followup_v1_coach_followups__review_id__get"];
+        put?: never;
+        /** Edit Followup */
+        post: operations["edit_followup_v1_coach_followups__review_id__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/coach/session": {
         parameters: {
             query?: never;
@@ -708,6 +743,53 @@ export interface components {
             exercise: components["schemas"]["ExerciseDetail"];
             /** Results */
             results: components["schemas"]["ExerciseSummary"][];
+        };
+        /** FollowupCommand */
+        FollowupCommand: {
+            /**
+             * Command
+             * @enum {string}
+             */
+            command: "accept" | "reschedule" | "skip";
+            /** Revision */
+            revision: number;
+            /** Scheduled Date */
+            scheduled_date?: string | null;
+        };
+        /** FollowupList */
+        FollowupList: {
+            /** Reviews */
+            reviews: components["schemas"]["FollowupView"][];
+        };
+        /** FollowupView */
+        FollowupView: {
+            /** Available */
+            available: boolean;
+            /** Exercise Id */
+            exercise_id: string;
+            /** First Result Id */
+            first_result_id: string | null;
+            /** Id */
+            id: string;
+            /** Last Result Id */
+            last_result_id: string | null;
+            /** Outcome */
+            outcome: ("first_unassisted" | "after_repair" | "practice_pass") | null;
+            /** Reason */
+            reason: string;
+            /** Recommendation */
+            recommendation: string | null;
+            /** Revision */
+            revision: number;
+            /** Scheduled Date */
+            scheduled_date: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "offered" | "skipped" | "scheduled" | "needs_repair" | "completed";
+            /** Suggested Date */
+            suggested_date: string;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -1401,6 +1483,92 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CoachResponse"];
+                };
+            };
+        };
+    };
+    list_followups_v1_coach_followups_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FollowupList"];
+                };
+            };
+        };
+    };
+    read_followup_v1_coach_followups__review_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                review_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FollowupView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    edit_followup_v1_coach_followups__review_id__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                review_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FollowupCommand"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FollowupView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

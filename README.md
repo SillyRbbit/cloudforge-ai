@@ -20,7 +20,7 @@ npm run dev
 
 Open [CloudForge AI](http://127.0.0.1:3000). On the first visit, choose your owner display name, email and password. There is no default account or password, no email is sent, and setup closes after the first owner is created. Later visits use Sign in. Keep your password safely; account recovery is not included yet.
 
-The launcher initializes schema version 4 or transactionally upgrades versions 1–3 without deleting existing data, then starts the API on port 8000 and web app on port 3000. Both bind to `127.0.0.1`. Stop both with Ctrl+C. If a port is already occupied, set `CLOUDFORGE_WEB_PORT` / `CLOUDFORGE_API_PORT` before starting. Use the same hostname consistently so your browser uses the same session cookie.
+The launcher initializes schema version 5 or transactionally upgrades versions 1–4 without deleting existing data, then starts the API on port 8000 and web app on port 3000. Both bind to `127.0.0.1`. Stop both with Ctrl+C. If a port is already occupied, set `CLOUDFORGE_WEB_PORT` / `CLOUDFORGE_API_PORT` before starting. Use the same hostname consistently so your browser uses the same session cookie.
 
 ## What works
 
@@ -42,6 +42,10 @@ Lesson completion and question scores remain separate from practical evidence. R
 Open the coach from the dashboard or the `workloads-02` objective row. It recommends one activity and explains the saved evidence behind it. A learner with no submitted configuration quiz starts with five questions. A score of at least 4/5 paired with a failed original manifest check leads back to the learner’s saved draft. Requesting the targeted hint records it on the account. You can redirect the session or end it.
 
 After a successful repair, the coach can offer a separate worker Deployment exercise with a new Secret name, key and environment variable. Use only `cloudforge-demo-only`. The session distinguishes a repair completed with a hint from a first successful check on the unseen variation without a coach hint. A failed first check followed by a successful retry is recorded separately. The 15 minutes are a study budget. You can return to saved work later. All decisions and manifest checks run locally.
+
+After a coached repair, a follow-up card explains what you repaired and offers another check in three days. Keep the suggested date, choose another, or skip. Accepted reviews appear on the dashboard and in the study plan, including when you have yet to generate a lesson schedule. Open the card to change its date or return to that exact review. The date follows the local app server’s calendar.
+
+On the scheduled date, the review opens a separate reporting Deployment task. Use only `cloudforge-demo-only` in the saved YAML. A first unassisted delayed pass requires an unseen task and a first check that meets every requirement on a later calendar day than the repair. A same-day or previously seen task can earn a practice pass. After a miss, the review identifies one failed requirement and reopens its draft. The failed result and a later successful repair remain available separately.
 
 ## Configuration exercises
 
@@ -86,7 +90,7 @@ A follow-up review links to the original attempt. You can move, skip, or mark th
 
 The default database is `.data/cloudforge.sqlite3`, ignored by Git. It contains the owner password hash, session records, completions, private attempt snapshots and study plan. Back it up securely before upgrades. The easiest consistent manual copy is made after stopping the app. Do not delete it to restart the server; normal starts preserve it.
 
-The supported version 1 → 2 upgrade adds lesson identity to existing attempts and creates the study-plan table. The version 2 → 3 upgrade adds storage for exercise drafts and checked results. Version 3 → 4 adds owner-scoped coaching sessions. Old attempts retain their original Service lesson, revision, answers, score and deadline. Migration is repeatable and rejects unknown future schema versions before changing tables. A general migration framework, automatic backups and cross-database data transfer are future work.
+The supported version 1 → 2 upgrade adds lesson identity to existing attempts and creates the study-plan table. The version 2 → 3 upgrade adds storage for exercise drafts and checked results. Version 3 → 4 adds owner-scoped coaching sessions. Version 4 → 5 adds delayed review scheduling and results. Old attempts retain their original Service lesson, revision, answers, score and deadline. Migration is repeatable and rejects unknown future schema versions before changing tables. A general migration framework, automatic backups and cross-database data transfer are future work.
 
 The browser receives an opaque HttpOnly SameSite=Strict cookie. Cookies are not marked Secure for local HTTP; set `CLOUDFORGE_COOKIE_SECURE=true` only when a future HTTPS deployment is configured. This profile is for local use and is not ready for public internet deployment. OIDC, account recovery, public registration and multi-user operations are not implemented.
 

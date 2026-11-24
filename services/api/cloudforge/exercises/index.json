@@ -15,6 +15,10 @@
     {
       "file": "cka-secret-deployment-transfer-v1.json",
       "sha256": "dbfcba735216c4cc03f1623d44ddb5d252a491b1054b957baaeab46785d119c8"
+    },
+    {
+      "file": "cka-secret-deployment-followup-v1.json",
+      "sha256": "e62c871281fc2acdffc9a611e1f5e4c0f227453cfac2e7772c4dd9d3b2ea72bb"
     }
   ]
 }

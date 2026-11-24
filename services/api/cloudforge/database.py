@@ -7,9 +7,10 @@ from sqlalchemy import create_engine, event, inspect, select, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
 
-from .models import Base, CoachSession, ExerciseDraft, ExerciseResult, SchemaVersion, StudyPlan
+from . import followups
+from .models import FollowupReview, Base, CoachSession, ExerciseDraft, ExerciseResult, SchemaVersion, StudyPlan
 
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 
 
 def make_engine(url: str):
@@ -54,7 +55,7 @@ def initialize(engine) -> None:
                 lock_clause = " FOR UPDATE" if engine.dialect.name == "postgresql" else ""
                 version = connection.execute(text("SELECT version FROM schema_version WHERE id = 1" + lock_clause)).scalar_one_or_none()
                 # Check before any CREATE/ALTER/UPDATE, including on future schemas.
-                if version not in (1, 2, 3, SCHEMA_VERSION):
+                if version not in (1, 2, 3, 4, SCHEMA_VERSION):
                     raise RuntimeError("Unsupported schema version; database left unchanged")
                 if version == 1:
                     columns = {column["name"] for column in inspect(connection).get_columns("attempts")}
@@ -68,7 +69,11 @@ def initialize(engine) -> None:
                     ExerciseResult.__table__.create(connection)
                 if version < 4:
                     CoachSession.__table__.create(connection)
-                    connection.execute(text("UPDATE schema_version SET version = 4 WHERE id = 1"))
+                if version < 5:
+                    FollowupReview.__table__.create(connection)
+                    if version == 4:
+                        followups.migrate_offers(connection)
+                    connection.execute(text("UPDATE schema_version SET version = 5 WHERE id = 1"))
             connection.commit()
         except Exception:
             connection.rollback()

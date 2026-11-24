@@ -20,3 +20,4 @@ export type CoachResponse = components["schemas"]["CoachResponse"];
 export type ExerciseWorkspace = components["schemas"]["ExerciseWorkspaceResponse"];
 export type ExerciseDraft = components["schemas"]["ExerciseDraftView"];
 export type ExerciseResult = components["schemas"]["ExerciseResultView"];
+export type FollowupView = components["schemas"]["FollowupView"];

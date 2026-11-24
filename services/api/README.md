@@ -22,7 +22,7 @@ PYTHONPATH=services/api .venv/bin/python -m cloudforge init-db
 PYTHONPATH=services/api .venv/bin/python -m uvicorn cloudforge.main:app --host 127.0.0.1 --port 8000
 ```
 
-`init-db` creates schema version 4 and no default owner or password. It also performs the explicit, transactional version-1-to-2 upgrade: add the lesson ID/revision to existing attempts with Service/revision-1 defaults, create the owner study-plan table, and update the schema version. Existing credentials, sessions, completions, answer snapshots, responses, scores, deadlines, and idempotency records remain intact. The version-2-to-3 migration adds owner-scoped exercise drafts and immutable checked results. The version-3-to-4 migration adds owner-scoped coaching sessions. Repeating initialization is safe. Unknown future versions and unversioned application tables are rejected before schema changes.
+`init-db` creates schema version 5 and no default owner or password. It also performs the explicit, transactional version-1-to-2 upgrade: add the lesson ID/revision to existing attempts with Service/revision-1 defaults, create the owner study-plan table, and update the schema version. Existing credentials, sessions, completions, answer snapshots, responses, scores, deadlines, and idempotency records remain intact. The version-2-to-3 migration adds owner-scoped exercise drafts and immutable checked results. The version-3-to-4 migration adds owner-scoped coaching sessions. Repeating initialization is safe. Unknown future versions and unversioned application tables are rejected before schema changes.
 
 SQLite uses an explicit `BEGIN IMMEDIATE` for transactional schema changes; PostgreSQL uses a transaction, an initialization advisory lock, and a schema-row lock. A failure rolls back the complete upgrade, including the added columns. Back up private data before migration and stop the application while upgrading. This is a focused versioned initializer, not a general migration framework.
 
@@ -72,7 +72,7 @@ The lesson and objective map expose exercise IDs and titles. Each objective repo
 | `POST /v1/exercises/{id}/check` | Check the saved draft and return one result per checked draft revision |
 | `GET /v1/exercise-results/{id}` | Read the owner’s original checked snapshot, including per-requirement feedback |
 
-Three catalog exercises and the coach’s independent worker variation use these routes. The NetworkPolicy grader checks a single resource. The ConfigMap exercise accepts exactly one ConfigMap and one Deployment in either document order, and checks the target container’s `env[].valueFrom.configMapKeyRef` against the submitted ConfigMap. The Secret exercise follows `env[].valueFrom.secretKeyRef` and compares the effective bytes of the target key with the supplied synthetic value. The editor tells learners that their drafts and submitted YAML persist to their account. Exercise coverage belongs to the exercise’s objective. The Deployments lesson hosts the two application configuration exercises. Pack 3 also links them from the directly mapped `workloads-02` lesson via its `exercise_ids`. Publication checks these links against the exercises available in the candidate revision. Each linked exercise contributes once to objective coverage.
+Three catalog exercises, the immediate worker variation and the scheduled reporting variation use these routes. The NetworkPolicy grader checks a single resource. The ConfigMap exercise accepts exactly one ConfigMap and one Deployment in either document order, and checks the target container’s `env[].valueFrom.configMapKeyRef` against the submitted ConfigMap. The Secret exercise follows `env[].valueFrom.secretKeyRef` and compares the effective bytes of the target key with the supplied synthetic value. The editor tells learners that their drafts and submitted YAML persist to their account. Exercise coverage belongs to the exercise’s objective. The Deployments lesson hosts the two application configuration exercises. Pack 3 also links them from the directly mapped `workloads-02` lesson via its `exercise_ids`. Publication checks these links against the exercises available in the candidate revision. Each linked exercise contributes once to objective coverage.
 
 The reviewed definitions and exercise index live in `cloudforge/exercises/`. Keep existing numbered definitions in place when adding a new revision. Register the new file and its SHA-256 digest in the index, run `npm run content:validate` from the repository root, and restart the API. Historical results retain their original prompt, submitted text and feedback. Changing grading semantics requires a new grader revision. The check does not invoke a Kubernetes client or execute user input.
 
@@ -81,6 +81,18 @@ The reviewed definitions and exercise index live in `cloudforge/exercises/`. Kee
 The authenticated coach is scoped to `workloads-02`. `GET /v1/coach` reads the owner’s latest session. `POST /v1/coach/start` creates or resumes an active session. `POST /v1/coach/session` accepts its ID, revision and an explicit command to refresh, reveal a hint, redirect or end. Session updates and their source evidence are scoped to the signed-in owner. Decisions use the current configuration lesson’s submitted quiz score and the existing exercises’ frozen results. Redirects and hints are saved. Starting or resuming the coach does not regenerate the study plan.
 
 The worker transfer task uses its own exercise ID, draft and checked results. The curated map still lists the two instructional exercises. Its coach entry provides access to the independent worker task when the source evidence supports it. Stored outcomes describe these local checks and whether a coach hint was requested.
+
+## Scheduled coach follow-ups
+
+Schema 5 adds one owner-scoped review per repaired manifest result. The schema-4 upgrade imports repair evidence retained by saved coach sessions. New repairs create their offer in the transaction that records the coaching outcome. The source repair ID is also the review ID. Its reason, date, first exposure, status and result links survive restarts. This table is independent of the study-plan entries used for lessons and quiz reviews.
+
+| Route | Purpose |
+|---|---|
+| `GET /v1/coach/followups` | Read the signed-in account’s offers and saved reviews. |
+| `GET /v1/coach/followups/{id}` | Reopen the exact review, including its date, recommendation and result IDs. |
+| `POST /v1/coach/followups/{id}` | Accept, reschedule or skip with a revision. Repeating a successful scheduling choice preserves the existing date. |
+
+The server opens the review-specific exercise on its scheduled date using the host’s local calendar. The private template is unavailable as a standalone exercise. Each review has its own draft and frozen checks. Opening the task records exposure, including when the learner leaves before submitting. A first unassisted outcome requires a successful first check with no prior exposure through another review and a first opening on a later day than the source repair. Later passes after a failed check are recorded as repairs. The account’s existing coach outcomes, practice history and plan dates are preserved.
 
 ## Integrity boundaries
 

@@ -46,6 +46,8 @@ def check(client, exercise, passing=True, note=""):
     worker = exercise == coach.TRANSFER
     name, key, deploy, env = ("worker-credentials", "queue-token", "worker", "QUEUE_TOKEN") if worker else (
         "app-credentials", "api-token", "api", "APP_TOKEN")
+    if exercise.startswith("cka-followup-"):
+        name, key, deploy, env = "report-access", "export-token", "reporter", "EXPORT_TOKEN"
     manifest = f"""apiVersion: v1
 kind: Secret
 metadata: {{name: {name}, namespace: study}}

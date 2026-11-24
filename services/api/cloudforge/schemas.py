@@ -412,3 +412,38 @@ class CoachSessionView(BaseModel):
 
 class CoachResponse(BaseModel):
     session: CoachSessionView | None
+
+
+class FollowupView(BaseModel):
+    id: str
+    revision: int
+    status: Literal["offered", "skipped", "scheduled", "needs_repair", "completed"]
+    reason: str
+    suggested_date: str
+    scheduled_date: str | None
+    available: bool
+    exercise_id: str
+    first_result_id: str | None
+    last_result_id: str | None
+    outcome: Literal["first_unassisted", "after_repair", "practice_pass"] | None
+    recommendation: str | None
+
+
+class FollowupList(BaseModel):
+    reviews: list[FollowupView]
+
+
+class FollowupCommand(StrictInput):
+    command: Literal["accept", "reschedule", "skip"]
+    revision: int = Field(strict=True, ge=1)
+    scheduled_date: str | None = None
+
+    @model_validator(mode="after")
+    def validate_schedule(self):
+        if self.scheduled_date is not None:
+            calendar_date(self.scheduled_date)
+        if self.command == "skip" and self.scheduled_date is not None:
+            raise ValueError("A skipped review does not need a date")
+        if self.command == "reschedule" and self.scheduled_date is None:
+            raise ValueError("Choose a new date")
+        return self

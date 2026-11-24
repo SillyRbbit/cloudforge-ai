@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { LessonSummary, ObjectiveMap, PlanEntry, StudyPlan } from "../lib/types";
 
 export function safeSourceUrl(url: string) {
@@ -8,7 +8,7 @@ export function safeSourceUrl(url: string) {
   catch { return null; }
 }
 
-function localToday() {
+export function localToday() {
   const date = new Date();
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
@@ -81,8 +81,9 @@ export function ObjectiveMapPanel({ map, lessons, busy, onOpen, onExercise, onCo
   </>;
 }
 
-export function StudyPlanPanel({ plan, lessonCount, focusRequest, refreshKey, busy, conflict, onGenerate, onEdit, onRefresh, onOpen, onArchive }: {
+export function StudyPlanPanel({ plan, lessonCount, focusRequest, refreshKey, busy, conflict, coachReviews, onGenerate, onEdit, onRefresh, onOpen, onArchive }: {
   plan: StudyPlan | null; lessonCount: number; focusRequest: { entryId: string; sequence: number } | null; refreshKey: number; busy: boolean; conflict: boolean;
+  coachReviews?: ReactNode;
   onGenerate: (weeklyMinutes: number, startDate: string, revision: number | null) => Promise<void>;
   onEdit: (id: string, changes: { scheduled_date?: string; skipped?: boolean; completed?: boolean }, revision: number) => Promise<void>;
   onRefresh: () => Promise<void>; onOpen: (id: string) => void; onArchive: (id: string) => void;
@@ -124,6 +125,7 @@ export function StudyPlanPanel({ plan, lessonCount, focusRequest, refreshKey, bu
 
   return <>
     <div className="page-heading"><div><p className="eyebrow">YOUR STUDY PLAN</p><h1>Make room for steady progress.</h1><p className="lead">Fit a lesson and its practice into your week. Move a session or skip it when your plans change.</p></div><span className="badge">Saved to your account</span></div>
+    {coachReviews}
     <section className="plan-settings" aria-labelledby="plan-settings-heading"><div><h2 id="plan-settings-heading">Your study rhythm</h2><p>Weekly time includes the lesson and a 10-minute practice. Creating a plan schedules up to one activity per day.</p></div>
       <form onSubmit={submitSettings} className="plan-settings-form"><label>Weekly study time (minutes)<input type="number" min={30} max={600} step={1} required value={weeklyMinutes} onChange={(event) => { setWeeklyMinutes(Number(event.target.value)); setConfirm(false); }} disabled={busy || conflict} /></label><label>Plan start date<input type="date" required value={startDate} onChange={(event) => { setStartDate(event.target.value); setConfirm(false); }} disabled={busy || conflict} /></label><button type="submit" className="button primary" disabled={busy || conflict}>{busy ? "Saving…" : plan ? "Regenerate plan" : "Create study plan"}</button></form>
       {confirm && plan && <div className="regeneration-confirm" role="alert"><h3>Replace your current schedule?</h3><p>Regenerating schedules {lessonCount} lessons using {weeklyMinutes} minutes per week from {calendarDate(startDate)}. It replaces manually edited lesson dates and skipped lesson choices. Scheduled reviews keep their dates, skipped choices, and completion. Lesson completion and past practice results are kept.</p><div className="button-row"><button type="button" className="button primary" disabled={busy || conflict} onClick={() => void onGenerate(weeklyMinutes, startDate, plan.revision)}>Confirm regeneration</button><button type="button" className="button secondary" disabled={busy} onClick={() => setConfirm(false)}>Cancel</button></div></div>}

@@ -47,6 +47,8 @@ type EditorProps = {
   csrf: string;
   onResult: (id: string) => void;
   onMap: () => void;
+  backLabel?: string;
+  backTestId?: string;
   onSessionError: SessionErrorHandler;
   onDraftChange: (dirty: boolean) => void;
 };
@@ -54,7 +56,7 @@ type EditorProps = {
 export function ExerciseEditor(props: EditorProps) {
   const { data, error, retry } = useExerciseRead<ExerciseWorkspace>(`/exercises/${encodeURIComponent(props.exerciseId)}`, props.onSessionError);
   return <>
-    <button className="text-button back-link" onClick={props.onMap}>← Objective map</button>
+    <button className="text-button back-link" data-testid={props.backTestId} onClick={props.onMap}>← {props.backLabel ?? "Objective map"}</button>
     {data ? <DraftEditor {...props} initial={data} /> : <ReadStatus error={error} retry={retry} />}
   </>;
 }
@@ -196,12 +198,12 @@ function DraftEditor({ initial, csrf, onResult, onSessionError, onDraftChange }:
   </>;
 }
 
-export function CheckedManifest({ exerciseId, resultId, onBack, onSessionError }: {
-  exerciseId: string; resultId: string; onBack: () => void; onSessionError: SessionErrorHandler;
+export function CheckedManifest({ exerciseId, resultId, onBack, onSessionError, hideBack = false }: {
+  exerciseId: string; resultId: string; onBack: () => void; onSessionError: SessionErrorHandler; hideBack?: boolean;
 }) {
   const { data, error, retry } = useExerciseRead<ExerciseResult>(`/exercise-results/${encodeURIComponent(resultId)}`, onSessionError);
   return <>
-    <button className="text-button back-link" onClick={onBack}>← Back to exercise</button>
+    {!hideBack && <button className="text-button back-link" onClick={onBack}>← Back to exercise</button>}
     {!data ? <ReadStatus error={error} retry={retry} /> : data.exercise_id !== exerciseId
       ? <p className="notice error" role="alert">This saved check belongs to a different exercise.</p>
       : <section data-testid="exercise-result">

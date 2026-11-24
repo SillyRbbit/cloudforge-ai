@@ -17,14 +17,14 @@ from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.orm import Session, defer
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import config, coach
-from .exercise_registry import GRADERS, TRANSFER_ID, load_exercises
+from . import config, coach, followups
+from .exercise_registry import COACH_EXERCISE_IDS, GRADERS, load_exercises
 from .catalog import CURRICULUM, DEFAULT_LESSON_ID, LESSONS, LESSON_BY_ID, get_pack, historical_lesson_title, objective_projection, snapshot_questions
 from .database import SCHEMA_VERSION, lock_owner, make_engine, write_session
-from .models import ExerciseDraft, ExerciseResult, Attempt, AuthSession, Completion, IdempotencyRecord, LoginLimit, SchemaVersion, StudyPlan, User
+from .models import FollowupReview, ExerciseDraft, ExerciseResult, Attempt, AuthSession, Completion, IdempotencyRecord, LoginLimit, SchemaVersion, StudyPlan, User
 from .planning import generate_entries, plan_view
 from .schemas import (
-    CoachResponse, CoachCommand, AttemptResponse, CompletionInput, CompletionResponse, EmptyInput,
+    FollowupCommand, FollowupList, FollowupView, CoachResponse, CoachCommand, AttemptResponse, CompletionInput, CompletionResponse, EmptyInput,
     HealthResponse, LessonResponse, LoginInput, ProgressResponse, ResponseInput,
     SessionResponse, SetupInput, CreateAttemptInput, LessonCatalogResponse,
     ObjectiveMapResponse, PlanInput, PlanEntryInput, StudyPlanResponse,
@@ -197,7 +197,7 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
     selected_pack = get_pack(pack_revision)
     exercises = load_exercises(selected_pack, CURRICULUM)
     # Keep the independent check out of the lesson practice catalog.
-    catalog_exercises = [task for key, task in exercises.items() if key != TRANSFER_ID]
+    catalog_exercises = [task for key, task in exercises.items() if key not in COACH_EXERCISE_IDS]
     catalog_lessons = selected_pack["lessons"]
     lesson_by_id = {lesson["id"]: lesson for lesson in catalog_lessons}
     api = FastAPI(title="CloudForge AI local learning API", version="0.5.0")
@@ -525,17 +525,33 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
                     outcome.update(exercises=links, exercise_count=len(links))
             return objective_map
 
-    def current_exercise(exercise_id):
+    def owned_followup(db, owner, review_id):
+        row = db.get(FollowupReview, review_id)
+        if row is None or row.owner_id != owner or followups.TEMPLATE not in exercises:
+            raise APIError(404, "review_not_found", "This follow-up review could not be found.")
+        return row
+
+    def current_exercise(db, owner, exercise_id, *, read_only=False):
+        if exercise_id.startswith(followups.PREFIX):
+            row = owned_followup(db, owner, exercise_id[len(followups.PREFIX):])
+            try:
+                followups.expose(row, followups.today(now()), read_only=read_only)
+            except ValueError as error:
+                raise APIError(409, "review_unavailable", str(error)) from error
+            return {**exercises[followups.TEMPLATE], "id": exercise_id}
         exercise = exercises.get(exercise_id)
-        if exercise is None:
+        if exercise is None or exercise_id == followups.TEMPLATE:
             raise APIError(404, "exercise_not_found", "The exercise could not be found.")
         return exercise
 
     @api.get("/v1/exercises/{exercise_id}", response_model=ExerciseWorkspaceResponse)
     def exercise_workspace(exercise_id: str, request: Request):
-        with Session(api.state.engine) as db:
+        tracked = exercise_id.startswith(followups.PREFIX)
+        with (write_session(api.state.engine) if tracked else Session(api.state.engine)) as db:
             auth = session_from_request(db, request, required=True)
-            exercise = current_exercise(exercise_id)
+            if tracked:
+                lock_owner(db, auth.user_id)
+            exercise = current_exercise(db, auth.user_id, exercise_id, read_only=True)
             draft = db.get(ExerciseDraft, (auth.user_id, exercise_id))
             history = db.scalars(select(ExerciseResult).options(defer(ExerciseResult.snapshot)).where(
                 ExerciseResult.owner_id == auth.user_id, ExerciseResult.exercise_id == exercise_id,
@@ -548,7 +564,7 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
         with write_session(api.state.engine) as db:
             auth = mutation_session(db, request)
             lock_owner(db, auth.user_id)
-            exercise = current_exercise(exercise_id)
+            exercise = current_exercise(db, auth.user_id, exercise_id)
             draft = db.get(ExerciseDraft, (auth.user_id, exercise_id))
             if payload.exercise_revision != exercise["revision"]:
                 raise APIError(409, "exercise_changed", "The exercise changed. Reload its instructions before saving.")
@@ -576,12 +592,14 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
             ))
             if existing is not None and existing.exercise_revision == payload.exercise_revision:
                 return {**exercise_summary(existing), **existing.snapshot}
-            exercise = current_exercise(exercise_id)
+            exercise = current_exercise(db, auth.user_id, exercise_id)
             draft = db.get(ExerciseDraft, (auth.user_id, exercise_id))
             if (draft is None or draft.revision != payload.draft_revision
                     or payload.exercise_revision != exercise["revision"] or draft.exercise_revision != exercise["revision"]):
                 raise APIError(409, "draft_changed", "Review and save your draft for the current exercise before checking.")
-            grader = GRADERS[exercise_id, exercise["grader_revision"]]
+            is_followup = exercise_id.startswith(followups.PREFIX)
+            grader_id = followups.TEMPLATE if is_followup else exercise_id
+            grader = GRADERS[grader_id, exercise["grader_revision"]]
             feedback, diagnostic = grader.check(draft.manifest, exercise["requirements"])
             instructions = exercise["instructions"]
             if exercise.get("input_notice"):
@@ -595,7 +613,12 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
                           "feedback": feedback, "diagnostic": diagnostic},
             )
             db.add(result)
-            coach.activity_saved(db, auth.user_id, exercise_id, result)
+            if is_followup:
+                db.flush()
+                row = owned_followup(db, auth.user_id, exercise_id[len(followups.PREFIX):])
+                followups.record_check(db, row, result)
+            else:
+                coach.activity_saved(db, auth.user_id, exercise_id, result)
             return {**exercise_summary(result), **result.snapshot}
 
     @api.get("/v1/exercise-results/{result_id}", response_model=ExerciseResultView)
@@ -608,6 +631,36 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
             if result is None:
                 raise APIError(404, "result_not_found", "The saved exercise result could not be found.")
             return {**exercise_summary(result), **result.snapshot}
+
+    @api.get("/v1/coach/followups", response_model=FollowupList)
+    def list_followups(request: Request):
+        with Session(api.state.engine) as db:
+            auth = session_from_request(db, request, required=True)
+            if followups.TEMPLATE not in exercises:
+                return {"reviews": []}
+            rows = db.scalars(select(FollowupReview).where(FollowupReview.owner_id == auth.user_id)
+                              .order_by(FollowupReview.repaired_on.desc(), FollowupReview.id))
+            day = followups.today(now())
+            return {"reviews": [followups.view(row, day) for row in rows]}
+
+    @api.get("/v1/coach/followups/{review_id}", response_model=FollowupView)
+    def read_followup(review_id: str, request: Request):
+        with Session(api.state.engine) as db:
+            auth = session_from_request(db, request, required=True)
+            return followups.view(owned_followup(db, auth.user_id, review_id), followups.today(now()))
+
+    @api.post("/v1/coach/followups/{review_id}", response_model=FollowupView)
+    def edit_followup(review_id: str, payload: FollowupCommand, request: Request):
+        with write_session(api.state.engine) as db:
+            auth = mutation_session(db, request)
+            lock_owner(db, auth.user_id)
+            row = owned_followup(db, auth.user_id, review_id)
+            day = followups.today(now())
+            try:
+                followups.command(row, payload, day)
+            except ValueError as error:
+                raise APIError(409, "review_changed", str(error)) from error
+            return followups.view(row, day)
 
     def require_coach_pack():
         if coach.LESSON not in lesson_by_id or coach.TRANSFER not in exercises:

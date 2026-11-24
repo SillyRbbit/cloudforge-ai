@@ -6,11 +6,12 @@ const original = 'cka-secret-deployment';
 const variation = 'cka-secret-deployment-transfer';
 const lesson = 'cka-application-configuration';
 
-function manifest(worker: boolean) {
-  const app = worker ? 'worker' : 'api';
-  const name = worker ? 'worker-credentials' : 'app-credentials';
-  const key = worker ? 'queue-token' : 'api-token';
-  const variable = worker ? 'QUEUE_TOKEN' : 'APP_TOKEN';
+function manifest(app: 'api' | 'worker' | 'reporter') {
+  const [name, key, variable] = {
+    api: ['app-credentials', 'api-token', 'APP_TOKEN'],
+    worker: ['worker-credentials', 'queue-token', 'QUEUE_TOKEN'],
+    reporter: ['report-access', 'export-token', 'EXPORT_TOKEN'],
+  }[app];
   return `apiVersion: v1
 kind: Secret
 metadata: {name: ${name}, namespace: study}
@@ -79,7 +80,7 @@ async function seedDisagreement(page: Page, url: string) {
   const { plan } = await save('put', '/study-plan', { weekly_minutes: 90, start_date: date, revision: null });
   await save('post', '/study-plan/reviews', { scheduled_date: date, revision: plan.revision, attempt_id: quiz.id });
   const path = '/exercises/' + original;
-  const wrong = manifest(false).replace('key: api-token', 'key: API_TOKEN');
+  const wrong = manifest('api').replace('key: api-token', 'key: API_TOKEN');
   const draft = await save('put', path + '/draft', { exercise_revision: 1, revision: 0, manifest: wrong });
   const checked = await save('post', path + '/check', { exercise_revision: 1, draft_revision: draft.revision });
   expect(checked.score).toBe(5);
@@ -88,16 +89,43 @@ async function seedDisagreement(page: Page, url: string) {
   return { edited, checked, plan: await read('/study-plan'), history: await read('/practice-history') };
 }
 
-async function checkYAML(page: Page, id: string, yaml: string) {
+async function checkYAML(page: Page, id: string, yaml: string, score = 6) {
   await page.getByRole('textbox', { name: 'YAML manifest', exact: true }).fill(yaml);
   const checked = page.waitForResponse(r => r.url().endsWith('/exercises/' + id + '/check') && r.request().method() === 'POST');
   await page.getByRole('button', { name: 'Check manifest', exact: true }).click();
   const response = await checked;
   expect(response.ok()).toBe(true);
   const result = await response.json();
-  expect(result).toMatchObject({ score: 6, total: 6, manifest: yaml, label: 'manifest checked' });
+  expect(result).toMatchObject({ score, total: 6, manifest: yaml, label: 'manifest checked' });
   await expect(page.getByTestId('exercise-result')).toBeVisible();
   return result;
+}
+
+async function seedRepairedOwner(page: Page, url: string) {
+  const before = await seedDisagreement(page, url);
+  const { read, save } = account(page, url);
+  const { session } = await save('post', '/coach/start', {});
+  await save('post', '/coach/session', { session_id: session.id, revision: session.revision, command: 'hint' });
+
+  async function savePassingManifest(id: string, yaml: string) {
+    const path = '/exercises/' + id;
+    const { draft } = await read(path);
+    const next = await save('put', path + '/draft', {
+      exercise_revision: 1, revision: draft?.revision ?? 0, manifest: yaml,
+    });
+    const checked = await save('post', path + '/check', { exercise_revision: 1, draft_revision: next.revision });
+    expect(checked.score).toBe(6);
+    return checked;
+  }
+  const repaired = await savePassingManifest(original, manifest('api'));
+  const immediate = await savePassingManifest(variation, manifest('worker'));
+  return { before, repaired, immediate };
+}
+
+function daysAfter(date: string, days: number) {
+  const next = new Date(date + 'T12:00:00Z');
+  next.setUTCDate(next.getUTCDate() + days);
+  return next.toISOString().slice(0, 10);
 }
 
 async function capture(page: Page, name: string) {
@@ -161,7 +189,7 @@ for (const device of ['desktop', 'mobile'] as const) {
       expect((await read('/coach')).session.hints_shown).toBe(1);
       await hint.scrollIntoViewIfNeeded();
       await capture(page, 'repair-' + device);
-      const repaired = await checkYAML(page, original, manifest(false));
+      const repaired = await checkYAML(page, original, manifest('api'));
       await page.getByTestId('coach-return').click();
       await expect(action).toHaveAttribute('data-action', 'transfer');
       await expect(page.getByTestId('coach-repair-outcome')).toContainText(/hint/i);
@@ -177,7 +205,7 @@ for (const device of ['desktop', 'mobile'] as const) {
       await expect(editor).toHaveValue('');
       await expect(page.locator('#manifest-input-note')).toContainText('cloudforge-demo-only');
       await expect(page.getByTestId('coach-hint-button')).toHaveCount(0);
-      await checkYAML(page, variation, manifest(true));
+      await checkYAML(page, variation, manifest('worker'));
       await page.getByTestId('coach-return').click();
       const outcome = page.getByTestId('coach-transfer-outcome');
       await expect(outcome).toContainText(/first check passed without a hint/i);
@@ -186,10 +214,107 @@ for (const device of ['desktop', 'mobile'] as const) {
       expect((await read('/coach')).session).toMatchObject({
         id: session.id, repair_outcome: 'assisted', transfer_outcome: 'first_unassisted', hints_shown: 1,
       });
+      const offer = (await read('/coach/followups')).reviews[0];
+      expect(offer.status).toBe('offered');
+      await page.getByTestId('followup-skip').click();
+      await expect(page.getByTestId('followup-offer')).toHaveCount(0);
+      expect((await read('/coach/followups/' + offer.id)).status).toBe('skipped');
+      await page.getByRole('button', { name: 'Dashboard', exact: true }).click();
+      await expect(page.getByTestId('dashboard-followup-' + offer.id)).toHaveCount(0);
       expect(await read('/study-plan')).toEqual(before.plan);
       expect(await read('/practice-history')).toEqual(before.history);
       expect(await read('/exercise-results/' + before.checked.id)).toEqual(before.checked);
       expect(await read('/exercise-results/' + repaired.id)).toEqual(repaired);
     });
+
+    for (const retry of [false, true]) {
+      test(`delayed review ${retry ? 'recommends a repair after a miss' : 'recognizes a fresh pass'} and reopens the exact result`, async ({ page, coachApp }) => {
+        await setupOwner(page, coachApp.url);
+        const { read, save } = account(page, coachApp.url);
+        const { before, repaired, immediate } = await seedRepairedOwner(page, coachApp.url);
+        await page.getByTestId('dashboard-coach').click();
+        await expect(page.getByTestId('followup-offer')).toBeVisible();
+        const { reviews } = await read('/coach/followups');
+        expect(reviews).toHaveLength(1);
+        const offer = reviews[0];
+        expect(offer.status).toBe('offered');
+        const today = new Intl.DateTimeFormat('en-CA').format(new Date(repaired.checked_at));
+        expect(offer.suggested_date).toBe(daysAfter(today, 3));
+        await expect(page.getByTestId('followup-evidence')).toContainText(offer.reason);
+        await expect(page.getByTestId('followup-date')).toHaveValue(offer.suggested_date);
+        const requestedDate = retry ? daysAfter(today, 4) : offer.suggested_date;
+        if (retry) await page.getByTestId('followup-date').fill(requestedDate);
+        const path = '/coach/followups/' + offer.id;
+        const accepted = page.waitForResponse(r => r.url().endsWith(path) && r.request().method() === 'POST');
+        await page.getByTestId('followup-accept').click();
+        expect((await accepted).ok()).toBe(true);
+        const again = await save('post', path, { command: 'accept', revision: offer.revision, scheduled_date: requestedDate });
+        expect(again).toMatchObject({ id: offer.id, scheduled_date: requestedDate, status: 'scheduled' });
+        expect((await read('/coach/followups')).reviews).toHaveLength(1);
+        await page.getByRole('button', { name: 'Dashboard', exact: true }).click();
+        const dashboard = page.getByTestId('dashboard-followup-' + offer.id);
+        await expect(dashboard).toBeVisible();
+        await dashboard.getByTestId('followup-open-' + offer.id).click();
+        await expect(page).toHaveURL(new RegExp('#coach-review/' + offer.id + '$'));
+        await expect(page.getByTestId('followup-detail')).toBeVisible();
+        const newDate = daysAfter(today, 5);
+        await page.getByTestId('followup-date').fill(newDate);
+        const moved = page.waitForResponse(r => r.url().endsWith(path) && r.request().method() === 'POST');
+        await page.getByTestId('followup-reschedule').click();
+        expect((await moved).ok()).toBe(true);
+        const future = await read(path);
+        expect(future).toMatchObject({ scheduled_date: newDate, available: false });
+        expect((await read('/study-plan')).plan).toEqual(before.plan.plan);
+
+        await coachApp.restart(5);
+        await page.goto(coachApp.url);
+        await page.getByLabel('Email', { exact: true }).fill('coach@cloudforge.test');
+        await page.getByLabel('Password', { exact: true }).fill('Local-coach-fixture-only!');
+        await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+        await page.getByRole('button', { name: 'Study plan', exact: true }).click();
+        const planRow = page.getByTestId('plan-followup-' + offer.id);
+        await expect(planRow).toBeVisible();
+        await planRow.getByTestId('followup-open-' + offer.id).click();
+        await expect(page).toHaveURL(new RegExp('#coach-review/' + offer.id + '$'));
+        await expect(page.getByTestId('followup-enter')).toBeEnabled();
+        if (!retry) await capture(page, 'followup-date-' + device);
+        await page.getByTestId('followup-enter').click();
+        await expect(page).toHaveURL(new RegExp('#coach-review/' + offer.id + '/exercise$'));
+        await expect(page.getByRole('heading', {level: 1})).toHaveText('Configure a reporting Deployment from a Secret');
+        await expect(page.getByRole('textbox', { name: 'YAML manifest' })).toHaveValue('');
+        await expect(page.locator('#manifest-input-note')).toContainText('cloudforge-demo-only');
+
+        const yaml = manifest('reporter');
+        let first;
+        if (retry) {
+          first = await checkYAML(page, offer.exercise_id, yaml.replace('key: export-token', 'key: queue-token'), 5);
+          await expect(page.getByTestId('followup-recommendation')).toContainText(/key/i);
+          await capture(page, 'followup-repair-' + device);
+          await page.getByTestId('followup-enter').click();
+          await expect(page.getByRole('textbox', { name: 'YAML manifest' })).toHaveValue(first.manifest);
+        }
+        const passed = await checkYAML(page, offer.exercise_id, yaml);
+        const final = await read(path);
+        expect(final).toMatchObject({
+          id: offer.id, status: 'completed', first_result_id: first?.id ?? passed.id,
+          last_result_id: passed.id, outcome: retry ? 'after_repair' : 'first_unassisted',
+        });
+        await expect(page.getByTestId('followup-outcome')).toBeVisible();
+        if (!retry) await capture(page, 'followup-pass-' + device);
+        await page.getByTestId('followup-back').click();
+        const exact = first ?? passed;
+        await page.getByTestId('followup-result-' + exact.id).click();
+        await expect(page).toHaveURL(new RegExp('#coach-review/' + offer.id + '/result/' + exact.id + '$'));
+        await coachApp.restart();
+        await page.reload();
+        await expect(page.getByTestId('exercise-result')).toBeVisible();
+        expect(await read('/exercise-results/' + exact.id)).toEqual(exact);
+        expect(await read('/exercise-results/' + repaired.id)).toEqual(repaired);
+        expect(await read('/exercise-results/' + immediate.id)).toEqual(immediate);
+        expect(await read('/exercise-results/' + before.checked.id)).toEqual(before.checked);
+        expect((await read('/study-plan')).plan).toEqual(before.plan.plan);
+        expect(await read('/practice-history')).toEqual(before.history);
+      });
+    }
   });
 }

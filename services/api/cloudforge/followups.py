@@ -1,0 +1,123 @@
+"""Owner-scoped retention reviews with an independent workspace per repaired result."""
+from datetime import date, timedelta
+
+from sqlalchemy import select
+
+from .models import CoachSession, ExerciseResult, FollowupReview
+
+TEMPLATE = "cka-secret-deployment-followup"
+PREFIX = "cka-followup-"
+
+
+def today(timestamp):
+    return date.fromtimestamp(timestamp).isoformat()
+
+
+def offer_fields(result, assisted):
+    task = "Secret" if result.exercise_id == "cka-secret-deployment" else "ConfigMap"
+    help_used = " with a coach hint" if assisted else " without requesting a coach hint"
+    return dict(id=result.id, owner_id=result.owner_id, repaired_on=today(result.checked_at),
+                reason=f"Your repaired {task} manifest met {result.score}/{result.total} requirements{help_used}, so revisit the reference on a different task.",
+                status="offered", revision=1)
+
+
+def offer(db, result, assisted):
+    if db.get(FollowupReview, result.id) is None:
+        db.add(FollowupReview(**offer_fields(result, assisted)))
+
+
+def migrate_offers(connection):
+    # An owner can carry the same repair into multiple coach sessions.
+    seen = set()
+    sessions = connection.execute(select(CoachSession.owner_id, CoachSession.state)
+                                  .order_by(CoachSession.started_at, CoachSession.id))
+    for owner, state in sessions:
+        result_id = state.get("repair_result_id")
+        if not result_id or result_id in seen:
+            continue
+        result = connection.execute(select(ExerciseResult.id, ExerciseResult.owner_id, ExerciseResult.exercise_id,
+                                           ExerciseResult.checked_at, ExerciseResult.score, ExerciseResult.total)
+                                    .where(ExerciseResult.owner_id == owner, ExerciseResult.id == result_id)).first()
+        if result and result.score == result.total:
+            connection.execute(FollowupReview.__table__.insert(),
+                               offer_fields(result, state.get("repair_outcome") == "assisted"))
+            seen.add(result_id)
+
+
+def suggested(row, day):
+    return max(day, (date.fromisoformat(row.repaired_on) + timedelta(days=3)).isoformat())
+
+
+def available(row, day):
+    return row.status in ("scheduled", "needs_repair") and row.scheduled_date <= day
+
+
+def view(row, day):
+    return {"id": row.id, "revision": row.revision, "status": row.status, "reason": row.reason,
+            "suggested_date": suggested(row, day), "scheduled_date": row.scheduled_date,
+            "available": available(row, day), "exercise_id": PREFIX + row.id,
+            "first_result_id": row.first_result_id, "last_result_id": row.last_result_id,
+            "outcome": row.outcome, "recommendation": row.recommendation}
+
+
+def command(row, payload, day):
+    # A replay can arrive days later, after the suggested date has changed.
+    if (payload.command == "accept" and row.status in ("scheduled", "needs_repair", "completed")
+            and payload.scheduled_date in (None, row.scheduled_date)):
+        return
+    chosen = payload.scheduled_date or suggested(row, day)
+    if payload.command == "skip" and row.status == "skipped":
+        return
+    if row.status == "scheduled" and payload.command != "skip" and row.scheduled_date == chosen:
+        return
+    if row.revision != payload.revision:
+        raise ValueError("The review changed. Reopen it before editing.")
+    if payload.command == "skip":
+        if row.status not in ("offered", "scheduled"):
+            raise ValueError("This review has already been checked.")
+        row.status = "skipped"
+        row.scheduled_date = None
+    else:
+        expected = "offered" if payload.command == "accept" else "scheduled"
+        if row.status != expected:
+            raise ValueError("This review can no longer be scheduled that way.")
+        if chosen < day:
+            raise ValueError("Choose today or a later date.")
+        row.status = "scheduled"
+        row.scheduled_date = chosen
+    row.revision += 1
+
+
+def expose(row, day, *, read_only):
+    if row.status == "completed" and read_only:
+        return
+    if not available(row, day):
+        raise ValueError("This review opens on its scheduled date and closes when completed.")
+    if row.opened_on is None:
+        row.opened_on = day
+
+
+def record_check(db, row, result):
+    from .coach import requirement
+    previous = row.first_result_id
+    if not previous:
+        row.first_result_id = result.id
+    row.last_result_id = result.id
+    row.revision += 1
+    if result.score < result.total:
+        row.status = "needs_repair"
+        finding, action = requirement(result)
+        row.recommendation = f"Your check met {result.score}/{result.total} requirements and flagged the {finding}. {action}"
+        return
+    row.status = "completed"
+    row.recommendation = None
+    if previous:
+        row.outcome = "after_repair"
+        return
+    # A second invitation reuses the same authored task. Any other encounter
+    # prevents a fresh attribution, even if it involved reading without submitting.
+    other_exposure = db.scalar(select(FollowupReview.id).where(
+        FollowupReview.owner_id == row.owner_id, FollowupReview.id != row.id,
+        FollowupReview.opened_on.is_not(None)).limit(1))
+    fresh = not other_exposure and row.opened_on >= row.scheduled_date and row.opened_on > row.repaired_on
+    row.outcome = "first_unassisted" if fresh else "practice_pass"

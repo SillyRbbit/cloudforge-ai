@@ -8,7 +8,7 @@ import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { expect, test as base } from '@playwright/test';
 
-type LocalCoachApp = { url: string; restart: () => Promise<void> };
+type LocalCoachApp = { url: string; restart: (daysLater?: number) => Promise<void> };
 
 // Each device needs its own first-ever transfer result and a real process restart.
 // Forward the normal Next.js pages and the temporary owner’s API on one loopback origin.
@@ -82,8 +82,18 @@ export const test = base.extend<{ coachApp: LocalCoachApp }>({
         await stopped;
       }
     }
+    let offsetDays = 0;
     async function start() {
-      child = spawn(python, ['-m', 'uvicorn', 'cloudforge.main:app', '--host', '127.0.0.1', '--port', '0'], { env, stdio: ['ignore', 'ignore', 'pipe'] });
+      // Use the real application clock entry point. Only this disposable process
+      // moves forward, so the scheduled return also exercises session expiry.
+      const launch = [
+        'import sys, time, uvicorn',
+        'from cloudforge import main',
+        'seconds = int(sys.argv[1]) * 86400',
+        'main.now = lambda: time.time() + seconds',
+        'uvicorn.run(main.app, host="127.0.0.1", port=0)',
+      ].join('\n');
+      child = spawn(python, ['-c', launch, String(offsetDays)], { env, stdio: ['ignore', 'ignore', 'pipe'] });
       const lines = createInterface({ input: child.stderr! });
       const messages: string[] = [];
       for await (const line of lines) {
@@ -96,7 +106,11 @@ export const test = base.extend<{ coachApp: LocalCoachApp }>({
     try {
       execFileSync(python, ['-m', 'cloudforge', 'init-db'], { env, stdio: 'pipe' });
       await start();
-      await use({ url, restart: async () => { await stop(); await start(); } });
+      await use({ url, restart: async (daysLater = offsetDays) => {
+        offsetDays = daysLater;
+        await stop();
+        await start();
+      } });
     } finally {
       await stop();
       const closed = once(proxy, 'close');

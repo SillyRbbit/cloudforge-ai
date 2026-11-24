@@ -345,6 +345,7 @@ def verify(directory):
         active_path = save_pack_two_practice(client)
         before = saved_account_work(client, active_path)
     install_shipped_exercise(exercise_dir, "cka-secret-deployment-transfer")
+    install_shipped_exercise(exercise_dir, "cka-secret-deployment-followup")
     publish(3)
     cli("validate-content")
     coach = None
