@@ -1,0 +1,15 @@
+{
+  "packs": [
+    {
+      "revision": 1,
+      "file": "cka-starter-v1.json",
+      "sha256": "ff42ced293e6f9e8b68af688e598f6cb0b22e299d6d993f11936e85518efa58f"
+    },
+    {
+      "revision": 2,
+      "file": "cka-starter-v2.json",
+      "sha256": "de6fd4ed8916f94d8125e39bfb2888f6d30e5c8ebb327ca3fe18fa62d0f8ba85"
+    }
+  ],
+  "active_revision": 2
+}

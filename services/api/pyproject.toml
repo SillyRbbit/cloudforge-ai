@@ -24,3 +24,6 @@ include = ["cloudforge*"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
+
+[tool.setuptools.package-data]
+cloudforge = ["curriculum.json", "content_packs/*.json"]

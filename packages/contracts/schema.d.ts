@@ -351,6 +351,8 @@ export interface components {
     schemas: {
         /** AttemptResponse */
         AttemptResponse: {
+            /** Curriculum Revision */
+            curriculum_revision?: string | null;
             /** Deadline At */
             deadline_at: string;
             /** Id */
@@ -361,6 +363,10 @@ export interface components {
             lesson_revision: number;
             /** Lesson Title */
             lesson_title: string;
+            /** Pack Id */
+            pack_id?: string | null;
+            /** Pack Revision */
+            pack_revision?: number | null;
             /** Questions */
             questions: components["schemas"]["QuestionView"][];
             /** Review */
@@ -438,6 +444,11 @@ export interface components {
             domain_id: string;
             /** Id */
             id: string;
+            /**
+             * Mapping Note
+             * @default
+             */
+            mapping_note: string;
             /** Minutes */
             minutes: number;
             /** Objective Ids */
@@ -452,6 +463,11 @@ export interface components {
             sources: components["schemas"]["Source"][];
             /** Subtitle */
             subtitle: string;
+            /**
+             * Supporting Objective Ids
+             * @default []
+             */
+            supporting_objective_ids: string[];
             /** Title */
             title: string;
         };
@@ -482,6 +498,11 @@ export interface components {
             domain_id: string;
             /** Id */
             id: string;
+            /**
+             * Mapping Note
+             * @default
+             */
+            mapping_note: string;
             /** Minutes */
             minutes: number;
             /** Objective Ids */
@@ -497,6 +518,11 @@ export interface components {
             revision: number;
             /** Subtitle */
             subtitle: string;
+            /**
+             * Supporting Objective Ids
+             * @default []
+             */
+            supporting_objective_ids: string[];
             /** Title */
             title: string;
         };
@@ -520,8 +546,12 @@ export interface components {
         };
         /** ObjectiveMapResponse */
         ObjectiveMapResponse: {
+            /** Curriculum Revision */
+            curriculum_revision: string;
             /** Domains */
             domains: components["schemas"]["ObjectiveDomain"][];
+            /** Pack Revision */
+            pack_revision: number;
             /** Scope */
             scope: string;
             /** Source Url */
@@ -535,15 +565,30 @@ export interface components {
         ObjectiveOutcome: {
             /** Completed Lessons */
             completed_lessons: number;
+            /**
+             * Coverage
+             * @enum {string}
+             */
+            coverage: "lesson_and_practice" | "lesson_only" | "practice_only" | "gap";
             /** Id */
             id: string;
+            /** Lesson Count */
+            lesson_count: number;
             /** Lesson Ids */
             lesson_ids: string[];
+            /** Practice Lesson Ids */
+            practice_lesson_ids: string[];
+            /** Question Count */
+            question_count: number;
             /**
              * Status
              * @enum {string}
              */
             status: "not_covered" | "not_started" | "in_progress" | "studied";
+            /** Supporting Lesson Ids */
+            supporting_lesson_ids: string[];
+            /** Supporting Question Count */
+            supporting_question_count: number;
             /** Title */
             title: string;
             /** Total Lessons */
@@ -629,11 +674,8 @@ export interface components {
             active_attempt_id: string | null;
             /** Attempt Count */
             attempt_count: number;
-            /**
-             * Available Questions
-             * @constant
-             */
-            available_questions: 30;
+            /** Available Questions */
+            available_questions: number;
             /** Best Score */
             best_score: number | null;
             /** Completed At */
@@ -648,11 +690,8 @@ export interface components {
              * @constant
              */
             practical_evidence: "not_assessed";
-            /**
-             * Total Lessons
-             * @constant
-             */
-            total_lessons: 6;
+            /** Total Lessons */
+            total_lessons: number;
             /**
              * Total Questions
              * @constant
@@ -663,6 +702,10 @@ export interface components {
         QuestionView: {
             /** Id */
             id: string;
+            /** Item Id */
+            item_id?: string | null;
+            /** Item Revision */
+            item_revision?: number | null;
             /** Options */
             options: components["schemas"]["OptionView"][];
             /** Prompt */

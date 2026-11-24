@@ -7,7 +7,7 @@ import uuid
 from .catalog import LESSONS, LESSON_BY_ID
 
 
-def generate_entries(owner_id, start_date, weekly_minutes, completed_ids, fixed_reviews=()):
+def generate_entries(owner_id, start_date, weekly_minutes, completed_ids, fixed_reviews=(), catalog_lessons=None):
     start = date.fromisoformat(start_date)
     day_offset = 0
     used = defaultdict(int)
@@ -18,7 +18,7 @@ def generate_entries(owner_id, start_date, weekly_minutes, completed_ids, fixed_
         if not review.get("completed", False) and not review.get("skipped", False):
             used[offset // 7] += 10
     entries = []
-    for lesson in LESSONS:
+    for lesson in (LESSONS if catalog_lessons is None else catalog_lessons):
         minutes = lesson["minutes"] + 10
         cost = 0 if lesson["id"] in completed_ids else minutes
         while True:
@@ -40,15 +40,20 @@ def generate_entries(owner_id, start_date, weekly_minutes, completed_ids, fixed_
     return entries
 
 
-def plan_view(plan, completed_ids):
+def plan_view(plan, completed_ids, catalog_lessons=None, review_titles=None):
+    active_lessons = LESSONS if catalog_lessons is None else catalog_lessons
+    active_ids = {lesson["id"] for lesson in active_lessons}
+    lesson_by_id = {lesson["id"]: lesson for lesson in active_lessons}
+    review_titles = review_titles or {}
     entries = []
     for record in plan.entries:
-        lesson = LESSON_BY_ID[record["lesson_id"]]
+        lesson = lesson_by_id.get(record["lesson_id"]) or LESSON_BY_ID[record["lesson_id"]]
         source_attempt_id = record.get("source_attempt_id")
         is_review = source_attempt_id is not None
+        review_title = record.get("source_lesson_title") or review_titles.get(source_attempt_id) or lesson["title"]
         entries.append({
             **record, "source_attempt_id": source_attempt_id,
-            "title": f"Review: {lesson['title']}" if is_review else lesson["title"],
+            "title": f"Review: {review_title}" if is_review else lesson["title"],
             "estimated_minutes": 10 if is_review else lesson["minutes"] + 10,
             "completed": bool(record.get("completed", False)) if is_review else lesson["id"] in completed_ids,
         })
@@ -59,6 +64,9 @@ def plan_view(plan, completed_ids):
         bucket = (date.fromisoformat(entry["scheduled_date"]) - start).days // 7
         weekly[bucket] += entry["estimated_minutes"]
     warnings = []
+    planned_lessons = {entry["lesson_id"] for entry in entries if entry["source_attempt_id"] is None}
+    if active_ids - planned_lessons:
+        warnings.append("New lessons are available. Regenerate the plan to include them; your saved dates and reviews have not been changed.")
     for bucket, minutes in sorted(weekly.items()):
         if minutes > plan.weekly_minutes:
             week_start = (start + timedelta(days=bucket * 7)).isoformat()
@@ -67,8 +75,11 @@ def plan_view(plan, completed_ids):
     for entry in remaining:
         if entry["source_attempt_id"] is not None:
             continue
-        for prerequisite_id in LESSON_BY_ID[entry["lesson_id"]]["prerequisite_ids"]:
-            prerequisite = by_lesson[prerequisite_id]
+        for prerequisite_id in (lesson_by_id.get(entry["lesson_id"]) or LESSON_BY_ID[entry["lesson_id"]])["prerequisite_ids"]:
+            prerequisite = by_lesson.get(prerequisite_id)
+            if prerequisite is None:
+                warnings.append(f"The prerequisite for {entry['title']} is missing from this saved plan. Regenerate the plan to include it.")
+                continue
             if prerequisite["completed"]:
                 continue
             if prerequisite["skipped"]:

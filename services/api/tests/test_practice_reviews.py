@@ -73,7 +73,7 @@ def test_scheduling_review_preserves_existing_edits_and_rejects_duplicates(app, 
     assert response.status_code == 200
     updated = response.json()["plan"]
     assert updated["revision"] == 3
-    assert updated["entries"][:6] == edited["entries"]
+    assert updated["entries"][:-1] == edited["entries"]
     review = updated["entries"][-1]
     assert review["source_attempt_id"] == attempt["id"]
     assert review["lesson_id"] == attempt["lesson_id"]
@@ -87,7 +87,7 @@ def test_scheduling_review_preserves_existing_edits_and_rejects_duplicates(app, 
     assert duplicate.status_code == 409 and duplicate.json()["code"] == "review_already_scheduled"
     assert client.get("/v1/study-plan").json()["plan"] == updated
     with Session(app.state.engine) as db:
-        assert len(db.scalar(select(StudyPlan)).entries) == 7
+        assert len(db.scalar(select(StudyPlan)).entries) == len(edited["entries"]) + 1
 
 
 def test_review_completion_is_manual_and_cannot_change_lesson_completion(app, client):
@@ -125,7 +125,7 @@ def test_regeneration_preserves_reviews_and_accounts_for_fixed_cost_and_date(app
     regenerated = response.json()["plan"]
     assert regenerated["entries"][-1] == review
     assert regenerated["entries"][0]["scheduled_date"] == "2026-11-25"
-    assert len({entry["scheduled_date"] for entry in regenerated["entries"]}) == 7
+    assert len({entry["scheduled_date"] for entry in regenerated["entries"]}) == len(regenerated["entries"])
     weekly = defaultdict(int)
     for entry in regenerated["entries"]:
         bucket = (date.fromisoformat(entry["scheduled_date"]) - date.fromisoformat(regenerated["start_date"])).days // 7

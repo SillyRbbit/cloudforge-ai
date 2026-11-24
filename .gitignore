@@ -14,3 +14,4 @@ test-results/
 playwright-report/
 *.tsbuildinfo
 .DS_Store
+services/api/cloudforge/content_packs/.publish.lock

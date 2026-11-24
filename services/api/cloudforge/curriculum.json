@@ -1,0 +1,155 @@
+{
+  "curriculum_revision": "v1.37",
+  "source_url": "https://github.com/cncf/curriculum/blob/f5ab45e0ed85cb38a23252a71eb05891e513da66/CKA_Curriculum_v1.37.pdf",
+  "source_commit": "f5ab45e0ed85cb38a23252a71eb05891e513da66",
+  "source_blob": "7732bda869493f67ae13705b6e8a0b79831e3541",
+  "source_sha256": "634b793704485c2ac424a90902e0f8b28f7348a49814393434f808e3e78ec18c",
+  "verified_on": "2026-11-24",
+  "source_page": 2,
+  "description": "CloudForge paraphrases one objective per bullet on page 2. IDs are local identifiers in source order within each domain.",
+  "domains": [
+    {
+      "id": "cluster",
+      "title": "Cluster Architecture, Installation & Configuration",
+      "weight_percent": 25,
+      "objectives": [
+        {
+          "id": "cluster-01",
+          "title": "Manage permissions with Kubernetes role-based access control (RBAC)"
+        },
+        {
+          "id": "cluster-02",
+          "title": "Prepare the infrastructure required for cluster installation"
+        },
+        {
+          "id": "cluster-03",
+          "title": "Create and administer clusters with kubeadm"
+        },
+        {
+          "id": "cluster-04",
+          "title": "Manage clusters through their lifecycle"
+        },
+        {
+          "id": "cluster-05",
+          "title": "Configure a highly available control plane"
+        },
+        {
+          "id": "cluster-06",
+          "title": "Install cluster components with Helm and Kustomize"
+        },
+        {
+          "id": "cluster-07",
+          "title": "Explain Kubernetes extension interfaces such as CNI, CSI and CRI"
+        },
+        {
+          "id": "cluster-08",
+          "title": "Explain CustomResourceDefinitions (CRDs) and install and configure operators"
+        }
+      ]
+    },
+    {
+      "id": "workloads",
+      "title": "Workloads & Scheduling",
+      "weight_percent": 15,
+      "objectives": [
+        {
+          "id": "workloads-01",
+          "title": "Manage application Deployments, rolling updates and rollbacks"
+        },
+        {
+          "id": "workloads-02",
+          "title": "Supply application configuration using ConfigMaps and Secrets"
+        },
+        {
+          "id": "workloads-03",
+          "title": "Configure automatic scaling for workloads"
+        },
+        {
+          "id": "workloads-04",
+          "title": "Use Kubernetes primitives to build resilient, self-healing deployments"
+        },
+        {
+          "id": "workloads-05",
+          "title": "Configure Pod admission and scheduling, including resource limits and node affinity"
+        }
+      ]
+    },
+    {
+      "id": "networking",
+      "title": "Services & Networking",
+      "weight_percent": 20,
+      "objectives": [
+        {
+          "id": "networking-01",
+          "title": "Explain how Pods connect to each other"
+        },
+        {
+          "id": "networking-02",
+          "title": "Define NetworkPolicies and understand how they are enforced"
+        },
+        {
+          "id": "networking-03",
+          "title": "Use Service endpoints and the ClusterIP, NodePort and LoadBalancer Service types"
+        },
+        {
+          "id": "networking-04",
+          "title": "Manage incoming traffic with the Gateway API"
+        },
+        {
+          "id": "networking-05",
+          "title": "Use Ingress resources and their controllers"
+        },
+        {
+          "id": "networking-06",
+          "title": "Use CoreDNS and explain its role in the cluster"
+        }
+      ]
+    },
+    {
+      "id": "storage",
+      "title": "Storage",
+      "weight_percent": 10,
+      "objectives": [
+        {
+          "id": "storage-01",
+          "title": "Implement StorageClasses and dynamic volume provisioning"
+        },
+        {
+          "id": "storage-02",
+          "title": "Configure volume types, access modes and reclaim policies"
+        },
+        {
+          "id": "storage-03",
+          "title": "Manage PersistentVolumes and PersistentVolumeClaims"
+        }
+      ]
+    },
+    {
+      "id": "troubleshooting",
+      "title": "Troubleshooting",
+      "weight_percent": 30,
+      "objectives": [
+        {
+          "id": "troubleshooting-01",
+          "title": "Diagnose cluster and node problems"
+        },
+        {
+          "id": "troubleshooting-02",
+          "title": "Troubleshoot failures in cluster components"
+        },
+        {
+          "id": "troubleshooting-03",
+          "title": "Monitor resource consumption across applications and the cluster"
+        },
+        {
+          "id": "troubleshooting-04",
+          "title": "Manage and interpret container output streams"
+        },
+        {
+          "id": "troubleshooting-05",
+          "title": "Diagnose Service and network connectivity problems"
+        }
+      ]
+    }
+  ]
+}

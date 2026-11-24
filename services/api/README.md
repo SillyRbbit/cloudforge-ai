@@ -1,8 +1,8 @@
 # CloudForge API — learning catalog and study plan
 
-This is a local owner application with six original Kubernetes lessons and thirty original concept questions, five per lesson. It implements owner setup/sign-in, durable sessions, per-lesson completion and practice, server scoring, a partial objective map, practice history, and an editable persisted study plan with saved review activities. It does not implement OIDC, AI, practical labs, cloud execution, or certification readiness.
+This is a local owner application with seven original Kubernetes lessons and 35 original concept questions, five per lesson. It implements owner setup/sign-in, durable sessions, per-lesson completion and practice, server scoring, an objective map with explicit gaps, practice history, and an editable persisted study plan with saved review activities. It does not implement OIDC, AI, practical labs, cloud execution, or certification readiness.
 
-The public contracts are `docs/API_CONTRACT.md` and its additive extension `docs/SLICE2_CONTRACT.md` at the repository root. `cloudforge.main:app` serves them; `create_app(url=None, origins=None)` creates an isolated app for tests or deployment configuration. Importing the app does not create or initialize a database.
+The generated contract in `packages/contracts/openapi.json` describes the current API. The first two releases are documented in `docs/API_CONTRACT.md` and `docs/SLICE2_CONTRACT.md`. `cloudforge.main:app` serves them; `create_app(url=None, origins=None)` creates an isolated app for tests or deployment configuration. Importing the app does not create or initialize a database.
 
 ## Configuration
 
@@ -30,14 +30,14 @@ The first setup transaction creates the only owner; further setup requests fail.
 
 ## Catalog, objective map, and plan
 
-The recommended prerequisite order is contexts → RBAC → Deployments → Services → storage → troubleshooting. All six lessons remain accessible, and each has its own five-question practice bank. These are starter lessons, not complete CKA curriculum coverage.
+The catalog includes contexts, RBAC, Deployments, Services, storage, Pod troubleshooting and NetworkPolicy. Each lesson has five concept questions. NetworkPolicy builds on the Services lesson.
 
 | Route | Behavior |
 |---|---|
 | `GET /v1/lessons` | Catalog with owner-specific completion, scores, and active attempts |
 | `GET /v1/lessons/{lesson_id}` | Original lesson with sources, prerequisite IDs, and learning-outcome IDs |
 | `PUT /v1/lessons/{lesson_id}/completion` | Idempotent self-reported completion |
-| `GET /v1/objectives` | Fifteen original starter outcomes under five official CKA domains, including uncovered outcomes |
+| `GET /v1/objectives` | All 27 pinned objectives with direct lesson and distinct question counts, practice destinations, supporting material, gaps and personal activity |
 | `POST /v1/attempts` | Select a lesson; omit `lesson_id` to retain the original Service default |
 | `GET /v1/practice-history` | Owner-only finalized practice summaries, newest first; no grading keys |
 | `POST /v1/study-plan/reviews` | Add one ten-minute review per finalized source attempt to an existing plan |
@@ -45,7 +45,7 @@ The recommended prerequisite order is contexts → RBAC → Deployments → Serv
 | `PUT /v1/study-plan` | Create or explicitly regenerate using weekly minutes, start date, and revision |
 | `PATCH /v1/study-plan/entries/{entry_id}` | Edit one date or skip preference with revision conflict protection |
 
-The original `/v1/lesson` and `/v1/lesson/completion` remain aliases for `cka-service-selectors`. Global progress preserves its old fields and adds the six-lesson/thirty-question totals; the legacy lesson-completion fields still refer specifically to Services.
+The original `/v1/lesson` and `/v1/lesson/completion` remain aliases for `cka-service-selectors`. Global progress preserves its old fields and reports the active pack’s lesson and question totals; the legacy lesson-completion fields still refer specifically to Services.
 
 Generated schedules follow prerequisite order, assign at most one row per date, and fit a 30–600-minute budget into seven-day buckets anchored to the selected start date. Each row covers a lesson and ten-minute practice. A completed activity requires both a lesson self-report and a submitted practice attempt; an expired attempt alone does not complete the activity. Completed rows remain visible but consume no scheduling/remaining-work budget.
 
@@ -53,7 +53,7 @@ Manual dates and skips persist across refresh, login, and unrelated learning cha
 
 ## Saved practice reviews
 
-Practice history returns submitted and expired attempts, with server scores and finalization times. Reading history finalizes overdue active attempts, then loads summary columns rather than all historical answer snapshots. The existing owned attempt endpoint supplies the complete frozen result when a review is opened.
+Practice history returns submitted and expired attempts, with server scores and finalization times. Reading history finalizes overdue active attempts, and returns the original lesson identity with each summary. The existing owned attempt endpoint supplies the complete frozen result when a review is opened.
 
 A review is a separate persisted plan entry identified by `source_attempt_id`; it costs ten minutes and begins incomplete. Completion of a review is an explicit self-report, independent of lesson activity completion or quiz scores. Only review entries accept `completed` changes through the plan-entry PATCH route. Review dates and skip preferences can also be edited. Duplicate review scheduling and stale plan revisions return 409; foreign attempts and entries return 404.
 
@@ -66,7 +66,7 @@ This addition uses the existing plan JSON storage and requires no schema migrati
 - Passwords are Argon2id hashes. Cookies contain random opaque tokens; only token hashes are stored. The database stores session-bound CSRF tokens. Sessions persist for 12 hours after sign-in and rotate on setup/login/logout; anonymous sessions expire in one hour.
 - Every mutation checks an exact allowed Origin and the session's CSRF token, including setup and login. Login failures are generic and recorded in a durable per-client limiter: five failures in a one-minute window trigger a one-minute block. With the local Next.js proxy, the backend client is normally the loopback proxy.
 - SQLite writes use `BEGIN IMMEDIATE`. PostgreSQL assessment writes lock the owner row, then the owned attempt. Initial setup and login serialize against the schema singleton row. Database uniqueness is an additional setup race guard.
-- A practice start freezes the selected lesson's five item revisions, shuffled options, opaque IDs, private keys, and explanations in the database. Active API projections omit all keys and rationales. One active attempt is allowed per owner per lesson. Reusing an idempotency key for a different lesson returns 409. A ten-minute server deadline and attempt revision govern accepted answers. Wrong options, stale revisions, foreign attempts, and extra client scoring fields are rejected.
+- A practice start freezes pack, curriculum, lesson and item provenance, shuffled options, opaque IDs, private keys, and explanations in the database. Active API projections omit all keys and rationales. One active attempt is allowed per owner per lesson. Reusing an idempotency key for a different lesson returns 409. A ten-minute server deadline and attempt revision govern accepted answers. Wrong options, stale revisions, foreign attempts, and extra client scoring fields are rejected.
 - Finalization is transactional and repeatable. Expired answer writes commit expiry before returning 409. Expiration is checked on retrieval, progress, creation, save, and submission; there is no background timer service.
 - `best_score` is a raw count out of five, not a percent or a readiness score. Repeating a lesson's five concepts is not new evidence. Lesson completion is a self-report; practical evidence always remains `not_assessed`.
 
@@ -76,7 +76,7 @@ This addition uses the existing plan JSON storage and requires no schema migrati
 PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=services/api .venv/bin/python -m pytest services/api/tests -p no:cacheprovider
 ```
 
-Tests cover setup races, password hashing, session rotation/revocation/expiry, CSRF and Origin rejection, no-store responses, durable login limiting, restart persistence, hidden grading data, answer validation, idempotency, exact deadlines, foreign-owner access, concurrent creation, concurrent saves, and save-versus-submit races. Added coverage verifies all thirty scoring keys, per-lesson active attempts, objective mappings, deterministic budgets, completed-activity semantics, manual edits, invalid dates, plan conflicts, and concurrent plan creation/editing. Review tests cover private history projections, automatic expiry, ownership, duplicate/concurrent scheduling, manual completion, fixed-review regeneration, and sign-out/login/restart persistence.
+Tests cover setup races, password hashing, session rotation/revocation/expiry, CSRF and Origin rejection, no-store responses, durable login limiting, restart persistence, hidden grading data, answer validation, idempotency, exact deadlines, foreign-owner access, concurrent creation, concurrent saves, and save-versus-submit races. Added coverage verifies all 35 scoring keys, per-lesson active attempts, objective mappings, deterministic budgets, completed-activity semantics, manual edits, invalid dates, plan conflicts, and concurrent plan creation/editing. Review tests cover private history projections, automatic expiry, ownership, duplicate/concurrent scheduling, manual completion, fixed-review regeneration, and sign-out/login/restart persistence.
 
 Migration tests construct genuine version-1 tables independently of the current ORM, retain an active and a scored attempt, compare every original record field, reuse the old session, continue the old attempt, and replay old request keys. They also verify repeat initialization, future-version rejection without mutations, and complete rollback after an injected failure following `ALTER TABLE`.
 
@@ -84,7 +84,7 @@ The optional PostgreSQL test URL causes the fixture to reset API tables in that 
 
 ## Content provenance
 
-The lessons and questions are original teaching material, checked against official Kubernetes documentation on November 24, 2026. The five domain weights are from CNCF's official CKA page; the fifteen learning-outcome titles are original and do not reproduce or replace the full blueprint. No official exam questions are reproduced.
+The lessons and questions are original teaching material, checked against official Kubernetes documentation on November 24, 2026. The five domain weights and the 27 paraphrased objectives follow page 2 of the pinned official CKA v1.37 curriculum. The stable objective identifiers are local to CloudForge. The release index records a digest for each numbered pack. Practice attempts created before pack provenance was captured keep their original private snapshots.
 
 - [Service](https://kubernetes.io/docs/concepts/services-networking/service/)
 - [EndpointSlices](https://kubernetes.io/docs/concepts/services-networking/endpoint-slices/)
@@ -95,6 +95,7 @@ The lessons and questions are original teaching material, checked against offici
 - [Persistent volumes](https://kubernetes.io/docs/concepts/storage/persistent-volumes/)
 - [Debug Pods](https://kubernetes.io/docs/tasks/debug/debug-application/debug-pods/)
 - [CNCF CKA domains](https://www.cncf.io/training/certification/cka/)
-- [Official full curriculum repository](https://github.com/cncf/curriculum)
+- [CNCF CKA v1.37 curriculum at the verified commit](https://github.com/cncf/curriculum/blob/f5ab45e0ed85cb38a23252a71eb05891e513da66/CKA_Curriculum_v1.37.pdf)
+- [Kubernetes Network Policies](https://kubernetes.io/docs/concepts/services-networking/network-policies/)
 
 The sample YAML is instructional content; this application does not run it.

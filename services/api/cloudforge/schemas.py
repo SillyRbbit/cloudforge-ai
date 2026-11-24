@@ -84,6 +84,8 @@ class LessonResponse(BaseModel):
     domain: str
     domain_id: str
     objective_ids: list[str]
+    supporting_objective_ids: list[str] = []
+    mapping_note: str = ""
     prerequisite_ids: list[str]
     sections: list[LessonSection]
     sources: list[Source]
@@ -98,6 +100,8 @@ class OptionView(BaseModel):
 
 class QuestionView(BaseModel):
     id: str
+    item_id: str | None = None
+    item_revision: int | None = None
     prompt: str
     options: list[OptionView]
     selected_option_id: str | None
@@ -112,6 +116,9 @@ class ReviewItem(BaseModel):
 
 class AttemptResponse(BaseModel):
     id: str
+    pack_id: str | None = None
+    pack_revision: int | None = None
+    curriculum_revision: str | None = None
     lesson_id: str
     lesson_title: str
     lesson_revision: int
@@ -142,8 +149,8 @@ class ProgressResponse(BaseModel):
     active_attempt_id: str | None
     practical_evidence: Literal["not_assessed"]
     completed_lessons: int
-    total_lessons: Literal[6]
-    available_questions: Literal[30]
+    total_lessons: int
+    available_questions: int
 
 
 class HealthResponse(BaseModel):
@@ -163,6 +170,8 @@ class LessonSummary(BaseModel):
     domain: str
     domain_id: str
     objective_ids: list[str]
+    supporting_objective_ids: list[str] = []
+    mapping_note: str = ""
     prerequisite_ids: list[str]
     completed: bool
     completed_at: str | None
@@ -178,6 +187,12 @@ class LessonCatalogResponse(BaseModel):
 
 class ObjectiveOutcome(BaseModel):
     id: str
+    lesson_count: int
+    question_count: int
+    supporting_lesson_ids: list[str]
+    practice_lesson_ids: list[str]
+    supporting_question_count: int
+    coverage: Literal["lesson_and_practice", "lesson_only", "practice_only", "gap"]
     title: str
     lesson_ids: list[str]
     status: Literal["not_covered", "not_started", "in_progress", "studied"]
@@ -194,6 +209,8 @@ class ObjectiveDomain(BaseModel):
 
 class ObjectiveMapResponse(BaseModel):
     title: str
+    curriculum_revision: str
+    pack_revision: int
     scope: str
     source_url: str
     verified_on: str

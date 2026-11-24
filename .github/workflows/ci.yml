@@ -20,7 +20,9 @@ jobs:
         with:
           python-version: '3.12'
       - run: ./scripts/setup.sh
+      - run: npm run content:validate
       - run: npm run test:api
+      - run: npm run test:content-upgrade
       - run: npm run contracts
       - run: git diff --exit-code -- packages/contracts
       - run: npm run typecheck

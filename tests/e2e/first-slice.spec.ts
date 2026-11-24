@@ -122,7 +122,8 @@ function expectPrivateAnswerFieldsAbsent(value: unknown) {
 }
 
 const serviceLesson = 'cka-service-selectors';
-const lessonIds = ['cka-contexts', 'cka-rbac', 'cka-deployments', serviceLesson, 'cka-storage', 'cka-troubleshooting'];
+const networkPolicyLesson = 'cka-network-policy';
+const lessonIds = ['cka-contexts', 'cka-rbac', 'cka-deployments', serviceLesson, 'cka-storage', 'cka-troubleshooting', networkPolicyLesson];
 
 async function openLesson(page: Page, lessonId: string) {
   await page.getByRole('button', { name: 'Lessons', exact: true }).click();
@@ -348,7 +349,7 @@ test.describe('CloudForge learning slices against a disposable database', () => 
     expect((await page.request.get('/api/v1/progress').then(response => response.json())).lesson_completed).toBe(true);
   });
 
-  test('six lessons are browsable and a second lesson keeps its own practice and progress', async ({ page }) => {
+  test('the active lesson catalog is browsable and a second lesson keeps its own practice and progress', async ({ page }) => {
     await loginViaUI(page);
     await page.getByRole('button', { name: 'Lessons', exact: true }).click();
     const catalogResponse = await page.request.get('/api/v1/lessons');
@@ -427,40 +428,116 @@ test.describe('CloudForge learning slices against a disposable database', () => 
     expect(after.lessons.find((lesson: { id: string }) => lesson.id === 'cka-storage').completed).toBe(false);
     const progress = await page.request.get('/api/v1/progress').then(response => response.json());
     expect(progress.completed_lessons).toBe(2);
-    expect(progress.total_lessons).toBe(6);
-    expect(progress.available_questions).toBe(30);
+    expect(progress.total_lessons).toBe(catalog.length);
+    expect(progress.available_questions).toBe(catalog.reduce((sum: number, lesson: { question_count: number }) => sum + lesson.question_count, 0));
     expect(progress.practical_evidence).toBe('not_assessed');
     await openLesson(page, target);
     await expect(page.getByRole('button', { name: 'Mark lesson incomplete', exact: true })).toBeVisible();
   });
 
-  test('objective map distinguishes official domain weights from partial self-reported coverage', async ({ page }) => {
+  test('official objective map separates authored coverage, supporting material, gaps and learning on desktop and mobile', async ({ page }) => {
     await loginViaAPI(page);
     await page.goto('/');
     await page.getByRole('button', { name: 'Objective map', exact: true }).click();
     const response = await page.request.get('/api/v1/objectives');
     expect(response.status()).toBe(200);
     const map = await response.json();
-    expect(map.domains).toHaveLength(5);
-    expect(Object.fromEntries(map.domains.map((domain: { id: string; weight_percent: number }) =>
-      [domain.id, domain.weight_percent]))).toEqual({ cluster: 25, workloads: 15, networking: 20, storage: 10, troubleshooting: 30 });
-    expect(map.scope).toMatch(/partial|starter/i);
-    expect(map.source_url).toMatch(/^https:\/\//);
+    const pinnedSource = 'https://github.com/cncf/curriculum/blob/f5ab45e0ed85cb38a23252a71eb05891e513da66/CKA_Curriculum_v1.37.pdf';
+    expect(map.curriculum_revision).toBe('v1.37');
+    expect(map.pack_revision).toBe(2);
+    expect(map.source_url).toBe(pinnedSource);
+    expect(map.scope).toMatch(/partial|concept|practical/i);
+    const domainExpectations = {
+      cluster: { weight: 25, count: 8 }, workloads: { weight: 15, count: 5 },
+      networking: { weight: 20, count: 6 }, storage: { weight: 10, count: 3 },
+      troubleshooting: { weight: 30, count: 5 },
+    };
+    expect(map.domains.map((domain: { id: string }) => domain.id)).toEqual(Object.keys(domainExpectations));
+    const objectives = map.domains.flatMap((domain: { objectives: object[] }) => domain.objectives);
+    expect(objectives).toHaveLength(27);
+    expect(new Set(objectives.map((objective: { id: string }) => objective.id)).size).toBe(27);
+    // Independently counted from reviewed v2 direct mappings, excluding prerequisites.
+    const directCounts: Record<string, [number, number]> = {
+      'cluster-01': [1, 6], 'workloads-01': [1, 3], 'workloads-04': [1, 2],
+      'networking-02': [1, 5], 'networking-03': [1, 3],
+      'storage-01': [1, 1], 'storage-02': [1, 1], 'storage-03': [1, 3],
+      'troubleshooting-04': [1, 2], 'troubleshooting-05': [1, 2],
+    };
+    expect(objectives.filter((objective: { coverage: string }) => objective.coverage === 'gap')).toHaveLength(17);
+    const labels = { lesson_and_practice: 'Lesson + practice', lesson_only: 'Lesson only', practice_only: 'Practice only', gap: 'Gap' };
     for (const domain of map.domains) {
+      const expected = domainExpectations[domain.id as keyof typeof domainExpectations];
+      expect(domain.weight_percent).toBe(expected.weight);
+      expect(domain.objectives.map((objective: { id: string }) => objective.id)).toEqual(
+        Array.from({ length: expected.count }, (_, i) => `${domain.id}-${String(i + 1).padStart(2, '0')}`),
+      );
       await expect(page.getByRole('heading', { name: domain.title, exact: true })).toBeVisible();
       await expect(page.getByText(`${domain.weight_percent}% exam weight`, { exact: true })).toBeVisible();
-      expect(domain.objectives.some((objective: { status: string }) => objective.status === 'not_covered')).toBe(true);
       for (const objective of domain.objectives) {
-        if (objective.lesson_ids.length === 0) {
-          expect(objective.status).toBe('not_covered');
-          expect(objective.total_lessons).toBe(0);
+        const row = page.getByTestId(`objective-${objective.id}`);
+        await expect(row.getByRole('heading', { name: objective.title, exact: true })).toBeVisible();
+        expect(objective.lesson_count).toBe(objective.lesson_ids.length);
+        expect([objective.lesson_count, objective.question_count]).toEqual(directCounts[objective.id] ?? [0, 0]);
+        const expectedCoverage = objective.lesson_count ? (objective.question_count ? 'lesson_and_practice' : 'lesson_only')
+          : objective.question_count ? 'practice_only' : 'gap';
+        expect(objective.coverage).toBe(expectedCoverage);
+        await expect(row.getByText(labels[expectedCoverage], { exact: true })).toBeVisible();
+        await expect(row.getByLabel('Direct authored content', { exact: true })).toContainText(`${objective.lesson_count} ${objective.lesson_count === 1 ? 'lesson' : 'lessons'}`);
+        await expect(row.getByLabel('Direct authored content', { exact: true })).toContainText(`${objective.question_count} ${objective.question_count === 1 ? 'question' : 'questions'}`);
+        await expect(row).toContainText('Your learning');
+        for (const lessonId of objective.lesson_ids) {
+          expect(lessonIds).toContain(lessonId);
+          await expect(page.getByTestId(`objective-lesson-${objective.id}-${lessonId}`)).toBeVisible();
         }
-        for (const lessonId of objective.lesson_ids) expect(lessonIds).toContain(lessonId);
+        for (const lessonId of objective.supporting_lesson_ids) {
+          expect(lessonIds).toContain(lessonId);
+          await expect(page.getByTestId(`objective-supporting-lesson-${objective.id}-${lessonId}`)).toBeVisible();
+        }
+        if (objective.coverage === 'gap') {
+          expect(objective.lesson_count).toBe(0);
+          expect(objective.question_count).toBe(0);
+          expect(objective.status).toBe('not_covered');
+          expect(objective.completed_lessons).toBe(0);
+          await expect(row.locator('[data-testid^="objective-lesson-"]')).toHaveCount(0);
+          await expect(row.locator('[data-testid^="objective-practice-"]')).toHaveCount(0);
+        }
       }
     }
-    expect(await page.getByText('Not covered', { exact: true }).count()).toBeGreaterThanOrEqual(5);
+    const networkPolicy = objectives.find((objective: { id: string }) => objective.id === 'networking-02');
+    expect(networkPolicy).toMatchObject({
+      lesson_ids: [networkPolicyLesson], lesson_count: 1, question_count: 5,
+      coverage: 'lesson_and_practice', completed_lessons: 0, status: 'not_started',
+    });
+    expect(objectives.find((objective: { id: string }) => objective.id === 'networking-04'))
+      .toMatchObject({ lesson_ids: [], lesson_count: 0, question_count: 0, coverage: 'gap' });
+    const rbac = objectives.find((objective: { id: string }) => objective.id === 'cluster-01');
+    expect(rbac.lesson_ids).toEqual(['cka-rbac']);
+    expect(rbac.supporting_lesson_ids).toContain('cka-contexts');
+    expect(rbac.lesson_count).toBe(1);
+    expect(rbac.supporting_question_count).toBe(4);
+    expect(rbac.practice_lesson_ids).toEqual(expect.arrayContaining(['cka-rbac', 'cka-contexts']));
+    await expect(page.getByTestId('objective-practice-cluster-01-cka-contexts')).toBeVisible();
+    expect(objectives.find((objective: { id: string }) => objective.id === 'workloads-05')).toMatchObject({
+      coverage: 'gap', lesson_count: 0, question_count: 0,
+      supporting_lesson_ids: ['cka-troubleshooting'], supporting_question_count: 1,
+    });
+    expect(rbac.completed_lessons).toBe(0); // Studying the supporting contexts lesson is not direct RBAC completion.
+    await expect(page.getByText('Pinned CKA curriculum', { exact: true })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Pinned CKA curriculum', exact: true }).getByText('Curriculum:', { exact: true }).locator('..')).toContainText('v1.37');
+    await expect(page.getByRole('region', { name: 'Pinned CKA curriculum', exact: true }).getByText('Content pack:', { exact: true }).locator('..')).toContainText('revision 2');
+    await expect(page.getByRole('link', { name: /^View pinned official curriculum/ })).toHaveAttribute('href', pinnedSource);
+    await expect(page.locator('main')).toContainText(/paraphras/i);
     await expect(page.locator('main')).toContainText(/not.*(mastery|readiness)|self.report|studied/i);
-    await capture(page, 'slice2-objective-map');
+
+    for (const viewport of [{ name: 'desktop', width: 1440, height: 1000 }, { name: 'mobile', width: 390, height: 844 }]) {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+      await capture(page, `slice4-objective-map-${viewport.name}`, false);
+      await page.getByTestId('objective-networking-02').scrollIntoViewIfNeeded();
+      await expect(page.getByTestId('objective-networking-02')).toBeInViewport();
+      await capture(page, `slice4-network-policy-objective-${viewport.name}`, false);
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    }
   });
 
   test('study plan budgets, manual edits, conflicts, and explicit regeneration persist correctly', async ({ page }) => {
@@ -480,7 +557,7 @@ test.describe('CloudForge learning slices against a disposable database', () => 
     expect(initial.weekly_minutes).toBe(30);
     expect(initial.start_date).toBe(startDate);
     expect(initial.entries.map(entry => entry.lesson_id)).toEqual(lessonIds);
-    expect(new Set(initial.entries.map(entry => entry.scheduled_date)).size).toBe(6);
+    expect(new Set(initial.entries.map(entry => entry.scheduled_date)).size).toBe(lessonIds.length);
     const budgets = new Map<number, number>();
     for (const entry of initial.entries) {
       expect(entry.estimated_minutes).toBeLessThanOrEqual(30);
@@ -772,6 +849,112 @@ test.describe('CloudForge learning slices against a disposable database', () => 
         await jumpToScheduledReview(page, target.id, `slice3-review-jump-${viewport.name}-${target.name}`);
       }
     }
+  });
+
+  test('the NetworkPolicy objective opens its lesson and practice while coverage stays separate from saved learning', async ({ page }) => {
+    await loginViaUI(page);
+    const historyBefore = (await page.request.get('/api/v1/practice-history').then(response => response.json())) as PracticeHistory;
+    const progressBefore = await page.request.get('/api/v1/progress').then(response => response.json());
+    const oldActive = (await page.request.get(`/api/v1/attempts/${progressBefore.active_attempt_id}`).then(response => response.json())) as Attempt;
+    const readObjective = async () => {
+      const map = await page.request.get('/api/v1/objectives').then(response => response.json());
+      return map.domains.find((domain: { id: string }) => domain.id === 'networking')
+        .objectives.find((objective: { id: string }) => objective.id === 'networking-02');
+    };
+    const before = await readObjective();
+    expect(before).toMatchObject({ coverage: 'lesson_and_practice', lesson_count: 1, question_count: 5, completed_lessons: 0 });
+    await page.getByRole('button', { name: 'Objective map', exact: true }).click();
+    const lessonPromise = page.waitForResponse(response =>
+      response.url().endsWith(`/api/v1/lessons/${networkPolicyLesson}`) && response.request().method() === 'GET');
+    await page.getByTestId(`objective-lesson-networking-02-${networkPolicyLesson}`).click();
+    const lessonResponse = await lessonPromise;
+    expect(lessonResponse.status()).toBe(200);
+    const lesson = await lessonResponse.json();
+    expect(lesson.id).toBe(networkPolicyLesson);
+    expectPrivateAnswerFieldsAbsent(lesson);
+    await expect(page.getByRole('heading', { name: lesson.title, exact: true })).toBeVisible();
+    const officialDocumentation = 'https://kubernetes.io/docs/concepts/services-networking/network-policies/';
+    expect(lesson.sources.some((source: { url: string }) => source.url === officialDocumentation)).toBe(true);
+    await expect(page.locator(`a[href="${officialDocumentation}"]`)).toBeVisible();
+    await capture(page, 'slice4-network-policy-lesson-desktop', false);
+    const completionPromise = page.waitForResponse(response =>
+      response.url().endsWith(`/api/v1/lessons/${networkPolicyLesson}/completion`) && response.request().method() === 'PUT');
+    await page.getByRole('button', { name: 'Mark lesson complete', exact: true }).click();
+    expect((await completionPromise).status()).toBe(200);
+    await expect(page.getByRole('button', { name: 'Mark lesson incomplete', exact: true })).toBeEnabled();
+    await page.getByRole('button', { name: 'Objective map', exact: true }).click();
+    const afterLesson = await readObjective();
+    expect(afterLesson).toMatchObject({
+      coverage: before.coverage, lesson_count: before.lesson_count, question_count: before.question_count,
+      lesson_ids: before.lesson_ids, completed_lessons: 1, status: 'studied',
+    });
+    await expect(page.getByTestId('objective-networking-02').getByText('Lesson + practice', { exact: true })).toBeVisible();
+
+    // Follow the practice link directly from the map on a phone-sized viewport.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByTestId(`objective-practice-networking-02-${networkPolicyLesson}`).click();
+    await expect(page.getByRole('button', { name: 'Start practice', exact: true })).toBeVisible();
+    await expect(page.locator('main')).toContainText(lesson.title);
+    await capture(page, 'slice4-network-policy-practice-mobile', false);
+    const startPromise = page.waitForResponse(response =>
+      response.url().endsWith('/api/v1/attempts') && response.request().method() === 'POST');
+    await page.getByRole('button', { name: 'Start practice', exact: true }).click();
+    const startedResponse = await startPromise;
+    expect(startedResponse.ok()).toBeTruthy();
+    const active = (await startedResponse.json()) as Attempt;
+    expect(active.lesson_id).toBe(networkPolicyLesson);
+    expect(active.questions).toHaveLength(5);
+    expect(active.score).toBeNull();
+    expect(active.review).toBeNull();
+    expectPrivateAnswerFieldsAbsent(active);
+    const choice = active.questions[0].options[0];
+    const savePromise = page.waitForResponse(response =>
+      response.url().endsWith(`/attempts/${active.id}/responses/${active.questions[0].id}`) && response.request().method() === 'PUT');
+    await page.getByRole('radio', { name: choice.text, exact: true }).check();
+    expect((await savePromise).status()).toBe(200);
+    await page.reload();
+    await page.getByRole('button', { name: 'Go to question 1, answered', exact: true }).click();
+    await expect(page.getByRole('radio', { name: choice.text, exact: true })).toBeChecked();
+    expect((await page.request.get(`/api/v1/attempts/${active.id}`).then(response => response.json())).deadline_at).toBe(active.deadline_at);
+    await page.getByRole('button', { name: 'Go to question 5, unanswered', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Question 5 of 5', exact: true })).toBeVisible();
+    expect((await page.request.get(`/api/v1/attempts/${active.id}`).then(response => response.json())).status).toBe('in_progress');
+    const submitPromise = page.waitForResponse(response =>
+      response.url().endsWith(`/attempts/${active.id}/submit`) && response.request().method() === 'POST');
+    await page.getByRole('button', { name: 'Submit answers', exact: true }).click();
+    const result = (await (await submitPromise).json()) as Attempt;
+    expect(result.status).toBe('submitted');
+    expect(result.score).toBe(result.review!.filter(item => item.correct).length);
+    expect(result.review).toHaveLength(5);
+    expect(result.review!.every(item => item.explanation.trim().length > 0)).toBe(true);
+    expect(result.questions.filter(item => item.selected_option_id === null)).toHaveLength(4);
+    await expect(page.getByRole('heading', { name: 'Practice results', exact: true })).toBeVisible();
+    await expect(page.getByLabel(`Score: ${result.score} out of 5`, { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
+    await loginViaUI(page);
+    await page.getByRole('button', { name: 'Objective map', exact: true }).click();
+    expect(await readObjective()).toMatchObject({
+      coverage: 'lesson_and_practice', lesson_count: 1, question_count: 5, completed_lessons: 1, status: 'studied',
+    });
+    await page.getByTestId(`objective-practice-networking-02-${networkPolicyLesson}`).click();
+    await expect(page.getByRole('heading', { name: 'Practice results', exact: true })).toBeVisible();
+    await expect(page.getByLabel(`Score: ${result.score} out of 5`, { exact: true })).toBeVisible();
+    const historyAfter = (await page.request.get('/api/v1/practice-history').then(response => response.json())) as PracticeHistory;
+    expect(historyAfter.attempts).toHaveLength(historyBefore.attempts.length + 1);
+    expect(historyAfter.attempts.find(item => item.id === active.id)).toMatchObject({ lesson_id: networkPolicyLesson, score: result.score });
+    for (const old of historyBefore.attempts) expect(historyAfter.attempts.find(item => item.id === old.id)).toEqual(old);
+    const oldActiveAfter = (await page.request.get(`/api/v1/attempts/${oldActive.id}`).then(response => response.json())) as Attempt;
+    expect(oldActiveAfter).toMatchObject({
+      status: 'in_progress', revision: oldActive.revision, questions: oldActive.questions, deadline_at: oldActive.deadline_at,
+    });
+    expectPrivateAnswerFieldsAbsent(oldActiveAfter);
+    await page.getByRole('button', { name: 'History', exact: true }).click();
+    await page.getByTestId(`history-attempt-${active.id}`).getByRole('button', { name: 'Open result', exact: true }).click();
+    await expect(page.getByTestId(`archived-attempt-${active.id}`)).toBeVisible();
+    await page.reload();
+    await expect(page.getByTestId(`archived-attempt-${active.id}`)).toBeVisible();
+    await expect(page.getByLabel(`Score: ${result.score} out of 5`, { exact: true })).toBeVisible();
   });
 
   test('learner views remain usable on narrow screens and keyboard entry works', async ({ page }) => {

@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from . import config
-from .catalog import DEFAULT_LESSON_ID, LESSONS, LESSON_BY_ID, OBJECTIVE_DOMAINS, snapshot_questions
+from .catalog import DEFAULT_LESSON_ID, LESSONS, LESSON_BY_ID, get_pack, historical_lesson_title, objective_projection, snapshot_questions
 from .database import SCHEMA_VERSION, lock_owner, make_engine, write_session
 from .models import Attempt, AuthSession, Completion, IdempotencyRecord, LoginLimit, SchemaVersion, StudyPlan, User
 from .planning import generate_entries, plan_view
@@ -134,14 +134,17 @@ def expire_if_due(attempt, timestamp: float):
 
 def attempt_view(attempt, timestamp: float):
     closed = attempt.status != "in_progress"
+    frozen = attempt.snapshot[0] if attempt.snapshot else {}
     return {
         "id": attempt.id, "status": attempt.status, "revision": attempt.revision,
-        "lesson_id": attempt.lesson_id, "lesson_title": LESSON_BY_ID[attempt.lesson_id]["title"],
+        "pack_id": frozen.get("pack_id"), "pack_revision": frozen.get("pack_revision"),
+        "curriculum_revision": frozen.get("curriculum_revision"),
+        "lesson_id": attempt.lesson_id, "lesson_title": frozen.get("lesson_title") or historical_lesson_title(attempt.lesson_id, attempt.lesson_revision),
         "lesson_revision": attempt.lesson_revision,
         "started_at": iso(attempt.started_at), "deadline_at": iso(attempt.deadline_at),
         "server_now": iso(timestamp), "submitted_at": iso(attempt.submitted_at),
         "questions": [{
-            "id": item["id"], "prompt": item["prompt"],
+            "id": item["id"], "item_id": item.get("item_id"), "item_revision": item.get("item_revision"), "prompt": item["prompt"],
             "options": [{"id": option["id"], "text": option["text"]} for option in item["options"]],
             "selected_option_id": attempt.responses.get(item["id"]),
         } for item in attempt.snapshot],
@@ -156,8 +159,8 @@ def attempt_view(attempt, timestamp: float):
     }
 
 
-def content_for(lesson_id):
-    content = LESSON_BY_ID.get(lesson_id)
+def content_for(lesson_id, lesson_by_id=None):
+    content = (LESSON_BY_ID if lesson_by_id is None else lesson_by_id).get(lesson_id)
     if content is None:
         raise APIError(404, "lesson_not_found", "Lesson not found.")
     return content
@@ -177,11 +180,25 @@ def completed_activity_ids(db, owner_id):
     return studied & submitted
 
 
-def create_app(url: str | None = None, origins: set[str] | None = None) -> FastAPI:
-    api = FastAPI(title="CloudForge AI local learning API", version="0.3.0")
+def create_app(url: str | None = None, origins: set[str] | None = None, pack_revision: int | None = None) -> FastAPI:
+    selected_pack = get_pack(pack_revision)
+    catalog_lessons = selected_pack["lessons"]
+    lesson_by_id = {lesson["id"]: lesson for lesson in catalog_lessons}
+    api = FastAPI(title="CloudForge AI local learning API", version="0.4.0")
+    api.state.content_pack = selected_pack
     api.state.engine = make_engine(url or config.database_url())
     api.state.allowed_origins = origins if origins is not None else config.allowed_origins()
     api.state.cookie_secure = os.getenv("CLOUDFORGE_COOKIE_SECURE", "false").lower() == "true"
+
+    def render_study_plan(db, plan, completed_ids):
+        source_ids = {entry["source_attempt_id"] for entry in plan.entries if entry.get("source_attempt_id")}
+        review_titles = {}
+        if source_ids:
+            rows = db.execute(select(Attempt.id, Attempt.lesson_id, Attempt.lesson_revision).where(
+                Attempt.owner_id == plan.owner_id, Attempt.id.in_(source_ids),
+            )).all()
+            review_titles = {row.id: historical_lesson_title(row.lesson_id, row.lesson_revision) for row in rows}
+        return plan_view(plan, completed_ids, catalog_lessons, review_titles)
 
     @api.middleware("http")
     async def private_responses(request, call_next):
@@ -305,13 +322,13 @@ def create_app(url: str | None = None, origins: set[str] | None = None) -> FastA
             lock_owner(db, auth.user_id)
             completions, attempts = learning_state(db, auth.user_id, now())
             summaries = []
-            for content in LESSONS:
+            for content in catalog_lessons:
                 record = completions.get(content["id"])
                 lesson_attempts = [attempt for attempt in attempts if attempt.lesson_id == content["id"]]
                 closed = [attempt for attempt in lesson_attempts if attempt.status != "in_progress"]
                 active = next((attempt for attempt in lesson_attempts if attempt.status == "in_progress"), None)
                 summaries.append({
-                    **{key: content[key] for key in ("id", "revision", "title", "subtitle", "minutes", "domain", "domain_id", "objective_ids", "prerequisite_ids")},
+                    **{key: content[key] for key in ("id", "revision", "title", "subtitle", "minutes", "domain", "domain_id", "objective_ids", "supporting_objective_ids", "mapping_note", "prerequisite_ids")},
                     "completed": record is not None, "completed_at": iso(record.completed_at) if record else None,
                     "question_count": 5, "best_score": max((attempt.score for attempt in closed), default=None),
                     "attempt_count": len(closed), "active_attempt_id": active.id if active else None,
@@ -322,7 +339,7 @@ def create_app(url: str | None = None, origins: set[str] | None = None) -> FastA
     def lesson_detail(lesson_id: str, request: Request):
         with Session(api.state.engine) as db:
             auth = session_from_request(db, request, required=True)
-            content = content_for(lesson_id)
+            content = content_for(lesson_id, lesson_by_id)
             completion = db.get(Completion, (auth.user_id, lesson_id))
             return {**content, "completed": completion is not None, "completed_at": iso(completion.completed_at) if completion else None}
 
@@ -334,7 +351,7 @@ def create_app(url: str | None = None, origins: set[str] | None = None) -> FastA
     def lesson_completion(lesson_id: str, payload: CompletionInput, request: Request):
         with write_session(api.state.engine) as db:
             auth = mutation_session(db, request)
-            content_for(lesson_id)
+            content_for(lesson_id, lesson_by_id)
             lock_owner(db, auth.user_id)
             record = db.get(Completion, (auth.user_id, lesson_id))
             if payload.completed and record is None:
@@ -352,7 +369,7 @@ def create_app(url: str | None = None, origins: set[str] | None = None) -> FastA
             raise APIError(422, "invalid_idempotency_key", "Provide a nonempty Idempotency-Key of at most 128 printable ASCII characters.")
         with write_session(api.state.engine) as db:
             auth = mutation_session(db, request)
-            content = content_for(payload.lesson_id)
+            content = content_for(payload.lesson_id, lesson_by_id)
             lock_owner(db, auth.user_id)
             timestamp = now()
             existing = db.scalar(select(IdempotencyRecord).where(
@@ -375,7 +392,7 @@ def create_app(url: str | None = None, origins: set[str] | None = None) -> FastA
                     id=str(uuid.uuid4()), owner_id=auth.user_id, status="in_progress",
                     lesson_id=payload.lesson_id, lesson_revision=content["revision"],
                     revision=0, started_at=timestamp, deadline_at=timestamp + 600,
-                    snapshot=snapshot_questions(payload.lesson_id), responses={},
+                    snapshot=snapshot_questions(payload.lesson_id, selected_pack["revision"]), responses={},
                 )
                 db.add(attempt)
                 db.flush()
@@ -444,8 +461,8 @@ def create_app(url: str | None = None, origins: set[str] | None = None) -> FastA
                 "latest_attempt": attempt_view(attempts[0], timestamp) if attempts else None,
                 "active_attempt_id": active.id if active else None,
                 "practical_evidence": "not_assessed",
-                "completed_lessons": len(set(completions) & set(LESSON_BY_ID)),
-                "total_lessons": 6, "available_questions": 30,
+                "completed_lessons": len(set(completions) & set(lesson_by_id)),
+                "total_lessons": len(catalog_lessons), "available_questions": len(selected_pack["questions"]),
             }
 
     @api.get("/v1/practice-history", response_model=PracticeHistoryResponse)
@@ -463,13 +480,13 @@ def create_app(url: str | None = None, origins: set[str] | None = None) -> FastA
             db.flush()
             # History needs metadata only, not a lifetime of private grading snapshots.
             closed = db.execute(select(
-                Attempt.id, Attempt.lesson_id, Attempt.status, Attempt.submitted_at, Attempt.score,
+                Attempt.id, Attempt.lesson_id, Attempt.lesson_revision, Attempt.status, Attempt.submitted_at, Attempt.score,
             ).where(
                 Attempt.owner_id == auth.user_id, Attempt.status.in_(("submitted", "expired")),
             ).order_by(Attempt.submitted_at.desc(), Attempt.id.desc())).all()
             return {"attempts": [{
                 "id": attempt.id, "lesson_id": attempt.lesson_id,
-                "lesson_title": LESSON_BY_ID[attempt.lesson_id]["title"],
+                "lesson_title": historical_lesson_title(attempt.lesson_id, attempt.lesson_revision),
                 "status": attempt.status, "submitted_at": iso(attempt.submitted_at),
                 "score": attempt.score, "total": 5,
             } for attempt in closed]}
@@ -481,28 +498,14 @@ def create_app(url: str | None = None, origins: set[str] | None = None) -> FastA
             lock_owner(db, auth.user_id)
             completions, attempts = learning_state(db, auth.user_id, now())
             started = {attempt.lesson_id for attempt in attempts}
-            domains = []
-            for domain in OBJECTIVE_DOMAINS:
-                outcomes = []
-                for outcome in domain["objectives"]:
-                    ids = set(outcome["lesson_ids"])
-                    completed = len(ids & set(completions))
-                    status = "not_covered" if not ids else "studied" if completed == len(ids) else "in_progress" if completed or ids & started else "not_started"
-                    outcomes.append({**outcome, "status": status, "completed_lessons": completed, "total_lessons": len(ids)})
-                domains.append({**domain, "objectives": outcomes})
-            return {
-                "title": "CKA starter learning map",
-                "scope": "Partial map of original CloudForge learning outcomes under the five official CKA domains. This is not the complete official objective blueprint. Studied means self-reported lesson completion; domain weights do not represent mastery or practical readiness.",
-                "source_url": "https://github.com/cncf/curriculum",
-                "verified_on": "2026-11-24", "domains": domains,
-            }
+            return objective_projection(selected_pack, completions, started)
 
     @api.get("/v1/study-plan", response_model=StudyPlanResponse)
     def get_plan(request: Request):
         with Session(api.state.engine) as db:
             auth = session_from_request(db, request, required=True)
             plan = db.get(StudyPlan, auth.user_id)
-            return {"plan": plan_view(plan, completed_activity_ids(db, auth.user_id)) if plan else None}
+            return {"plan": render_study_plan(db, plan, completed_activity_ids(db, auth.user_id)) if plan else None}
 
     @api.put("/v1/study-plan", response_model=StudyPlanResponse)
     def save_plan(payload: PlanInput, request: Request):
@@ -517,7 +520,7 @@ def create_app(url: str | None = None, origins: set[str] | None = None) -> FastA
             if any(entry["scheduled_date"] < payload.start_date for entry in reviews):
                 raise APIError(422, "review_before_start", "The new start date would exclude a saved review. Move that review first or keep an earlier start date.")
             try:
-                entries = generate_entries(auth.user_id, payload.start_date, payload.weekly_minutes, completed, reviews) + reviews
+                entries = generate_entries(auth.user_id, payload.start_date, payload.weekly_minutes, completed, reviews, catalog_lessons) + reviews
             except OverflowError:
                 raise APIError(422, "invalid_schedule", "Choose a start date with enough remaining calendar days for all lessons.")
             if plan is None:
@@ -526,7 +529,7 @@ def create_app(url: str | None = None, origins: set[str] | None = None) -> FastA
             else:
                 plan.revision += 1
                 plan.weekly_minutes, plan.start_date, plan.entries = payload.weekly_minutes, payload.start_date, entries
-            return {"plan": plan_view(plan, completed)}
+            return {"plan": render_study_plan(db, plan, completed)}
 
     @api.post("/v1/study-plan/reviews", response_model=StudyPlanResponse)
     def schedule_review(payload: ScheduleReviewInput, request: Request):
@@ -548,11 +551,13 @@ def create_app(url: str | None = None, origins: set[str] | None = None) -> FastA
             review = {
                 "id": str(uuid.uuid5(uuid.NAMESPACE_URL, f"cloudforge-review:{auth.user_id}:{attempt.id}")),
                 "lesson_id": attempt.lesson_id, "source_attempt_id": attempt.id,
+                "source_lesson_revision": attempt.lesson_revision,
+                "source_lesson_title": historical_lesson_title(attempt.lesson_id, attempt.lesson_revision),
                 "scheduled_date": payload.scheduled_date, "skipped": False, "completed": False,
             }
             plan.entries = [dict(entry) for entry in plan.entries] + [review]
             plan.revision += 1
-            return {"plan": plan_view(plan, completed_activity_ids(db, auth.user_id))}
+            return {"plan": render_study_plan(db, plan, completed_activity_ids(db, auth.user_id))}
 
     @api.patch("/v1/study-plan/entries/{entry_id}", response_model=StudyPlanResponse)
     def edit_plan_entry(entry_id: str, payload: PlanEntryInput, request: Request):
@@ -572,7 +577,7 @@ def create_app(url: str | None = None, origins: set[str] | None = None) -> FastA
             changes = payload.model_dump(exclude_unset=True, exclude={"revision"})
             plan.entries = [{**entry, **changes} if entry["id"] == entry_id else dict(entry) for entry in plan.entries]
             plan.revision += 1
-            return {"plan": plan_view(plan, completed_activity_ids(db, auth.user_id))}
+            return {"plan": render_study_plan(db, plan, completed_activity_ids(db, auth.user_id))}
 
     return api
 

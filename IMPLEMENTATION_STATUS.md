@@ -1,4 +1,42 @@
-# Implementation status — practice history and targeted review
+# Implementation status — CKA objective coverage and versioned content
+
+Verified locally on November 24, 2026. The active pack contains seven lessons and 35 server-scored concept questions.
+
+## Curriculum and coverage
+
+The map represents all 27 bullets on page 2 of CNCF's CKA v1.37 curriculum. Each label paraphrases one bullet. CloudForge assigns its own stable objective IDs in source order within each domain. The downloaded PDF matched Git blob `7732bda869493f67ae13705b6e8a0b79831e3541` at commit `f5ab45e0ed85cb38a23252a71eb05891e513da66`. Its SHA-256 digest is `634b793704485c2ac424a90902e0f8b28f7348a49814393434f808e3e78ec18c`. The source record lives in `services/api/cloudforge/curriculum.json`. [Pinned CNCF curriculum](https://github.com/cncf/curriculum/blob/f5ab45e0ed85cb38a23252a71eb05891e513da66/CKA_Curriculum_v1.37.pdf)
+
+| Domain | Official objectives | With direct lessons | With direct questions | Gaps in pack 2 |
+|---|---:|---:|---:|---:|
+| Cluster Architecture, Installation & Configuration | 8 | 1 | 1 | 7 |
+| Workloads & Scheduling | 5 | 2 | 2 | 3 |
+| Services & Networking | 6 | 2 | 2 | 4 |
+| Storage | 3 | 3 | 3 | 0 |
+| Troubleshooting | 5 | 2 | 2 | 3 |
+| **Total** | **27** | **10** | **10** | **17** |
+
+The two coverage columns count objectives with at least one direct asset. On an objective row the app counts distinct lessons and distinct questions. A lesson can cover part of more than one objective. For example, the storage lesson introduces three objectives, but completing it provides no hands-on assessment. Supporting links explain how prerequisites fit. Four context questions support RBAC, while one directly asks about authorization and counts with the five RBAC questions. Personal activity is tracked separately.
+
+## Publication and content review
+
+- Pack 1 assigns stable identities and revisions to the existing six lessons and 30 questions. An independent comparison against release `091f628` verified the original lesson materials, options, answer keys and explanations. Nine objectives have direct coverage in pack 1.
+- Pack 2 adds `cka-network-policy` and five original questions for `networking-02`, previously a gap. The pack records the review date, reviewer and evidence. The lesson and questions cite official Kubernetes documentation. A separate Codex workstream checked enforcement prerequisites, direction of isolation, peer namespace selection, additive permissions and the need for both source egress and destination ingress to allow a connection. This was a source-based editorial review by Codex. [Kubernetes Network Policies](https://kubernetes.io/docs/concepts/services-networking/network-policies/)
+- Published packs live in the backend. New attempts record their pack, curriculum, lesson and item versions alongside frozen prompts, shuffled options and private scoring data. Older attempts use their stored questions and answers. Where an early snapshot lacks stable item or pack provenance, the API can return a null value.
+- Run `npm run content:validate` to verify the registry. For local publication instructions, see the root README. Restart the API after a new pack is published. Existing plans keep their saved entries and dates until the owner explicitly regenerates them.
+
+## Verification for the versioned-content slice
+
+- **Backend.** All 68 tests passed with the default SQLite configuration and all 68 passed with a disposable PostgreSQL 17 database configured. Tests that explicitly create SQLite files and filesystem-only publication tests run the same way in both configurations. The test client emitted one dependency deprecation warning in each run.
+- **Publication.** Both shipped pack digests validate. Negative tests cover duplicate IDs, unknown objective and lesson references, invalid prerequisites, missing review evidence, invalid keys, changed contents under an existing asset revision, backward revisions, and digest mismatch. A simulated failure before the new index became visible left the previous release readable. Retrying with identical candidate bytes completed the publication. The current publisher keeps previously published lessons and their prerequisites available to saved plans.
+- **Actual release upgrade.** A disposable account on the previous committed app (`091f628`) submitted a storage attempt with a saved choice, edited its six-lesson plan and scheduled a review. After upgrading and starting the new API twice, that review opened the same attempt ID, options, choice, score, deadline and explanations. History, saved plan entries and previous warnings matched. The app added a notice that regeneration can include the new lesson.
+- **Repeatable pack upgrade.** `npm run test:content-upgrade` published pack 1 in a clean registry, saved a submitted result, an active attempt and a dated review, then published pack 2 and started two fresh API processes. The saved result and active attempt matched field for field except the current server clock. The original plan, review and history persisted. The new NetworkPolicy practice recorded pack 2.
+- **Browser and visual checks.** All 10 Chromium browser journeys passed, including the full map with 27 rows, supporting-only material, mapped lesson and practice links, saved progress and archived review navigation. The suite used 1440 × 1000 and 390 × 844 viewports. A separate visible Chromium run exercised the production build at 1440 × 900 and 390 × 844, checked keyboard focus after a domain jump, verified the NetworkPolicy counts and Gateway API gap, and opened the new lesson. Both layouts fit horizontally. The desktop app’s built-in browser could not initialize against the workspace symlink, so the separate visual check used Playwright to drive visible Chromium. Mobile verification used a browser viewport.
+- **Release checks.** Regenerated OpenAPI and TypeScript definitions, passed TypeScript checking and built the production web app. All 35 private rationale strings were absent from the ten public production JavaScript chunks. API tests separately checked grading-key privacy before submission. The personal app restarted on the SSD, returned a healthy API response and required sign-in to open objective data.
+- **Local screenshots.** `work/coverage-map-desktop.png`, `work/coverage-map-mobile.png`, `work/coverage-networkpolicy-desktop.png` and `work/coverage-networkpolicy-mobile.png` show the production build. These disposable-account screenshots are excluded from Git.
+
+The map measures available concept material. Seventeen objectives still have no direct lesson or question, and the platform does not assess hands-on competency. Pack publication currently uses a local command and a recorded editorial review. An approval dashboard and practical labs remain future work.
+
+## Previous release — practice history and targeted review
 
 The History screen lists the owner's submitted and expired practices across all six lessons, newest result first. Selecting a result opens its saved choices, score and explanations. An incorrect-selection filter and an unanswered filter support targeted review. Opening an older attempt keeps a newer active attempt available.
 

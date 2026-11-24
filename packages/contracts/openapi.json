@@ -3,6 +3,17 @@
     "schemas": {
       "AttemptResponse": {
         "properties": {
+          "curriculum_revision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Curriculum Revision"
+          },
           "deadline_at": {
             "title": "Deadline At",
             "type": "string"
@@ -22,6 +33,28 @@
           "lesson_title": {
             "title": "Lesson Title",
             "type": "string"
+          },
+          "pack_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pack Id"
+          },
+          "pack_revision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pack Revision"
           },
           "questions": {
             "items": {
@@ -241,6 +274,11 @@
             "title": "Id",
             "type": "string"
           },
+          "mapping_note": {
+            "default": "",
+            "title": "Mapping Note",
+            "type": "string"
+          },
           "minutes": {
             "title": "Minutes",
             "type": "integer"
@@ -280,6 +318,14 @@
           "subtitle": {
             "title": "Subtitle",
             "type": "string"
+          },
+          "supporting_objective_ids": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Supporting Objective Ids",
+            "type": "array"
           },
           "title": {
             "title": "Title",
@@ -391,6 +437,11 @@
             "title": "Id",
             "type": "string"
           },
+          "mapping_note": {
+            "default": "",
+            "title": "Mapping Note",
+            "type": "string"
+          },
           "minutes": {
             "title": "Minutes",
             "type": "integer"
@@ -421,6 +472,14 @@
           "subtitle": {
             "title": "Subtitle",
             "type": "string"
+          },
+          "supporting_objective_ids": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Supporting Objective Ids",
+            "type": "array"
           },
           "title": {
             "title": "Title",
@@ -503,12 +562,20 @@
       },
       "ObjectiveMapResponse": {
         "properties": {
+          "curriculum_revision": {
+            "title": "Curriculum Revision",
+            "type": "string"
+          },
           "domains": {
             "items": {
               "$ref": "#/components/schemas/ObjectiveDomain"
             },
             "title": "Domains",
             "type": "array"
+          },
+          "pack_revision": {
+            "title": "Pack Revision",
+            "type": "integer"
           },
           "scope": {
             "title": "Scope",
@@ -529,6 +596,8 @@
         },
         "required": [
           "title",
+          "curriculum_revision",
+          "pack_revision",
           "scope",
           "source_url",
           "verified_on",
@@ -543,9 +612,23 @@
             "title": "Completed Lessons",
             "type": "integer"
           },
+          "coverage": {
+            "enum": [
+              "lesson_and_practice",
+              "lesson_only",
+              "practice_only",
+              "gap"
+            ],
+            "title": "Coverage",
+            "type": "string"
+          },
           "id": {
             "title": "Id",
             "type": "string"
+          },
+          "lesson_count": {
+            "title": "Lesson Count",
+            "type": "integer"
           },
           "lesson_ids": {
             "items": {
@@ -553,6 +636,17 @@
             },
             "title": "Lesson Ids",
             "type": "array"
+          },
+          "practice_lesson_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Practice Lesson Ids",
+            "type": "array"
+          },
+          "question_count": {
+            "title": "Question Count",
+            "type": "integer"
           },
           "status": {
             "enum": [
@@ -563,6 +657,17 @@
             ],
             "title": "Status",
             "type": "string"
+          },
+          "supporting_lesson_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Supporting Lesson Ids",
+            "type": "array"
+          },
+          "supporting_question_count": {
+            "title": "Supporting Question Count",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -575,6 +680,12 @@
         },
         "required": [
           "id",
+          "lesson_count",
+          "question_count",
+          "supporting_lesson_ids",
+          "practice_lesson_ids",
+          "supporting_question_count",
+          "coverage",
           "title",
           "lesson_ids",
           "status",
@@ -820,7 +931,6 @@
             "type": "integer"
           },
           "available_questions": {
-            "const": 30,
             "title": "Available Questions",
             "type": "integer"
           },
@@ -870,7 +980,6 @@
             "type": "string"
           },
           "total_lessons": {
-            "const": 6,
             "title": "Total Lessons",
             "type": "integer"
           },
@@ -901,6 +1010,28 @@
           "id": {
             "title": "Id",
             "type": "string"
+          },
+          "item_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Id"
+          },
+          "item_revision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Revision"
           },
           "options": {
             "items": {
@@ -1221,7 +1352,7 @@
   },
   "info": {
     "title": "CloudForge AI local learning API",
-    "version": "0.3.0"
+    "version": "0.4.0"
   },
   "openapi": "3.1.0",
   "paths": {

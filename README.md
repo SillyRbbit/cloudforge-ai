@@ -1,6 +1,6 @@
 # CloudForge AI
 
-A standalone personal learning app: sign in to your owner account, study six original CKA concept lessons, practice with 30 questions, explore a partial objective map, and return to your saved study plan and progress. This is a working starter curriculum, not the full platform or a complete certification course.
+A standalone personal learning app: sign in to your owner account, study seven original CKA concept lessons, practice with 35 questions, explore the objective map, and return to your saved study plan and progress. This is a working starter curriculum, not the full platform or a complete certification course.
 
 ## Start
 
@@ -25,17 +25,38 @@ The launcher initializes schema version 2 or transactionally upgrades version 1 
 ## What works
 
 - Local owner setup, password sign-in and sign-out, Argon2id password hashing, persistent sessions, CSRF/Origin checks and basic login throttling.
-- Six original lessons: contexts and namespaces, RBAC, Deployments, Service selectors, storage, and Pod troubleshooting, with official documentation links.
+- Seven original lessons cover contexts and namespaces, RBAC, Deployments, Service selectors, storage, Pod troubleshooting and NetworkPolicy, with official documentation links.
 - Self-reported completion and practice progress saved separately for each lesson.
-- Five concept-practice questions per lesson, 30 total, with shuffled opaque option IDs, saved answers, refresh/resume, a ten-minute server-owned deadline and explicit submission. You can have one active attempt per lesson.
+- Five concept-practice questions per lesson, 35 total, with shuffled opaque option IDs, saved answers, refresh/resume, a ten-minute server-owned deadline and explicit submission. You can have one active attempt per lesson.
 - Server-only grading keys and final scoring. Wrong/blank answers receive zero; explanations are released after submission or expiry.
-- Practice history across all six lessons. Reopen a submitted or expired attempt to review its saved answers and explanations. Schedule a ten-minute follow-up for a date you choose in your study plan.
+- Practice history across all lessons. Reopen a submitted or expired attempt to review its saved answers and explanations. Schedule a ten-minute follow-up for a date you choose in your study plan.
 - A dashboard and lesson catalog showing actual completion, attempts and per-lesson best scores.
-- A partial map of 15 original learning outcomes across the five official CKA domains. Uncovered topics remain visible; domain weights are not mastery scores.
+- A map of all 27 objectives in the pinned CKA curriculum. Each objective shows linked lessons, distinct practice questions and gaps. Supporting material and personal study activity are shown separately.
 - A deterministic study plan using your weekly time budget and start date. Adjust dates, skip or restore activities, and explicitly regenerate the schedule when needed. Conflicting edits require a refresh rather than overwriting another saved change.
 - SQLite persistence by default, plus a verified PostgreSQL alternative. API contracts generate the frontend's TypeScript response types.
 
 Lesson completion and question scores remain separate from practical evidence. Repeating the same small question bank is useful practice, not fresh evidence that you can pass CKA. The app does not execute the example commands.
+
+## Curriculum and content revisions
+
+Content pack 1 catalogs the six original lessons and 30 questions. Pack 2 adds a NetworkPolicy lesson and five original questions for objective `networking-02`. Each objective label paraphrases one bullet on page 2 of the [official CNCF CKA v1.37 curriculum](https://github.com/cncf/curriculum/blob/f5ab45e0ed85cb38a23252a71eb05891e513da66/CKA_Curriculum_v1.37.pdf). IDs such as `networking-02` identify that bullet within CloudForge.
+
+The objective map shows whether any lesson or question directly addresses a topic. A linked lesson may teach only part of a broad objective. Foundational material can support another topic without increasing its direct coverage counts. Practice results and self-reported lesson completion remain available separately.
+
+The curriculum revision identifies the CNCF blueprint. The pack revision identifies a CloudForge release of lessons and items against that blueprint. A numbered pack can add content without changing the exam revision. Existing study plans keep their chosen dates and entries. To include the new lesson in a previously generated schedule, use the plan's explicit regeneration control and review the confirmation first.
+
+### Publish a pack locally
+
+Prepare the next numbered pack as a separate JSON file. Reuse an asset ID for the same lesson or question, increment its revision when editing it, and give new assets new IDs. Include the curriculum pin, direct or supporting objective references, sources, and the completed editorial review. A reviewer should check the lesson and each question's options, key and explanation against its sources.
+
+From the repository root, substitute the path to your reviewed candidate below. This command updates the local content registry. Restart the API to serve the newly published revision.
+
+```sh
+PYTHONPATH=services/api .venv/bin/python -m cloudforge publish-content /path/to/reviewed-pack.json
+npm run content:validate
+```
+
+The registry is under `services/api/cloudforge/content_packs/`. Keep the published files and their index together when distributing a release. The grading keys and unreleased explanations belong in the backend package only.
 
 ## Study plan behavior
 
@@ -57,10 +78,12 @@ There is no AI provider connection, analytics service, paid resource, lab runner
 
 ## Verify
 
-Backend correctness/security checks, isolated temporary SQLite files:
+Validate the published packs and run the backend checks with isolated temporary SQLite files.
 
 ```sh
+npm run content:validate
 npm run test:api
+npm run test:content-upgrade
 ```
 
 Generate contracts, check TypeScript and compile the release build:
@@ -111,4 +134,4 @@ infra/                   Optional local PostgreSQL service
 docs/                    API contracts and architecture decisions
 ```
 
-Backend, frontend and independent browser verification were implemented as parallel workstreams against `docs/API_CONTRACT.md` and the additive `docs/SLICE2_CONTRACT.md`. The coordinator owned dependencies, generated contracts, startup and integration. The full planned platform remains future work: broader reviewed content, publication/versioning workflows, OIDC, adaptive planning, grounded AI and separately isolated labs. None is represented by a simulated control in this app.
+Backend, frontend and independent browser verification were implemented as parallel workstreams against `docs/API_CONTRACT.md` and the additive `docs/SLICE2_CONTRACT.md`. The coordinator owned dependencies, generated contracts, startup and integration. The full planned platform remains future work: broader reviewed content, an editorial approval interface, OIDC, adaptive planning, grounded AI and separately isolated labs. None is represented by a simulated control in this app.
