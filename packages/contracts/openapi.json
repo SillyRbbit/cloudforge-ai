@@ -3344,7 +3344,6 @@
             "type": "string"
           },
           "namespace": {
-            "const": "cloudforge-cka-demo",
             "title": "Namespace",
             "type": "string"
           },
@@ -3368,6 +3367,21 @@
               }
             ],
             "title": "Next Stage"
+          },
+          "preparation_status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "needed",
+                  "prepared"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preparation Status"
           },
           "revision": {
             "title": "Revision",

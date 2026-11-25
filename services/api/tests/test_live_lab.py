@@ -9,7 +9,7 @@ from sqlalchemy import text
 
 from cloudforge import live_lab, main
 from cloudforge.database import initialize, make_engine, write_session
-from cloudforge.models import AuthSession, LiveLabEvent, LiveLabRun, User
+from cloudforge.models import AuthSession, LiveLabEvent, LiveLabPreparation, LiveLabRun, User
 from conftest import ORIGIN
 
 URL = "/v1/live-lab/runs"
@@ -38,7 +38,18 @@ def succeeded(stage):
     raise ValueError(stage)
 
 
+def prepare(engine, run_id, namespace_uid=NAMESPACE_UID):
+    check = succeeded("preflight")
+    with live_lab.operator_preparation(engine, run_id) as op:
+        if op.preparation is not None:
+            token = op.reserve(check["context"], check["api_endpoint"], check["cluster_uid"], str(UUID(int=12)))
+            op.bind(namespace_uid)
+            return token
+
+
 def operator_success(engine, run_id, stage):
+    if stage == "preflight":
+        prepare(engine, run_id)
     with live_lab.operator_stage(engine, run_id, stage) as op:
         if not op.already_done:
             if stage == "deploy":
@@ -116,6 +127,7 @@ def test_all_stages_restart_and_cluster_credit_only_after_cleanup(local):
 def test_run_migration_account_isolation_and_no_evidence_http(app, client):
     old_course = client.get("/v1/course").json()
     with app.state.engine.begin() as conn:
+        LiveLabPreparation.__table__.drop(conn)
         LiveLabEvent.__table__.drop(conn)
         LiveLabRun.__table__.drop(conn)
         conn.execute(text("UPDATE schema_version SET version=14 WHERE id=1"))
@@ -320,6 +332,147 @@ def test_fresh_namespace_uid_cannot_be_reused_across_runs_in_same_cluster(local)
         operator_success(engine, new, "preflight")
     assert current(browser, new)["next_stage"] == "preflight"
     fresh_uid = str(UUID(int=44))
+    prepare(engine, new, fresh_uid)
     with live_lab.operator_stage(engine, new, "preflight") as op:
         op.finish(dict(succeeded("preflight"), namespace_uid=fresh_uid))
     assert current(browser, new)["events"][-1]["fields"]["namespace_uid"] == fresh_uid
+
+
+def test_preparation_is_private_idempotent_and_recovers_across_restart(local):
+    engine, browser, run_id = local
+    target = succeeded("preflight")
+    identity = (target["context"], target["api_endpoint"], target["cluster_uid"], str(UUID(int=12)))
+    initial = current(browser, run_id)
+    assert initial["namespace"] == "cloudforge-cka-" + run_id and initial["preparation_status"] == "needed"
+    with pytest.raises(live_lab.LiveLabError, match="Prepare the exact namespace"):
+        with live_lab.operator_stage(engine, run_id, "preflight") as op:
+            op.finish(target)
+    with pytest.raises(InterruptedError):
+        with live_lab.operator_preparation(engine, run_id) as op:
+            token = op.reserve(*identity)
+            assert op.reserve(*identity) == token
+            with pytest.raises(live_lab.LiveLabError, match="Another local lab"):
+                with live_lab.operator_stage(engine, run_id, "preflight"):
+                    pytest.fail("stage should share the preparation lock")
+            raise InterruptedError("terminal exited before creation response")
+    assert current(browser, run_id) == initial
+    reopened = make_engine(engine.url.render_as_string(hide_password=False))
+    try:
+        with live_lab.operator_preparation(reopened, run_id) as op:
+            assert op.token == token and op.namespace_uid is None
+            for i, alternate in enumerate(("other", "https://127.0.0.1:6444", str(UUID(int=16)), str(UUID(int=17)))):
+                changed = list(identity)
+                changed[i] = alternate
+                with pytest.raises(live_lab.LiveLabError, match="differs"):
+                    op.reserve(*changed)
+            op.bind(NAMESPACE_UID)
+            op.bind(NAMESPACE_UID)
+            with pytest.raises(live_lab.LiveLabError, match="differs"):
+                op.bind(str(UUID(int=18)))
+        with pytest.raises(live_lab.LiveLabError, match="Reopen the terminal preparation"):
+            op.reserve(*identity)
+        prepared = current(browser, run_id)
+        assert prepared == {**initial, "preparation_status": "prepared"}
+        assert token not in browser.get(URL).text and identity[3] not in browser.get(URL).text
+        for key, value in {
+            "context": "other",
+            "api_endpoint": "https://127.0.0.1:6444",
+            "cluster_uid": str(UUID(int=18)),
+            "namespace_uid": str(UUID(int=19)),
+        }.items():
+            with live_lab.operator_stage(reopened, run_id, "preflight") as stage:
+                with pytest.raises(live_lab.LiveLabError, match="Prepare the exact namespace"):
+                    stage.finish(dict(target, **{key: value}))
+                stage.fail("identity")
+        with live_lab.operator_stage(reopened, run_id, "preflight") as stage:
+            stage.finish(target)
+        with live_lab.operator_preparation(reopened, run_id) as resumed:
+            assert resumed.run["next_stage"] == "deploy" and resumed.reserve(*identity) == token
+        with live_lab.operator_stage(reopened, run_id, "deploy") as stage:
+            child_uid = str(UUID(int=20))
+            with pytest.raises(live_lab.LiveLabError, match="fields"):
+                stage.remember_descendants(["unknown"])
+            stage.remember_descendants([child_uid, child_uid])
+            stage.fail("ownership")
+        with live_lab.operator_preparation(reopened, run_id) as resumed:
+            assert resumed.preparation["descendant_uids"] == [str(UUID(int=20))]
+            assert resumed.run["next_stage"] == "deploy" and resumed.namespace_uid == NAMESPACE_UID
+        assert str(UUID(int=20)) not in browser.get(URL).text
+    finally:
+        reopened.dispose()
+
+
+def test_schema15_history_and_unfinished_run_retain_legacy_namespace(local):
+    engine, browser, first = local
+    # Reconstruct the data a schema-15 database contains, with the prior public view.
+    with engine.begin() as connection:
+        LiveLabPreparation.__table__.drop(connection)
+        connection.execute(text("UPDATE schema_version SET version=15 WHERE id=1"))
+    initialize(engine)
+    initialize(engine)
+    legacy_before = current(browser, first)
+    assert "preparation_status" not in legacy_before
+    assert legacy_before["namespace"] == live_lab.NAMESPACE
+    assert browser.post(URL, json={}).json() == legacy_before
+    with live_lab.operator_preparation(engine, first) as op:
+        assert op.preparation is None
+        with pytest.raises(live_lab.LiveLabError, match="active managed"):
+            op.reserve("test", "https://127.0.0.1", str(UUID(int=10)), str(UUID(int=12)))
+    operator_success(engine, first, "preflight")
+    operator_success(engine, first, "cleanup")
+    ended = current(browser, first)
+    assert ended["status"] == "abandoned" and "preparation_status" not in ended
+    second = browser.post(URL, json={"previous_run_id": first}).raise_for_status().json()
+    assert second["namespace"] == live_lab.managed_namespace(second["id"])
+    assert second["preparation_status"] == "needed"
+    assert second == browser.post(URL, json={"previous_run_id": first}).json()
+    with pytest.raises(live_lab.LiveLabError, match="fresh designated namespace"):
+        prepare(engine, second["id"], NAMESPACE_UID)
+    assert current(browser, first) == ended
+
+
+def test_terminal_preparation_requires_first_owner_and_active_run(local):
+    engine, browser, run_id = local
+    with write_session(engine) as db:
+        outsider = User(id="separate-owner", owner_slot=2, email="separate@example.test",
+                        display_name="Other", password_hash="unused")
+        db.add(outsider)
+        db.flush()
+        foreign = live_lab.start(db, outsider.id, None).id
+    with pytest.raises(live_lab.LiveLabError, match="owner account"):
+        with live_lab.operator_preparation(engine, foreign):
+            pytest.fail("foreign preparation granted")
+    with live_lab.operator_stage(engine, run_id, "preflight") as stage:
+        with pytest.raises(live_lab.LiveLabError, match="Another local lab"):
+            with live_lab.operator_preparation(engine, run_id):
+                pytest.fail("preparation raced stage command")
+        stage.fail("prerequisites")
+    assert current(browser, run_id)["preparation_status"] == "needed"
+    before = current(browser, run_id)
+    for endpoint in (URL + "/" + run_id + "/prepare", URL + "/" + run_id + "/preparation"):
+        assert browser.post(endpoint, json={}).status_code == 404
+    assert current(browser, run_id) == before
+    operator_success(engine, run_id, "preflight")
+    operator_success(engine, run_id, "cleanup")
+    with pytest.raises(live_lab.LiveLabError, match="run has ended"):
+        with live_lab.operator_preparation(engine, run_id):
+            pytest.fail("completed run granted mutable preparation")
+
+
+def test_preparation_does_not_allow_reusing_ungraded_reservation(local):
+    engine, browser, run_id = local
+    # Simulate a different unfinished owner run with earlier operator-only binding,
+    # but no graded evidence; preflight history alone cannot protect it.
+    with write_session(engine) as db:
+        other = User(id="different", owner_slot=2, email="different@example.test",
+                     display_name="Other", password_hash="unused")
+        db.add(other)
+        db.flush()
+        other_run = live_lab.start(db, other.id, None)
+        db.flush()
+        other_prep = db.get(LiveLabPreparation, other_run.id)
+        other_prep.cluster_uid = succeeded("preflight")["cluster_uid"]
+        other_prep.namespace_uid = str(UUID(int=32))
+    with pytest.raises(live_lab.LiveLabError, match="fresh designated namespace"):
+        prepare(engine, run_id, str(UUID(int=32)))
+    assert current(browser, run_id)["events"] == []

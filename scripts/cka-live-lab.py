@@ -20,12 +20,13 @@ sys.path.insert(0, str(ROOT / "services/api"))
 from cloudforge.config import database_url
 from cloudforge.database import make_engine
 from cloudforge.overlay import tool as local_kubectl
-from cloudforge.live_lab import valid_endpoint
+from cloudforge.live_lab import canonical_uid, managed_namespace, valid_endpoint
 
 NS = "cloudforge-cka-demo"
 IMAGE = "busybox:1.36.1"
 OWNER = "cloudforge.ai/run"
 APPROVED = "cloudforge.ai/approved-run"
+PREPARATION = "cloudforge.ai/preparation-id"
 LAB = ROOT / "labs/cka-local/runtime"
 PINS = {"resources.yaml": "0b53190068d5bed47767b7320c3c92ccd6c2fa5b30ba1b2bf6763767c815fe64",
         "kustomization.yaml": "dbd751ecfbbf1be7fb5be02eb0b335520ed8a267e667ae2d1229e365bd28ea3d"}
@@ -44,15 +45,16 @@ SYSTEM_OBJECTS = {("serviceaccounts", "default"), ("configmaps", "kube-root-ca.c
 
 class Blocked(Exception):
     """Only the reason code is stored or printed. Subprocess output stays private."""
-    def __init__(self, code, fields=None):
+    def __init__(self, code, fields=None, message=None):
         self.fields = fields or {}
         self.code = code
-        super().__init__(code)
+        self.message = message
+        super().__init__(f"{code}: {message}" if message else code)
 
 
-def require(condition, code="observation"):
+def require(condition, code="observation", message=None):
     if not condition:
-        raise Blocked(code)
+        raise Blocked(code, message=message)
 
 
 def uid(obj):
@@ -103,23 +105,43 @@ def matches_dns_answer(output, fqdn, address):
 
 
 class Target:
-    def __init__(self, run_id):
+    def __init__(self, run_id, *, namespace=NS, preparation=None):
+        self.managed = namespace != NS
+        self.namespace = namespace
+        self.preparation = preparation or {}
+        self.op = None
         self.context = os.getenv("LAB_CONTEXT", "")
         self.server = os.getenv("LAB_API_ENDPOINT", "")
         self.witness = os.getenv("LAB_WITNESS_NAMESPACE", "")
-        require(os.getenv("LAB_APPROVED_RUN") == run_id and self.context and len(self.context) <= 128
-                and re.fullmatch(r"[A-Za-z0-9_.:@-]+", self.context), "prerequisites")
+        if self.managed:
+            require(canonical_uid(run_id) and namespace == managed_namespace(run_id), "identity",
+                    "The namespace does not match this saved run.")
+            kubeconfig = os.getenv("KUBECONFIG", "")
+            require(kubeconfig and os.pathsep not in kubeconfig and Path(kubeconfig).is_file(), "prerequisites",
+                    "Select the dedicated kubeconfig file for the approved disposable cluster.")
+            self.cluster_uid = os.getenv("LAB_CLUSTER_UID")
+            require(canonical_uid(self.cluster_uid), "identity",
+                    "Set LAB_CLUSTER_UID to the independently approved kube-system namespace UID.")
+        else:
+            require(os.getenv("LAB_APPROVED_RUN") == run_id, "prerequisites")
+            self.cluster_uid = None
+        require(self.context and len(self.context) <= 128 and re.fullmatch(r"[A-Za-z0-9_.:@-]+", self.context),
+                "prerequisites", "Set LAB_CONTEXT to the approved context alias.")
         require(len(self.server) <= 260 and valid_endpoint(self.server), "identity")
         require(len(self.witness) <= 63 and re.fullmatch(r"[a-z0-9](?:[a-z0-9-]*[a-z0-9])?", self.witness)
-                and self.witness not in {NS, "default"} and not self.witness.startswith("kube-"), "prerequisites")
+                and self.witness not in {NS, self.namespace, "default"} and not self.witness.startswith("kube-"), "prerequisites")
+        if self.managed and self.preparation.get("token"):
+            require((self.context, self.server, self.cluster_uid) == (self.preparation["context"],
+                    self.preparation["api_endpoint"], self.preparation["cluster_uid"]), "identity",
+                    "The approved cluster target differs from the saved preparation.")
         try:
             self.binary = local_kubectl()
         except Exception as exc:
             raise Blocked("unavailable") from exc
         self.run_id = run_id
         self.fixture = self.read_fixture()
-        self.namespace_uid = None
-        self.cluster_uid = None
+        self.namespace_uid = self.preparation.get("namespace_uid")
+        self.witness_uid = self.preparation.get("witness_uid")
 
     def invoke(self, args, *, data=None, check=True, timeout=24):
         try:
@@ -153,30 +175,164 @@ class Target:
         body = self.cli(*args, "-o", "json", ns=ns).stdout.strip()
         return json.loads(body) if body else None
 
-    def identity(self):
-        # Read only context/cluster fields. Never request raw kubeconfig or user records.
+    def check_cluster(self):
+        # Never request raw kubeconfig or user records.
         args = ["--context", self.context, "config", "view", "--minify", "-o",
                 'jsonpath={.current-context}{"\\n"}{.clusters[0].cluster.server}{"\\n"}{.clusters[0].cluster.insecure-skip-tls-verify}{"\\n"}{.clusters[0].cluster.proxy-url}']
         parts = self.invoke(args).stdout.split("\n")
         require(len(parts) == 4 and parts[:2] == [self.context, self.server]
-                and parts[2] in ("", "false") and not parts[3], "identity")
+                and parts[2] in ("", "false") and not parts[3], "identity",
+                "The context, HTTPS API endpoint, or TLS settings differ from the approved target.")
         system = self.get("namespace", "kube-system")
-        ns = self.get("namespace", NS)
-        require(system and ns and ns["status"]["phase"] == "Active" and not ns["metadata"].get("deletionTimestamp")
-                and ns["metadata"].get("annotations", {}).get(APPROVED) == self.run_id, "identity")
-        actual_cluster, actual_ns = uid(system), uid(ns)
-        require(self.cluster_uid in (None, actual_cluster) and self.namespace_uid in (None, actual_ns), "identity")
-        self.cluster_uid, self.namespace_uid = actual_cluster, actual_ns
+        require(system and self.cluster_uid in (None, uid(system)), "identity",
+                "The kube-system UID differs from the approved cluster identity.")
+        self.cluster_uid = uid(system)
+        if self.managed:
+            witness = self.get("namespace", self.witness)
+            require(witness and witness.get("status", {}).get("phase") == "Active"
+                    and not witness["metadata"].get("deletionTimestamp"), "identity",
+                    "The designated witness namespace is missing or terminating.")
+            require(self.witness_uid in (None, uid(witness)), "identity", "The witness namespace UID changed.")
+            self.witness_uid = uid(witness)
+
+    def check_namespace(self, ns):
+        require(ns and ns["status"]["phase"] == "Active" and not ns["metadata"].get("deletionTimestamp"),
+                "identity", "The saved run namespace is missing or terminating.")
+        annotations = ns["metadata"].get("annotations", {})
+        require(annotations.get(APPROVED) == self.run_id, "ownership",
+                "This namespace does not carry the approval for this run. Nothing was adopted.")
+        if self.managed:
+            token = self.preparation.get("token")
+            require(token and annotations.get(PREPARATION) == token, "ownership",
+                    "The namespace has no matching private creation marker. Nothing was adopted.")
+        require(self.namespace_uid in (None, uid(ns)), "identity", "The namespace UID differs from this run's saved UID.")
+        self.namespace_uid = uid(ns)
         return ns
 
-    def empty(self):
+    def identity(self):
+        self.check_cluster()
+        return self.check_namespace(self.get("namespace", self.namespace))
+
+    def listable_resources(self):
         resources = self.cli("api-resources", "--namespaced=true", "--verbs=list", "-o", "name").stdout.splitlines()
-        require({"pods", "configmaps", "serviceaccounts"} <= set(resources), "prerequisites")
+        require({"pods", "configmaps", "serviceaccounts"} <= set(resources)
+                and all(DNS_NAME.fullmatch(resource) for resource in resources), "prerequisites",
+                "Could not discover the namespace's listable resources; preparation is blocked.")
+        return resources
+
+    def names(self, resource):
+        # Names only, including for Secrets. Incomplete discovery or a denied list blocks writes.
+        return self.cli("get", resource, "-o", 'jsonpath={range .items[*]}{.metadata.name}{"\\n"}{end}',
+                        ns=self.namespace).stdout.splitlines()
+
+    def unfamiliar(self, resource, name):
+        # Only validated object names reach the terminal; no object content enters evidence.
+        label = name if DNS_NAME.fullmatch(name) else "(invalid name)"
+        raise Blocked("ownership", message=f"Unfamiliar {resource}/{label} in {self.namespace}. "
+                      "Inspect its ownership before retrying. The object was preserved.")
+
+    def empty(self):
+        for resource in self.listable_resources():
+            for name in self.names(resource):
+                if (resource, name) not in SYSTEM_OBJECTS:
+                    self.unfamiliar(resource, name)
+
+    def inventory(self, op):
+        """Permit recorded roots, their verified descendants and Events about those exact UIDs."""
+        resources = self.listable_resources()
+        names = set()
+        event_subjects = []
         for resource in resources:
-            require(DNS_NAME.fullmatch(resource), "prerequisites")
-            # Names only, including for Secrets. Incomplete discovery or a denied list blocks writes.
-            listing = self.cli("get", resource, "-o", 'jsonpath={range .items[*]}{.metadata.name}{"\\n"}{end}', ns=NS).stdout.splitlines()
-            require(all((resource, name) in SYSTEM_OBJECTS for name in listing), "ownership")
+            if resource in ("events", "events.events.k8s.io"):
+                field = "involvedObject" if resource == "events" else "regarding"
+                projection = 'jsonpath={range .items[*]}{.metadata.name}{" "}{.' + field + '.uid}{"\\n"}{end}'
+                lines = self.cli("get", resource, "-o", projection, ns=self.namespace).stdout.splitlines()
+                for line in lines:
+                    name, _, subject = line.partition(" ")
+                    event_subjects.append((resource, name, subject))
+            else:
+                names.update((resource, name) for name in self.names(resource))
+        # Read live ownership after taking the name inventory. Controllers may create children during rollout.
+        allowed = set(SYSTEM_OBJECTS)
+        root_uids = dict(op.resource_uids)
+        known = set(root_uids.values()) | set(self.preparation.get("descendant_uids", []))
+        descendants = set()
+        for key, (_, plural) in ROOTS.items():
+            kind, name = key.split("/")
+            obj = self.get(kind, name, ns=self.namespace)
+            if not obj:
+                continue
+            token = op.create_tokens.get(key)
+            annotations = obj["metadata"].get("annotations", {})
+            if not token or annotations.get(OWNER) != self.run_id or annotations.get("cloudforge.ai/create-id") != token:
+                self.unfamiliar(plural, name)
+            if key in root_uids:
+                if uid(obj) != root_uids[key]:
+                    self.unfamiliar(plural, name)
+            elif not contains(obj, self.desired(key, token)):
+                self.unfamiliar(plural, name)
+            root_uids[key] = uid(obj)
+            known.add(uid(obj))
+            api, _ = ROOTS[key]
+            group = api.split("/")[2] if api.startswith("/apis/") else ""
+            allowed.add((plural + ("." + group if group else ""), name))
+
+        def include_children(resource, parent_kind, parent_uids, selector):
+            ids = set()
+            for obj in self.get(resource, ns=self.namespace, selector=selector)["items"]:
+                if controller(obj, parent_kind, parent_uids):
+                    ids.add(uid(obj))
+                    allowed.add((resource, obj["metadata"]["name"]))
+            descendants.update(ids)
+            return ids
+
+        deployment = root_uids.get("Deployment/report-api")
+        service = root_uids.get("Service/report-api")
+        label = OWNER + "=" + self.run_id
+        replicasets = include_children("replicasets.apps", "Deployment", {deployment} if deployment else set(), label)
+        include_children("pods", "ReplicaSet", replicasets, label)
+        include_children("endpointslices.discovery.k8s.io", "Service", {service} if service else set(),
+                         "kubernetes.io/service-name=report-api")
+        if service and "endpoints" in resources:
+            ep = self.get("endpoints", "report-api", ns=self.namespace)
+            labels = ep["metadata"].get("labels", {}) if ep else {}
+            if labels.get(OWNER) == self.run_id and labels.get("endpoints.kubernetes.io/managed-by") == "endpoint-controller":
+                descendants.add(uid(ep))
+                allowed.add(("endpoints", "report-api"))
+        unknown = sorted(names - allowed)
+        if unknown:
+            self.unfamiliar(*unknown[0])
+        for resource, name, subject in event_subjects:
+            if subject not in known and subject not in descendants:
+                self.unfamiliar(resource, name)
+        return descendants
+
+    def prepare(self, op):
+        self.check_cluster()
+        self.prerequisites()
+        self.check_cluster()
+        ns = self.get("namespace", self.namespace)
+        if ns is not None and not self.preparation.get("token"):
+            raise Blocked("ownership", message="The run namespace name already exists without a saved creation "
+                          "intent. Inspect its ownership. The namespace was preserved.")
+        token = op.reserve(self.context, self.server, self.cluster_uid, self.witness_uid)
+        self.preparation = op.preparation
+        if ns is None:
+            require(not op.namespace_uid and op.run["next_stage"] == "preflight", "identity",
+                    "The namespace previously bound to this run is missing. A replacement cannot resume it.")
+            meta = {"name": self.namespace, "annotations": {APPROVED: self.run_id, PREPARATION: token}}
+            manifest = {"apiVersion": "v1", "kind": "Namespace", "metadata": meta}
+            self.check_cluster()
+            ns = json.loads(self.cli("create", "-f", "-", "-o", "json", data=json.dumps(manifest)).stdout)
+        self.check_namespace(ns)
+        if op.run["next_stage"] == "preflight":
+            self.empty()
+        else:
+            self.inventory(op)
+        self.identity()
+        if not op.namespace_uid:
+            op.bind(self.namespace_uid)
+        return op.run["next_stage"]
 
     def prerequisites(self):
         candidates = [n for n in self.get("nodes")["items"] if not n["spec"].get("unschedulable")
@@ -276,7 +432,7 @@ class Target:
                     server_version=version, nodes_ready=count, image_preloaded=True, policy_enforcing=True, dns_ready=True, namespace_empty=True)
 
     def owned(self, op, key, *, allow_missing=False):
-        obj = self.get(*key.split("/"), ns=NS)
+        obj = self.get(*key.split("/"), ns=self.namespace)
         if obj is None:
             require(allow_missing, "ownership")
             return None
@@ -294,15 +450,25 @@ class Target:
 
     def desired(self, key, token):
         doc = json.loads(json.dumps(self.fixture[key]))
+        doc["metadata"]["namespace"] = self.namespace
         doc["metadata"]["annotations"] = {OWNER: self.run_id, "cloudforge.ai/create-id": token}
         doc["metadata"]["labels"] = {**doc["metadata"].get("labels", {}), OWNER: self.run_id}
         if key == "Deployment/report-api":
             doc["spec"]["template"]["metadata"]["labels"][OWNER] = self.run_id
         return doc
 
+    def audit(self, op):
+        self.identity()
+        descendants = self.inventory(op)
+        op.remember_descendants(descendants)
+        self.preparation = op.preparation
+        self.identity()
+
     def before_write(self):
         self.identity()
         self.prerequisites()
+        if self.managed:
+            self.audit(self.op)
 
     def deploy(self, op):
         for key in ROOTS:
@@ -314,13 +480,13 @@ class Target:
             if not op.resource_uids:
                 self.empty()
             token = op.prepare_create(key)
-            created = json.loads(self.cli("create", "-f", "-", "-o", "json", ns=NS,
+            created = json.loads(self.cli("create", "-f", "-", "-o", "json", ns=self.namespace,
                                           data=json.dumps(self.desired(key, token))).stdout)
             require(contains(created, self.desired(key, token)), "ownership")
             op.bind_resource(key, uid(created))
 
         def deployed():
-            require(len(self.ready_api(NS)) == 2)
+            require(len(self.ready_api(self.namespace)) == 2)
             for pod in ("client", "worker"):
                 require(ready(self.owned(op, "Pod/"+pod)))
             return dict(namespace_uid=self.namespace_uid, resource_count=len(ROOTS), api_ready=2,
@@ -339,20 +505,20 @@ class Target:
             {"op": "test", "path": "/spec/selector", "value": {"app": old}},
             {"op": "replace", "path": "/spec/selector", "value": {"app": new}},
         ]
-        self.cli("patch", "service", "report-api", "--type=json", "-p", json.dumps(patch), ns=NS)
+        self.cli("patch", "service", "report-api", "--type=json", "-p", json.dumps(patch), ns=self.namespace)
 
     def fault(self, op):
         self.change_selector(op, "report-api", "report-old")
         def broken():
-            svc = self.service(NS, "report-old")
+            svc = self.service(self.namespace, "report-old")
             facts = {"selector": "app=report-old"}
             try:
-                facts["api_ready"] = len(self.ready_api(NS))
-                count = len(self.endpoints(NS, svc))
+                facts["api_ready"] = len(self.ready_api(self.namespace))
+                count = len(self.endpoints(self.namespace, svc))
                 if count <= 100:
                     facts["ready_endpoints"] = count
                 require(count == 0)
-                self.request(NS, "client", svc["spec"]["clusterIP"], False)
+                self.request(self.namespace, "client", svc["spec"]["clusterIP"], False)
                 return {**facts, "client_blocked": True}
             except Blocked as exc:
                 raise Blocked(exc.code, {**facts, **exc.fields}) from exc
@@ -371,7 +537,7 @@ class Target:
             self.before_write()
             prefix, plural = ROOTS[key]
             name = key.split("/")[1]
-            url = f"{prefix}/namespaces/{NS}/{plural}/{name}"
+            url = f"{prefix}/namespaces/{self.namespace}/{plural}/{name}"
             options = {"kind":"DeleteOptions","apiVersion":"v1","propagationPolicy":"Foreground",
                        "preconditions":{"uid":uid(found),"resourceVersion":found["metadata"]["resourceVersion"]}}
             self.cli("delete", "--raw", url, "-f", "-", data=json.dumps(options))
@@ -379,30 +545,44 @@ class Target:
         def empty_of_lab_objects():
             self.identity()
             for key in ROOTS:
-                current = self.get(*key.split("/"), ns=NS)
+                current = self.get(*key.split("/"), ns=self.namespace)
                 if current:
                     require(uid(current) == op.resource_uids.get(key), "ownership")
                     raise Blocked("observation")
             # The templated run label follows the Deployment to ReplicaSets and Pods.
             for resource in ("replicasets", "pods"):
-                require(not self.get(resource, ns=NS, selector=OWNER+"="+self.run_id)["items"])
+                require(not self.get(resource, ns=self.namespace, selector=OWNER+"="+self.run_id)["items"])
             svcid = op.resource_uids.get("Service/report-api")
             if svcid:
                 # Older clusters also reconcile the legacy Endpoints object for this Service.
                 core = self.cli("api-resources", "--api-group=", "-o", "name").stdout.splitlines()
                 if "endpoints" in core:
-                    require(self.get("endpoints", "report-api", ns=NS) is None)
-            slices = self.get("endpointslices.discovery.k8s.io", ns=NS)["items"]
+                    require(self.get("endpoints", "report-api", ns=self.namespace) is None)
+            slices = self.get("endpointslices.discovery.k8s.io", ns=self.namespace)["items"]
             require(not any(controller(s, "Service", {svcid}) for s in slices))
             return dict(namespace_uid=self.namespace_uid, owned_objects_remaining=0, namespace_retained=True)
         return observe(empty_of_lab_objects, seconds=120)
 
     def stage(self, op, stage):
+        self.op = op
+        if self.managed:
+            require(self.namespace_uid and self.preparation.get("token"), "prerequisites",
+                    "Prepare this run's namespace with the displayed prepare command first.")
         if stage == "preflight":
             return self.preflight()
+        fields = self.run_prepared_stage(op, stage)
+        if self.managed:
+            self.audit(op)
+        return fields
+
+    def run_prepared_stage(self, op, stage):
         proof = next(e["fields"] for e in op.run["events"] if e["stage"] == "preflight" and e["status"] == "verified")
         require(proof["context"] == self.context and proof["api_endpoint"] == self.server, "identity")
-        self.namespace_uid, self.cluster_uid = proof["namespace_uid"], proof["cluster_uid"]
+        if self.managed:
+            require(self.namespace_uid == proof["namespace_uid"] and self.cluster_uid == proof["cluster_uid"], "identity",
+                    "The saved preflight identities differ from the approved preparation.")
+        else:
+            self.namespace_uid, self.cluster_uid = proof["namespace_uid"], proof["cluster_uid"]
         self.identity()
         if stage == "deploy":
             return self.deploy(op)
@@ -411,7 +591,9 @@ class Target:
         for key in ROOTS:
             self.owned(op, key)
         if stage in ("baseline", "recovery"):
-            fields = observe(lambda: self.network(NS))
+            if self.managed:
+                self.audit(op)
+            fields = observe(lambda: self.network(self.namespace))
             self.identity()
             for key in ROOTS:
                 self.owned(op, key)
@@ -420,7 +602,7 @@ class Target:
             return self.fault(op)
         require(stage == "repair", "prerequisites")
         self.change_selector(op, "report-old", "report-api")
-        self.service(NS, "report-api")
+        self.service(self.namespace, "report-api")
         return {"selector": "app=report-api"}
 
 
@@ -452,12 +634,18 @@ def observe(check, seconds=40):
 
 
 def main():
-    from cloudforge.live_lab import operator_stage, LiveLabError
+    from cloudforge.live_lab import operator_preparation, operator_stage, LiveLabError
+    from live_lab_profile import load_operator_profile
     from sqlalchemy.exc import SQLAlchemyError
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run", type=UUID, help="Run ID from your private course")
-    parser.add_argument("stage", choices=STAGES)
+    parser.add_argument("stage", choices=("prepare", *STAGES))
     args = parser.parse_args()
+    try:
+        load_operator_profile(ROOT)
+    except ValueError as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
     run_id = str(args.run)
     url = make_url(database_url())
     if url.get_backend_name() != "sqlite" or not url.database or not Path(url.database).is_file():
@@ -465,12 +653,21 @@ def main():
         return 1
     engine = make_engine(str(url))
     try:
+        if args.stage == "prepare":
+            with operator_preparation(engine, run_id) as op:
+                if op.preparation is None:
+                    print(f"Resume this earlier run at {op.run['next_stage']} with its original operator approval.")
+                    return 0
+                target = Target(run_id, namespace=op.run["namespace"], preparation=op.preparation)
+                stage = target.prepare(op)
+                print(f"Namespace {target.namespace} is prepared for this run. Resume at {stage}.")
+                return 0
         with operator_stage(engine, run_id, args.stage) as op:
             if op.already_done:
                 print("This stage already has a saved observation.")
                 return 0
             try:
-                fields = Target(run_id).stage(op, args.stage)
+                fields = Target(run_id, namespace=op.run["namespace"], preparation=op.preparation).stage(op, args.stage)
                 try:
                     op.finish(fields)
                 except LiveLabError as exc:
@@ -482,10 +679,18 @@ def main():
                 reason = exc.code if isinstance(exc, Blocked) else "unavailable"
                 # Only observed, stage-specific public fields enter the private ledger.
                 op.fail(reason, exc.fields if isinstance(exc, Blocked) else {})
-                print(f"Stage blocked ({reason}). Open the saved run for prerequisites and retry.", file=sys.stderr)
+                detail = exc.message if isinstance(exc, Blocked) and exc.message else "Open the saved run for prerequisites and retry."
+                print(f"Stage blocked ({reason}). {detail}", file=sys.stderr)
                 return 1
             print("Verified observation saved. Refresh the guided lab.")
             return 0
+    except Blocked as exc:
+        print(exc.message or f"Preparation blocked ({exc.code}). Check the approved target and retry.", file=sys.stderr)
+        return 1
+    except (OSError, ValueError, KeyError, IndexError, TypeError) as exc:
+        print("The operator could not verify the local configuration or Kubernetes response. Retry the same run.",
+              file=sys.stderr)
+        return 1
     except (LiveLabError, SQLAlchemyError) as exc:
         print(str(exc) if isinstance(exc, LiveLabError) else "Could not access the local course database.", file=sys.stderr)
         return 1
