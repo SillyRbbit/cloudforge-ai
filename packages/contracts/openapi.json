@@ -3492,6 +3492,154 @@
         "title": "ScheduleReviewInput",
         "type": "object"
       },
+      "SelectorAnswer": {
+        "properties": {
+          "citation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SourcePassage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "explanation": {
+            "title": "Explanation",
+            "type": "string"
+          },
+          "pods": {
+            "items": {
+              "$ref": "#/components/schemas/SelectorPodComparison"
+            },
+            "title": "Pods",
+            "type": "array"
+          },
+          "question": {
+            "enum": [
+              "matched",
+              "missed",
+              "worker"
+            ],
+            "title": "Question",
+            "type": "string"
+          },
+          "result_id": {
+            "title": "Result Id",
+            "type": "string"
+          },
+          "service_namespace": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Service Namespace"
+          },
+          "status": {
+            "enum": [
+              "explained",
+              "insufficient_evidence"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result_id",
+          "question",
+          "status",
+          "explanation",
+          "service_namespace",
+          "pods",
+          "citation"
+        ],
+        "title": "SelectorAnswer",
+        "type": "object"
+      },
+      "SelectorLabelComparison": {
+        "properties": {
+          "actual": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actual"
+          },
+          "expected": {
+            "title": "Expected",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "matches": {
+            "title": "Matches",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "expected",
+          "actual",
+          "matches"
+        ],
+        "title": "SelectorLabelComparison",
+        "type": "object"
+      },
+      "SelectorPodComparison": {
+        "properties": {
+          "labels": {
+            "items": {
+              "$ref": "#/components/schemas/SelectorLabelComparison"
+            },
+            "title": "Labels",
+            "type": "array"
+          },
+          "matched": {
+            "title": "Matched",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "namespace": {
+            "title": "Namespace",
+            "type": "string"
+          },
+          "namespace_matches": {
+            "title": "Namespace Matches",
+            "type": "boolean"
+          },
+          "role": {
+            "enum": [
+              "intended",
+              "worker"
+            ],
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "namespace",
+          "role",
+          "namespace_matches",
+          "matched",
+          "labels"
+        ],
+        "title": "SelectorPodComparison",
+        "type": "object"
+      },
       "ServiceCaseResult": {
         "properties": {
           "diagnoses": {
@@ -5187,6 +5335,59 @@
           }
         },
         "summary": "Explain Exercise Result"
+      }
+    },
+    "/v1/exercise-results/{result_id}/selector-questions/{question}": {
+      "post": {
+        "operationId": "ask_about_selector_v1_exercise_results__result_id__selector_questions__question__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "result_id",
+            "required": true,
+            "schema": {
+              "title": "Result Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "question",
+            "required": true,
+            "schema": {
+              "enum": [
+                "matched",
+                "missed",
+                "worker"
+              ],
+              "title": "Question",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SelectorAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ask About Selector"
       }
     },
     "/v1/exercises/{exercise_id}": {

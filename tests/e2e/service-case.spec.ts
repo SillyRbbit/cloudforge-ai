@@ -232,6 +232,137 @@ for (const device of ['desktop', 'mobile'] as const) {
       await expect(diagnosis).toHaveValue('selector');
     });
 
+    test('ask about my selector using an older saved check after restart', { tag: '@restart-web' }, async ({ page, coachApp }) => {
+      await createAccount(page, coachApp.url);
+      await openCase(page, false);
+      const workspaceUrl = coachApp.url + exercisePath;
+      const resultApi = coachApp.url + '/api/v1/exercise-results/';
+      const editor = page.getByRole('textbox', { name: 'YAML manifest' });
+      const diagnosis = page.getByTestId('case-diagnosis');
+      const back = page.getByRole('button', { name: /Back to exercise/ });
+      const panel = page.getByRole('region', { name: 'Ask about my selector' });
+      const answer = page.getByTestId('selector-answer');
+      const citation = answer.getByTestId('selector-citation');
+      const podRow = (name: string) => answer.getByTestId('selector-pod-' + name);
+      const prompts = {
+        matched: 'Which Pods matched?',
+        missed: 'Why was an intended API Pod missed?',
+        worker: 'Why was the worker included?',
+      };
+
+      async function expectLabel(name: string, key: string, expected: string, actual: string, matches: boolean) {
+        const row = podRow(name).getByRole('row').filter({ has: page.getByRole('rowheader', { name: key, exact: true }) });
+        await expect(row.getByRole('cell').nth(0)).toHaveText(expected);
+        await expect(row.getByRole('cell').nth(1)).toContainText(actual);
+        await expect(row.getByRole('cell').nth(1)).toContainText(matches ? 'Matches' : 'Mismatch');
+      }
+
+      async function ask(id: string, question: keyof typeof prompts) {
+        const response = page.waitForResponse(r => r.request().method() === 'POST'
+          && r.url() === resultApi + id + '/selector-questions/' + question);
+        await panel.getByRole('button', { name: prompts[question], exact: true }).click();
+        const reply = await response;
+        expect(reply.ok()).toBe(true);
+        const body = await reply.json();
+        expect(body).toMatchObject({ result_id: id, question });
+        await expect(answer).toContainText(body.explanation);
+        return body;
+      }
+
+      await diagnosis.selectOption('selector');
+      const zero = await check(page, service({ tier: 'backend', zone: 'west' }), 'miss');
+      expect((await read(page, workspaceUrl)).case.hints).toEqual([]);
+      const noMatches = await ask(zero.id, 'matched');
+      expect(noMatches).toMatchObject({ status: 'explained', service_namespace: 'study' });
+      expect(noMatches.pods).toHaveLength(3);
+      for (const [name, tier] of [['api-blue', 'api'], ['api-green', 'api'], ['worker-blue', 'worker']]) {
+        expect(noMatches.pods).toContainEqual(expect.objectContaining({
+          name, namespace: 'study', namespace_matches: true, matched: false,
+          labels: expect.arrayContaining([
+            { key: 'tier', expected: 'backend', actual: tier, matches: false },
+            { key: 'zone', expected: 'west', actual: null, matches: false },
+          ]),
+        }));
+        await expect(podRow(name)).toContainText('study');
+        await expect(podRow(name)).toContainText('Did not match');
+        await expectLabel(name, 'tier', 'backend', tier, false);
+        await expectLabel(name, 'zone', 'west', 'Key absent', false);
+      }
+      await expect(citation).toContainText(noMatches.citation.passage);
+      expect(noMatches.citation.url).toMatch(/^https:\/\/github\.com\/kubernetes\/website\/blob\/[0-9a-f]{40}\/.*labels\.md#L\d+-L\d+$/);
+      await expect(citation.getByRole('link').first()).toHaveAttribute('href', noMatches.citation.url);
+
+      await back.click();
+      const partialManifest = service({ tier: 'api', track: 'blue' });
+      const partial = await check(page, partialManifest, 'miss');
+      const partialUrl = page.url();
+      const missedApi = await ask(partial.id, 'missed');
+      expect(missedApi.pods).toContainEqual(expect.objectContaining({
+        name: 'api-green', namespace: 'study', role: 'intended', matched: false,
+        labels: expect.arrayContaining([
+          { key: 'tier', expected: 'api', actual: 'api', matches: true },
+          { key: 'track', expected: 'blue', actual: 'green', matches: false },
+        ]),
+      }));
+      await expect(podRow('api-green')).toContainText('study');
+      await expectLabel('api-green', 'tier', 'api', 'api', true);
+      await expectLabel('api-green', 'track', 'blue', 'green', false);
+      await ask(partial.id, 'matched');
+      await expect(podRow('api-blue')).toBeVisible();
+
+      await back.click();
+      const broad = await check(page, service({ app: 'inventory' }), 'miss');
+      const worker = await ask(broad.id, 'worker');
+      expect(worker.pods).toContainEqual(expect.objectContaining({
+        name: 'worker-blue', namespace: 'study', role: 'worker', matched: true,
+        labels: [{ key: 'app', expected: 'inventory', actual: 'inventory', matches: true }],
+      }));
+      await expect(podRow('worker-blue')).toContainText('study');
+      await expect(podRow('worker-blue').getByText('Matched', { exact: true })).toBeVisible();
+      await expectLabel('worker-blue', 'app', 'inventory', 'inventory', true);
+      await answer.scrollIntoViewIfNeeded();
+      await capture(page, 'selector-worker-' + device);
+
+      await back.click();
+      const currentManifest = service({ tier: 'worker' });
+      await editor.fill(currentManifest);
+      await diagnosis.selectOption('readiness');
+      await page.getByRole('button', { name: 'Save draft', exact: true }).click();
+      await expect(page.locator('#draft-status')).toHaveText('Draft saved to your account.');
+      const currentDraft = (await read(page, workspaceUrl)).draft;
+      await page.getByTestId('exercise-result-' + partial.id).click();
+      await expect(page).toHaveURL(partialUrl);
+      await coachApp.restartApp();
+      await page.reload();
+      await expect(page).toHaveURL(partialUrl);
+      expect(await ask(partial.id, 'missed')).toEqual(missedApi);
+      await answer.getByRole('button', { name: 'Reopen submitted draft' }).click();
+      await expect(page).toHaveURL(partialUrl + '/draft');
+      await expect(editor).toHaveValue(partialManifest);
+      await expect(diagnosis).toHaveValue('selector');
+      await expect(page.getByRole('button', { name: 'Check manifest', exact: true })).toBeDisabled();
+      const workspace = await read(page, workspaceUrl);
+      expect(workspace.draft).toEqual(currentDraft);
+      expect(workspace.case.hints.map((h: { result_id: string }) => h.result_id).sort())
+        .toEqual([zero.id, partial.id, broad.id].sort());
+      for (const submission of [zero, partial, broad]) {
+        expect(await read(page, resultApi + submission.id)).toEqual(submission);
+      }
+
+      await editor.fill(service({ tier: 'api' }));
+      await page.getByRole('button', { name: 'Replace saved draft', exact: true }).click();
+      await expect(page.getByRole('button', { name: 'Check manifest', exact: true })).toBeEnabled();
+      await check(page, service({ tier: 'api' }), 'hinted_repair');
+      await expect(panel).toHaveCount(0);
+      await back.click();
+      const malformed = await check(page, 'spec: [', 'miss', 1);
+      const insufficient = await ask(malformed.id, 'matched');
+      expect(insufficient).toMatchObject({ status: 'insufficient_evidence', pods: [], citation: null });
+      await expect(answer).toContainText(/YAML/i);
+      await expect(citation).toHaveCount(0);
+      expect((await read(page, workspaceUrl)).case.hints).toEqual(malformed.case.hints);
+    });
+
     test('distinct selector misses, one requested hint and the repaired check keep their own history', async ({ page, coachApp }) => {
       await createAccount(page, coachApp.url);
       await openCase(page, false);

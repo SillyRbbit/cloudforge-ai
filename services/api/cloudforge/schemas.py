@@ -205,6 +205,35 @@ class SourcePassage(BaseModel):
     url: str
 
 
+SelectorQuestion = Literal["matched", "missed", "worker"]
+
+
+class SelectorLabelComparison(BaseModel):
+    key: str
+    expected: str
+    actual: str | None
+    matches: bool
+
+
+class SelectorPodComparison(BaseModel):
+    name: str
+    namespace: str
+    role: Literal["intended", "worker"]
+    namespace_matches: bool
+    matched: bool
+    labels: list[SelectorLabelComparison]
+
+
+class SelectorAnswer(BaseModel):
+    result_id: str
+    question: SelectorQuestion
+    status: Literal["explained", "insufficient_evidence"]
+    explanation: str
+    service_namespace: str | None
+    pods: list[SelectorPodComparison]
+    citation: SourcePassage | None
+
+
 class SavedResultExplanation(BaseModel):
     result_id: str
     exercise_id: str

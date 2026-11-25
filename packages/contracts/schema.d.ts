@@ -533,6 +533,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/exercise-results/{result_id}/selector-questions/{question}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ask About Selector */
+        post: operations["ask_about_selector_v1_exercise_results__result_id__selector_questions__question__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/exercises/{exercise_id}": {
         parameters: {
             query?: never;
@@ -1938,6 +1955,57 @@ export interface components {
             /** Scheduled Date */
             scheduled_date: string;
         };
+        /** SelectorAnswer */
+        SelectorAnswer: {
+            citation: components["schemas"]["SourcePassage"] | null;
+            /** Explanation */
+            explanation: string;
+            /** Pods */
+            pods: components["schemas"]["SelectorPodComparison"][];
+            /**
+             * Question
+             * @enum {string}
+             */
+            question: "matched" | "missed" | "worker";
+            /** Result Id */
+            result_id: string;
+            /** Service Namespace */
+            service_namespace: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "explained" | "insufficient_evidence";
+        };
+        /** SelectorLabelComparison */
+        SelectorLabelComparison: {
+            /** Actual */
+            actual: string | null;
+            /** Expected */
+            expected: string;
+            /** Key */
+            key: string;
+            /** Matches */
+            matches: boolean;
+        };
+        /** SelectorPodComparison */
+        SelectorPodComparison: {
+            /** Labels */
+            labels: components["schemas"]["SelectorLabelComparison"][];
+            /** Matched */
+            matched: boolean;
+            /** Name */
+            name: string;
+            /** Namespace */
+            namespace: string;
+            /** Namespace Matches */
+            namespace_matches: boolean;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "intended" | "worker";
+        };
         /** ServiceCaseResult */
         ServiceCaseResult: {
             /** Diagnoses */
@@ -3068,6 +3136,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SavedResultExplanation"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ask_about_selector_v1_exercise_results__result_id__selector_questions__question__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                result_id: string;
+                question: "matched" | "missed" | "worker";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SelectorAnswer"];
                 };
             };
             /** @description Validation Error */

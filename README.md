@@ -61,6 +61,8 @@ If you return to unfinished work, you can keep going or switch to the suggested 
 
 In **Restore endpoints for the inventory Service**, open a saved **manifest checked** result, select a missed requirement, and choose **Explain this result**. The explanation connects the saved finding to a passage from the Kubernetes documentation and suggests one next step. The passages ship with the app and link to the exact upstream lines. When the saved evidence is insufficient, the app says so. Requesting a supported explanation records assistance for the repair.
 
+For a missed selector, choose a question under **Ask about my selector**. You can see which Pods matched, why an intended API Pod was missed, or why the worker was included. The comparison uses the Service YAML and Pod snapshot saved with that check. It shows each relevant Pod’s namespace and compares the submitted selector values with that Pod’s labels. A supported answer counts as assistance.
+
 Choose **Reopen submitted draft** to edit the YAML and diagnosis from that specific check. If you have since saved another draft, you can review the older submission before deciding whether to replace your current work. The original result remains in **Saved checks**.
 
 ## Diagnose the outage
