@@ -4,34 +4,49 @@
 
 Open [the guided live lab](http://127.0.0.1:3000/#live-lab) in the private course, sign in, and select **Start live lab**. Keep the run page open. It supplies a terminal command for each stage and a **Refresh observations** button. You can return to this run or an individual observation from **History**. The app labels only verified operator measurements as **Live cluster evidence**. A learner’s diagnosis and a blocked check are recorded separately.
 
-## Prepare the approved environment
+## Start or resume
 
-Use an explicitly approved disposable cluster under your control. The terminal verifier shares the owner’s local SQLite database with the app. It reads kubeconfig only in the operator’s terminal. The browser and API have no command-execution or evidence-upload interface. Kubeconfig, tokens, certificates, command output and credentials do not belong in the course.
-
-The operator must have the following resources in place before deploying:
-
-- The exact kubeconfig context and its approved HTTPS API endpoint, with certificate verification. Record the nonsecret context alias and endpoint in the approval. A run also binds the cluster identity via the kube-system namespace UID.
-- A dedicated, previously unused, empty active namespace named `cloudforge-cka-demo`, reserved exclusively for this run and annotated `cloudforge.ai/approved-run` with its run UUID. An administrator supplies this namespace. The verifier inventories all listable namespaced resources and permits only the automatically created default ServiceAccount and root CA ConfigMap. It retains the namespace on cleanup.
-- Ready, schedulable Linux nodes with the exact `busybox:1.36.1` tag already present. The six reviewed objects use `imagePullPolicy: Never`.
-- Working cluster DNS and a CNI that enforces ingress NetworkPolicy. To verify both **before creating anything**, the runner observes an existing, separately designated witness namespace. It must already provide the fixture’s healthy `report-api` Deployment (two ready replicas labeled `app=report-api`), ClusterIP Service (80 → TCP 8080), `client` and `worker` Pods (container `shell`, matching role labels, nslookup and BusyBox wget), and its sole NetworkPolicy `reporting-ingress` with the reviewed rule. The verifier uses each probe Pod’s namespace search suffix to query the Service’s absolute DNS name and checks that its answer matches the ClusterIP. Both probes must resolve the Service. The client must read `summary` and the worker must experience a transport denial. A running CNI daemon alone cannot establish these behaviors. The verifier only reads and probes the witness.
-- Operator permission to discover/list namespaced resources in the dedicated namespace, read cluster identity, node image reports and witness resources, and exec the fixed probes. The lab writes only its six named objects. Use an exclusive disposable environment for the duration of the run.
-
-Run these exports from the SSD checkout in the terminal that already has access to the approved cluster. Replace the example placeholders with the operator’s approved values. These variables name the target and are not credentials.
+Open the lab in the owner account. **Resume live lab** reopens unfinished work; **Start another live lab** creates a new run when the previous one has ended. The course shows the exact run ID, namespace and next command. From the checkout, run the displayed preparation command, for example:
 
 ```sh
-export LAB_APPROVED_RUN='<run UUID from the guided lab>'
-export LAB_CONTEXT='<approved context alias>'
-export LAB_API_ENDPOINT='<exact approved HTTPS endpoint>'
-export LAB_WITNESS_NAMESPACE='<existing witness namespace>'
-.venv/bin/python scripts/cka-live-lab.py "$LAB_APPROVED_RUN" preflight
+.venv/bin/python scripts/cka-live-lab.py RUN_ID prepare
 ```
 
-Use the same local database as the demo if you configured a custom `CLOUDFORGE_DATABASE_URL`. Each invocation verifies its target. A stage that cannot establish its prerequisites stays open. Restore the approved resources or access and retry the same command. No cluster or namespace is provisioned by the verifier.
+Replace `RUN_ID` with the UUID from your own account, or copy the complete command from the page. Select **Refresh observations**. Run **preflight** next, then follow the stages below. Preparation is an operator action. It grants no grade. You can repeat it to check the namespace and resume an active run at its current stage.
+
+Each new run gets a namespace named `cloudforge-cka-<run-id>`. The terminal records its creation intent before asking the API server to create it and verifies its UID afterward. A second preparation reuses the same verified namespace. If the name is already occupied, ownership has changed, or the inventory contains an unfamiliar resource, read the terminal explanation and inspect that resource before retrying. Prior namespaces and their evidence remain available. Cleanup retains the namespace and removes only this run’s lab resources.
+
+## Configure the operator terminal once
+
+Use an explicitly approved disposable cluster. Keep its dedicated kubeconfig in the terminal environment and select the same local SQLite database used by the learner’s app. The browser and web API receive neither kubeconfig nor a command-execution interface. On the approved verification Mac the profile is already configured for the [dedicated owner demo](http://127.0.0.1:3014/#live-lab).
+
+For another explicitly approved installation, create `.data/live-lab-operator.json` in the checkout with the following six fields. Replace every example with the approved value. Use absolute paths to files on the operator’s computer. Set the file mode to `0600` and keep it owned by the terminal user. This file is ignored by Git. The cluster UID is the independently confirmed UID of the target’s `kube-system` namespace.
+
+```json
+{
+  "context": "approved-lab-context",
+  "api_endpoint": "https://127.0.0.1:16443",
+  "cluster_uid": "<approved kube-system UID>",
+  "witness_namespace": "approved-witness",
+  "kubeconfig": "/absolute/path/to/dedicated/kubeconfig",
+  "sqlite_database": "/absolute/path/to/owner.sqlite3"
+}
+```
+
+The checked-in verifier loads the profile in a fresh terminal. Explicit target environment variables take precedence as a complete group. If using that mode, set `KUBECONFIG`, `LAB_CONTEXT`, `LAB_API_ENDPOINT`, `LAB_CLUSTER_UID`, `LAB_WITNESS_NAMESPACE` and the owner’s local SQLite `CLOUDFORGE_DATABASE_URL` together. Use the context’s exact HTTPS endpoint with certificate verification.
+
+### Cluster prerequisites
+
+- Ready, schedulable Linux nodes with the exact `busybox:1.36.1` tag preloaded. The six reviewed objects use `imagePullPolicy: Never`.
+- Working cluster DNS and ingress NetworkPolicy enforcement. The verifier observes an existing separate witness namespace with the healthy `report-api` Deployment, two ready API Pods, a ClusterIP Service (80 → TCP 8080), the `client` and `worker` Pods and the reviewed `reporting-ingress` policy. From both Pods it resolves the absolute Service name using the namespace search suffix. The client must read `summary` and the worker must experience a transport denial.
+- Terminal permission to verify cluster identity and node image reports, read and probe the witness, create the run’s namespace, inventory its listable resources and operate the six fixture objects and bounded probes. Preparation creates a namespace on the approved cluster. No cluster provisioning is part of the verifier.
+- Runs created before the repeatable workflow retain their original history, namespace and stage. An unfinished legacy run uses its original operator-approved `cloudforge-cka-demo` namespace and the matching `LAB_APPROVED_RUN` environment setting. Use **Resume live lab** for that run.
 
 ## Complete the run
 
 | Stage | What to do and observe |
 | --- | --- |
+| Prepare | Run the displayed command and refresh to see readiness for preflight. |
 | Preflight | Refresh the run. Confirm the observed context, API endpoint, cluster and namespace UIDs, Ready node count, image availability, working DNS, policy witness and empty namespace. |
 | Deploy | Run the displayed deploy command. It renders the pinned fixture, creates the reviewed ConfigMap, Deployment, ClusterIP Service, two Pods and ingress policy, and waits for both API replicas and both source Pods. Partial creation can be resumed. |
 | Baseline | Observe the two ready EndpointSlice targets. Their Pod UIDs must match the API Deployment’s ready Pods, through their ReplicaSet, on TCP 8080. The client reads `summary`. The worker resolves the Service but its connection is denied. |
@@ -41,6 +56,6 @@ Use the same local database as the demo if you configured a custom `CLOUDFORGE_D
 | Recovery | Confirm two intended ready endpoints, the client response and the excluded worker again. Reopening this result reads frozen fields. |
 | Cleanup | Run the displayed cleanup command. The verifier deletes only this run’s six objects, using UID and resource-version preconditions, waits for the workload descendants and EndpointSlices to disappear, and verifies the original namespace still exists. Only a complete successful sequence earns a pass. Early cleanup closes an incomplete run without a pass. |
 
-The terminal command always has the form `.venv/bin/python scripts/cka-live-lab.py RUN_ID STAGE`. Keep the run-specific ID from your own course page. No learner-provided command, manifest or transcript is accepted. Temporary control-plane errors, unexpected traffic or changed ownership require a new observation before progression.
+Every new run uses the checked-in terminal command of the form `.venv/bin/python scripts/cka-live-lab.py RUN_ID STAGE`. Keep the run-specific ID from your own course page. No learner-provided command, manifest or transcript is accepted. Temporary control-plane errors, unexpected traffic or changed ownership require a new observation before progression.
 
 **Local-only rehearsal.** `kubectl kustomize labs/cka-local/runtime` renders the six source objects. Rendering does not establish endpoint readiness, network enforcement, recovery or cleanup on a real cluster.

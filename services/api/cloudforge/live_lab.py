@@ -14,7 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .database import lock_owner, write_session
-from .models import LiveLabEvent, LiveLabRun
+from .models import LiveLabEvent, LiveLabPreparation, LiveLabRun, User
 from .schemas import LiveLabFields
 
 
@@ -116,6 +116,19 @@ def stage_satisfied(stage, fields, row):
             and fields["owned_objects_remaining"] == 0 and fields["namespace_retained"])
 
 
+def managed_namespace(run_id):
+    if not canonical_uid(run_id):
+        raise ValueError("A managed lab namespace requires a canonical run UUID.")
+    return "cloudforge-cka-" + run_id
+
+
+def preparation_snapshot(prep):
+    if prep is None:
+        return None
+    return {field: getattr(prep, field) for field in
+            ("context", "api_endpoint", "cluster_uid", "witness_uid", "token", "namespace_uid", "descendant_uids")}
+
+
 def timestamp(value):
     return datetime.fromtimestamp(value, timezone.utc).isoformat().replace("+00:00", "Z")
 
@@ -127,9 +140,14 @@ def history(db, run_id):
 def view(db, row):
     events = [{"id": ev.id, "stage": ev.stage, "status": ev.status, "reason": ev.reason,
                "fields": ev.fields, "at": timestamp(ev.created_at)} for ev in history(db, row.id)]
-    return {"id": row.id, "status": row.status, "next_stage": row.next_stage, "revision": row.revision,
-            "fixture_revision": row.fixture_revision, "namespace": NAMESPACE, "created_at": timestamp(row.created_at),
-            "events": events}
+    result = {"id": row.id, "status": row.status, "next_stage": row.next_stage, "revision": row.revision,
+              "fixture_revision": row.fixture_revision, "namespace": NAMESPACE, "created_at": timestamp(row.created_at),
+              "events": events}
+    prep = db.get(LiveLabPreparation, row.id)
+    if prep is not None:
+        result["namespace"] = managed_namespace(row.id)
+        result["preparation_status"] = "prepared" if prep.namespace_uid else "needed"
+    return result
 
 
 def owned(db, owner, run_id):
@@ -154,6 +172,8 @@ def start(db, owner, previous_id):
                      created_at=time.time(), fixture_revision=FIXTURE_REVISION, status="active", next_stage="preflight",
                      namespace_uid=None, resource_uids={}, create_tokens={})
     db.add(row)
+    db.flush()
+    db.add(LiveLabPreparation(run_id=row.id))
     return row
 
 
@@ -181,7 +201,7 @@ def diagnose(db, owner, run_id, payload):
 
 def operator_row(db, run_id):
     row = db.get(LiveLabRun, run_id)
-    if row is None:
+    if row is None or db.get(User, row.owner_id).owner_slot != 1:
         raise LiveLabError(404, "live_lab_not_found", "Start the run in the owner account first.")
     if row.fixture_revision != FIXTURE_REVISION:
         raise LiveLabError(409, "live_lab_revision", "This operator requires its matching lab revision.")
@@ -189,7 +209,7 @@ def operator_row(db, run_id):
 
 
 class OperatorStage:
-    def __init__(self, engine, run, stage, namespace_uid, resource_uids, create_tokens, already_done):
+    def __init__(self, engine, run, stage, namespace_uid, resource_uids, create_tokens, already_done, preparation):
         self._engine = engine
         self._active = True
         self._recorded = False
@@ -197,6 +217,7 @@ class OperatorStage:
         self.namespace_uid, self.resource_uids = namespace_uid, dict(resource_uids)
         self.create_tokens = dict(create_tokens)
         self.already_done = already_done
+        self.preparation = preparation_snapshot(preparation)
 
     def _check(self, db, *, allow_early_cleanup=False):
         if not self._active or self._recorded or self.already_done:
@@ -241,6 +262,24 @@ class OperatorStage:
             row.resource_uids = {**known, key: uid}
             self.resource_uids = dict(row.resource_uids)
 
+    def remember_descendants(self, uids):
+        """Keep observed child UIDs to recognize lab events after interrupted cleanup."""
+        observed = set(uids)
+        if len(observed) > 1024 or not all(canonical_uid(uid) for uid in observed):
+            raise invalid_fields()
+        with write_session(self._engine) as db:
+            row = self._check(db, allow_early_cleanup=True)
+            prep = db.get(LiveLabPreparation, row.id)
+            if not prep or not prep.namespace_uid or row.namespace_uid != prep.namespace_uid:
+                raise LiveLabError(409, "live_lab_preparation", "Verify the managed namespace before recording its descendants.")
+            known = set(prep.descendant_uids)
+            if not observed.issubset(known):
+                known.update(observed)
+                if len(known) > 1024:
+                    raise LiveLabError(409, "live_lab_ownership", "The lab descendant inventory exceeds its limit.")
+                prep.descendant_uids = sorted(known)
+            self.preparation = preparation_snapshot(prep)
+
     def fail(self, reason, fields=None):
         if reason not in REASONS:
             raise invalid_fields()
@@ -259,12 +298,12 @@ class OperatorStage:
             if not stage_satisfied(self.stage, clean, row):
                 raise LiveLabError(422, "live_lab_unverified", "The observations do not establish the required stage outcome.")
             if self.stage == "preflight":
-                claimed = db.scalar(select(LiveLabEvent.id).where(
-                    LiveLabEvent.stage == "preflight", LiveLabEvent.status == "verified", LiveLabEvent.run_id != row.id,
-                    LiveLabEvent.fields["cluster_uid"].as_string() == clean["cluster_uid"],
-                    LiveLabEvent.fields["namespace_uid"].as_string() == clean["namespace_uid"]).limit(1))
-                if claimed:
-                    raise LiveLabError(409, "live_lab_namespace_reused", "Use a fresh designated namespace for this run.")
+                prep = db.get(LiveLabPreparation, row.id)
+                if prep is not None and (not prep.namespace_uid or any(
+                    clean[key] != getattr(prep, key) for key in ("context", "api_endpoint", "cluster_uid", "namespace_uid")
+                )):
+                    raise LiveLabError(409, "live_lab_preparation", "Prepare the exact namespace and target for this run first.")
+                ensure_available(db, row.id, clean["cluster_uid"], clean["namespace_uid"])
                 row.namespace_uid = clean["namespace_uid"]
             if self.stage == "cleanup":
                 recovered = db.scalar(select(LiveLabEvent.id).where(LiveLabEvent.run_id == row.id,
@@ -278,12 +317,12 @@ class OperatorStage:
 
 
 @contextmanager
-def operator_stage(engine, run_id, stage):
-    """Hold the stage lease across trusted operator actions without holding a SQLite transaction."""
+def operator_lock(engine, run_id):
+    """Serialize trusted preparations and stage commands without holding a SQLite transaction."""
     if (engine.dialect.name != "sqlite" or not engine.url.database or engine.url.database == ":memory:"
             or not Path(engine.url.database).is_file()):
         raise LiveLabError(409, "live_lab_database", "Select the local SQLite database of the owner-started run.")
-    if stage not in STAGE_FIELDS or not canonical_uid(run_id):
+    if not canonical_uid(run_id):
         raise LiveLabError(422, "live_lab_invalid_stage", "Use a run ID and a supported operator stage.")
     import fcntl
     path = str(Path(engine.url.database).resolve()) + ".live-lab.lock"
@@ -292,16 +331,113 @@ def operator_stage(engine, run_id, stage):
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             raise LiveLabError(409, "live_lab_busy", "Another local lab stage is running. Wait for it to finish.") from None
+        yield
+
+
+@contextmanager
+def operator_stage(engine, run_id, stage):
+    if stage not in STAGE_FIELDS:
+        raise LiveLabError(422, "live_lab_invalid_stage", "Use a supported operator stage.")
+    with operator_lock(engine, run_id):
         with write_session(engine) as db:
             row = operator_row(db, run_id)
             already_done = any(ev.stage == stage and ev.status == "verified" for ev in history(db, row.id))
             if not already_done and stage != row.next_stage:
                 if stage != "cleanup" or row.status != "active" or row.namespace_uid is None:
                     raise LiveLabError(409, "live_lab_sequence", "Complete the current lab stage first.")
-            op = OperatorStage(engine, view(db, row), stage, row.namespace_uid, row.resource_uids, row.create_tokens, already_done)
+            op = OperatorStage(engine, view(db, row), stage, row.namespace_uid, row.resource_uids, row.create_tokens,
+                               already_done, db.get(LiveLabPreparation, row.id))
         try:
             yield op
             if not op.already_done and not op._recorded:
                 raise LiveLabError(409, "live_lab_unrecorded", "The stage ended without a verified or blocked observation.")
         finally:
             op._active = False
+
+
+def ensure_available(db, run_id, cluster_uid, namespace_uid):
+    # Both v15 preflights and v16 preparations bind namespace identities.
+    historic = db.scalar(select(LiveLabEvent.id).where(
+        LiveLabEvent.stage == "preflight", LiveLabEvent.status == "verified", LiveLabEvent.run_id != run_id,
+        LiveLabEvent.fields["cluster_uid"].as_string() == cluster_uid,
+        LiveLabEvent.fields["namespace_uid"].as_string() == namespace_uid).limit(1))
+    reserved = db.scalar(select(LiveLabPreparation.run_id).where(
+        LiveLabPreparation.cluster_uid == cluster_uid, LiveLabPreparation.namespace_uid == namespace_uid,
+        LiveLabPreparation.run_id != run_id).limit(1))
+    if historic or reserved:
+        raise LiveLabError(409, "live_lab_namespace_reused", "Use a fresh designated namespace for this run.")
+
+
+class OperatorPreparation:
+    def __init__(self, engine, run, row, preparation):
+        self._engine = engine
+        self._active = True
+        self.run = run
+        self.resource_uids = dict(row.resource_uids)
+        self.create_tokens = dict(row.create_tokens)
+        self._sync(preparation)
+
+    def _sync(self, prep):
+        self.preparation = preparation_snapshot(prep)
+        self.token = prep.token if prep else None
+        self.namespace_uid = prep.namespace_uid if prep else None
+
+    def _current(self, db):
+        if not self._active:
+            raise LiveLabError(409, "live_lab_busy", "Reopen the terminal preparation command.")
+        run = operator_row(db, self.run["id"])
+        prep = db.get(LiveLabPreparation, run.id)
+        if run.status != "active" or prep is None:
+            raise LiveLabError(409, "live_lab_preparation", "Only an active managed run can prepare a namespace.")
+        return run, prep
+
+    def reserve(self, context, api_endpoint, cluster_uid, witness_uid):
+        """Persist immutable target identity and private creation intent before a cluster write."""
+        if not (isinstance(context, str) and re.fullmatch(r"[A-Za-z0-9._:@-]{1,128}", context)
+                and isinstance(api_endpoint, str) and len(api_endpoint) <= 260 and valid_endpoint(api_endpoint)
+                and canonical_uid(cluster_uid) and canonical_uid(witness_uid) and cluster_uid != witness_uid):
+            raise invalid_fields()
+        with write_session(self._engine) as db:
+            run, prep = self._current(db)
+            if prep.token is None:
+                if run.next_stage != "preflight":
+                    raise LiveLabError(409, "live_lab_preparation", "Cannot create a new reservation after preflight.")
+                prep.context, prep.api_endpoint = context, api_endpoint
+                prep.cluster_uid, prep.witness_uid = cluster_uid, witness_uid
+                prep.token = str(uuid4())
+            elif (context, api_endpoint, cluster_uid, witness_uid) != (
+                prep.context, prep.api_endpoint, prep.cluster_uid, prep.witness_uid
+            ):
+                raise LiveLabError(409, "live_lab_identity", "The approved target or witness differs from this run’s reservation.")
+            self._sync(prep)
+        return self.token
+
+    def bind(self, namespace_uid):
+        """Bind the observed namespace once. A recreated object cannot acquire an old run."""
+        if not canonical_uid(namespace_uid):
+            raise invalid_fields()
+        with write_session(self._engine) as db:
+            run, prep = self._current(db)
+            if not prep.token:
+                raise LiveLabError(409, "live_lab_preparation", "Reserve the approved target before binding a namespace.")
+            if prep.namespace_uid == namespace_uid:
+                return
+            if prep.namespace_uid or run.next_stage != "preflight" or namespace_uid in (prep.cluster_uid, prep.witness_uid):
+                raise LiveLabError(409, "live_lab_ownership", "The observed namespace UID differs from this run’s reservation.")
+            ensure_available(db, run.id, prep.cluster_uid, namespace_uid)
+            prep.namespace_uid = namespace_uid
+            self._sync(prep)
+
+
+@contextmanager
+def operator_preparation(engine, run_id):
+    with operator_lock(engine, run_id):
+        with Session(engine) as db:
+            row = operator_row(db, run_id)
+            if row.status != "active":
+                raise LiveLabError(409, "live_lab_preparation", "This run has ended. Reopen its evidence or start another run.")
+            prep = OperatorPreparation(engine, view(db, row), row, db.get(LiveLabPreparation, row.id))
+        try:
+            yield prep
+        finally:
+            prep._active = False

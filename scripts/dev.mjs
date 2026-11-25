@@ -27,7 +27,7 @@ const env = {
 };
 // Only the separate terminal verifier uses the operator's kubeconfig and run approval.
 env.KUBECONFIG = '/dev/null';
-for (const name of ['LAB_APPROVED_RUN', 'LAB_CONTEXT', 'LAB_API_ENDPOINT', 'LAB_WITNESS_NAMESPACE']) delete env[name];
+for (const name of ['LAB_APPROVED_RUN', 'LAB_CONTEXT', 'LAB_API_ENDPOINT', 'LAB_CLUSTER_UID', 'LAB_WITNESS_NAMESPACE']) delete env[name];
 // Next freezes the API target at build time. A private demo must use its own API.
 if (production) {
   const manifest = resolve(root, 'apps/web/.next/routes-manifest.json');

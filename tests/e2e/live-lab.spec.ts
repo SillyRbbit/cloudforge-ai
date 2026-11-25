@@ -23,7 +23,9 @@ async function startFrom(page: Page, url: string, route: string) {
   expect(response.ok(), await response.text()).toBe(true);
   const run = await response.json();
   await expect(page).toHaveURL(url + '/#live-lab/' + run.id);
-  expect(run).toMatchObject({ status: 'active', next_stage: 'preflight', events: [] });
+  expect(run).toMatchObject({ status: 'active', next_stage: 'preflight', preparation_status: 'needed', events: [] });
+  await expect(page.getByRole('heading', { name: 'Prepare this run’s namespace' })).toBeVisible();
+  await expect(page.getByLabel('Local runner command')).toHaveText(`.venv/bin/python scripts/cka-live-lab.py ${run.id} prepare`);
   return run;
 }
 
@@ -81,6 +83,7 @@ for (const mobile of [false, true]) {
         await page.screenshot({ path: testInfo.outputPath('blocked-preflight.png') });
         await page.goto(url + '/#history');
         await button(page, 'Open live Kubernetes lab').click();
+        await expect(button(page, 'Start another live lab')).toHaveCount(0);
         await button(page, 'Resume live lab').click();
         await expect(page).toHaveURL(runUrl);
         await openEvent(page, runUrl, 1, event.id);
@@ -131,6 +134,19 @@ for (const mobile of [false, true]) {
         await expect(page).toHaveURL(runUrl + '/' + miss.id);
         await expect(page.getByRole('main')).toContainText(/policy|ingress/i);
         await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+        await page.goto(url + '/#live-lab');
+        const created = page.waitForResponse(r => new URL(r.url()).pathname === collection && r.request().method() === 'POST');
+        await button(page, 'Start another live lab').click();
+        const next = await (await created).json();
+        expect(next.id).not.toBe(run.id);
+        expect(next.namespace).not.toBe(run.namespace);
+        await expect(page).toHaveURL(url + '/#live-lab/' + next.id);
+        await expect(page.getByLabel('Local runner command')).toContainText(next.id + ' prepare');
+        await page.goto(url + '/#live-lab');
+        await expect(button(page, 'Start another live lab')).toHaveCount(0);
+        await button(page, 'Resume live lab').click();
+        await expect(page).toHaveURL(url + '/#live-lab/' + next.id);
+        expect(await readRun(page, url, run.id)).toEqual(completed);
       });
   });
 }

@@ -1181,7 +1181,8 @@ class LiveLabView(BaseModel):
     id: str
     revision: int
     fixture_revision: int
-    namespace: Literal["cloudforge-cka-demo"]
+    namespace: str
+    preparation_status: Literal["needed", "prepared"] | None = None
     status: Literal["active", "passed", "abandoned"]
     next_stage: LiveStage | None
     events: list[LiveLabEventView]

@@ -2295,13 +2295,12 @@ export interface components {
             fixture_revision: number;
             /** Id */
             id: string;
-            /**
-             * Namespace
-             * @constant
-             */
-            namespace: "cloudforge-cka-demo";
+            /** Namespace */
+            namespace: string;
             /** Next Stage */
             next_stage: ("preflight" | "deploy" | "baseline" | "fault" | "diagnose" | "repair" | "recovery" | "cleanup") | null;
+            /** Preparation Status */
+            preparation_status?: ("needed" | "prepared") | null;
             /** Revision */
             revision: number;
             /**

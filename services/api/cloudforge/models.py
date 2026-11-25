@@ -318,6 +318,20 @@ class LiveLabRun(Base):
     create_tokens: Mapped[dict] = mapped_column(JSON)
 
 
+class LiveLabPreparation(Base):
+    """Private terminal reservation. Legacy runs have no preparation row."""
+    __tablename__ = "live_lab_preparations"
+    __table_args__ = (UniqueConstraint("cluster_uid", "namespace_uid"),)
+    run_id: Mapped[str] = mapped_column(ForeignKey("live_lab_runs.id"), primary_key=True)
+    context: Mapped[str | None] = mapped_column(String(128))
+    api_endpoint: Mapped[str | None] = mapped_column(String(260))
+    cluster_uid: Mapped[str | None] = mapped_column(String(36))
+    witness_uid: Mapped[str | None] = mapped_column(String(36))
+    descendant_uids: Mapped[list] = mapped_column(JSON, default=list)
+    token: Mapped[str | None] = mapped_column(String(36))
+    namespace_uid: Mapped[str | None] = mapped_column(String(36))
+
+
 class LiveLabEvent(Base):
     __tablename__ = "live_lab_events"
     __table_args__ = (UniqueConstraint("run_id", "ordinal"),)

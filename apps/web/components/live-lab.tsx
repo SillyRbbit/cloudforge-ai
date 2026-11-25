@@ -77,7 +77,7 @@ function Runs({ runs, onOpen }: {runs: LiveLabRun[]; onOpen: OpenLab}) {
   return <ul className="live-lab-runs">{runs.map(run => {
     const latest = run.events.at(-1);
     return <li key={run.id}>
-      <div><strong>{runStatus(run)}</strong><p>{when(run.created_at)} · Fixture revision {run.fixture_revision}</p></div>
+      <div><strong>{runStatus(run)}</strong><p>Run <code>{run.id.slice(0, 8)}</code> · {when(run.created_at)} · Fixture revision {run.fixture_revision}</p></div>
       <div className="button-row"><button className="button secondary" onClick={() => onOpen({labId: run.id, eventId: null})}>
         {run.status === "active" ? "Resume live lab" : "Open saved run"}
       </button>
@@ -113,6 +113,7 @@ function LabList({ csrf, onOpen, onSessionError }: {csrf: string; onOpen: OpenLa
   const list = useSavedRecord<RunList>("/live-lab/runs", onSessionError);
   const mutation = useSavedMutation(onSessionError);
   const runs = list.data?.runs;
+  const unfinished = runs?.find(run => run.status === "active");
   function start() {
     void mutation.run(async signal => {
       const run = await request<LiveLabRun>("/live-lab/runs", {
@@ -122,15 +123,22 @@ function LabList({ csrf, onOpen, onSessionError }: {csrf: string; onOpen: OpenLa
     });
   }
   return <>
-    <section className="live-lab-card"><h2>Before you start</h2>
-      <p>This exercise needs an approved disposable local Kubernetes cluster, functioning DNS, a policy-enforcing CNI, preloaded BusyBox 1.36.1, and a separate witness namespace. Your operator must designate an existing empty training namespace for this run.</p>
-      <p>Start a run to get its ID. You run each command from the SSD checkout and refresh this page to read the observations saved by the runner.</p>
-      {runs && !runs.some(run => run.status === "active") &&
-        <button className="button primary" disabled={mutation.pending} onClick={start}>{runs.length ? "Start another live lab" : "Start live lab"}</button>}
+    <section className="live-lab-card">
+      {unfinished ? <>
+        <h2>Continue your live lab</h2>
+        <p>Started {when(unfinished.created_at)}. {unfinished.next_stage && <>Next step · {stepName(unfinished)}</>}</p>
+        <button className="button primary" onClick={() => onOpen({labId: unfinished.id, eventId: null})}>Resume live lab</button>
+      </> : <>
+        <h2>Before you start</h2>
+        <p>Use a terminal configured for the approved disposable cluster. Each new run gets its own training namespace and saved observations.</p>
+        {runs && <button className="button primary" disabled={mutation.pending} onClick={start}>{runs.length ? "Start another live lab" : "Start live lab"}</button>}
+      </>}
       {mutation.error && <p className="notice error" role="alert">{mutation.error}</p>}
     </section>
-    <section className="live-lab-card"><h2>Saved lab runs</h2>
-      {runs ? runs.length ? <Runs runs={runs} onOpen={onOpen} /> : <p>You have no saved live lab runs yet.</p>
+    <section className="live-lab-card"><h2>Previous lab runs</h2>
+      {runs ? runs.some(run => run.status !== "active")
+        ? <Runs runs={runs.filter(run => run.status !== "active")} onOpen={onOpen} />
+        : <p>Completed and closed runs will appear here.</p>
         : list.error ? <ReadError message={list.error} retry={list.retry} /> : <p role="status">Opening saved lab runs…</p>}
     </section>
   </>;
@@ -152,7 +160,15 @@ function SavedLab({ route, csrf, onOpen, onSessionError }: {
     onSessionError={onSessionError} refresh={saved.retry} />;
 }
 
-function stageCommand(run: LiveLabRun, stage: Exclude<Stage, "diagnose">) {
+function needsPreparation(run: LiveLabRun) {
+  return run.next_stage === "preflight" && run.preparation_status === "needed";
+}
+
+function stepName(run: LiveLabRun) {
+  return needsPreparation(run) ? "Prepare this run’s namespace" : run.next_stage ? stages[run.next_stage].name : "";
+}
+
+function stageCommand(run: LiveLabRun, stage: Exclude<Stage, "diagnose"> | "prepare") {
   if (!/^[a-z0-9-]{36}$/.test(run.id)) return null;
   return <pre aria-label="Local runner command"><code>{`.venv/bin/python scripts/cka-live-lab.py ${run.id} ${stage}`}</code></pre>;
 }
@@ -181,8 +197,10 @@ function RunSteps({ initial, path, csrf, onOpen, onSessionError, refresh }: {
     <div className="live-lab-meta"><strong>{runStatus(run)}</strong><span>Fixture revision {run.fixture_revision}</span>
       <span>Namespace <code>{run.namespace}</code></span><span>Run <code>{run.id}</code></span></div>
     {active && <section className="live-lab-card" aria-label="Current lab step">
-      <p className="eyebrow">CURRENT STEP</p><h2>{stages[next].name}</h2>
-      <p>{stages[next].instruction}</p>
+      <p className="eyebrow">CURRENT STEP</p><h2>{stepName(run)}</h2>
+      <p>{needsPreparation(run)
+        ? "Run the preparation command in your operator terminal. It checks the approved cluster and prepares the namespace shown above for this run."
+        : stages[next].instruction}</p>
       {latest?.status === "blocked" && <div className="live-lab-blocked" role="status">
         <h3>Check blocked</h3><p>{blockedReasons[latest.reason ?? ""] ?? latest.reason}</p>
         <button className="text-button" onClick={() => onOpen({labId: run.id, eventId: latest.id})}>Inspect blocked check</button>
@@ -198,8 +216,9 @@ function RunSteps({ initial, path, csrf, onOpen, onSessionError, refresh }: {
           {fault && <button type="button" className="text-button" onClick={() => onOpen({labId: run.id, eventId: fault.id})}>Review fault observation</button>}
         </div>}
       </form> : <>
-        {next === "preflight" && <p>In the local terminal, use the operator-approved <code>LAB_CONTEXT</code>, <code>LAB_API_ENDPOINT</code>, <code>LAB_WITNESS_NAMESPACE</code> and <code>LAB_APPROVED_RUN</code>. The run approval and namespace annotation must match this run ID. Preflight only reads the cluster.</p>}
-        <p>From the checkout, run</p>{stageCommand(run, next)}
+        {needsPreparation(run) && <p>If preparation stops, follow the reason printed in the terminal and retry the same command. Keep the same run ID.</p>}
+        {next === "preflight" && !run.preparation_status && <p>In the local terminal, use the operator-approved <code>LAB_CONTEXT</code>, <code>LAB_API_ENDPOINT</code>, <code>LAB_WITNESS_NAMESPACE</code> and <code>LAB_APPROVED_RUN</code>. The run approval and namespace annotation must match this run ID. Preflight only reads the cluster.</p>}
+        <p>From the checkout, run</p>{stageCommand(run, needsPreparation(run) ? "prepare" : next)}
         <p className="small-note">Choose Refresh observations after the command finishes.</p>
       </>}
       <div className="button-row"><button className="button secondary" disabled={mutation.pending} onClick={refresh}>Refresh observations</button></div>
@@ -207,8 +226,12 @@ function RunSteps({ initial, path, csrf, onOpen, onSessionError, refresh }: {
     </section>}
     {run.status === "passed" && <p className="live-lab-complete">Live lab passed. Recovery and cleanup were verified by the local runner.</p>}
     {run.status === "abandoned" && <p>The lab was closed after early cleanup. Your recorded observations remain available.</p>}
-    <details className="live-lab-card"><summary>All lab steps</summary><ol>{(Object.keys(stages) as Stage[]).map(stage =>
-      <li key={stage} aria-current={next === stage ? "step" : undefined}>{stages[stage].name}{next === stage ? " · Current" : ""}</li>)}</ol></details>
+    <details className="live-lab-card"><summary>All lab steps</summary><ol>
+      {run.preparation_status && <li aria-current={needsPreparation(run) ? "step" : undefined}>Prepare this run’s namespace{needsPreparation(run) ? " · Current" : ""}</li>}
+      {(Object.keys(stages) as Stage[]).map(stage =>
+        <li key={stage} aria-current={next === stage && !needsPreparation(run) ? "step" : undefined}>
+          {stages[stage].name}{next === stage && !needsPreparation(run) ? " · Current" : ""}
+        </li>)}</ol></details>
     <section className="live-lab-card" aria-label="Run history"><h2>Run history</h2>
       {run.events.length ? <ol className="live-lab-events">{run.events.map((event, index) => <li key={event.id}>
         <span>{stages[event.stage].name} · {eventLabel(event)}</span>
