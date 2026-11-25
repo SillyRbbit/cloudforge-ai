@@ -88,8 +88,13 @@ class SimulatedCluster(lab.Target):
         elif args[0]=="get":
             output="somebody-elses-pod" if self.foreign and args[1]=="pods" else ""
         elif args[0]=="exec":
-            if "nslookup" in args:
-                output="Address: 10.3.0.42" if args[1]=="client" or self.worker_dns else "unknown"
+            if args[-2:] == ("cat", "/etc/resolv.conf"):
+                output = f"search {ns}.svc.cluster.local svc.cluster.local cluster.local\nnameserver 10.3.0.10"
+            elif "nslookup" in args:
+                assert args[-2:] == ("-type=A", f"report-api.{ns}.svc.cluster.local.")
+                name = args[-1].removesuffix(".")
+                answer = "10.3.0.42" if args[1] == "client" or self.worker_dns else "10.3.0.99"
+                output = f"Server:\t10.3.0.10\nAddress: 10.3.0.10:53\n\nName:\t{name}\nAddress: {answer}"
             else:
                 svc=self.roots[ns]["Service/report-api"]
                 if self.exec_error:
