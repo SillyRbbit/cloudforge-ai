@@ -1,10 +1,11 @@
 import { spawn, spawnSync } from 'node:child_process';
-import { mkdirSync, existsSync } from 'node:fs';
+import { mkdirSync, existsSync, readFileSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const test = process.argv.includes('--test');
+const production = process.argv.includes('--production');
 const apiPort = test ? 8001 : Number(process.env.CLOUDFORGE_API_PORT || 8000);
 const webPort = test ? 3001 : Number(process.env.CLOUDFORGE_WEB_PORT || 3000);
 if (![apiPort, webPort].every(p => Number.isInteger(p) && p > 1024 && p < 65536)) throw new Error('Use valid unprivileged ports.');
@@ -24,6 +25,16 @@ const env = {
   CLOUDFORGE_API_URL: `http://127.0.0.1:${apiPort}`,
   NEXT_TELEMETRY_DISABLED: '1',
 };
+// Next freezes the API target at build time. A private demo must use its own API.
+if (production) {
+  const manifest = resolve(root, 'apps/web/.next/routes-manifest.json');
+  const target = env.CLOUDFORGE_API_URL + '/v1/:path*';
+  const rules = existsSync(manifest) && JSON.parse(readFileSync(manifest, 'utf8')).rewrites.afterFiles;
+  if (!rules || !rules.some(rule => rule.source === '/api/v1/:path*' && rule.destination === target)) {
+    console.error('Build the demo frontend with CLOUDFORGE_API_URL=' + env.CLOUDFORGE_API_URL + ' npm run build before starting it.');
+    process.exit(1);
+  }
+}
 // Explicit initialization precedes application startup; never performs destructive migration.
 const init = spawnSync(python, ['-m', 'cloudforge', 'init-db'], { cwd: root, env, stdio: 'inherit' });
 if (init.status !== 0) process.exit(init.status || 1);
@@ -55,7 +66,7 @@ for (let i = 0; i < 60 && !stopping; i++) {
 if (!ready) { console.error('The API did not become ready. Check its error above.'); stop(1); }
 else {
   const builtWeb = test && process.env.CLOUDFORGE_TEST_BUILT_WEB_DIR;
-  start(process.execPath, [resolve(root, 'node_modules/next/dist/bin/next'), builtWeb ? 'start' : 'dev',
+  start(process.execPath, [resolve(root, 'node_modules/next/dist/bin/next'), builtWeb || production ? 'start' : 'dev',
     '--hostname', '127.0.0.1', '--port', String(webPort)], resolve(root, builtWeb || 'apps/web'));
   console.log(`\nCloudForge AI: http://127.0.0.1:${webPort}\n${test ? 'Disposable browser-test database' : 'Create your personal owner account on first visit'}. Press Ctrl+C to stop.\n`);
 }

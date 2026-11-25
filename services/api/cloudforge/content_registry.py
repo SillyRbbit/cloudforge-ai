@@ -144,6 +144,21 @@ def validate_pack(pack, curriculum, prior_packs=(), require_review=True):
                 require(previous_assets[key] == asset, f"Published {kind} ID/revision cannot change: {asset['id']}")
             elif (kind, asset["id"]) in highest_revisions:
                 require(asset["revision"] > highest_revisions[(kind, asset["id"])], "Asset revision cannot move backwards")
+    if pack["revision"] >= 4:
+        taught = {obj for lesson in lessons for obj in lesson["objective_ids"]}
+        assessed = {obj for item in questions for obj in item["objective_ids"]}
+        require(taught == assessed == objective_ids, "The full course must teach and assess every pinned objective")
+        primary = re.compile(r"https://github\.com/(?:kubernetes/website|helm/helm-www|kubernetes-sigs/gateway-api)/blob/[0-9a-f]{40}/[^?#]+(?:#[^ ]+)?")
+        for lesson in lessons:
+            headings = {section["heading"] for section in lesson["sections"]}
+            require({"Learning outcome", "Worked example", "Expected result", "Cleanup"} <= headings,
+                    "Course lessons require an outcome, worked example, expected result and cleanup")
+            require(bool(headings & {"Snapshot exercise", "Manifest exercise", "Offline client exercise"}),
+                    "Course lessons must identify their exercise evidence")
+            require(all(primary.fullmatch(source["url"]) for source in lesson["sources"]),
+                    "Course lesson sources must pin primary documentation by commit")
+        require(all(primary.fullmatch(url) for item in questions for url in item["source_urls"]),
+                "Course practice sources must pin primary documentation by commit")
     return pack
 
 

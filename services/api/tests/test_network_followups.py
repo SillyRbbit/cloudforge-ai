@@ -88,6 +88,7 @@ def test_mixed_tie_and_cross_template_freshness(client, advance, network_first):
     assert (dashboard["target_id"], dashboard["objective_id"]) == (first["id"], first["objective_id"])
     assert start(client, coach.NETWORKING)["target_id"] == net["id"]
     assert start(client, coach.WORKLOADS)["target_id"] == config["id"]
+    independent_before = client.get("/v1/course").json()["unassisted_practicals"]
     for review in ((net, config) if network_first else (config, net)):
         if review == net:
             passed, _ = check_review(client, net, metrics_policy())
@@ -96,6 +97,7 @@ def test_mixed_tie_and_cross_template_freshness(client, advance, network_first):
         assert passed["label"] == "manifest checked"
         assert read(client, review)["outcome"] == "first_unassisted"
         assert client.get("/v1/exercise-results/" + passed["id"]).json() == passed
+    assert client.get("/v1/course").json()["unassisted_practicals"] == independent_before + 2
     assert client.get("/v1/exercise-results/" + failed["id"]).json() == failed
     assert client.get("/v1/exercise-results/" + repaired["id"]).json() == repaired
 

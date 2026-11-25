@@ -499,6 +499,108 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/course": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Course View */
+        get: operations["course_view_v1_course_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/course/finals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start Course Final */
+        post: operations["start_course_final_v1_course_finals_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/course/finals/{attempt_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Course Final */
+        get: operations["get_course_final_v1_course_finals__attempt_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/course/finals/{attempt_id}/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save Course Final */
+        put: operations["save_course_final_v1_course_finals__attempt_id__draft_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/course/finals/{attempt_id}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Submit Course Final */
+        post: operations["submit_course_final_v1_course_finals__attempt_id__submit_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/course/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save Course Position */
+        put: operations["save_course_position_v1_course_resume_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/exercise-results/{result_id}": {
         parameters: {
             query?: never;
@@ -1386,6 +1488,128 @@ export interface components {
                 [key: string]: string;
             };
         };
+        /** CourseDomain */
+        CourseDomain: {
+            /** Id */
+            id: string;
+            /** Objective Ids */
+            objective_ids: string[];
+            /** Title */
+            title: string;
+            /** Weight Percent */
+            weight_percent: number;
+        };
+        /** CourseFinalView */
+        CourseFinalView: {
+            /** Capstone Passed */
+            capstone_passed: boolean | null;
+            /** Course Pack Revision */
+            course_pack_revision: number;
+            /** Curriculum Revision */
+            curriculum_revision: string;
+            /** Findings */
+            findings: components["schemas"]["FinalFinding"][] | null;
+            /** Form Id */
+            form_id: string;
+            /** Form Revision */
+            form_revision: number;
+            /** Fresh */
+            fresh: boolean;
+            /** Id */
+            id: string;
+            /** Pass Score */
+            pass_score: number;
+            /** Passed */
+            passed: boolean | null;
+            /** Questions */
+            questions: components["schemas"]["FinalQuestion"][];
+            /** Review */
+            review: components["schemas"]["FinalReviewItem"][] | null;
+            /** Revision */
+            revision: number;
+            /** Revisit Objective Ids */
+            revisit_objective_ids: string[];
+            /** Score */
+            score: number | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "in_progress" | "submitted";
+            /** Tasks */
+            tasks: components["schemas"]["FinalTask"][];
+            /** Total */
+            total: number;
+        };
+        /** CourseLesson */
+        CourseLesson: {
+            /** Active Attempt Id */
+            active_attempt_id: string | null;
+            /** Best Score */
+            best_score: number | null;
+            /** Completed */
+            completed: boolean;
+            /** Domain Id */
+            domain_id: string;
+            /** Id */
+            id: string;
+            /** Objective Ids */
+            objective_ids: string[];
+            /** Title */
+            title: string;
+        };
+        /** CourseResume */
+        CourseResume: {
+            /** Attempt Id */
+            attempt_id: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "lesson" | "practice" | "final" | "completion";
+            /** Lesson Id */
+            lesson_id: string | null;
+        };
+        /** CourseResumeInput */
+        CourseResumeInput: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "lesson" | "practice";
+            /** Lesson Id */
+            lesson_id: string;
+        };
+        /** CourseView */
+        CourseView: {
+            /** Assisted Repairs */
+            assisted_repairs: number;
+            /** Completed */
+            completed: boolean;
+            /** Curriculum Revision */
+            curriculum_revision: string;
+            /** Domains */
+            domains: components["schemas"]["CourseDomain"][];
+            /** Finals */
+            finals: components["schemas"]["FinalSummary"][];
+            /** Lessons */
+            lessons: components["schemas"]["CourseLesson"][];
+            /** Lessons Read */
+            lessons_read: number;
+            /** Pack Revision */
+            pack_revision: number;
+            /** Quizzes Passed */
+            quizzes_passed: number;
+            resume: components["schemas"]["CourseResume"];
+            /** Source Url */
+            source_url: string;
+            /** Started */
+            started: boolean;
+            /** Title */
+            title: string;
+            /** Unassisted Practicals */
+            unassisted_practicals: number;
+        };
         /** CreateAttemptInput */
         CreateAttemptInput: {
             /**
@@ -1538,6 +1762,107 @@ export interface components {
             exercise: components["schemas"]["ExerciseDetail"];
             /** Results */
             results: components["schemas"]["ExerciseSummary"][];
+        };
+        /** FinalDraft */
+        FinalDraft: {
+            /** Manifests */
+            manifests?: {
+                [key: string]: string;
+            };
+            /** Responses */
+            responses?: {
+                [key: string]: string | null;
+            };
+            /** Revision */
+            revision: number;
+        };
+        /** FinalFinding */
+        FinalFinding: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Message */
+            message: string;
+            /** Passed */
+            passed: boolean;
+            /** Task Id */
+            task_id: string;
+        };
+        /** FinalQuestion */
+        FinalQuestion: {
+            /** Id */
+            id: string;
+            /** Objective Id */
+            objective_id: string;
+            /** Options */
+            options: components["schemas"]["OptionView"][];
+            /** Prompt */
+            prompt: string;
+            /** Selected Option Id */
+            selected_option_id: string | null;
+        };
+        /** FinalReviewItem */
+        FinalReviewItem: {
+            /** Correct */
+            correct: boolean;
+            /** Correct Option Id */
+            correct_option_id: string;
+            /** Explanation */
+            explanation: string;
+            /** Id */
+            id: string;
+            /** Objective Id */
+            objective_id: string;
+            /** Source Url */
+            source_url: string;
+        };
+        /** FinalStart */
+        FinalStart: {
+            /** Previous Attempt Id */
+            previous_attempt_id?: string | null;
+        };
+        /** FinalSubmit */
+        FinalSubmit: {
+            /** Revision */
+            revision: number;
+        };
+        /** FinalSummary */
+        FinalSummary: {
+            /** Capstone Passed */
+            capstone_passed: boolean | null;
+            /** Form Id */
+            form_id: string;
+            /** Form Revision */
+            form_revision: number;
+            /** Fresh */
+            fresh: boolean;
+            /** Id */
+            id: string;
+            /** Passed */
+            passed: boolean | null;
+            /** Score */
+            score: number | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "in_progress" | "submitted";
+            /** Total */
+            total: number;
+        };
+        /** FinalTask */
+        FinalTask: {
+            /** Id */
+            id: string;
+            /** Instructions */
+            instructions: string;
+            /** Manifest */
+            manifest: string;
+            /** Objective Id */
+            objective_id: string;
+            /** Title */
+            title: string;
         };
         /** FollowupCommand */
         FollowupCommand: {
@@ -3536,6 +3861,191 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["CoachResponse"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    course_view_v1_course_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseView"];
+                };
+            };
+        };
+    };
+    start_course_final_v1_course_finals_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FinalStart"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseFinalView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_course_final_v1_course_finals__attempt_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attempt_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseFinalView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_course_final_v1_course_finals__attempt_id__draft_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attempt_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FinalDraft"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseFinalView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    submit_course_final_v1_course_finals__attempt_id__submit_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attempt_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FinalSubmit"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseFinalView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_course_position_v1_course_resume_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CourseResumeInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

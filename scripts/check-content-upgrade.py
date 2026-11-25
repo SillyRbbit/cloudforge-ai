@@ -544,6 +544,21 @@ def verify(directory):
     verify_service_case_install(exercise_dir, env, sessions)
     verify_outage_revision(directory, env)
 
+    with running_api(env) as client:
+        authenticate(client)
+        prior_work = saved_account_work(client, active_path)
+    publish(4)
+    cli("validate-content")
+    for _ in range(2):
+        with running_api(env) as client:
+            authenticate(client)
+            objectives = client.get("/v1/objectives").raise_for_status().json()
+            assert objectives["pack_revision"] == 4
+            rows = [row for domain in objectives["domains"] for row in domain["objectives"]]
+            assert len(rows) == 27 and all(row["lesson_count"] and row["question_count"] for row in rows)
+            assert saved_account_work(client, active_path) == prior_work
+    print("Pack 3 → 4 reopened 27 directly covered objectives, prior attempts, original exercise results, drafts and unchanged study-plan entries across two API starts.")
+
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="cloudforge-content-upgrade-") as temp:

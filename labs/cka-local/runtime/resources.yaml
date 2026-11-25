@@ -1,0 +1,98 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: report
+data:
+  mode: summary
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: report-api
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: report-api
+  template:
+    metadata:
+      labels:
+        app: report-api
+    spec:
+      containers:
+        - name: api
+          image: busybox:1.36.1
+          imagePullPolicy: Never
+          command: ["sh", "-c", "printf '%s\\n' \"$REPORT_MODE\" > /www/index.html && exec httpd -f -p 8080 -h /www"]
+          env:
+            - name: REPORT_MODE
+              valueFrom:
+                configMapKeyRef:
+                  name: report
+                  key: mode
+          readinessProbe:
+            httpGet:
+              port: 8080
+              path: /
+          volumeMounts:
+            - name: web
+              mountPath: /www
+      volumes:
+        - name: web
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: report-api
+spec:
+  selector:
+    app: report-api
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: client
+  labels:
+    role: client
+spec:
+  containers:
+    - name: shell
+      image: busybox:1.36.1
+      imagePullPolicy: Never
+      command: ["sleep", "86400"]
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: worker
+  labels:
+    role: worker
+spec:
+  containers:
+    - name: shell
+      image: busybox:1.36.1
+      imagePullPolicy: Never
+      command: ["sleep", "86400"]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: reporting-ingress
+spec:
+  podSelector:
+    matchLabels:
+      app: report-api
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              role: client
+      ports:
+        - protocol: TCP
+          port: 8080

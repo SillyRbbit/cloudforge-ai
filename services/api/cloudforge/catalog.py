@@ -90,6 +90,8 @@ def objective_projection(pack, completed_ids=(), started_ids=()):
         "title": "CKA objective coverage", "curriculum_revision": pack["curriculum_revision"],
         "pack_revision": pack["revision"], "source_url": CURRICULUM["source_url"],
         "verified_on": CURRICULUM["verified_on"],
-        "scope": "Explore partial coverage of the pinned curriculum. Find linked lessons, practice questions and gaps. Lesson completion is self-reported.",
+        "scope": ("Every pinned objective has instruction and scored practice. Lesson completion is self-reported."
+                  if pack["revision"] >= 4 else
+                  "Explore partial coverage of the pinned curriculum. Find linked lessons, practice questions and gaps. Lesson completion is self-reported."),
         "domains": domains,
     }

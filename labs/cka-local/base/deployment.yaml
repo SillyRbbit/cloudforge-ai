@@ -1,0 +1,23 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: report-api
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: report-api
+  template:
+    metadata:
+      labels:
+        app: report-api
+    spec:
+      containers:
+        - name: api
+          image: registry.k8s.io/pause:3.10
+          env:
+            - name: REPORT_MODE
+              valueFrom:
+                configMapKeyRef:
+                  name: report-settings
+                  key: MODE

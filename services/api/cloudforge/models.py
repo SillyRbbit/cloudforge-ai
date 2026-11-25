@@ -258,3 +258,23 @@ class NotePracticeResult(Base):
     submitted_revision: Mapped[int] = mapped_column(Integer)
     checked_at: Mapped[float] = mapped_column(Float)
     snapshot: Mapped[dict] = mapped_column(JSON)
+
+
+class CoursePosition(Base):
+    __tablename__ = "course_positions"
+    owner_id: Mapped[str] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    kind: Mapped[str] = mapped_column(String(12))
+    target_id: Mapped[str] = mapped_column(String(80))
+
+
+class CourseFinal(Base):
+    __tablename__ = "course_finals"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    owner_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    number: Mapped[int] = mapped_column(Integer)
+    __table_args__ = (UniqueConstraint("owner_id", "number"),)
+    revision: Mapped[int] = mapped_column(Integer, default=0)
+    snapshot: Mapped[dict] = mapped_column(JSON)
+    responses: Mapped[dict] = mapped_column(JSON, default=dict)
+    manifests: Mapped[dict] = mapped_column(JSON, default=dict)
+    result: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)

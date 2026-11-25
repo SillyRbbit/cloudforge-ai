@@ -1,0 +1,309 @@
+{
+  "revision": 1,
+  "forms": {
+    "harbor": [
+      {
+        "id": "harbor-01",
+        "revision": 1,
+        "objective_id": "cluster-01",
+        "prompt": "The release team already has a reusable ClusterRole for reading Deployments. How can Jo receive that role only in the harbor namespace?",
+        "options": [
+          "Create a RoleBinding in harbor that names Jo and references the ClusterRole.",
+          "Bind the ClusterRole with a ClusterRoleBinding and set Jo’s current namespace to harbor.",
+          "Add a namespace selector to the ClusterRoleBinding.",
+          "Give Jo the ClusterRole by naming it in the Deployment spec."
+        ],
+        "answer": 0,
+        "explanation": "A RoleBinding grants the referenced permissions within its own namespace, even when it references a ClusterRole.",
+        "source_url": "https://github.com/kubernetes/website/blob/8817d358864b70a9710c5ad34f78df6a239be33d/content/en/docs/reference/access-authn-authz/rbac.md"
+      },
+      {
+        "id": "harbor-02",
+        "revision": 1,
+        "objective_id": "cluster-05",
+        "prompt": "You are building a kubeadm control plane across three machines. Which endpoint should clients and joining nodes use so that losing one API server does not invalidate their configured address?",
+        "options": [
+          "A stable load-balancer address that forwards to healthy API servers.",
+          "The first control-plane node’s private IP as the only endpoint.",
+          "The etcd peer-discovery URL from the bootstrap node.",
+          "The scheduler leader-election Lease name."
+        ],
+        "answer": 0,
+        "explanation": "The shared control-plane endpoint matches the API load balancer, which can forward to the remaining control-plane nodes.",
+        "source_url": "https://github.com/kubernetes/website/blob/8817d358864b70a9710c5ad34f78df6a239be33d/content/en/docs/setup/production-environment/tools/kubeadm/high-availability.md#L118-L145"
+      },
+      {
+        "id": "harbor-03",
+        "revision": 1,
+        "objective_id": "workloads-01",
+        "prompt": "A Deployment exceeds progressDeadlineSeconds while its new ReplicaSet remains unavailable. What does the Deployment controller do when it reports the stalled rollout?",
+        "options": [
+          "Report a Progressing condition with reason ProgressDeadlineExceeded.",
+          "Automatically restore the last successful Pod template.",
+          "Delete its ReplicaSets and release the Service address.",
+          "Disable readiness probes on the new Pods."
+        ],
+        "answer": 0,
+        "explanation": "The deadline surfaces a stalled rollout as a condition. A rollback requires a separate action.",
+        "source_url": "https://github.com/kubernetes/website/blob/8817d358864b70a9710c5ad34f78df6a239be33d/content/en/docs/concepts/workloads/controllers/deployment.md"
+      },
+      {
+        "id": "harbor-04",
+        "revision": 1,
+        "objective_id": "workloads-05",
+        "prompt": "A running Pod requires disk=nvme through requiredDuringSchedulingIgnoredDuringExecution. The administrator removes that label from its node, then a second identical Pod is created. No other node has the label. What should you expect from this affinity rule alone?",
+        "options": [
+          "The first Pod can keep running, while the second cannot be newly scheduled there.",
+          "Both Pods must be evicted or rejected as soon as the node label changes.",
+          "The second Pod can use the node because the first established an affinity precedent.",
+          "The first Pod must move, while the second can start during that move."
+        ],
+        "answer": 0,
+        "explanation": "Required node affinity is tested at scheduling time. IgnoredDuringExecution permits the existing binding to continue after a label change, while a new Pod still needs a matching node.",
+        "source_url": "https://github.com/kubernetes/website/blob/8817d358864b70a9710c5ad34f78df6a239be33d/content/en/docs/concepts/scheduling-eviction/assign-pod-node.md#L111-L120"
+      },
+      {
+        "id": "harbor-05",
+        "revision": 1,
+        "objective_id": "networking-02",
+        "prompt": "A policy in namespace api originally uses one ingress peer with BOTH team=blue on the namespace and role=audit on the Pod. During an edit those selectors become two separate peers in the same rule. Which connection becomes newly allowed on the rule’s port? The api namespace has team=green.",
+        "options": [
+          "A role=writer Pod from a team=blue namespace.",
+          "A role=audit Pod from a team=blue namespace.",
+          "A role=audit Pod from a different team=green namespace.",
+          "A role=writer Pod from a different team=green namespace."
+        ],
+        "answer": 0,
+        "explanation": "Splitting the selectors makes the namespace peer admit every Pod in a blue namespace. The separate Pod-only peer admits audit Pods in the policy’s own api namespace.",
+        "source_url": "https://github.com/kubernetes/website/blob/8817d358864b70a9710c5ad34f78df6a239be33d/content/en/docs/concepts/services-networking/network-policies.md#L153-L188"
+      },
+      {
+        "id": "harbor-06",
+        "revision": 1,
+        "objective_id": "networking-03",
+        "prompt": "Clients connect to a Service on port 443. Its selected Pods listen on 9443. Which Service fields describe this forwarding?",
+        "options": [
+          "port 443 and targetPort 9443",
+          "port 9443 and targetPort 443",
+          "clusterIP 443 and nodePort 9443",
+          "targetPort 443 with no Service port"
+        ],
+        "answer": 0,
+        "explanation": "The Service port is the client-facing port and targetPort identifies the destination port on selected Pods.",
+        "source_url": "https://github.com/kubernetes/website/blob/8817d358864b70a9710c5ad34f78df6a239be33d/content/en/docs/concepts/services-networking/service.md"
+      },
+      {
+        "id": "harbor-07",
+        "revision": 1,
+        "objective_id": "storage-01",
+        "prompt": "A zonal volume was provisioned before the scheduler knew where the consuming Pod could run. Which StorageClass setting coordinates provisioning with the Pod’s placement constraints?",
+        "options": [
+          "volumeBindingMode set to WaitForFirstConsumer",
+          "reclaimPolicy set to Retain",
+          "allowVolumeExpansion set to true",
+          "mountOptions containing readOnly"
+        ],
+        "answer": 0,
+        "explanation": "WaitForFirstConsumer delays binding and provisioning until information about the consuming Pod’s scheduling constraints is available.",
+        "source_url": "https://github.com/kubernetes/website/blob/8817d358864b70a9710c5ad34f78df6a239be33d/content/en/docs/concepts/storage/storage-classes.md"
+      },
+      {
+        "id": "harbor-08",
+        "revision": 1,
+        "objective_id": "storage-02",
+        "prompt": "An administrator plans to delete a PVC while retaining the storage asset for manual recovery. Which reclaim policy on the bound PV supports that workflow?",
+        "options": [
+          "Retain",
+          "Delete",
+          "ReadWriteOncePod",
+          "WaitForFirstConsumer"
+        ],
+        "answer": 0,
+        "explanation": "Retain leaves the released PV and underlying asset for manual reclamation after the claim is deleted.",
+        "source_url": "https://github.com/kubernetes/website/blob/8817d358864b70a9710c5ad34f78df6a239be33d/content/en/docs/concepts/storage/persistent-volumes.md"
+      },
+      {
+        "id": "harbor-09",
+        "revision": 1,
+        "objective_id": "troubleshooting-04",
+        "prompt": "One continuously running container emitted 24 MiB after startup. The kubelet rotated its log at 10 MiB and retained every rotated file. An investigator sees only the newest portion with kubectl logs. Which explanation fits?",
+        "options": [
+          "kubectl logs exposes the latest log file; retaining rotated files does not concatenate them into the response.",
+          "The Pod must have restarted twice for rotation to occur.",
+          "Using --previous would request all older rotations for this same container instance.",
+          "Using --tail=-1 concatenates every retained rotation on the node."
+        ],
+        "answer": 0,
+        "explanation": "The kubelet can retain several files while its API log endpoint serves the current file only. Previous-container logs and rotated files of one running container are different evidence.",
+        "source_url": "https://github.com/kubernetes/website/blob/8817d358864b70a9710c5ad34f78df6a239be33d/content/en/docs/concepts/cluster-administration/logging.md#L127-L159"
+      },
+      {
+        "id": "harbor-10",
+        "revision": 1,
+        "objective_id": "troubleshooting-05",
+        "prompt": "A Service name resolves, but you need to check which backends the endpoint controller selected. What evidence best answers that question?",
+        "options": [
+          "The EndpointSlices associated with the Service and their endpoint target references.",
+          "The ServiceAccount mounted by a client Pod.",
+          "The node’s default StorageClass.",
+          "The Deployment rollout revision number alone."
+        ],
+        "answer": 0,
+        "explanation": "EndpointSlices associated with a Service list its endpoint addresses and may identify their target Pods.",
+        "source_url": "https://github.com/kubernetes/website/blob/8817d358864b70a9710c5ad34f78df6a239be33d/content/en/docs/tasks/debug/debug-application/debug-service.md"
+      }
+    ],
+    "summit": [
+      {
+        "id": "summit-01",
+        "revision": 1,
+        "objective_id": "cluster-04",
+        "prompt": "During a planned kubeadm minor-version upgrade you are ready to upgrade a worker kubelet. What should happen to workloads before this disruptive node step?",
+        "options": [
+          "Drain the node according to the upgrade procedure and disruption constraints.",
+          "Remove all ClusterRoles from the worker.",
+          "Delete the existing etcd cluster membership for every worker.",
+          "Scale CoreDNS to zero on the entire cluster."
+        ],
+        "answer": 0,
+        "explanation": "The kubeadm upgrade procedure drains nodes before the kubelet upgrade and returns the node to scheduling after it is ready.",
+        "source_url": "https://github.com/kubernetes/website/blob/8817d358864b70a9710c5ad34f78df6a239be33d/content/en/docs/tasks/administer-cluster/kubeadm/kubeadm-upgrade.md"
+      },
+      {
+        "id": "summit-02",
+        "revision": 1,
+        "objective_id": "cluster-08",
+        "prompt": "A CRD accepts new Report objects, but creating one produces no report-processing workload. What component must implement that behavior?",
+        "options": [
+          "A controller that watches Report resources and reconciles the desired state.",
+          "A second copy of the same CRD in the Report namespace.",
+          "A headless Service for the CRD name.",
+          "An RBAC RoleBinding that names the Report kind as a subject."
+        ],
+        "answer": 0,
+        "explanation": "The CRD defines the API resource. A controller implements the reconciliation that turns it into application behavior.",
+        "source_url": "https://github.com/kubernetes/website/blob/8817d358864b70a9710c5ad34f78df6a239be33d/content/en/docs/concepts/extend-kubernetes/api-extension/custom-resources.md"
+      },
+      {
+        "id": "summit-03",
+        "revision": 1,
+        "objective_id": "workloads-03",
+        "prompt": "An HPA currently has six replicas and reads CPU plus queue depth. Queue depth is unavailable. In one reconciliation CPU alone recommends four; later it recommends nine while queue depth is still unavailable. With bounds and stabilization permitting both changes, which pair of decisions is expected?",
+        "options": [
+          "Hold at six for the first reconciliation, then allow scaling up to nine.",
+          "Scale down to four, then keep four until queue depth returns.",
+          "Apply the CPU recommendation in both directions whenever one metric is available.",
+          "Freeze replicas for both reconciliations whenever any metric is missing."
+        ],
+        "answer": 0,
+        "explanation": "Failure to calculate one metric blocks a downscale suggested by remaining metrics. A valid metric recommending an increase can still trigger scale-up.",
+        "source_url": "https://github.com/kubernetes/website/blob/8817d358864b70a9710c5ad34f78df6a239be33d/content/en/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale.md#L206-L214"
+      },
+      {
+        "id": "summit-04",
+        "revision": 1,
+        "objective_id": "workloads-04",
+        "prompt": "A slow-starting application is repeatedly killed by its liveness probe before startup can finish. Which design protects initialization while still checking for hangs afterward?",
+        "options": [
+          "Add a startup probe with sufficient startup allowance and keep a liveness probe for ongoing health.",
+          "Make readiness failure restart the container.",
+          "Replace the liveness check with an arbitrarily high replica count.",
+          "Set the Pod’s Service port equal to the liveness timeout."
+        ],
+        "answer": 0,
+        "explanation": "A configured startup probe gates liveness and readiness checks until it succeeds.",
+        "source_url": "https://github.com/kubernetes/website/blob/8817d358864b70a9710c5ad34f78df6a239be33d/content/en/docs/concepts/configuration/liveness-readiness-startup-probes.md"
+      },
+      {
+        "id": "summit-05",
+        "revision": 1,
+        "objective_id": "networking-06",
+        "prompt": "In a cluster with DNS domain cluster.local, a normal Service named ingest in namespace feeds exposes a named TCP port grpc at 7443. A discovery client needs to learn the service host AND port from DNS, without hard-coding 7443. Which lookup supplies both?",
+        "options": [
+          "An SRV query for _grpc._tcp.ingest.feeds.svc.cluster.local.",
+          "An A query for ingest.feeds.svc.cluster.local.",
+          "A reverse lookup for the Service cluster IP.",
+          "An SRV query for _7443._tcp.feeds.svc.cluster.local."
+        ],
+        "answer": 0,
+        "explanation": "An SRV record for a named Service port reports a port and target name. An A record contains an address and does not carry the port.",
+        "source_url": "https://github.com/kubernetes/website/blob/8817d358864b70a9710c5ad34f78df6a239be33d/content/en/docs/concepts/services-networking/dns-pod-service.md#L86-L101"
+      },
+      {
+        "id": "summit-06",
+        "revision": 1,
+        "objective_id": "networking-05",
+        "prompt": "For the same host an Ingress defines / as Prefix to home, /reports as Prefix to browse, and /reports as Exact to summary. Which backend pair should receive requests for /reports and /reports/daily, respectively?",
+        "options": [
+          "summary, then browse",
+          "browse, then summary",
+          "home, then browse",
+          "summary, then home"
+        ],
+        "answer": 0,
+        "explanation": "The exact match wins the equal-length tie for /reports. For /reports/daily the /reports prefix is the longest matching path.",
+        "source_url": "https://github.com/kubernetes/website/blob/8817d358864b70a9710c5ad34f78df6a239be33d/content/en/docs/concepts/services-networking/ingress.md#L227-L236"
+      },
+      {
+        "id": "summit-07",
+        "revision": 1,
+        "objective_id": "storage-03",
+        "prompt": "Two PVCs request compatible storage. How many PVCs can simultaneously bind to the same persistent volume, even if that volume supports multi-node access?",
+        "options": [
+          "One, because PV-to-PVC binding is exclusive.",
+          "One per node mounting the volume.",
+          "Any number if every claim is in the same namespace.",
+          "Two, if one claim is read-only."
+        ],
+        "answer": 0,
+        "explanation": "Binding is one-to-one between a PV and a PVC. The access mode describes mounting capabilities of the bound volume.",
+        "source_url": "https://github.com/kubernetes/website/blob/8817d358864b70a9710c5ad34f78df6a239be33d/content/en/docs/concepts/storage/persistent-volumes.md"
+      },
+      {
+        "id": "summit-08",
+        "revision": 1,
+        "objective_id": "storage-02",
+        "prompt": "A container writes an intermediate file to an emptyDir. Its process crashes and the container restarts in the same Pod. When is that file normally lost?",
+        "options": [
+          "When the Pod is removed from the node, rather than on the container restart.",
+          "Immediately when the container process exits.",
+          "When another container mounts the same volume.",
+          "When the scheduler updates the node’s resource requests."
+        ],
+        "answer": 0,
+        "explanation": "An emptyDir belongs to the lifetime of a Pod on its node and survives a container crash within that Pod.",
+        "source_url": "https://github.com/kubernetes/website/blob/8817d358864b70a9710c5ad34f78df6a239be33d/content/en/docs/concepts/storage/volumes.md"
+      },
+      {
+        "id": "summit-09",
+        "revision": 1,
+        "objective_id": "troubleshooting-03",
+        "prompt": "A container’s resource sample shows a timestamp of 09:01, a 30-second window, CPU 200m and memory 160Mi. Which statement can you support from this single sample?",
+        "options": [
+          "Average CPU was about 0.2 cores over the window, and memory working set was about 160 MiB at collection.",
+          "Peak CPU reached exactly 0.2 cores, and 160 MiB was the peak over the window.",
+          "CPU usage cannot be compared across time, and 160 MiB was the container’s configured limit.",
+          "The container reserved 0.2 cores, and every second of the window consumed exactly 160 MiB."
+        ],
+        "answer": 0,
+        "explanation": "CPU is derived from CPU-time change over the sample window. Memory is a working-set estimate at collection time; a single sample does not establish a peak or resource limit.",
+        "source_url": "https://github.com/kubernetes/website/blob/8817d358864b70a9710c5ad34f78df6a239be33d/content/en/docs/tasks/debug/debug-cluster/resource-metrics-pipeline.md#L188-L205"
+      },
+      {
+        "id": "summit-10",
+        "revision": 1,
+        "objective_id": "troubleshooting-01",
+        "prompt": "Several Pods stopped being scheduled on one worker. Which node evidence should you inspect first to distinguish a readiness problem from insufficient allocatable resources?",
+        "options": [
+          "The node conditions, allocatable resources and events from kubectl describe node.",
+          "The last closed application ServiceAccount token.",
+          "The external DNS TTL for the namespace.",
+          "The reclaim policy of an unbound volume in another cluster."
+        ],
+        "answer": 0,
+        "explanation": "Node conditions, capacity, allocated resources and events provide direct evidence about readiness and scheduling constraints.",
+        "source_url": "https://github.com/kubernetes/website/blob/8817d358864b70a9710c5ad34f78df6a239be33d/content/en/docs/tasks/debug/debug-cluster/_index.md"
+      }
+    ]
+  }
+}

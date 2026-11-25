@@ -21,7 +21,7 @@ export async function request<T>(path: string, options: {
     if (error instanceof DOMException && error.name === "AbortError") throw error;
     throw new ApiError(0, "CONNECTION_FAILED", "The learning service could not be reached. Check that it is running, then try again.");
   }
-  if (response.status === 204 && options.method === "DELETE") return undefined as T;
+  if (response.status === 204) return undefined as T;
   const data = await response.json().catch(() => null);
   if (!response.ok) throw new ApiError(response.status, data?.code ?? "REQUEST_FAILED", data?.message ?? "The learning service could not complete that request. Please try again.");
   if (data === null) throw new ApiError(response.status, "INVALID_RESPONSE", "The learning service returned an unreadable response. Please try again.");

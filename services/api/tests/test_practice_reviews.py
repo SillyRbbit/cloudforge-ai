@@ -2,7 +2,7 @@
 
 from collections import defaultdict
 import concurrent.futures
-from datetime import date
+from datetime import date, timedelta
 import json
 import uuid
 
@@ -92,8 +92,10 @@ def test_scheduling_review_preserves_existing_edits_and_rejects_duplicates(app, 
 
 def test_review_completion_is_manual_and_cannot_change_lesson_completion(app, client):
     plan = create_plan(client, 60)
-    attempt = finish(client)
-    client.put("/v1/lessons/cka-contexts/completion", json={"completed": True})
+    lesson_id = plan["entries"][0]["lesson_id"]
+    attempt = finish(client, lesson_id)
+    completion = f"/v1/lessons/{lesson_id}/completion"
+    client.put(completion, json={"completed": True})
     plan = add_review(client, attempt, 1).json()["plan"]
     assert plan["entries"][0]["completed"] is True
     review = plan["entries"][-1]
@@ -103,7 +105,7 @@ def test_review_completion_is_manual_and_cannot_change_lesson_completion(app, cl
     completed = client.patch(f"/v1/study-plan/entries/{review['id']}", json={"revision": 2, "completed": True}).json()["plan"]
     assert completed["entries"][-1]["completed"] is True
     assert completed["remaining_minutes"] == plan["remaining_minutes"] - 10
-    client.put("/v1/lessons/cka-contexts/completion", json={"completed": False})
+    client.put(completion, json={"completed": False})
     current = client.get("/v1/study-plan").json()["plan"]
     assert current["entries"][0]["completed"] is False
     assert current["entries"][-1]["completed"] is True
@@ -124,7 +126,10 @@ def test_regeneration_preserves_reviews_and_accounts_for_fixed_cost_and_date(app
     assert response.status_code == 200
     regenerated = response.json()["plan"]
     assert regenerated["entries"][-1] == review
-    assert regenerated["entries"][0]["scheduled_date"] == "2026-11-25"
+    first = regenerated["entries"][0]
+    # The review occupies day one and consumes ten minutes of that week's budget.
+    offset = 7 if first["estimated_minutes"] + review["estimated_minutes"] > 30 else 1
+    assert first["scheduled_date"] == (date.fromisoformat(review["scheduled_date"]) + timedelta(days=offset)).isoformat()
     assert len({entry["scheduled_date"] for entry in regenerated["entries"]}) == len(regenerated["entries"])
     weekly = defaultdict(int)
     for entry in regenerated["entries"]:

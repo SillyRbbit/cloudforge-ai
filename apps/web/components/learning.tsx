@@ -20,12 +20,12 @@ export function calendarDate(value: string) {
   return new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" }).format(new Date(year, month - 1, day));
 }
 
-export function LessonLibrary({ lessons, busy, onOpen }: {
-  lessons: LessonSummary[]; busy: boolean; onOpen: (id: string, practice?: boolean) => void;
+export function LessonLibrary({ lessons, busy, onOpen, courseAvailable }: {
+  lessons: LessonSummary[]; busy: boolean; courseAvailable: boolean; onOpen: (id: string, practice?: boolean) => void;
 }) {
   return <>
-    <div className="page-heading"><div><p className="eyebrow">LEARNING CENTER / CKA STARTER</p><h1>A foundation, one concept at a time.</h1><p className="lead">{lessons.length} short lessons across {new Set(lessons.map((lesson) => lesson.domain_id)).size} Kubernetes domains. Study in the suggested order or choose a topic to revisit.</p></div><span className="badge">Partial curriculum</span></div>
-    <div className="catalog-summary"><span><strong>{lessons.filter((lesson) => lesson.completed).length}</strong> of {lessons.length} lessons studied</span><span>{lessons.reduce((sum, lesson) => sum + lesson.question_count, 0)} concept questions</span><span>Practical skills not assessed</span></div>
+    <div className="page-heading"><div><p className="eyebrow">LEARNING CENTER / CKA</p><h1>A foundation, one concept at a time.</h1><p className="lead">{lessons.length} short lessons across {new Set(lessons.map((lesson) => lesson.domain_id)).size} Kubernetes domains. Study in the suggested order or choose a topic to revisit.</p></div><span className="badge">{courseAvailable ? "Course lessons" : "Partial curriculum"}</span></div>
+    <div className="catalog-summary"><span><strong>{lessons.filter((lesson) => lesson.completed).length}</strong> of {lessons.length} lessons studied</span><span>{lessons.reduce((sum, lesson) => sum + lesson.question_count, 0)} concept questions</span><span>Lesson quizzes assess knowledge</span></div>
     <div className="lesson-catalog">{lessons.map((lesson, index) => <article key={lesson.id} className="lesson-card" data-testid={`lesson-${lesson.id}`} aria-label={lesson.title}>
       <div className="lesson-card-top"><span className="path-number">{String(index + 1).padStart(2, "0")}</span><span className={`badge ${lesson.completed ? "teal" : ""}`}>{lesson.completed ? "Studied" : lesson.active_attempt_id ? "Practice in progress" : "Not started"}</span></div>
       <p className="eyebrow">{lesson.domain}</p><h2>{lesson.title}</h2><p>{lesson.subtitle}</p>
@@ -47,6 +47,8 @@ export function ObjectiveMapPanel({ map, lessons, busy, onOpen, onExercise, onCo
   const objectives = map.domains.flatMap((domain) => domain.objectives);
   const gaps = objectives.filter((objective) => objective.coverage === "gap").length;
 
+  const fullyMapped = objectives.length > 0 && objectives.every(item => item.lesson_count > 0 && item.question_count > 0);
+
   function jumpToDomain(id: string) {
     const heading = domainHeadings.current.get(id);
     heading?.scrollIntoView({ block: "start", behavior: "auto" });
@@ -54,7 +56,7 @@ export function ObjectiveMapPanel({ map, lessons, busy, onOpen, onExercise, onCo
   }
 
   return <>
-    <div className="page-heading"><div><p className="eyebrow">CERTIFICATION CENTER / OBJECTIVE MAP</p><h1>{map.title}</h1><p className="lead">{map.scope}</p></div><span className="badge amber">Partial content coverage</span></div>
+    <div className="page-heading"><div><p className="eyebrow">CERTIFICATION CENTER / OBJECTIVE MAP</p><h1>{map.title}</h1><p className="lead">{map.scope}</p></div><span className={'badge ' + (fullyMapped ? "teal" : "amber")}>{fullyMapped ? "All objectives have lessons and practice" : "Partial content coverage"}</span></div>
     <section className="objective-source" aria-labelledby="curriculum-source-title"><div><h2 id="curriculum-source-title">Pinned CKA curriculum</h2><dl className="curriculum-metadata"><div><dt>Curriculum:</dt><dd>{map.curriculum_revision}</dd></div><div><dt>Content pack:</dt><dd>revision {map.pack_revision}</dd></div><div><dt>Source checked:</dt><dd>{map.verified_on}</dd></div></dl><p>Each label paraphrases one bullet on page 2 of the official curriculum.</p></div>{source && <a href={source} target="_blank" rel="noopener noreferrer">View pinned official curriculum<span aria-hidden="true"> ↗</span><span className="sr-only"> (opens in a new tab)</span></a>}</section>
     <div className="coverage-summary" aria-label="Authored curriculum coverage"><div><strong>{objectives.length}</strong><span>official objectives</span></div><div><strong>{objectives.length - gaps}</strong><span>with lessons or questions</span></div><div><strong>{gaps}</strong><span>lesson and question gaps</span></div><div><strong>{objectives.filter((objective) => objective.exercise_count > 0).length}</strong><span>with exercises or cases</span></div></div>
     <p className="coverage-explanation">A lesson or question can map to several objectives. Supporting material is listed separately.</p>
@@ -81,7 +83,7 @@ export function ObjectiveMapPanel({ map, lessons, busy, onOpen, onExercise, onCo
         </li>;
       })}</ul>
     </section>)}</div>
-    <p className="small-note">Domain weights describe the official exam, not your mastery. “Studied” is self-reported completion of linked lessons. Practical skills and certification readiness are not assessed.</p>
+    <p className="small-note">Domain weights come from the official exam. “Studied” records a lesson you marked complete. Local manifest checks and snapshot cases record practical results separately.</p>
   </>;
 }
 
@@ -143,6 +145,6 @@ export function StudyPlanPanel({ plan, lessonCount, focusRequest, refreshKey, bu
         <div className="plan-entry-controls"><form onSubmit={(event) => saveDate(event, entry)}><label><span className="sr-only">Scheduled date for {entry.title}</span><input aria-label={`Scheduled date for ${entry.title}`} type="date" min={plan.start_date} required value={dates[entry.id] ?? entry.scheduled_date} onChange={(event) => setDates((current) => ({ ...current, [entry.id]: event.target.value }))} disabled={busy || conflict} /></label><button type="submit" className="button secondary" disabled={busy || conflict || (dates[entry.id] ?? entry.scheduled_date) === entry.scheduled_date}>Save date</button></form><div className="button-row"><button className="text-button" disabled={busy || conflict} onClick={() => void onEdit(entry.id, { skipped: !entry.skipped }, plan.revision)}>{entry.skipped ? "Include in plan" : "Skip"}</button>{entry.source_attempt_id ? <><button className="text-button" disabled={busy || conflict} onClick={() => void onEdit(entry.id, { completed: !entry.completed }, plan.revision)}>{entry.completed ? "Reopen review" : "Mark review complete"}</button><button className="text-button" disabled={busy} onClick={() => onArchive(entry.source_attempt_id!)}>Open saved result</button></> : <button className="text-button" disabled={busy} onClick={() => onOpen(entry.lesson_id)}>Open lesson →</button>}</div></div>
       </article>)}</div>
       <p className="small-note">A lesson activity is complete after its lesson is marked studied and a practice is submitted. An expired practice alone does not complete it. Review sessions are marked complete by you and do not change the original practice result. This is a study checklist, not a skills or readiness assessment. Weeks are seven-day periods starting on the plan start date.</p>
-    </> : <section className="plan-empty"><h2>A manageable path through the starter pack.</h2><p>Choose your weekly study time and start date to schedule {lessonCount} lesson activities. Your plan is created only when you select “Create study plan.”</p></section>}
+    </> : <section className="plan-empty"><h2>Schedule your CKA lessons.</h2><p>Choose your weekly study time and start date to schedule {lessonCount} lesson activities. Your plan is created only when you select “Create study plan.”</p></section>}
   </>;
 }

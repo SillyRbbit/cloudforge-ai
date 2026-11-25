@@ -35,8 +35,8 @@ def test_published_lessons_original_service_and_official_objective_map(app, clie
     assert response.status_code == 200
     catalog = response.json()["lessons"]
     assert [lesson["id"] for lesson in catalog] == [lesson["id"] for lesson in LESSONS]
-    assert len(catalog) == 8
-    assert sum(lesson["question_count"] for lesson in catalog) == 40
+    assert len(catalog) == 24
+    assert sum(lesson["question_count"] for lesson in catalog) == 120
     for index, lesson in enumerate(catalog):
         assert lesson["best_score"] is None and lesson["attempt_count"] == 0
         assert lesson["completed"] is False
@@ -46,24 +46,25 @@ def test_published_lessons_original_service_and_official_objective_map(app, clie
         assert detail["sections"] and detail["sources"]
         assert "correct_option_id" not in json.dumps(detail)
     legacy = client.get("/v1/lesson").json()
-    for field in ("id", "revision", "title", "subtitle", "minutes", "domain", "sources"):
+    assert legacy == client.get("/v1/lessons/cka-service-selectors").json()
+    for field in ("id", "title", "subtitle", "minutes", "domain"):
         assert legacy[field] == ORIGINAL_LESSON[field]
-    for public, original in zip(legacy["sections"], ORIGINAL_LESSON["sections"]):
+    for public, original in zip(legacy["sections"][1:], ORIGINAL_LESSON["sections"]):
         for key, value in original.items():
             assert public[key] == value
     objective_map = client.get("/v1/objectives").json()
-    assert "partial coverage" in objective_map["scope"]
-    assert objective_map["curriculum_revision"] == "v1.37" and objective_map["pack_revision"] == 3
+    assert "Every pinned objective" in objective_map["scope"]
+    assert objective_map["curriculum_revision"] == "v1.37" and objective_map["pack_revision"] == 4
     assert [d["weight_percent"] for d in objective_map["domains"]] == [25, 15, 20, 10, 30]
     outcomes = [item for domain in objective_map["domains"] for item in domain["objectives"]]
     assert len(outcomes) == 27
-    assert any(item["coverage"] == "gap" for item in outcomes)
+    assert all(item["coverage"] == "lesson_and_practice" for item in outcomes)
     for lesson in catalog:
         for objective_id in lesson["objective_ids"]:
             outcome = next(item for item in outcomes if item["id"] == objective_id)
             assert lesson["id"] in outcome["lesson_ids"]
     progress = client.get("/v1/progress").json()
-    assert progress["total_lessons"] == 8 and progress["available_questions"] == 40
+    assert progress["total_lessons"] == 24 and progress["available_questions"] == 120
     assert progress["completed_lessons"] == 0
     assert client.get("/v1/lessons/missing").status_code == 404
     assert client.put("/v1/lessons/missing/completion", json={"completed": True}).status_code == 404
@@ -76,22 +77,22 @@ def test_all_published_questions_private_and_one_active_per_lesson(app, client):
         first = begin(client, lesson["id"], f"first-{lesson['id']}")
         again = begin(client, lesson["id"])
         assert first["id"] == again["id"]
-        assert first["lesson_id"] == lesson["id"] and first["lesson_revision"] == 1
+        assert first["lesson_id"] == lesson["id"] and first["lesson_revision"] == lesson["revision"]
         assert first["lesson_title"] == lesson["title"]
         assert first["score"] is None and first["review"] is None
         assert "correct_option_id" not in json.dumps(first)
         assert "explanation" not in json.dumps(first)
         ids.append(first["id"])
         prompts.extend(question["prompt"] for question in first["questions"])
-    assert len(set(ids)) == 8
-    assert len(prompts) == len(set(prompts)) == 40
+    assert len(set(ids)) == 24
+    assert len(prompts) == len(set(prompts)) == 120
     mismatch = client.post("/v1/attempts", json={"lesson_id": "cka-rbac"}, headers={"Idempotency-Key": "first-cka-contexts"})
     assert mismatch.status_code == 409
     assert mismatch.json()["code"] == "idempotency_conflict"
     default = client.post("/v1/attempts", json={}, headers={"Idempotency-Key": "default-alias"}).json()
-    assert default["id"] == ids[3] and default["lesson_id"] == DEFAULT_LESSON_ID
+    assert default["id"] == ids[list(LESSON_BY_ID).index(DEFAULT_LESSON_ID)] and default["lesson_id"] == DEFAULT_LESSON_ID
     assert client.post("/v1/attempts", json={"lesson_id": "missing"}, headers={"Idempotency-Key": "missing"}).status_code == 404
-    assert len({lesson["active_attempt_id"] for lesson in client.get("/v1/lessons").json()["lessons"]}) == 8
+    assert len({lesson["active_attempt_id"] for lesson in client.get("/v1/lessons").json()["lessons"]}) == 24
 
 
 def test_per_lesson_scoring_and_objective_status(app, client):
@@ -106,8 +107,9 @@ def test_per_lesson_scoring_and_objective_status(app, client):
     assert client.post(f"/v1/attempts/{attempt['id']}/submit", json={}).json()["score"] == 5
     client.put("/v1/lessons/cka-rbac/completion", json={"completed": True})
     catalog = client.get("/v1/lessons").json()["lessons"]
-    assert catalog[1]["best_score"] == 5 and catalog[1]["attempt_count"] == 1
-    assert all(lesson["best_score"] is None for index, lesson in enumerate(catalog) if index != 1)
+    rbac = next(lesson for lesson in catalog if lesson["id"] == "cka-rbac")
+    assert rbac["best_score"] == 5 and rbac["attempt_count"] == 1
+    assert all(lesson["best_score"] is None for lesson in catalog if lesson["id"] != "cka-rbac")
     assert client.get("/v1/objectives").json()["domains"][0]["objectives"][0]["status"] == "studied"
     progress = client.get("/v1/progress").json()
     assert progress["completed_lessons"] == 1
@@ -183,9 +185,9 @@ def test_manual_dates_skips_warnings_cas_and_restart(app, client):
 
 def test_plan_activity_requires_lesson_and_submitted_practice(app, client, monkeypatch):
     plan = create_plan(client, 30)
-    client.put("/v1/lessons/cka-contexts/completion", json={"completed": True})
+    client.put("/v1/lessons/cka-cluster-preflight/completion", json={"completed": True})
     assert client.get("/v1/study-plan").json()["plan"]["entries"][0]["completed"] is False
-    expired = begin(client, "cka-contexts")
+    expired = begin(client, "cka-cluster-preflight")
     with Session(app.state.engine) as db:
         deadline = db.get(Attempt, expired["id"]).deadline_at
     clock = main.now
@@ -193,7 +195,7 @@ def test_plan_activity_requires_lesson_and_submitted_practice(app, client, monke
     assert client.get(f"/v1/attempts/{expired['id']}").json()["status"] == "expired"
     assert client.get("/v1/study-plan").json()["plan"]["entries"][0]["completed"] is False
     monkeypatch.setattr(main, "now", clock)
-    submitted = begin(client, "cka-contexts")
+    submitted = begin(client, "cka-cluster-preflight")
     client.post(f"/v1/attempts/{submitted['id']}/submit", json={})
     done = client.get("/v1/study-plan").json()["plan"]
     assert done["entries"][0]["completed"] is True
@@ -202,7 +204,7 @@ def test_plan_activity_requires_lesson_and_submitted_practice(app, client, monke
     regenerated = create_plan(client, 30, revision=1)
     # Completed rows cost zero, so the next lesson fits into the first week.
     assert regenerated["entries"][1]["scheduled_date"] == "2026-11-25"
-    client.put("/v1/lessons/cka-contexts/completion", json={"completed": False})
+    client.put("/v1/lessons/cka-cluster-preflight/completion", json={"completed": False})
     assert client.get("/v1/study-plan").json()["plan"]["entries"][0]["completed"] is False
     assert client.get(f"/v1/attempts/{submitted['id']}").json()["status"] == "submitted"
 
