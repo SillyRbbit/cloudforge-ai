@@ -908,6 +908,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/live-lab/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Live Labs */
+        get: operations["list_live_labs_v1_live_lab_runs_get"];
+        put?: never;
+        /** Start Live Lab */
+        post: operations["start_live_lab_v1_live_lab_runs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/live-lab/runs/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Live Lab */
+        get: operations["get_live_lab_v1_live_lab_runs__run_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/live-lab/runs/{run_id}/diagnosis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Diagnose Live Lab */
+        post: operations["diagnose_live_lab_v1_live_lab_runs__run_id__diagnosis_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/note-practices/{practice_id}": {
         parameters: {
             query?: never;
@@ -2132,6 +2184,131 @@ export interface components {
             supporting_objective_ids: string[];
             /** Title */
             title: string;
+        };
+        /** LiveLabDiagnosis */
+        LiveLabDiagnosis: {
+            /**
+             * Choice
+             * @enum {string}
+             */
+            choice: "selector_mismatch" | "port_mismatch" | "policy_exclusion";
+            /** Revision */
+            revision: number;
+        };
+        /** LiveLabEventView */
+        LiveLabEventView: {
+            /** At */
+            at: string;
+            fields: components["schemas"]["LiveLabFields"];
+            /** Id */
+            id: string;
+            /** Reason */
+            reason: ("prerequisites" | "identity" | "unavailable" | "observation" | "ownership") | null;
+            /**
+             * Stage
+             * @enum {string}
+             */
+            stage: "preflight" | "deploy" | "baseline" | "fault" | "diagnose" | "repair" | "recovery" | "cleanup";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "verified" | "blocked" | "answered";
+        };
+        /**
+         * LiveLabFields
+         * @description Only these normalized fields can be stored or displayed. Each stage further restricts the subset.
+         */
+        LiveLabFields: {
+            /** Api Endpoint */
+            api_endpoint?: string | null;
+            /** Api Ready */
+            api_ready?: number | null;
+            /** Api Targets Only */
+            api_targets_only?: boolean | null;
+            /** Choice */
+            choice?: ("selector_mismatch" | "port_mismatch" | "policy_exclusion") | null;
+            /** Client Blocked */
+            client_blocked?: boolean | null;
+            /** Client Ready */
+            client_ready?: boolean | null;
+            /** Client Response */
+            client_response?: ("summary" | "unexpected" | "unreachable") | null;
+            /** Cluster Uid */
+            cluster_uid?: string | null;
+            /** Context */
+            context?: string | null;
+            /** Correct */
+            correct?: boolean | null;
+            /** Dns Ready */
+            dns_ready?: boolean | null;
+            /** Endpoint Port */
+            endpoint_port?: number | null;
+            /** Image Preloaded */
+            image_preloaded?: boolean | null;
+            /** Namespace Empty */
+            namespace_empty?: boolean | null;
+            /** Namespace Retained */
+            namespace_retained?: boolean | null;
+            /** Namespace Uid */
+            namespace_uid?: string | null;
+            /** Nodes Ready */
+            nodes_ready?: number | null;
+            /** Owned Objects Remaining */
+            owned_objects_remaining?: number | null;
+            /** Policy Enforcing */
+            policy_enforcing?: boolean | null;
+            /** Ready Endpoints */
+            ready_endpoints?: number | null;
+            /** Ready Targets */
+            ready_targets?: string[] | null;
+            /** Resource Count */
+            resource_count?: number | null;
+            /** Selector */
+            selector?: ("app=report-api" | "app=report-old" | "unexpected") | null;
+            /** Server Version */
+            server_version?: string | null;
+            /** Worker Dns Ok */
+            worker_dns_ok?: boolean | null;
+            /** Worker Ready */
+            worker_ready?: boolean | null;
+            /** Worker Transport Denied */
+            worker_transport_denied?: boolean | null;
+        };
+        /** LiveLabList */
+        LiveLabList: {
+            /** Runs */
+            runs: components["schemas"]["LiveLabView"][];
+        };
+        /** LiveLabStart */
+        LiveLabStart: {
+            /** Previous Run Id */
+            previous_run_id?: string | null;
+        };
+        /** LiveLabView */
+        LiveLabView: {
+            /** Created At */
+            created_at: string;
+            /** Events */
+            events: components["schemas"]["LiveLabEventView"][];
+            /** Fixture Revision */
+            fixture_revision: number;
+            /** Id */
+            id: string;
+            /**
+             * Namespace
+             * @constant
+             */
+            namespace: "cloudforge-cka-demo";
+            /** Next Stage */
+            next_stage: ("preflight" | "deploy" | "baseline" | "fault" | "diagnose" | "repair" | "recovery" | "cleanup") | null;
+            /** Revision */
+            revision: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "active" | "passed" | "abandoned";
         };
         /** LoginInput */
         LoginInput: {
@@ -4846,6 +5023,125 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CompletionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_live_labs_v1_live_lab_runs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveLabList"];
+                };
+            };
+        };
+    };
+    start_live_lab_v1_live_lab_runs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveLabStart"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveLabView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_live_lab_v1_live_lab_runs__run_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveLabView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    diagnose_live_lab_v1_live_lab_runs__run_id__diagnosis_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveLabDiagnosis"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveLabView"];
                 };
             };
             /** @description Validation Error */

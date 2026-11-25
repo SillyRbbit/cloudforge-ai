@@ -1,0 +1,307 @@
+"""Account-owned live lab history. Only the trusted local operator can record cluster observations."""
+from contextlib import contextmanager
+from datetime import datetime, timezone
+import ipaddress
+import os
+from pathlib import Path
+import re
+import time
+from urllib.parse import urlsplit
+from uuid import UUID, uuid4
+
+from pydantic import ValidationError
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from .database import lock_owner, write_session
+from .models import LiveLabEvent, LiveLabRun
+from .schemas import LiveLabFields
+
+
+FIXTURE_REVISION = 1
+NAMESPACE = "cloudforge-cka-demo"
+STAGES = ("preflight", "deploy", "baseline", "fault", "diagnose", "repair", "recovery", "cleanup")
+REASONS = {"prerequisites", "identity", "unavailable", "observation", "ownership"}
+RESOURCE_KEYS = frozenset(("ConfigMap/report", "Deployment/report-api", "Service/report-api",
+                           "Pod/client", "Pod/worker", "NetworkPolicy/reporting-ingress"))
+TRAFFIC_FIELDS = {"ready_endpoints", "ready_targets", "api_targets_only", "endpoint_port", "client_response",
+                  "worker_dns_ok", "worker_transport_denied"}
+STAGE_FIELDS = {
+    "preflight": {"context", "api_endpoint", "cluster_uid", "namespace_uid", "server_version", "nodes_ready",
+                  "image_preloaded", "policy_enforcing", "dns_ready", "namespace_empty"},
+    "deploy": {"namespace_uid", "resource_count", "api_ready", "client_ready", "worker_ready"},
+    "baseline": TRAFFIC_FIELDS,
+    "fault": {"selector", "api_ready", "ready_endpoints", "client_blocked"},
+    "repair": {"selector"},
+    "recovery": TRAFFIC_FIELDS,
+    "cleanup": {"namespace_uid", "owned_objects_remaining", "namespace_retained"},
+}
+DNS_LABEL = re.compile(r"[a-z0-9](?:[-a-z0-9]{0,61}[a-z0-9])?")
+
+
+class LiveLabError(Exception):
+    def __init__(self, status, code, message):
+        super().__init__(message)
+        self.status, self.code, self.message, self.details = status, code, message, None
+
+
+def invalid_fields():
+    return LiveLabError(422, "live_lab_invalid_fields", "The observation did not match the reviewed stage fields.")
+
+
+def canonical_uid(value):
+    try:
+        return isinstance(value, str) and str(UUID(value)) == value
+    except ValueError:
+        return False
+
+
+def valid_endpoint(value):
+    try:
+        parts = urlsplit(value)
+        if not (parts.scheme == "https" and parts.hostname and parts.username is None and parts.password is None
+                and parts.path in ("", "/") and not parts.query and not parts.fragment
+                and not any(ch.isspace() for ch in value) and "?" not in value and "#" not in value):
+            return False
+        if parts.port is not None and not 0 < parts.port <= 65535:
+            return False
+        host = parts.hostname
+        if ":" in host:
+            return "%" not in host and isinstance(ipaddress.ip_address(host), ipaddress.IPv6Address)
+        return all(DNS_LABEL.fullmatch(label) for label in host.split("."))
+    except ValueError:
+        return False
+
+
+def observation_fields(stage, fields, *, blocked):
+    if not isinstance(fields, dict) or set(fields) - STAGE_FIELDS[stage]:
+        raise invalid_fields()
+    if not blocked and set(fields) != STAGE_FIELDS[stage]:
+        raise invalid_fields()
+    try:
+        clean = LiveLabFields.model_validate(fields).model_dump(exclude_none=True)
+    except ValidationError:
+        raise invalid_fields() from None
+    if clean.keys() != fields.keys():
+        raise invalid_fields()
+    for key in ("namespace_uid", "cluster_uid"):
+        if key in clean and not canonical_uid(clean[key]):
+            raise invalid_fields()
+    if "api_endpoint" in clean and not valid_endpoint(clean["api_endpoint"]):
+        raise invalid_fields()
+    targets = clean.get("ready_targets", [])
+    if any(not DNS_LABEL.fullmatch(name) for name in targets) or len(set(targets)) != len(targets):
+        raise invalid_fields()
+    return clean
+
+
+def stage_satisfied(stage, fields, row):
+    if stage == "preflight":
+        return fields["nodes_ready"] >= 1 and all(fields[key] for key in
+            ("image_preloaded", "policy_enforcing", "dns_ready", "namespace_empty"))
+    if stage == "deploy":
+        return (fields["namespace_uid"] == row.namespace_uid and row.resource_uids.keys() == RESOURCE_KEYS
+                and fields["resource_count"] == 6 and fields["api_ready"] == 2
+                and fields["client_ready"] and fields["worker_ready"])
+    if stage in ("baseline", "recovery"):
+        return (fields["ready_endpoints"] == len(fields["ready_targets"]) == 2 and fields["api_targets_only"]
+                and fields["endpoint_port"] == 8080 and fields["client_response"] == "summary"
+                and fields["worker_dns_ok"] and fields["worker_transport_denied"])
+    if stage == "fault":
+        return (fields["selector"] == "app=report-old" and fields["api_ready"] == 2
+                and fields["ready_endpoints"] == 0 and fields["client_blocked"])
+    if stage == "repair":
+        return fields["selector"] == "app=report-api"
+    return (stage == "cleanup" and fields["namespace_uid"] == row.namespace_uid
+            and fields["owned_objects_remaining"] == 0 and fields["namespace_retained"])
+
+
+def timestamp(value):
+    return datetime.fromtimestamp(value, timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+def history(db, run_id):
+    return list(db.scalars(select(LiveLabEvent).where(LiveLabEvent.run_id == run_id).order_by(LiveLabEvent.ordinal)))
+
+
+def view(db, row):
+    events = [{"id": ev.id, "stage": ev.stage, "status": ev.status, "reason": ev.reason,
+               "fields": ev.fields, "at": timestamp(ev.created_at)} for ev in history(db, row.id)]
+    return {"id": row.id, "status": row.status, "next_stage": row.next_stage, "revision": row.revision,
+            "fixture_revision": row.fixture_revision, "namespace": NAMESPACE, "created_at": timestamp(row.created_at),
+            "events": events}
+
+
+def owned(db, owner, run_id):
+    row = db.scalar(select(LiveLabRun).where(LiveLabRun.owner_id == owner, LiveLabRun.id == run_id))
+    if row is None:
+        raise LiveLabError(404, "live_lab_not_found", "The live lab run was not found.")
+    return row
+
+
+def runs(db, owner):
+    return db.scalars(select(LiveLabRun).where(LiveLabRun.owner_id == owner).order_by(LiveLabRun.number.desc()))
+
+
+def start(db, owner, previous_id):
+    lock_owner(db, owner)
+    latest = db.scalar(select(LiveLabRun).where(LiveLabRun.owner_id == owner).order_by(LiveLabRun.number.desc()).limit(1))
+    if latest is not None and latest.status == "active":
+        return latest
+    if previous_id != (latest.id if latest else None):
+        raise LiveLabError(409, "live_lab_changed", "Reopen the latest run before starting another.")
+    row = LiveLabRun(id=str(uuid4()), owner_id=owner, number=latest.number+1 if latest else 1, revision=0,
+                     created_at=time.time(), fixture_revision=FIXTURE_REVISION, status="active", next_stage="preflight",
+                     namespace_uid=None, resource_uids={}, create_tokens={})
+    db.add(row)
+    return row
+
+
+def append(db, row, stage, status, fields, reason=None):
+    row.revision += 1
+    db.add(LiveLabEvent(id=str(uuid4()), run_id=row.id, ordinal=row.revision, stage=stage, status=status,
+                        fields=fields, reason=reason, created_at=time.time()))
+
+
+def diagnose(db, owner, run_id, payload):
+    lock_owner(db, owner)
+    row = owned(db, owner, run_id)
+    last = db.scalar(select(LiveLabEvent).where(LiveLabEvent.run_id == row.id).order_by(LiveLabEvent.ordinal.desc()).limit(1))
+    if (last and last.stage == "diagnose" and payload.revision in (row.revision, row.revision-1)
+            and last.fields["choice"] == payload.choice):
+        return row
+    if row.next_stage != "diagnose" or row.revision != payload.revision:
+        raise LiveLabError(409, "live_lab_changed", "Reopen the current stage before answering.")
+    correct = payload.choice == "selector_mismatch"
+    append(db, row, "diagnose", "answered", {"choice": payload.choice, "correct": correct})
+    if correct:
+        row.next_stage = "repair"
+    return row
+
+
+def operator_row(db, run_id):
+    row = db.get(LiveLabRun, run_id)
+    if row is None:
+        raise LiveLabError(404, "live_lab_not_found", "Start the run in the owner account first.")
+    if row.fixture_revision != FIXTURE_REVISION:
+        raise LiveLabError(409, "live_lab_revision", "This operator requires its matching lab revision.")
+    return row
+
+
+class OperatorStage:
+    def __init__(self, engine, run, stage, namespace_uid, resource_uids, create_tokens, already_done):
+        self._engine = engine
+        self._active = True
+        self._recorded = False
+        self.run, self.stage = run, stage
+        self.namespace_uid, self.resource_uids = namespace_uid, dict(resource_uids)
+        self.create_tokens = dict(create_tokens)
+        self.already_done = already_done
+
+    def _check(self, db, *, allow_early_cleanup=False):
+        if not self._active or self._recorded or self.already_done:
+            raise LiveLabError(409, "live_lab_changed", "This stage has already been handled.")
+        row = operator_row(db, self.run["id"])
+        can_prepare_cleanup = allow_early_cleanup and self.stage == "cleanup" and row.namespace_uid is not None
+        if row.status != "active" or (row.next_stage != self.stage and not can_prepare_cleanup):
+            raise LiveLabError(409, "live_lab_changed", "Reopen the current lab stage.")
+        return row
+
+    def begin_cleanup(self):
+        """Called only after identity and ownership checks, immediately before the first removal."""
+        if self.stage != "cleanup":
+            raise LiveLabError(409, "live_lab_sequence", "Only a cleanup stage can start resource removal.")
+        with write_session(self._engine) as db:
+            row = self._check(db, allow_early_cleanup=True)
+            if row.next_stage != "cleanup":
+                row.next_stage = "cleanup"
+                row.revision += 1
+
+    def prepare_create(self, key):
+        """Persist an unpredictable, private intent marker before a resource create is sent."""
+        if self.stage != "deploy" or key not in RESOURCE_KEYS:
+            raise invalid_fields()
+        with write_session(self._engine) as db:
+            row = self._check(db)
+            if key not in row.create_tokens:
+                row.create_tokens = {**row.create_tokens, key: str(uuid4())}
+            self.create_tokens = dict(row.create_tokens)
+            return self.create_tokens[key]
+
+    def bind_resource(self, key, uid):
+        if self.stage not in ("deploy", "cleanup") or key not in RESOURCE_KEYS or not canonical_uid(uid):
+            raise invalid_fields()
+        with write_session(self._engine) as db:
+            row = self._check(db, allow_early_cleanup=True)
+            if key not in row.create_tokens:
+                raise LiveLabError(409, "live_lab_ownership", "This run has no recorded creation intent for that object.")
+            known = row.resource_uids
+            if (key in known and known[key] != uid) or any(k != key and v == uid for k, v in known.items()):
+                raise LiveLabError(409, "live_lab_ownership", "The object UID differs from this run's recorded identity.")
+            row.resource_uids = {**known, key: uid}
+            self.resource_uids = dict(row.resource_uids)
+
+    def fail(self, reason, fields=None):
+        if reason not in REASONS:
+            raise invalid_fields()
+        clean = observation_fields(self.stage, fields if fields is not None else {}, blocked=True)
+        with write_session(self._engine) as db:
+            row = self._check(db, allow_early_cleanup=True)
+            last = db.scalar(select(LiveLabEvent).where(LiveLabEvent.run_id == row.id).order_by(LiveLabEvent.ordinal.desc()).limit(1))
+            if not last or (last.stage, last.status, last.reason, last.fields) != (self.stage, "blocked", reason, clean):
+                append(db, row, self.stage, "blocked", clean, reason)
+        self._recorded = True
+
+    def finish(self, fields):
+        clean = observation_fields(self.stage, fields, blocked=False)
+        with write_session(self._engine) as db:
+            row = self._check(db)
+            if not stage_satisfied(self.stage, clean, row):
+                raise LiveLabError(422, "live_lab_unverified", "The observations do not establish the required stage outcome.")
+            if self.stage == "preflight":
+                claimed = db.scalar(select(LiveLabEvent.id).where(
+                    LiveLabEvent.stage == "preflight", LiveLabEvent.status == "verified", LiveLabEvent.run_id != row.id,
+                    LiveLabEvent.fields["cluster_uid"].as_string() == clean["cluster_uid"],
+                    LiveLabEvent.fields["namespace_uid"].as_string() == clean["namespace_uid"]).limit(1))
+                if claimed:
+                    raise LiveLabError(409, "live_lab_namespace_reused", "Use a fresh designated namespace for this run.")
+                row.namespace_uid = clean["namespace_uid"]
+            if self.stage == "cleanup":
+                recovered = db.scalar(select(LiveLabEvent.id).where(LiveLabEvent.run_id == row.id,
+                                      LiveLabEvent.stage == "recovery", LiveLabEvent.status == "verified").limit(1))
+                row.status = "passed" if recovered else "abandoned"
+                row.next_stage = None
+            else:
+                row.next_stage = STAGES[STAGES.index(self.stage) + 1]
+            append(db, row, self.stage, "verified", clean)
+        self._recorded = True
+
+
+@contextmanager
+def operator_stage(engine, run_id, stage):
+    """Hold the stage lease across trusted operator actions without holding a SQLite transaction."""
+    if (engine.dialect.name != "sqlite" or not engine.url.database or engine.url.database == ":memory:"
+            or not Path(engine.url.database).is_file()):
+        raise LiveLabError(409, "live_lab_database", "Select the local SQLite database of the owner-started run.")
+    if stage not in STAGE_FIELDS or not canonical_uid(run_id):
+        raise LiveLabError(422, "live_lab_invalid_stage", "Use a run ID and a supported operator stage.")
+    import fcntl
+    path = str(Path(engine.url.database).resolve()) + ".live-lab.lock"
+    with os.fdopen(os.open(path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600), "r+") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise LiveLabError(409, "live_lab_busy", "Another local lab stage is running. Wait for it to finish.") from None
+        with write_session(engine) as db:
+            row = operator_row(db, run_id)
+            already_done = any(ev.stage == stage and ev.status == "verified" for ev in history(db, row.id))
+            if not already_done and stage != row.next_stage:
+                if stage != "cleanup" or row.status != "active" or row.namespace_uid is None:
+                    raise LiveLabError(409, "live_lab_sequence", "Complete the current lab stage first.")
+            op = OperatorStage(engine, view(db, row), stage, row.namespace_uid, row.resource_uids, row.create_tokens, already_done)
+        try:
+            yield op
+            if not op.already_done and not op._recorded:
+                raise LiveLabError(409, "live_lab_unrecorded", "The stage ended without a verified or blocked observation.")
+        finally:
+            op._active = False

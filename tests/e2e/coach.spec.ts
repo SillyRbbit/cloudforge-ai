@@ -2,6 +2,7 @@ import { devices, type Page } from '@playwright/test';
 import type { StudyPlan } from '../../apps/web/lib/types';
 import { mkdir } from 'node:fs/promises';
 import { test, expect } from './coach-fixture';
+import { preflightWithoutCluster } from './live-lab-operator';
 
 const original = 'cka-secret-deployment';
 const variation = 'cka-secret-deployment-transfer';
@@ -1393,7 +1394,7 @@ for (const device of ['desktop', 'mobile'] as const) {
 
     test('prioritizes a due configuration review on the dashboard while the networking map resumes its own repair', async ({ page, coachApp }) => {
       await setupOwner(page, coachApp.url);
-      const { read } = account(page, coachApp.url);
+      const { read, save } = account(page, coachApp.url);
       const { before, reviews: [review], originalWorkspace } = await seedReviewQueue(page, coachApp.url, [3]);
       await passNetworkQuiz(page, coachApp.url);
       const { miss, edited } = await saveNetworkMiss(page, coachApp.url);
@@ -1424,6 +1425,21 @@ for (const device of ['desktop', 'mobile'] as const) {
       const scoped = (await read(networkSession)).session;
       expect(scoped).toMatchObject({ scope: 'networking-02', objective_id: 'networking-02', target_id: networkExercise });
       expect(scoped.id).not.toBe(dashboard.id);
+
+      // A blocked operational lab must leave the due review and both held coach sessions intact.
+      const grade = await read('/exercise-results/' + miss.id);
+      const draftBefore = (await read('/exercises/' + networkExercise)).draft;
+      const dueBefore = await read('/coach/followups/' + review.id);
+      const lab = await save('post', '/live-lab/runs', {});
+      preflightWithoutCluster(coachApp.databasePath, lab.id);
+      const recorded = await read('/live-lab/runs/' + lab.id);
+      expect(recorded.events).toHaveLength(1);
+      expect(recorded.events[0]).toMatchObject({ stage: 'preflight', status: 'blocked' });
+      expect(await read('/exercise-results/' + miss.id)).toEqual(grade);
+      expect((await read('/exercises/' + networkExercise)).draft).toEqual(draftBefore);
+      expect(await read('/coach/followups/' + review.id)).toEqual(dueBefore);
+      expect((await read(dashboardSession)).session).toEqual(dashboard);
+      expect((await read(networkSession)).session).toEqual(scoped);
       await action.click();
       const editor = page.getByRole('textbox', { name: 'YAML manifest' });
       await expect(editor).toHaveValue(edited);
@@ -1450,7 +1466,6 @@ for (const device of ['desktop', 'mobile'] as const) {
       expect(await read('/exercise-results/' + miss.id)).toEqual(miss);
       expect(await read('/exercises/' + original)).toEqual(originalWorkspace);
 
-      const { save } = account(page, coachApp.url);
       const comparison = await save('post', '/exercise-results/' + miss.id + '/connection-comparison', {});
       expect(comparison.status).toBe('demonstrated');
       const current = await read('/exercises/' + networkExercise);

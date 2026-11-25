@@ -1120,3 +1120,73 @@ class OverlayView(BaseModel):
     prediction: OverlayPrediction
     results: list[OverlayCheckedResult]
     detail_unlocked: bool
+
+
+LiveStage = Literal["preflight", "deploy", "baseline", "fault", "diagnose", "repair", "recovery", "cleanup"]
+LiveDiagnosis = Literal["selector_mismatch", "port_mismatch", "policy_exclusion"]
+LiveReason = Literal["prerequisites", "identity", "unavailable", "observation", "ownership"]
+
+
+class LiveLabStart(StrictInput):
+    previous_run_id: str | None = Field(default=None, max_length=36)
+
+
+class LiveLabDiagnosis(StrictInput):
+    revision: int = Field(ge=0)
+    choice: LiveDiagnosis
+
+
+class LiveLabFields(StrictInput):
+    """Only these normalized fields can be stored or displayed. Each stage further restricts the subset."""
+    model_config = ConfigDict(extra="forbid", strict=True)
+    context: str | None = Field(default=None, min_length=1, max_length=128, pattern=r"^[A-Za-z0-9._:@-]+$")
+    api_endpoint: str | None = Field(default=None, min_length=9, max_length=260)
+    cluster_uid: str | None = Field(default=None, max_length=36)
+    namespace_uid: str | None = Field(default=None, max_length=36)
+    server_version: str | None = Field(default=None, max_length=80, pattern=r"^v?[0-9]+\.[0-9]+\.[0-9]+[A-Za-z0-9.+-]*$")
+    nodes_ready: int | None = Field(default=None, ge=0, le=1000)
+    image_preloaded: bool | None = None
+    policy_enforcing: bool | None = None
+    dns_ready: bool | None = None
+    namespace_empty: bool | None = None
+    resource_count: int | None = Field(default=None, ge=0, le=6)
+    api_ready: int | None = Field(default=None, ge=0, le=100)
+    client_ready: bool | None = None
+    worker_ready: bool | None = None
+    ready_endpoints: int | None = Field(default=None, ge=0, le=100)
+    ready_targets: list[str] | None = Field(default=None, max_length=100)
+    api_targets_only: bool | None = None
+    endpoint_port: int | None = Field(default=None, ge=1, le=65535)
+    client_response: Literal["summary", "unexpected", "unreachable"] | None = None
+    worker_dns_ok: bool | None = None
+    worker_transport_denied: bool | None = None
+    selector: Literal["app=report-api", "app=report-old", "unexpected"] | None = None
+    client_blocked: bool | None = None
+    owned_objects_remaining: int | None = Field(default=None, ge=0, le=6)
+    namespace_retained: bool | None = None
+    choice: LiveDiagnosis | None = None
+    correct: bool | None = None
+
+
+class LiveLabEventView(BaseModel):
+    id: str
+    stage: LiveStage
+    status: Literal["verified", "blocked", "answered"]
+    fields: LiveLabFields
+    reason: LiveReason | None
+    at: str
+
+
+class LiveLabView(BaseModel):
+    id: str
+    revision: int
+    fixture_revision: int
+    namespace: Literal["cloudforge-cka-demo"]
+    status: Literal["active", "passed", "abandoned"]
+    next_stage: LiveStage | None
+    events: list[LiveLabEventView]
+    created_at: str
+
+
+class LiveLabList(BaseModel):
+    runs: list[LiveLabView]

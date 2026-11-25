@@ -48,6 +48,7 @@ jobs:
       - run: python3 -m unittest discover -s tests/ci
       - run: npm run content:validate
       - run: npm run test:api
+      - run: npm run test:live-lab
       - run: npm run test:content-upgrade
       - run: npm run contracts
       - run: git diff --exit-code -- packages/contracts

@@ -1,0 +1,39 @@
+import { execFileSync, spawnSync } from 'node:child_process';
+import { dirname, resolve } from 'node:path';
+import { expect } from '@playwright/test';
+
+const python = resolve('.venv/bin/python');
+
+function isolatedEnvironment(databasePath: string) {
+  // The child gets neither the host's approval variables nor the owner's Kubernetes config.
+  return {
+    HOME: dirname(databasePath), PATH: '/usr/bin:/bin', KUBECONFIG: '/dev/null',
+    PYTHONPATH: resolve('services/api'), CLOUDFORGE_DATABASE_URL: 'sqlite:///' + databasePath,
+  };
+}
+
+export function preflightWithoutCluster(databasePath: string, runId: string) {
+  const launch = spawnSync(python, ['scripts/cka-live-lab.py', runId, 'preflight'], {
+    env: isolatedEnvironment(databasePath), encoding: 'utf8', timeout: 15_000,
+  });
+  expect(launch.error).toBeUndefined();
+  expect(launch.signal).toBeNull();
+  expect(launch.status, launch.stderr + launch.stdout).toBe(1);
+}
+
+// This test-only DB writer exercises historical presentation and diagnosis. It never invokes kubectl.
+export function seedSyntheticObservations(databasePath: string, runId: string, stages: string[]) {
+  const script = [
+    'import os,sys',
+    'from cloudforge.database import make_engine',
+    'from test_live_lab import operator_success',
+    'engine = make_engine(os.environ["CLOUDFORGE_DATABASE_URL"])',
+    'for stage in sys.argv[2:]: operator_success(engine, sys.argv[1], stage)',
+    'engine.dispose()',
+  ].join('\n');
+  const env = isolatedEnvironment(databasePath);
+  execFileSync(python, ['-c', script, runId, ...stages], {
+    env: { ...env, PYTHONPATH: env.PYTHONPATH + ':' + resolve('services/api/tests') },
+    timeout: 15_000, stdio: 'pipe',
+  });
+}
