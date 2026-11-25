@@ -1,6 +1,6 @@
 import { devices, type Page } from '@playwright/test';
 import { test, expect } from './coach-fixture';
-import { preflightWithoutCluster, seedSyntheticObservations } from './live-lab-operator';
+import { preflightWithoutCluster, seedStorageObservations, seedSyntheticObservations } from './live-lab-operator';
 
 const collection = '/api/v1/live-lab/runs';
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
@@ -87,6 +87,65 @@ for (const mobile of [false, true]) {
         await button(page, 'Resume live lab').click();
         await expect(page).toHaveURL(runUrl);
         await openEvent(page, runUrl, 1, event.id);
+      });
+
+    test('opens the storage lab from the course, lesson and map and preserves a synthetic replacement miss through a repaired retry',
+      { tag: '@restart-web' }, async ({ page, coachApp }) => {
+        const { url, databasePath } = coachApp;
+        await setupOwner(page, url);
+        for (const entry of ['/#course', '/#lesson/cka-storage', '/#objectives']) {
+          await page.goto('about:blank');
+          await page.goto(url + entry);
+          await button(page, 'Open live storage lab').click();
+          await expect(page).toHaveURL(url + '/#storage-lab');
+          await expect(page.getByRole('heading', { name: 'Prove data survives Pod replacement' })).toBeVisible();
+        }
+        const created = page.waitForResponse(r => new URL(r.url()).pathname === collection && r.request().method() === 'POST');
+        await button(page, 'Start live lab').click();
+        const run = await (await created).json();
+        const runUrl = url + '/#storage-lab/' + run.id;
+        await expect(page).toHaveURL(runUrl);
+        expect(run).toMatchObject({ lab_type: 'storage-03', preparation_status: 'needed' });
+        seedStorageObservations(databasePath, run.id, ['preflight', 'write', 'missing_backing']);
+        await button(page, 'Refresh observations').click();
+        await expect(page.getByText('Check blocked', { exact: true })).toBeVisible();
+        await button(page, 'Inspect blocked check').click();
+        const missedUrl = page.url();
+        const article = page.getByRole('article', { name: 'Saved lab record' });
+        await expect(article).toContainText('The backing directory was missing');
+        const miss = (await readRun(page, url, run.id)).events.at(-1);
+        expect(missedUrl).toBe(runUrl + '/' + miss.id);
+        await coachApp.restartApp();
+        await page.goto(missedUrl);
+        await expect(article).toContainText('Blocked check');
+        await button(page, '← Back to saved run').click();
+        await expect(page.getByLabel('Current lab step')).toContainText(run.id + ' replace');
+
+        seedStorageObservations(databasePath, run.id, ['replace', 'cleanup']);
+        await button(page, 'Refresh observations').click();
+        const passed = await readRun(page, url, run.id);
+        expect(passed).toMatchObject({ lab_type: 'storage-03', status: 'passed', next_stage: null });
+        expect(passed.events[2]).toEqual(miss);
+        const written = passed.events[1].fields;
+        const replaced = passed.events[3].fields;
+        expect(replaced).toMatchObject({ marker: written.marker, claim_uid: written.claim_uid, pv_uid: written.pv_uid,
+          backing_id: written.backing_id, writer_removed: true, writer_uid: written.writer_uid });
+        expect(replaced.reader_uid).not.toBe(replaced.writer_uid);
+        await coachApp.restartApp();
+        await page.goto(url + '/#history');
+        const history = page.getByRole('region', { name: 'Live storage lab history' });
+        await history.getByRole('button', { name: 'Open saved run', exact: true }).click();
+        await expect(page).toHaveURL(runUrl);
+        await openEvent(page, runUrl, 4, passed.events[3].id);
+        await expect(article).toContainText('recovered the saved marker');
+        for (const field of ['marker', 'claim_uid', 'pv_uid', 'writer_uid', 'reader_uid', 'backing_id']) {
+          await expect(article.getByText(replaced[field], { exact: true })).toBeVisible();
+        }
+        await page.goto(runUrl + '/' + passed.events[4].id);
+        await expect(article.getByText('Observed backing directory disposition', { exact: true }).locator('..')).toContainText('removed');
+        await expect(article.getByText('Observed volume disposition', { exact: true }).locator('..')).toContainText('deleted');
+        expect(await readRun(page, url, run.id)).toEqual(passed);
+        await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       });
 
     test('reopens a synthetic QA transcript with an incorrect diagnosis, a retry and recorded cleanup',

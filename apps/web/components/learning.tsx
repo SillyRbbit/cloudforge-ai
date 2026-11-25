@@ -1,6 +1,6 @@
 "use client";
 
-import { liveLabEntry } from "./live-lab";
+import { liveLabEntry, storageLabEntry, storageLabTitle } from "./live-lab";
 import { overlayLessonId, overlayTitle } from "./overlay";
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
@@ -40,8 +40,8 @@ export function LessonLibrary({ lessons, busy, onOpen, courseAvailable }: {
   </>;
 }
 
-export function ObjectiveMapPanel({ map, lessons, busy, onOpen, onExercise, onOverlay, onCoach, onLiveLab }: {
-  map: ObjectiveMap; lessons: LessonSummary[]; busy: boolean; onOpen: (id: string, practice?: boolean) => void; onExercise: (id: string) => void; onOverlay: () => void; onLiveLab: () => void; onCoach?: (objective: CoachObjective) => void;
+export function ObjectiveMapPanel({ map, lessons, busy, onOpen, onExercise, onOverlay, onCoach, onLiveLab, onStorageLab }: {
+  map: ObjectiveMap; lessons: LessonSummary[]; busy: boolean; onOpen: (id: string, practice?: boolean) => void; onExercise: (id: string) => void; onOverlay: () => void; onLiveLab: () => void; onStorageLab: () => void; onCoach?: (objective: CoachObjective) => void;
 }) {
   const source = safeSourceUrl(map.source_url);
   const domainHeadings = useRef(new Map<string, HTMLHeadingElement>());
@@ -82,6 +82,9 @@ export function ObjectiveMapPanel({ map, lessons, busy, onOpen, onExercise, onOv
           </div>}
           {map.pack_revision >= 4 && ["workloads-02", "networking-02", "troubleshooting-05"].includes(objective.id) && <div className="objective-exercise" aria-label="Live cluster lab">
             <p>Live lab · Repair the reporting Service</p><button className="text-button" onClick={onLiveLab} disabled={busy}>{liveLabEntry}</button>
+          </div>}
+          {map.pack_revision >= 4 && objective.id === "storage-03" && <div className="objective-exercise" aria-label="Live storage lab coverage">
+            <p>Live lab · {storageLabTitle}</p><button className="text-button" onClick={onStorageLab} disabled={busy}>{storageLabEntry}</button>
           </div>}
           {objective.coverage === "gap" && <p className="uncovered-note">No authored lesson or practice question is directly mapped to this objective yet.</p>}
           {(objective.lesson_ids.length > 0 || objective.practice_lesson_ids.length > 0) && <div className="objective-mapped-lessons" aria-label="Mapped learning activities">{Array.from(new Set([...objective.lesson_ids, ...objective.practice_lesson_ids])).map((id) => {

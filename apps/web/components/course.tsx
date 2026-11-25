@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { Course, CourseFinal, LessonSummary, ObjectiveMap } from "../lib/types";
 import { request } from "../lib/api";
 import { useSavedRecord } from "../lib/use-saved-record";
-import { liveLabEntry } from "./live-lab";
+import { liveLabEntry, storageLabEntry, storageLabTitle } from "./live-lab";
 import { safeSourceUrl } from "./learning";
 import { useNoteMutation } from "./notes";
 
@@ -23,8 +23,8 @@ function startFinal(previous: string | null, csrf: string, signal: AbortSignal) 
   return request<CourseFinal>("/course/finals", { method: "POST", csrf, signal, body: { previous_attempt_id: previous } });
 }
 
-export function CoursePanel({ csrf, objectives, busy, onSessionError, onLesson, onExercise, onOpenFinal, onPlan, onCoach, onLiveLab }: CourseActions & {
-  busy: boolean; onExercise: (id: string) => void; onPlan: () => void; onCoach: () => void; onLiveLab: () => void;
+export function CoursePanel({ csrf, objectives, busy, onSessionError, onLesson, onExercise, onOpenFinal, onPlan, onCoach, onLiveLab, onStorageLab }: CourseActions & {
+  busy: boolean; onExercise: (id: string) => void; onPlan: () => void; onCoach: () => void; onLiveLab: () => void; onStorageLab: () => void;
 }) {
   const saved = useSavedRecord<Course>("/course", onSessionError);
   const mutation = useNoteMutation(onSessionError);
@@ -69,6 +69,10 @@ export function CoursePanel({ csrf, objectives, busy, onSessionError, onLesson, 
     <section className="course-entry" aria-label="Live Kubernetes training">
       <div><h2>Repair the reporting Service</h2><p>Inspect live endpoints, fix a selector, and verify which Pods can reach the Service on an approved disposable cluster.</p></div>
       <button className="button secondary" disabled={disabled} onClick={onLiveLab}>{liveLabEntry}</button>
+    </section>
+    <section className="course-entry" aria-label="Live Kubernetes storage training">
+      <div><h2>{storageLabTitle}</h2><p>Follow a claim to its bound volume, then compare what the writer and replacement reader observe.</p></div>
+      <button className="button secondary" disabled={disabled} onClick={onStorageLab}>{storageLabEntry}</button>
     </section>
     <section className="course-syllabus" aria-labelledby="course-syllabus-heading"><div className="section-title"><h2 id="course-syllabus-heading">Course syllabus</h2>
       {source && <a href={source} target="_blank" rel="noopener noreferrer">Pinned CNCF curriculum ↗</a>}</div>
