@@ -877,3 +877,15 @@ class NotePracticeView(BaseModel):
     selected_pod_ids: list[str]
     no_pods_match: bool
     results: list[NotePracticeResultView]
+
+
+class NoteRepairHandoff(BaseModel):
+    practice_id: str
+    prediction_id: str
+    source_result_id: str
+    exercise_id: str
+    action: Literal["retry_prediction", "repair_selector", "view_resolution"]
+    reason: str
+    focus: NotePracticeFeedback | None
+    draft_revision: int | None
+    service_result_id: str | None

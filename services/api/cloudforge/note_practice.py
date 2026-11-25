@@ -6,7 +6,8 @@ from uuid import uuid4
 
 from sqlalchemy import select
 
-from .models import NotePractice, NotePracticeResult
+from . import service_case
+from .models import ExerciseDraft, ExerciseResult, NotePractice, NotePracticeResult
 from .schemas import NotePracticeFixture
 from .selector_questions import valid_labels, valid_namespace
 
@@ -119,3 +120,78 @@ def outcome(db, practice, correct):
         NotePractice.owner_id == practice.owner_id, NotePractice.id != practice.id,
         NotePractice.fixture_id == practice.fixture_id).limit(1))
     return "repeat" if elsewhere else "fresh_first"
+
+
+def focused_comparison(fixture, feedback):
+    namespace = fixture["namespace"]
+    focus = min(feedback, key=lambda row: (row["namespace"] == namespace, row["pod_id"]))
+    pod = next(pod for pod in fixture["pods"] if pod["id"] == focus["pod_id"])
+    pod_reference = f'{pod["name"]} in namespace {pod["namespace"]}'
+    if pod["namespace"] != namespace:
+        return focus, f'Revisit extra Pod {pod_reference} because the saved Service selects only Pods in namespace {namespace}.'
+
+    selector = fixture["selector"]
+    key = min(selector, key=lambda label: (pod["labels"].get(label) == selector[label], label))
+    expected = f'{key}="{selector[key]}"'
+    if focus["matched"]:
+        reason = f'Revisit missed Pod {pod_reference} because {expected} and every other selector label match in the Service namespace.'
+    elif key in pod["labels"]:
+        observed = f'{key}="{pod["labels"][key]}"'
+        reason = f'Revisit extra Pod {pod_reference} because it has {observed} and the saved Service requires {expected}.'
+    else:
+        reason = f'Revisit extra Pod {pod_reference} because it lacks the {key} label required by the saved selector {expected}.'
+    return focus, reason
+
+
+CORRECT_PREDICTION = {
+    "fresh_first": "correct first prediction on an unseen fixture",
+    "retry": "correct prediction on retry",
+    "repeat": "correct repeat prediction",
+}
+LATEST_SELECTOR_MISS = {
+    "none": "the selector matched no Pods",
+    "subset": "the selector missed an intended API Pod",
+    "unintended": "the selector included the worker",
+    "invalid": "the selector was invalid",
+    "document": "the Service YAML could not be checked",
+}
+
+
+def selector_verdict(check):
+    return next((row for row in check.snapshot["feedback"] if row["id"] == "selector"), {})
+
+
+def repair_handoff(db, practice, prediction):
+    base = {"practice_id": practice.id, "prediction_id": prediction.id,
+            "source_result_id": practice.source_result_id, "exercise_id": service_case.ID,
+            "focus": None, "draft_revision": None, "service_result_id": None}
+    if not prediction.snapshot["correct"]:
+        focus, reason = focused_comparison(practice.fixture, prediction.snapshot["feedback"])
+        return {**base, "action": "retry_prediction", "reason": reason, "focus": focus}
+
+    # Submitted draft revisions are monotonic per exercise and account. An
+    # unchecked draft, another case or a later note prediction cannot resolve it.
+    history = db.scalars(select(ExerciseResult).where(
+        ExerciseResult.owner_id == practice.owner_id, ExerciseResult.exercise_id == service_case.ID
+    ).order_by(ExerciseResult.draft_revision.desc()).execution_options(yield_per=10))
+    latest = next(history)
+    selector = selector_verdict(latest)
+    evidence = CORRECT_PREDICTION[prediction.snapshot["outcome"]]
+    if selector.get("passed") is True:
+        # Confirmations point back to the check that first established the
+        # current resolution. An intervening miss starts a new repair cycle.
+        resolving = latest
+        for previous in history:
+            if previous.id == practice.source_result_id or selector_verdict(previous).get("passed") is not True:
+                break
+            resolving = previous
+        reason = (f'After your {evidence}, open the {resolving.score}/{resolving.total} inventory Service check '
+                  'where the selector first matched both intended API Pods and excluded the worker after the miss.')
+        return {**base, "action": "view_resolution", "reason": reason, "service_result_id": resolving.id}
+
+    draft = db.get(ExerciseDraft, (practice.owner_id, service_case.ID))
+    finding = LATEST_SELECTOR_MISS.get(selector.get("finding"), "the selector requirement was unverified")
+    reason = (f'Apply your {evidence} to the current Service draft alongside the original miss '
+              f'because the latest inventory Service check scored {latest.score}/{latest.total} and {finding}.')
+    return {**base, "action": "repair_selector", "reason": reason, "service_result_id": latest.id,
+            "draft_revision": draft.revision if draft else None}

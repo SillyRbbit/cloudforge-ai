@@ -1363,6 +1363,8 @@ for (const device of ['desktop', 'mobile'] as const) {
         revision: practice.revision, selected_pod_ids: [], no_pods_match: true,
       });
       expect(result.results[0].outcome).toBe('incorrect');
+      const handoff = await read('/note-practices/' + practice.id + '/results/' + result.results[0].id + '/handoff');
+      expect(handoff).toMatchObject({ action: 'retry_prediction', prediction_id: result.results[0].id });
       expect(await read(path)).toEqual(practiceHistory);
       expect((await read(caseSession)).session).toMatchObject({ id: scoped.id, target_id: serviceCase });
       expect((await read(dashboardSession)).session).toMatchObject({ id: due.id, target_id: review.id, action: 'followup' });

@@ -73,6 +73,8 @@ When a later inventory Service check has the same selector failure, the coach ca
 
 Choose **Practice this note** to try a different Service selector and Pod snapshot based on the original finding. Select all matching Pods, or choose **No Pods match**. You can leave an unfinished prediction and return to the same snapshot. After checking, review the namespaces and labels that explain any missed or extra Pods. The practice result links back to your note and the original manifest result. A correct first prediction on a new fixture, a successful retry and repeat practice have separate outcomes.
 
+**Apply this prediction to my repair** offers one optional next step from a checked prediction. After a miss, reopen the exact Pod comparison. After a correct prediction, open your current Service draft alongside the original selector miss, or revisit the submitted manifest check that demonstrates the selector now works. Saving a draft or getting the prediction right leaves the original manifest grade in place.
+
 ## Diagnose the outage
 
 From the dashboard, open **Diagnose the outage** for a 15-minute checkpoint spanning Service troubleshooting and NetworkPolicy. Both cases start with the same reporting-client ticket. Inspect the Service, Pods, EndpointSlice, and NetworkPolicy snapshots, choose a diagnosis and a supporting observation, then edit the resource you think is responsible.

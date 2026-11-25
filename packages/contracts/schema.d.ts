@@ -822,6 +822,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/note-practices/{practice_id}/results/{prediction_id}/handoff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Prediction Repair Handoff */
+        get: operations["prediction_repair_handoff_v1_note_practices__practice_id__results__prediction_id__handoff_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/notes": {
         parameters: {
             query?: never;
@@ -1766,6 +1783,29 @@ export interface components {
             revision: number;
             /** Selected Pod Ids */
             selected_pod_ids: string[];
+        };
+        /** NoteRepairHandoff */
+        NoteRepairHandoff: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "retry_prediction" | "repair_selector" | "view_resolution";
+            /** Draft Revision */
+            draft_revision: number | null;
+            /** Exercise Id */
+            exercise_id: string;
+            focus: components["schemas"]["NotePracticeFeedback"] | null;
+            /** Practice Id */
+            practice_id: string;
+            /** Prediction Id */
+            prediction_id: string;
+            /** Reason */
+            reason: string;
+            /** Service Result Id */
+            service_result_id: string | null;
+            /** Source Result Id */
+            source_result_id: string;
         };
         /** NoteSuggestionResponse */
         NoteSuggestionResponse: {
@@ -3984,6 +4024,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NotePracticeView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    prediction_repair_handoff_v1_note_practices__practice_id__results__prediction_id__handoff_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                practice_id: string;
+                prediction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoteRepairHandoff"];
                 };
             };
             /** @description Validation Error */

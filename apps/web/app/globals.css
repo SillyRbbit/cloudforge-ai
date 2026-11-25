@@ -229,3 +229,9 @@ select{font:inherit;color:var(--text);background:var(--side);border:1px solid va
 .note-practice-history button { min-height: 44px; text-align: left; }
 .practice-result-snapshot summary { cursor: pointer; }
 .practice-result-snapshot li { margin-block: 8px; }
+
+.prediction-handoff, .original-selector-miss { margin-block: 16px 24px; border-inline-start: 3px solid var(--teal); padding-inline-start: 14px; }
+.original-selector-miss pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.original-selector-miss summary { cursor: pointer; }
+.original-selector-miss .text-button { margin-top: 8px; }
+.pod-feedback li:focus { outline: 2px solid var(--teal); outline-offset: 4px; }

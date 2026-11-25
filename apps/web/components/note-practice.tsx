@@ -1,15 +1,17 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { request } from "../lib/api";
-import type { NotePractice } from "../lib/types";
+import type { NotePractice, NoteRepairHandoff } from "../lib/types";
 import { useSavedRecord } from "../lib/use-saved-record";
 import { useNoteMutation } from "./notes";
 
-export type NotePracticeRoute = { notePracticeId: string; resultId: string | null };
+import { FocusedComparison, PredictionAction, PredictionRepair } from "./prediction-handoff";
+
+export type NotePracticeRoute = { notePracticeId: string; resultId: string | null; destination?: { podId: string } | { repair: true } };
 type Props = {
   route: NotePracticeRoute;
   csrf: string;
   onSessionError: (error: unknown) => Promise<boolean>;
-  onOpen: (practiceId: string, resultId?: string | null) => void;
+  onOpen: (practiceId: string, resultId?: string | null, destination?: NotePracticeRoute["destination"]) => void;
   onNote: (noteId: string) => void;
   onOriginal: (resultId: string) => void;
   onDirty: (dirty: boolean) => void;
@@ -34,6 +36,19 @@ export function NotePracticePanel(props: Props) {
   const { data, error, retry } = useSavedRecord<NotePractice>(path, props.onSessionError);
   const resultId = props.route.resultId;
   const result = data?.results.find(item => item.id === resultId);
+  const destination = props.route.destination;
+  const focusedId = destination && "podId" in destination && result?.feedback.some(pod => pod.pod_id === destination.podId)
+    ? destination.podId : undefined;
+  const handoffPath = `${path}/results/${encodeURIComponent(resultId ?? "")}/handoff`;
+  function apply(handoff: NoteRepairHandoff) {
+    if (handoff.action === "retry_prediction" && handoff.focus) props.onOpen(handoff.practice_id, handoff.prediction_id, { podId: handoff.focus.pod_id });
+    if (handoff.action === "repair_selector") props.onOpen(handoff.practice_id, handoff.prediction_id, { repair: true });
+    if (handoff.action === "view_resolution" && handoff.service_result_id) props.onOriginal(handoff.service_result_id);
+  }
+  if (result && destination && "repair" in destination) {
+    return <PredictionRepair path={handoffPath} onAction={apply} onSessionError={props.onSessionError} csrf={props.csrf}
+      onBack={() => props.onOpen(props.route.notePracticeId, result.id)} onDirty={props.onDirty} onResult={props.onOriginal} />;
+  }
   return <section className="my-notes note-practice">
     {data && <button className="text-button back-link" onClick={() => props.onNote(data.note_id)}><span aria-hidden="true">← </span>Open source note</button>}
     <div className="page-heading"><h1>{resultId ? "Prediction result" : "Practice this note"}</h1></div>
@@ -41,7 +56,10 @@ export function NotePracticePanel(props: Props) {
       ? <div className="notice error" role="alert"><p>{error}</p><button className="text-button" onClick={retry}>Try again</button></div>
       : <p role="status">Loading Pod practice…</p>
       : resultId ? result
-        ? <PredictionResult practice={data} result={result} onOpen={props.onOpen} />
+        ? <PredictionResult practice={data} result={result} onOpen={props.onOpen}
+            focusPodId={focusedId}
+            comparison={focusedId && <FocusedComparison path={handoffPath} podId={focusedId} onSessionError={props.onSessionError} />}
+            action={!focusedId && <PredictionAction path={handoffPath} onAction={apply} onSessionError={props.onSessionError} />} />
         : <p className="notice error" role="alert">This prediction result is unavailable for this exercise.</p>
       : <PredictionEditor {...props} initial={data} path={path} reload={retry} />}
     {data && <button className="text-button" onClick={() => props.onOriginal(data.source_result_id)}>Open original result</button>}
@@ -150,15 +168,19 @@ function PredictionEditor({ initial, path, csrf, reload, onOpen, onDirty, onSess
   </>;
 }
 
-function PredictionResult({ practice, result, onOpen }: {
-  practice: NotePractice; result: SavedPrediction; onOpen: Props["onOpen"];
+function PredictionResult({ practice, result, onOpen, focusPodId, comparison, action }: {
+  practice: NotePractice; result: SavedPrediction; onOpen: Props["onOpen"]; focusPodId?: string;
+  comparison: React.ReactNode; action: React.ReactNode;
 }) {
+  const focusedRow = useRef<HTMLLIElement>(null);
+  useEffect(() => { if (focusPodId) focusedRow.current?.focus(); }, [focusPodId, result.id]);
   const podNames = practice.fixture.pods.filter(pod => result.selected_pod_ids.includes(pod.id)).map(pod => pod.name);
   const errors = result.feedback;
   return <>
     <h2>{outcomeText[result.outcome]}</h2>
     <p>Your prediction · <strong>{result.no_pods_match ? "No Pods match" : podNames.join(", ")}</strong></p>
     {result.outcome === "fresh_first" && <p>You selected the exact set of Pods on your first check of this new snapshot.</p>}
+    {action}
     <ServiceSelector fixture={practice.fixture} />
     <details className="practice-result-snapshot"><summary>View Pod snapshot</summary>
       <ul>{practice.fixture.pods.map(pod => <li key={pod.id}>
@@ -167,12 +189,16 @@ function PredictionResult({ practice, result, onOpen }: {
     </details>
     {errors.length > 0 && <section aria-label="Pod feedback">
       <h2>Compare your prediction</h2>
-      <ul className="pod-feedback">{errors.map(pod => <li key={pod.pod_id} data-testid={`note-practice-feedback-${pod.pod_id}`}>
+      <ul className="pod-feedback">{errors.map(pod => <li key={pod.pod_id} data-testid={`note-practice-feedback-${pod.pod_id}`}
+        ref={focusPodId === pod.pod_id ? focusedRow : undefined} tabIndex={focusPodId === pod.pod_id ? -1 : undefined}>
         <h3>{pod.name} · {pod.selected ? "Extra Pod" : "Missed Pod"}</h3>
         <small>Namespace <code>{pod.namespace}</code></small>
         <p>{pod.explanation}</p>
+        {focusPodId === pod.pod_id && <>{comparison}
+          <button className="text-button" onClick={() => onOpen(practice.id)}>Retry prediction</button>
+        </>}
       </li>)}</ul>
     </section>}
-    <p><button className="button secondary" onClick={() => onOpen(practice.id)}>{result.correct ? "Practice again" : "Try again"}</button></p>
+    {!focusPodId && <p><button className="button secondary" onClick={() => onOpen(practice.id)}>{result.correct ? "Practice again" : "Try again"}</button></p>}
   </>;
 }
