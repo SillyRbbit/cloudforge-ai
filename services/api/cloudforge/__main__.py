@@ -17,7 +17,10 @@ def main():
         from .exercise_registry import load_exercises
         from .content_registry import load_curriculum
         selected = next(pack for pack in packs if pack["revision"] == active)
-        exercises = load_exercises(selected, load_curriculum())
+        from .course_final import load_bank
+        curriculum = load_curriculum()
+        exercises = load_exercises(selected, curriculum)
+        final_forms = load_bank(selected, curriculum)["forms"] if active >= 4 else {}
         from .outage import RECHECK_CATALOG, load_cases
         cases = load_cases() if active >= 3 else {}
         rechecks = load_cases(RECHECK_CATALOG) if active >= 3 else {}
@@ -32,7 +35,7 @@ def main():
         load_connection_passage()
         print(f"Validated {len(passages) + 1} reviewed source passages, {len(packs)} immutable content packs, {len(exercises)} active exercises, "
               f"{len(cases)} outage cases, {len(rechecks)} outage recheck variants, {len(predictions)} selector prediction fixtures and 1 NetworkPolicy connection snapshot; "
-              f"active pack revision {active}.")
+              f"{len(final_forms)} final assessment forms; active pack revision {active}.")
         return
     if args.command == "publish-content":
         if not args.candidate:

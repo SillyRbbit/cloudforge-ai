@@ -1,6 +1,6 @@
 # CloudForge AI
 
-A standalone personal learning app: sign in to your owner account, study eight original CKA concept lessons, practice with 40 questions, check NetworkPolicy, ConfigMap and Secret manifests, explore the objective map, and return to your saved study plan and progress. This is a working starter curriculum, not the full platform or a complete certification course.
+CloudForge AI is a private, local CKA training app. Content pack 4 covers the five domains and all 27 objectives in the pinned CNCF curriculum with 24 lessons, 120 practice questions and a separate final assessment. [Course guide and live practical checklist](docs/CKA_COURSE.md)
 
 ## Start
 
@@ -12,22 +12,23 @@ From this folder, install dependencies once:
 ./scripts/setup.sh
 ```
 
-Start the app:
+Build and start the private production demo from this checkout. Subsequent starts can use `npm run demo` with the same build. Developers can use `npm run dev` for hot reload.
 
 ```sh
-npm run dev
+CLOUDFORGE_API_URL=http://127.0.0.1:8000 npm run build
+npm run demo
 ```
 
 Open [CloudForge AI](http://127.0.0.1:3000). On the first visit, choose your owner display name, email and password. There is no default account or password, no email is sent, and setup closes after the first owner is created. Later visits use Sign in. Keep your password safely; account recovery is not included yet.
 
-The launcher initializes schema version 12 or transactionally upgrades versions 1–11 without deleting existing data, then starts the API on port 8000 and web app on port 3000. Both bind to `127.0.0.1`. Stop both with Ctrl+C. If a port is already occupied, set `CLOUDFORGE_WEB_PORT` / `CLOUDFORGE_API_PORT` before starting. Use the same hostname consistently so your browser uses the same session cookie.
+The launcher initializes schema version 13 or transactionally upgrades versions 1–12 without deleting existing data, then starts the API on port 8000 and web app on port 3000. Both bind to `127.0.0.1`. Stop both with Ctrl+C. If a port is already occupied, set `CLOUDFORGE_WEB_PORT` / `CLOUDFORGE_API_PORT` before starting. Use the same hostname consistently so your browser uses the same session cookie.
 
 ## What works
 
 - Local owner setup, password sign-in and sign-out, Argon2id password hashing, persistent sessions, CSRF/Origin checks and basic login throttling.
-- Eight original lessons cover contexts and namespaces, RBAC, Deployments, Service selectors, storage, Pod troubleshooting, NetworkPolicy and application configuration, with official documentation links.
+- **Open CKA course** brings together the syllabus, saved lesson or quiz, linked practical tasks and final assessment. Start with **Prepare nodes for a kubeadm installation**.
 - Self-reported completion and practice progress saved separately for each lesson.
-- Five concept-practice questions per lesson, 40 total, with shuffled opaque option IDs, saved answers, refresh/resume, a ten-minute server-owned deadline and explicit submission. You can have one active attempt per lesson.
+- Five concept-practice questions per lesson, 120 total, with shuffled opaque option IDs, saved answers, refresh/resume, a ten-minute server-owned deadline and explicit submission. You can have one active attempt per lesson.
 - Server-only grading keys and final scoring. Wrong/blank answers receive zero; explanations are released after submission or expiry.
 - Practice history across all lessons. Reopen a submitted or expired attempt to review its saved answers and explanations. Schedule a ten-minute follow-up for a date you choose in your study plan.
 - A dashboard and lesson catalog showing actual completion, attempts and per-lesson best scores.
@@ -113,11 +114,11 @@ Each **manifest checked** result records the evidence you inspected and any hint
 
 ## Curriculum and content revisions
 
-Content pack 1 catalogs the six original lessons and 30 questions. Pack 2 adds a NetworkPolicy lesson and five original questions for objective `networking-02`. Pack 3 adds **Supply application configuration using ConfigMaps and Secrets** and five original questions for `workloads-02`. Both worked examples lead to the corresponding graded exercises. Each objective label paraphrases one bullet on page 2 of the [official CNCF CKA v1.37 curriculum](https://github.com/cncf/curriculum/blob/f5ab45e0ed85cb38a23252a71eb05891e513da66/CKA_Curriculum_v1.37.pdf). IDs such as `networking-02` identify that bullet within CloudForge.
+Pack 4 adds sixteen lessons and eighty questions, revises earlier instruction, and retains earlier releases for saved assessments. Content pack 1 catalogs the six original lessons and 30 questions. Pack 2 adds a NetworkPolicy lesson and five original questions for objective `networking-02`. Pack 3 adds **Supply application configuration using ConfigMaps and Secrets** and five original questions for `workloads-02`. Both worked examples lead to the corresponding graded exercises. Each objective label paraphrases one bullet on page 2 of the [official CNCF CKA v1.37 curriculum](https://github.com/cncf/curriculum/blob/f5ab45e0ed85cb38a23252a71eb05891e513da66/CKA_Curriculum_v1.37.pdf). IDs such as `networking-02` identify that bullet within CloudForge.
 
 The objective map shows whether any lesson or question directly addresses a topic. A linked lesson may teach only part of a broad objective. Foundational material can support another topic without increasing its direct coverage counts. Practice results and self-reported lesson completion remain available separately.
 
-The curriculum revision identifies the CNCF blueprint. The pack revision identifies a CloudForge release of lessons and items against that blueprint. A numbered pack can add content without changing the exam revision. Existing study plans keep their chosen dates and entries. To include the new lesson in a previously generated schedule, use the plan's explicit regeneration control and review the confirmation first.
+The curriculum revision identifies the CNCF blueprint. The pack revision identifies a CloudForge release of lessons and items against that blueprint. A numbered pack can add content without changing the exam revision. Existing study plans keep their chosen dates and entries. To include the new lessons in a previously generated schedule, use the plan's explicit regeneration control and review the confirmation first.
 
 ### Publish a pack locally
 
@@ -150,7 +151,7 @@ Pick an available date and accept it, or skip the suggestion. If the week is ful
 
 The default database is `.data/cloudforge.sqlite3`, ignored by Git. It contains the owner password hash, session records, completions, private attempt snapshots and study plan. Back it up securely before upgrades. The easiest consistent manual copy is made after stopping the app. Do not delete it to restart the server; normal starts preserve it.
 
-The supported version 1 → 2 upgrade adds lesson identity to existing attempts and creates the study-plan table. The version 2 → 3 upgrade adds storage for exercise drafts and checked results. Version 3 → 4 adds owner-scoped coaching sessions. Version 4 → 5 adds delayed exercise reviews. Versions 6 and 7 add Service case progress and outage checkpoint history. Version 8 links outage rechecks to their original and delayed results. Version 9 adds account-saved coach study blocks. Version 10 adds private selector notes and remembers which note suggestions the learner dismissed. Version 11 saves Pod-selection practice, draft predictions and checked results. Version 12 saves NetworkPolicy connection comparisons and their assistance attribution. Old attempts retain their original Service lesson, revision, answers, score and deadline. Migration is repeatable and rejects unknown future schema versions before changing tables. A general migration framework, automatic backups and cross-database data transfer are future work.
+The supported version 1 → 2 upgrade adds lesson identity to existing attempts and creates the study-plan table. The version 2 → 3 upgrade adds storage for exercise drafts and checked results. Version 3 → 4 adds owner-scoped coaching sessions. Version 4 → 5 adds delayed exercise reviews. Versions 6 and 7 add Service case progress and outage checkpoint history. Version 8 links outage rechecks to their original and delayed results. Version 9 adds account-saved coach study blocks. Version 10 adds private selector notes and remembers which note suggestions the learner dismissed. Version 11 saves Pod-selection practice, draft predictions and checked results. Version 12 saves NetworkPolicy connection comparisons and their assistance attribution. Version 13 adds course resume positions and immutable final results with saved drafts. Old attempts retain their original Service lesson, revision, answers, score and deadline. Migration is repeatable and rejects unknown future schema versions before changing tables. A general migration framework, automatic backups and cross-database data transfer are future work.
 
 The browser receives an opaque HttpOnly SameSite=Strict cookie. Cookies are not marked Secure for local HTTP; set `CLOUDFORGE_COOKIE_SECURE=true` only when a future HTTPS deployment is configured. This profile is for local use and is not ready for public internet deployment. OIDC, account recovery, public registration and multi-user operations are not implemented.
 

@@ -928,3 +928,125 @@ class NoteRepairHandoff(BaseModel):
     focus: NotePracticeFeedback | None
     draft_revision: int | None
     service_result_id: str | None
+
+
+class CourseResumeInput(StrictInput):
+    kind: Literal["lesson", "practice"]
+    lesson_id: str
+
+
+class CourseResume(BaseModel):
+    kind: Literal["lesson", "practice", "final", "completion"]
+    lesson_id: str | None
+    attempt_id: str | None
+
+
+class CourseLesson(BaseModel):
+    id: str
+    title: str
+    domain_id: str
+    objective_ids: list[str]
+    completed: bool
+    best_score: int | None
+    active_attempt_id: str | None
+
+
+class CourseDomain(BaseModel):
+    id: str
+    title: str
+    weight_percent: int
+    objective_ids: list[str]
+
+
+class FinalSummary(BaseModel):
+    id: str
+    status: Literal["in_progress", "submitted"]
+    form_id: str
+    form_revision: int
+    fresh: bool
+    score: int | None
+    total: int
+    capstone_passed: bool | None
+    passed: bool | None
+
+
+class CourseView(BaseModel):
+    started: bool
+    title: str
+    pack_revision: int
+    curriculum_revision: str
+    source_url: str
+    lessons: list[CourseLesson]
+    domains: list[CourseDomain]
+    resume: CourseResume
+    completed: bool
+    lessons_read: int
+    quizzes_passed: int
+    assisted_repairs: int
+    unassisted_practicals: int
+    finals: list[FinalSummary]
+
+
+class FinalStart(StrictInput):
+    previous_attempt_id: str | None = None
+
+
+class FinalSubmit(StrictInput):
+    revision: int = Field(ge=0)
+
+
+class FinalDraft(FinalSubmit):
+    responses: dict[str, str | None] = Field(default_factory=dict, max_length=40)
+    manifests: dict[str, str] = Field(default_factory=dict, max_length=3)
+
+    @field_validator("manifests")
+    @classmethod
+    def bounded_manifests(cls, manifests):
+        if any(len(manifest) > 16384 for manifest in manifests.values()):
+            raise ValueError("Each manifest must fit within 16384 characters.")
+        return manifests
+
+
+class FinalQuestion(BaseModel):
+    id: str
+    objective_id: str
+    prompt: str
+    options: list[OptionView]
+    selected_option_id: str | None
+
+
+class FinalTask(BaseModel):
+    id: str
+    title: str
+    instructions: str
+    objective_id: str
+    manifest: str
+
+
+class FinalReviewItem(BaseModel):
+    id: str
+    objective_id: str
+    correct: bool
+    correct_option_id: str
+    explanation: str
+    source_url: str
+
+
+class FinalFinding(BaseModel):
+    task_id: str
+    id: str
+    label: str
+    passed: bool
+    message: str
+
+
+class CourseFinalView(FinalSummary):
+    course_pack_revision: int
+    curriculum_revision: str
+    revision: int
+    questions: list[FinalQuestion]
+    tasks: list[FinalTask]
+    review: list[FinalReviewItem] | None
+    findings: list[FinalFinding] | None
+    revisit_objective_ids: list[str]
+    pass_score: int

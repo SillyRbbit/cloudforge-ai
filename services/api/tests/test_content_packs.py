@@ -31,7 +31,10 @@ def write_candidate(tmp_path, pack):
 
 
 def test_published_packs_are_pinned_and_runtime_immutable(raw_packs):
-    first, second, third = raw_packs
+    first, second, third, fourth = raw_packs
+    assert (len(fourth["lessons"]), len(fourth["questions"])) == (24, 120)
+    assert fourth["lessons"][0]["id"] == "cka-cluster-preflight"
+    assert all(row["coverage"] == "lesson_and_practice" for row in outcomes(fourth).values())
     assert (len(first['lessons']), len(first['questions'])) == (6, 30)
     assert (len(second['lessons']), len(second['questions'])) == (7, 35)
     assert (len(third['lessons']), len(third['questions'])) == (8, 40)
@@ -52,6 +55,22 @@ def test_published_packs_are_pinned_and_runtime_immutable(raw_packs):
         catalog.get_pack(1)['lessons'][0]['title'] = 'changed'
     with pytest.raises(TypeError):
         catalog.get_pack(2)['questions'][0]['options'][0] = 'changed'
+
+
+@pytest.mark.parametrize("invalid", ["missing_outcome", "missing_cleanup", "floating_source", "gap"])
+def test_course_content_contract_rejects_incomplete_candidate(raw_packs, invalid):
+    candidate = deepcopy(raw_packs[3])
+    first = candidate["lessons"][0]
+    if invalid in {"missing_outcome", "missing_cleanup"}:
+        heading = "Learning outcome" if invalid == "missing_outcome" else "Cleanup"
+        first["sections"] = [section for section in first["sections"] if section["heading"] != heading]
+    elif invalid == "floating_source":
+        first["sources"][0]["url"] = "https://kubernetes.io/docs/"
+    else:
+        first["supporting_objective_ids"] = first["objective_ids"]
+        first["objective_ids"] = []
+    with pytest.raises(ValueError, match="Course lessons|Course lesson sources|teach and assess"):
+        registry.validate_pack(candidate, registry.load_curriculum(), raw_packs[:3])
 
 
 @pytest.mark.parametrize('mutation', [
@@ -209,7 +228,7 @@ def outcomes(pack):
 def test_full_official_map_direct_support_and_all_coverage_states(raw_packs, client):
     projection = client.get('/v1/objectives').json()
     assert projection['source_url'] == registry.load_curriculum()['source_url']
-    assert projection['pack_revision'] == 3 and projection['curriculum_revision'] == 'v1.37'
+    assert projection['pack_revision'] == 4 and projection['curriculum_revision'] == 'v1.37'
     assert sum(domain['weight_percent'] for domain in projection['domains']) == 100
     first, second = outcomes(raw_packs[0]), outcomes(raw_packs[1])
     assert len(first) == len(second) == 27

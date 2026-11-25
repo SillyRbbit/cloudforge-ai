@@ -1,4 +1,50 @@
-# Implementation status — Does my draft fix this connection?
+# Private CKA course milestone
+
+Verified application and course revision `2f2cb19e5501ad6ebb420baccab9a3d7c31b3d9f` on the local SSD branch `milestone/private-cka-course`. The final bank is revision 1, SHA-256 `e1c88acb730b74a1c8a252e48e964c896b0b2a45c9e4e4f254208326727c46c0`. The subsequent closeout commit changes this verification record only.
+
+The private demo runs at [Open the CKA course](http://127.0.0.1:3000/#course). Sign in, choose **Start course** and open **Prepare nodes for a kubeadm installation**. Later visits offer **Resume course**. To start the reviewed production build again, run `npm run demo` from the SSD checkout.
+
+| Milestone checklist | Outcome |
+| --- | --- |
+| Baseline and scope | Local and GitHub main matched PR #21 at `1c566c5f4c9ebcc636d2923d3663729a0789fc06`. The starting pack had 8 lessons, 40 questions and direct instruction and scored practice for 11/27 objectives. |
+| Curriculum and assessment review | Complete. Pack 4 contains 24 lessons and 120 original practice questions. Every objective has directly mapped instruction and scored practice, a worked example, an observable outcome, an expected practical result and cleanup. Two separate final forms add 20 held-out questions. |
+| Practical work | Local client commands, static manifest checks, snapshot investigations and the multi-domain capstone are verified. Live Kubernetes operations await a designated cluster. The course guide lists the exact observations and resources for all 27 objectives. |
+| Owner learner flow | Complete. Private course entry, resume, result history, objective-specific review, retry and completion are available. Due reviews, saved drafts and the existing three-objective coach retain their own records. |
+| Release checks | Complete. All 92 production browser scenarios passed in 2.8 minutes with zero retries or skips. Both API suites, the schema upgrade, contracts, production build and client exercises passed. |
+
+## What the course covers
+
+| Pinned CNCF domain | Direct objectives before | Direct objectives now |
+| --- | ---: | ---: |
+| Cluster Architecture, Installation & Configuration | 1/8 | 8/8 |
+| Workloads & Scheduling | 3/5 | 5/5 |
+| Services & Networking | 2/6 | 6/6 |
+| Storage | 3/3 | 3/3 |
+| Troubleshooting | 2/5 | 5/5 |
+
+Sixteen gaps were filled, starting with seven in cluster setup and administration. Three lessons teach more than one objective directly. The existing context lesson also supplies supporting instruction. The Objective map lists direct lesson and question links for each skill. The pin is CKA v1.37 at CNCF commit `f5ab45e0ed85cb38a23252a71eb05891e513da66`. The curriculum PDF matched Git blob `7732bda869493f67ae13705b6e8a0b79831e3541` and SHA-256 `634b793704485c2ac424a90902e0f8b28f7348a49814393434f808e3e78ec18c`. [Official curriculum revision](https://github.com/cncf/curriculum/blob/f5ab45e0ed85cb38a23252a71eb05891e513da66/CKA_Curriculum_v1.37.pdf)
+
+Content and assessment review used 58 distinct pinned primary documents from Kubernetes, Gateway API and Helm. All 66 source links resolve to the reviewed revisions and their cited line ranges exist. Editorial review revised seven proposed final items to distinguish their decisions from lesson practice. Pack 4 SHA-256 is `7c14f483f01602c92a15b9d19b5da37730f4fb8a4c07b762f2f0d1fcbf2652d0`. Pack revisions 1–3 remain available to reopen older attempts. [Kubernetes sources](https://github.com/kubernetes/website/tree/8817d358864b70a9710c5ad34f78df6a239be33d) · [Gateway API sources](https://github.com/kubernetes-sigs/gateway-api/tree/b11e6b5b0d6c57f9eb53caa4ff50e4b6f490fe5f) · [Helm sources](https://github.com/helm/helm-www/tree/a823a4a1deefd4b6f2249ab1c9ad2185eb009343)
+
+## Assessment and practical evidence
+
+- Each final form contains two unseen knowledge questions per domain. Passing requires at least 8/10 plus all 12 static requirements on the same attempt, spanning a Secret-backed Deployment, its labeled Pod template and an ingress NetworkPolicy. The result separates knowledge from **manifest checked**, explains misses, and links to the relevant lesson. Each attempt retains its assigned form, choices, drafts and result. A learner receives the other unseen form on retry. Once both are seen the next form is repeat practice.
+- Course completion requires all 24 lessons marked studied and a passing final. The completion view separately reports self-reported reading, passed quizzes, assisted repairs, unassisted practical results and the final. The learner’s personal account retains its own progress.
+- Lesson practicals comprise 20 snapshot worksheets, two offline client exercises and two manifest exercise sections. Eight existing graded exercise definitions, the outage cases, rechecks, saved NetworkPolicy comparison and draft preview remain available. The capstone checks submitted documents locally. Snapshots describe a frozen observation.
+- Executed on this Mac with kubectl 1.34.1, Kustomize 5.7.1 and Helm 4.3.2. The credential-free context exercise selected reporting and explicitly switched to inventory. The Kustomize base rendered one replica and the overlay two. Changing the configuration changed both the generated name and the consuming reference. The local Helm chart passed lint, rendered `study/reporting-settings`, and changed its value from `summary` to `detail`. Temporary exercise files were cleaned up. [Commands, expected results and cleanup](labs/cka-local/README.md)
+- Kubernetes runtime execution is pending. The client listed zero contexts and no approved disposable cluster was available. The optional live lab renders six namespaced resources. To observe two ready endpoints, an allowed client, an excluded worker and recovery from a selector fault, it needs a disposable cluster, enforcing CNI, working DNS and preloaded BusyBox 1.36.1. Node, HA, storage, ingress, Gateway and metrics checks have additional requirements listed per objective. [Runnable lab](labs/cka-local/runtime/README.md) · [Full operational checklist](docs/CKA_COURSE.md)
+
+## Verification and upgrade evidence
+
+The complete production browser suite passed all 92 scenarios in 2.8 minutes. During verification, two older test assertions expected a floating documentation URL and a pack 3 question revision. They now assert the pinned primary source and the published item revision. The final run included those tests and the original coaching, scheduling, assessment and saved-history flows.
+
+- Production Chromium desktop at 1440 × 900 and Pixel 7 mobile Chromium touch emulation at 390 × 844 used separate disposable accounts. Both used real owner setup and sign-in, opened and resumed the first lesson, earned 5/5 on its quiz, missed a NetworkPolicy requirement at 4/5, inspected the comparison, previewed the draft, and submitted a 5/5 assisted repair. Both failed a capstone with an overly broad source despite 10/10 on knowledge. They retried on the other form, earned 10/10 and passed all 12 checks. For the completion-screen check, one lesson was marked studied in the UI and the remaining 23 through the normal authenticated completion API. After restarting both services, the original and passing final results reopened and the course showed completion.
+- Both course journeys also passed against the actual private demo’s production frontend build using isolated account APIs. Cross-account access, stale saves, keyboard use, narrow layout, and cleanly expiring a learner session were tested. Browser static assets contained none of the 20 holdout prompts or 140 lesson/final explanations. The public attempt projections were tested before and after submission.
+- All 485 API tests passed with SQLite and all 485 passed with disposable local PostgreSQL 17. The preexisting Starlette test-client deprecation warning remains. Content and holdout validation, the pack-upgrade suite, OpenAPI/TypeScript generation, typechecking, production builds and seven CI-selection tests passed.
+- Disposable upgrades reopened earlier practice attempts, review dates, the existing exercise drafts and results, checkpoint evidence and held coach work. A second rehearsal started from the actual PR #21 code and schema 12. After upgrade and two new API processes its 4/5 result, frozen connection, newer saved draft revision 2 and held networking session were intact. All original rows matched across 21 tables. A private SQLite backup was integrity-checked, its disposable copy was migrated twice, and the live local demo was upgraded to schema 13. All preexisting rows in the owner database matched the backup and the foreign-key check passed.
+- The demo Next.js and FastAPI processes listen on `127.0.0.1:3000` and `127.0.0.1:8000`. The homepage and API health responded successfully. Anonymous requests to the course returned HTTP 401.
+
+## Previous release — Does my draft fix this connection?
 
 Implemented locally for the original networking-02 exercise. Open a saved connection comparison, select **Open current NetworkPolicy draft**, and choose **Does my draft fix this connection?** A preview reads the current saved YAML and displays the expected decision, the original submitted decision and the draft decision, with one sentence explaining the outcome. The learner can then select **Check full manifest** to grade every requirement and save a new **manifest checked** result.
 

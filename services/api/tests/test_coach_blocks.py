@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import inspect, text
 
 from cloudforge import coach, coach_blocks, main
+from cloudforge.catalog import LESSONS
 from cloudforge.database import initialize, write_session
 from cloudforge.models import AuthSession, User
 from conftest import ORIGIN, anonymous_client
@@ -20,7 +21,10 @@ BLOCKS = "/v1/coach/blocks"
 PLAN = "/v1/study-plan"
 
 
-def plan(client, weekly=60, days_ago=70):
+def plan(client, weekly=60, days_ago=None):
+    # The booking tests require a free current week, regardless of catalog size.
+    if days_ago is None:
+        days_ago = 7 * (len(LESSONS) + 1)
     day = date.fromtimestamp(main.now()) - timedelta(days=days_ago)
     return client.put(PLAN, json={"revision": None, "weekly_minutes": weekly, "start_date": str(day)}).raise_for_status().json()["plan"]
 

@@ -5,6 +5,7 @@
   "workspaces": ["apps/web"],
   "scripts": {
     "dev": "node scripts/dev.mjs",
+    "demo": "node scripts/dev.mjs --production",
     "build": "npm run build --workspace apps/web",
     "typecheck": "npm run typecheck --workspace apps/web",
     "content:validate": "PYTHONPATH=services/api .venv/bin/python -m cloudforge validate-content",

@@ -1164,6 +1164,401 @@
         "title": "ConnectionPod",
         "type": "object"
       },
+      "CourseDomain": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "objective_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Objective Ids",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "weight_percent": {
+            "title": "Weight Percent",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "weight_percent",
+          "objective_ids"
+        ],
+        "title": "CourseDomain",
+        "type": "object"
+      },
+      "CourseFinalView": {
+        "properties": {
+          "capstone_passed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capstone Passed"
+          },
+          "course_pack_revision": {
+            "title": "Course Pack Revision",
+            "type": "integer"
+          },
+          "curriculum_revision": {
+            "title": "Curriculum Revision",
+            "type": "string"
+          },
+          "findings": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/FinalFinding"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Findings"
+          },
+          "form_id": {
+            "title": "Form Id",
+            "type": "string"
+          },
+          "form_revision": {
+            "title": "Form Revision",
+            "type": "integer"
+          },
+          "fresh": {
+            "title": "Fresh",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "pass_score": {
+            "title": "Pass Score",
+            "type": "integer"
+          },
+          "passed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Passed"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/FinalQuestion"
+            },
+            "title": "Questions",
+            "type": "array"
+          },
+          "review": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/FinalReviewItem"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "revisit_objective_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Revisit Objective Ids",
+            "type": "array"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "status": {
+            "enum": [
+              "in_progress",
+              "submitted"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/FinalTask"
+            },
+            "title": "Tasks",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "form_id",
+          "form_revision",
+          "fresh",
+          "score",
+          "total",
+          "capstone_passed",
+          "passed",
+          "course_pack_revision",
+          "curriculum_revision",
+          "revision",
+          "questions",
+          "tasks",
+          "review",
+          "findings",
+          "revisit_objective_ids",
+          "pass_score"
+        ],
+        "title": "CourseFinalView",
+        "type": "object"
+      },
+      "CourseLesson": {
+        "properties": {
+          "active_attempt_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Attempt Id"
+          },
+          "best_score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Best Score"
+          },
+          "completed": {
+            "title": "Completed",
+            "type": "boolean"
+          },
+          "domain_id": {
+            "title": "Domain Id",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "objective_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Objective Ids",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "domain_id",
+          "objective_ids",
+          "completed",
+          "best_score",
+          "active_attempt_id"
+        ],
+        "title": "CourseLesson",
+        "type": "object"
+      },
+      "CourseResume": {
+        "properties": {
+          "attempt_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attempt Id"
+          },
+          "kind": {
+            "enum": [
+              "lesson",
+              "practice",
+              "final",
+              "completion"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "lesson_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lesson Id"
+          }
+        },
+        "required": [
+          "kind",
+          "lesson_id",
+          "attempt_id"
+        ],
+        "title": "CourseResume",
+        "type": "object"
+      },
+      "CourseResumeInput": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "lesson",
+              "practice"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "lesson_id": {
+            "title": "Lesson Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "lesson_id"
+        ],
+        "title": "CourseResumeInput",
+        "type": "object"
+      },
+      "CourseView": {
+        "properties": {
+          "assisted_repairs": {
+            "title": "Assisted Repairs",
+            "type": "integer"
+          },
+          "completed": {
+            "title": "Completed",
+            "type": "boolean"
+          },
+          "curriculum_revision": {
+            "title": "Curriculum Revision",
+            "type": "string"
+          },
+          "domains": {
+            "items": {
+              "$ref": "#/components/schemas/CourseDomain"
+            },
+            "title": "Domains",
+            "type": "array"
+          },
+          "finals": {
+            "items": {
+              "$ref": "#/components/schemas/FinalSummary"
+            },
+            "title": "Finals",
+            "type": "array"
+          },
+          "lessons": {
+            "items": {
+              "$ref": "#/components/schemas/CourseLesson"
+            },
+            "title": "Lessons",
+            "type": "array"
+          },
+          "lessons_read": {
+            "title": "Lessons Read",
+            "type": "integer"
+          },
+          "pack_revision": {
+            "title": "Pack Revision",
+            "type": "integer"
+          },
+          "quizzes_passed": {
+            "title": "Quizzes Passed",
+            "type": "integer"
+          },
+          "resume": {
+            "$ref": "#/components/schemas/CourseResume"
+          },
+          "source_url": {
+            "title": "Source Url",
+            "type": "string"
+          },
+          "started": {
+            "title": "Started",
+            "type": "boolean"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "unassisted_practicals": {
+            "title": "Unassisted Practicals",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "started",
+          "title",
+          "pack_revision",
+          "curriculum_revision",
+          "source_url",
+          "lessons",
+          "domains",
+          "resume",
+          "completed",
+          "lessons_read",
+          "quizzes_passed",
+          "assisted_repairs",
+          "unassisted_practicals",
+          "finals"
+        ],
+        "title": "CourseView",
+        "type": "object"
+      },
       "CreateAttemptInput": {
         "additionalProperties": false,
         "properties": {
@@ -1590,6 +1985,302 @@
           "results"
         ],
         "title": "ExerciseWorkspaceResponse",
+        "type": "object"
+      },
+      "FinalDraft": {
+        "additionalProperties": false,
+        "properties": {
+          "manifests": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "maxProperties": 3,
+            "title": "Manifests",
+            "type": "object"
+          },
+          "responses": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "maxProperties": 40,
+            "title": "Responses",
+            "type": "object"
+          },
+          "revision": {
+            "minimum": 0.0,
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revision"
+        ],
+        "title": "FinalDraft",
+        "type": "object"
+      },
+      "FinalFinding": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "passed": {
+            "title": "Passed",
+            "type": "boolean"
+          },
+          "task_id": {
+            "title": "Task Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "task_id",
+          "id",
+          "label",
+          "passed",
+          "message"
+        ],
+        "title": "FinalFinding",
+        "type": "object"
+      },
+      "FinalQuestion": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "objective_id": {
+            "title": "Objective Id",
+            "type": "string"
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/OptionView"
+            },
+            "title": "Options",
+            "type": "array"
+          },
+          "prompt": {
+            "title": "Prompt",
+            "type": "string"
+          },
+          "selected_option_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selected Option Id"
+          }
+        },
+        "required": [
+          "id",
+          "objective_id",
+          "prompt",
+          "options",
+          "selected_option_id"
+        ],
+        "title": "FinalQuestion",
+        "type": "object"
+      },
+      "FinalReviewItem": {
+        "properties": {
+          "correct": {
+            "title": "Correct",
+            "type": "boolean"
+          },
+          "correct_option_id": {
+            "title": "Correct Option Id",
+            "type": "string"
+          },
+          "explanation": {
+            "title": "Explanation",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "objective_id": {
+            "title": "Objective Id",
+            "type": "string"
+          },
+          "source_url": {
+            "title": "Source Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "objective_id",
+          "correct",
+          "correct_option_id",
+          "explanation",
+          "source_url"
+        ],
+        "title": "FinalReviewItem",
+        "type": "object"
+      },
+      "FinalStart": {
+        "additionalProperties": false,
+        "properties": {
+          "previous_attempt_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Attempt Id"
+          }
+        },
+        "title": "FinalStart",
+        "type": "object"
+      },
+      "FinalSubmit": {
+        "additionalProperties": false,
+        "properties": {
+          "revision": {
+            "minimum": 0.0,
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revision"
+        ],
+        "title": "FinalSubmit",
+        "type": "object"
+      },
+      "FinalSummary": {
+        "properties": {
+          "capstone_passed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capstone Passed"
+          },
+          "form_id": {
+            "title": "Form Id",
+            "type": "string"
+          },
+          "form_revision": {
+            "title": "Form Revision",
+            "type": "integer"
+          },
+          "fresh": {
+            "title": "Fresh",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "passed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Passed"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "status": {
+            "enum": [
+              "in_progress",
+              "submitted"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "form_id",
+          "form_revision",
+          "fresh",
+          "score",
+          "total",
+          "capstone_passed",
+          "passed"
+        ],
+        "title": "FinalSummary",
+        "type": "object"
+      },
+      "FinalTask": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "instructions": {
+            "title": "Instructions",
+            "type": "string"
+          },
+          "manifest": {
+            "title": "Manifest",
+            "type": "string"
+          },
+          "objective_id": {
+            "title": "Objective Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "instructions",
+          "objective_id",
+          "manifest"
+        ],
+        "title": "FinalTask",
         "type": "object"
       },
       "FollowupCommand": {
@@ -5971,6 +6662,230 @@
           }
         },
         "summary": "Start Coach"
+      }
+    },
+    "/v1/course": {
+      "get": {
+        "operationId": "course_view_v1_course_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourseView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Course View"
+      }
+    },
+    "/v1/course/finals": {
+      "post": {
+        "operationId": "start_course_final_v1_course_finals_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FinalStart"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourseFinalView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Course Final"
+      }
+    },
+    "/v1/course/finals/{attempt_id}": {
+      "get": {
+        "operationId": "get_course_final_v1_course_finals__attempt_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "attempt_id",
+            "required": true,
+            "schema": {
+              "title": "Attempt Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourseFinalView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Course Final"
+      }
+    },
+    "/v1/course/finals/{attempt_id}/draft": {
+      "put": {
+        "operationId": "save_course_final_v1_course_finals__attempt_id__draft_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "attempt_id",
+            "required": true,
+            "schema": {
+              "title": "Attempt Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FinalDraft"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourseFinalView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Course Final"
+      }
+    },
+    "/v1/course/finals/{attempt_id}/submit": {
+      "post": {
+        "operationId": "submit_course_final_v1_course_finals__attempt_id__submit_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "attempt_id",
+            "required": true,
+            "schema": {
+              "title": "Attempt Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FinalSubmit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourseFinalView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Submit Course Final"
+      }
+    },
+    "/v1/course/resume": {
+      "put": {
+        "operationId": "save_course_position_v1_course_resume_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CourseResumeInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Course Position"
       }
     },
     "/v1/exercise-results/{result_id}": {

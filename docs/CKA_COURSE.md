@@ -1,0 +1,54 @@
+# Private CKA course
+
+From the dashboard, choose **Open CKA course**, then **Start course**. On a return visit select **Resume course**. The syllabus groups lessons by the five domains of the pinned CNCF curriculum. Each lesson has a worked example, an observable outcome, practice with expected results and cleanup, and a five-question knowledge check. The lesson’s source links open the upstream revision used for the review.
+
+Use the **Objective map** to find lessons and exercises by skill. Use the **Study plan** to reserve time and the dashboard coach for a recommendation based on your saved work. Due reviews keep their dates. The course completion view distinguishes the lessons you marked as studied, quiz scores, assisted repairs, unassisted practical results and the final assessment.
+
+## Evidence you can produce on this Mac
+
+| Activity | What the result establishes |
+| --- | --- |
+| Lesson quiz | A server-scored response to each of five questions. Explanations appear on submission. A repeat uses the same lesson bank. |
+| Manifest exercise | A local static grader checked the submitted YAML. For a saved NetworkPolicy miss, compare the exact connection and preview the current draft before submitting a full check. |
+| Troubleshooting case | The learner inspected a supplied snapshot, diagnosed the case and checked a repair against the fixture. The app tracks requested hints separately. |
+| Offline client practicum | Run the supplied context and Kustomize exercises with kubectl, and render the included chart with Helm. Inspect the selected namespace, rendered resources, replica count and generated reference. Verification is local to the command line. [Exercises and cleanup](../labs/cka-local/README.md) |
+| Final assessment | Each form has ten questions, two per domain, and a connected workload and ingress-policy capstone. Passing requires at least eight knowledge answers and all manifest requirements on the same attempt. The result identifies missed objectives and links to review. Two distinct forms are available before repeat practice. |
+| Cluster execution | Requires observations from a designated disposable cluster. The demo does not record API-server admission, controller reconciliation, network traffic or node maintenance as verified by a static result. |
+
+Marking all lessons studied and passing a final completes this local course. You can take the final before finishing the readings, reopen a submitted result after restart, and retry without replacing that result. The course is a private study aid for the [pinned CNCF CKA v1.37 curriculum](https://github.com/cncf/curriculum/blob/f5ab45e0ed85cb38a23252a71eb05891e513da66/CKA_Curriculum_v1.37.pdf).
+
+## Practical checks that still need a disposable cluster
+
+The [workload and network repair lab](../labs/cka-local/runtime/README.md) provides manifests, observation steps, expected results and cleanup for a disposable cluster.
+
+The following are runtime observations to collect when the listed resources are available. The supplied examples, local client rendering, snapshots and semantic grading can be used now. For any later run use a separately designated disposable environment, record the starting state, and use the cleanup in the relevant lesson. Changes to node and cluster infrastructure require a restorable lab; deleting a namespace cannot undo those changes.
+
+| Objective | Live observation | Additional resource needed |
+| --- | --- | --- |
+| cluster-01 | Check that a namespaced RoleBinding permits the intended verb and denies it in another namespace. | Two lab namespaces, test identity and permission to check its authorization. |
+| cluster-02 | Observe kubelet and runtime readiness after checking node addresses, CRI endpoint and cgroup configuration. | An accessible disposable Linux node with kubelet and CRI runtime. |
+| cluster-03 | Observe control-plane startup and worker registration after a kubeadm bootstrap and join. | Dedicated, resettable kubeadm control-plane and worker hosts with a compatible CNI. |
+| cluster-04 | Observe a controlled upgrade and workload recovery after drain, version change and uncordon. | Version-compatible kubeadm lab nodes, spare capacity and a restorable backup. |
+| cluster-05 | Observe API availability and etcd quorum through loss and restoration of one control-plane member. | Disposable HA control plane, stable endpoint and three healthy voting etcd members. |
+| cluster-06 | Observe a local chart or Kustomize installation reconcile, verify its resources and remove only that installation. | Target cluster and lab namespace for release installation. The supplied chart, Helm CLI and client-only rendering were tested locally. |
+| cluster-07 | Identify which runtime, network and storage component handled a Pod sandbox, connectivity and volume attachment. | Disposable cluster with observable CRI, CNI and CSI components. |
+| cluster-08 | Observe a custom resource accepted after its CRD is established and reconciled by its operator. | Reviewed local CRD/operator bundle and a disposable cluster with extension installation rights. |
+| workloads-01 | Observe Deployment availability through a rollout and rollback. | Namespace with approved runnable images. |
+| workloads-02 | Confirm the intended container receives configuration after Pod creation from the referenced ConfigMap and synthetic Secret. | Namespace with an image that can report the synthetic test values. |
+| workloads-03 | Observe HPA desired replicas respond to measured CPU demand. | Metrics Server, CPU requests and bounded test load in a lab namespace. |
+| workloads-04 | Observe container restart and readiness changes separately from replacement of a deleted Pod. | A disposable workload with controllable readiness and liveness probes. |
+| workloads-05 | Observe admission and scheduling decisions for requests, limits and node affinity. | Lab namespace with a LimitRange and nodes with controlled labels and capacity. |
+| networking-01 | Observe Pod-to-Pod connectivity across two nodes. | A two-node CNI-enabled cluster and approved client/server images. |
+| networking-02 | Observe allowed client traffic and excluded worker traffic on the selected port. | NetworkPolicy-enforcing CNI, two source Pods and a listening destination. |
+| networking-03 | Follow a Service through its EndpointSlices and test each address type in the lesson. | Ready backends, reachable node port and a local LoadBalancer implementation for the LoadBalancer check. |
+| networking-04 | Verify Gateway listener and HTTPRoute status, then send a request through the accepted route. | Gateway API CRDs, matching GatewayClass/controller and reachable listener. |
+| networking-05 | Verify host/path routing to the expected backend through the selected IngressClass. | Ingress controller, class and local listener address. |
+| networking-06 | Resolve a Service from the same and another namespace and inspect CoreDNS health during a lookup failure. | Cluster DNS, test Service and approved DNS client Pod. |
+| storage-01 | Observe a dynamic provisioner create a volume for a claim. | Working CSI provisioner, StorageClass and disposable backing store. |
+| storage-02 | Verify mount behavior and the backing asset’s disposition under the chosen reclaim policy. | Disposable storage driver and volume compatible with the access mode. |
+| storage-03 | Observe a PVC/PV bind and verify data across consumer Pod replacement. | Dedicated disposable volume, claim and consumer workload. |
+| troubleshooting-01 | Trace a real NotReady node condition to its kubelet or runtime evidence and verify recovery. | Disposable node with approved host log access and restorable fault. |
+| troubleshooting-02 | Diagnose a failing control-plane component and observe its recovery and API health. | Resettable control-plane node with component manifests and logs. |
+| troubleshooting-03 | Compare live node and Pod consumption with requests and limits. | Metrics API with samples for a running workload. |
+| troubleshooting-04 | Retrieve current and previous container output for the correct container after a restart. | Multi-container Pod with retained prior logs. |
+| troubleshooting-05 | Trace an actual Service request to the intended ready backend and verify recovery after a selector repair. | Service, ready API and worker Pods, EndpointSlices and a local client. |

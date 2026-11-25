@@ -132,6 +132,8 @@ def test_repair_then_unassisted_first_transfer_and_later_checks(client, hinted):
     assert check(client, coach.TRANSFER)["score"] == 6
     success = current(client)
     assert (success["action"], success["transfer_outcome"]) == ("complete", "first_unassisted")
+    evidence = client.get("/v1/course").raise_for_status().json()
+    assert (evidence["assisted_repairs"], evidence["unassisted_practicals"]) == (int(hinted), 2 - int(hinted))
     post(client, success, "end").raise_for_status()
     same = start(client)
     assert same["transfer_outcome"] == "first_unassisted"
@@ -157,6 +159,8 @@ def test_preexisting_transfer_pass_is_never_new_unassisted_evidence(client):
     check(client, coach.TRANSFER)
     row = start(client)
     assert row["action"] == "complete" and row["transfer_outcome"] is None
+    # Only the original checked Secret earned credit. The earlier variation was outside a fresh transfer.
+    assert client.get("/v1/course").json()["unassisted_practicals"] == 1
 
 
 def test_assistance_survives_ending_session_before_repair(client):

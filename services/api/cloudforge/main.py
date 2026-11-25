@@ -18,13 +18,14 @@ from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.orm import Session, defer
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import config, coach, coach_blocks, followups, outage, outage_reviews, service_case, result_explanations, selector_questions, selector_notes, note_practice, connection_comparisons
+from . import course, course_final, config, coach, coach_blocks, followups, outage, outage_reviews, service_case, result_explanations, selector_questions, selector_notes, note_practice, connection_comparisons
 from .exercise_registry import COACH_EXERCISE_IDS, GRADERS, load_exercises
 from .catalog import CURRICULUM, DEFAULT_LESSON_ID, LESSONS, LESSON_BY_ID, get_pack, historical_lesson_title, objective_projection, snapshot_questions
 from .database import SCHEMA_VERSION, lock_owner, make_engine, write_session
-from .models import PolicyConnectionComparison, CoachBlock, CoachSession, FollowupReview, OutageReview, ExerciseDraft, ExerciseResult, Attempt, AuthSession, Completion, IdempotencyRecord, LoginLimit, SchemaVersion, StudyPlan, User, SelectorNote, NoteSuggestionDismissal, ServiceCaseProgress, NotePractice, NotePracticeResult
+from .models import CourseFinal, PolicyConnectionComparison, CoachBlock, CoachSession, FollowupReview, OutageReview, ExerciseDraft, ExerciseResult, Attempt, AuthSession, Completion, IdempotencyRecord, LoginLimit, SchemaVersion, StudyPlan, User, SelectorNote, NoteSuggestionDismissal, ServiceCaseProgress, NotePractice, NotePracticeResult
 from .planning import generate_entries, plan_view
 from .schemas import (
+    CourseView, CourseResumeInput, CourseFinalView, FinalStart, FinalDraft, FinalSubmit,
     CoachBlockAccept, CoachBlockAttempt, CoachBlockList, CoachBlockProposal, CoachBlockRevision, CoachBlockSwitch, CoachBlockView,
     FollowupCommand, FollowupList, FollowupView, CoachResponse, CoachCommand, CoachStart, CoachScope, AttemptResponse, CompletionInput, CompletionResponse, EmptyInput,
     HealthResponse, LessonResponse, LoginInput, ProgressResponse, ResponseInput,
@@ -482,6 +483,87 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
             finalize(attempt, "submitted", timestamp)
             coach.activity_saved(db, auth.user_id, attempt.lesson_id, activity="diagnostic")
             return attempt_view(attempt, timestamp)
+
+    def course_history(db, owner):
+        return list(db.scalars(select(CourseFinal).where(CourseFinal.owner_id == owner)
+                               .order_by(CourseFinal.number.desc())))
+
+    def owned_final(db, owner, attempt_id):
+        row = db.scalar(select(CourseFinal).where(CourseFinal.owner_id == owner, CourseFinal.id == attempt_id))
+        if row is None:
+            raise APIError(404, "final_not_found", "Course final attempt not found.")
+        return row
+
+    @api.get("/v1/course", response_model=CourseView)
+    def course_view(request: Request):
+        with write_session(api.state.engine) as db:
+            auth = session_from_request(db, request, required=True)
+            lock_owner(db, auth.user_id)
+            completions, attempts = learning_state(db, auth.user_id, now())
+            return course.outline(db, auth.user_id, selected_pack, CURRICULUM, completions, attempts,
+                                  course_history(db, auth.user_id))
+
+    @api.put("/v1/course/resume", status_code=204)
+    def save_course_position(payload: CourseResumeInput, request: Request):
+        with write_session(api.state.engine) as db:
+            auth = mutation_session(db, request)
+            lock_owner(db, auth.user_id)
+            content_for(payload.lesson_id, lesson_by_id)
+            course.set_position(db, auth.user_id, payload.kind, payload.lesson_id)
+            return Response(status_code=204)
+
+    @api.post("/v1/course/finals", response_model=CourseFinalView)
+    def start_course_final(payload: FinalStart, request: Request):
+        with write_session(api.state.engine) as db:
+            auth = mutation_session(db, request)
+            lock_owner(db, auth.user_id)
+            finals = course_history(db, auth.user_id)
+            latest = finals[0] if finals else None
+            if latest and latest.result is None:
+                course.set_position(db, auth.user_id, "final", latest.id)
+                return course_final.view(latest)
+            if payload.previous_attempt_id != (latest.id if latest else None):
+                raise APIError(409, "final_changed", "Reopen the course to retry from your latest final.")
+            bank = course_final.load_bank(selected_pack, CURRICULUM)
+            row = CourseFinal(id=str(uuid.uuid4()), owner_id=auth.user_id, number=len(finals) + 1, revision=0,
+                              snapshot=course_final.assignment(bank, selected_pack, finals), responses={}, manifests={})
+            db.add(row)
+            course.set_position(db, auth.user_id, "final", row.id)
+            return course_final.view(row)
+
+    @api.get("/v1/course/finals/{attempt_id}", response_model=CourseFinalView)
+    def get_course_final(attempt_id: str, request: Request):
+        with Session(api.state.engine) as db:
+            auth = session_from_request(db, request, required=True)
+            return course_final.view(owned_final(db, auth.user_id, attempt_id))
+
+    @api.put("/v1/course/finals/{attempt_id}/draft", response_model=CourseFinalView)
+    def save_course_final(attempt_id: str, payload: FinalDraft, request: Request):
+        with write_session(api.state.engine) as db:
+            auth = mutation_session(db, request)
+            lock_owner(db, auth.user_id)
+            row = owned_final(db, auth.user_id, attempt_id)
+            if row.result is not None or payload.revision != row.revision:
+                raise APIError(409, "final_changed", "Reopen this final before saving changes.")
+            try:
+                course_final.save_draft(row, payload)
+            except ValueError as exc:
+                raise APIError(422, "invalid_final_draft", str(exc))
+            course.set_position(db, auth.user_id, "final", row.id)
+            return course_final.view(row)
+
+    @api.post("/v1/course/finals/{attempt_id}/submit", response_model=CourseFinalView)
+    def submit_course_final(attempt_id: str, payload: FinalSubmit, request: Request):
+        with write_session(api.state.engine) as db:
+            auth = mutation_session(db, request)
+            lock_owner(db, auth.user_id)
+            row = owned_final(db, auth.user_id, attempt_id)
+            if row.result is None:
+                if payload.revision != row.revision:
+                    raise APIError(409, "final_changed", "Reopen this final before submitting the saved draft.")
+                course_final.grade(row)
+                course.set_position(db, auth.user_id, "final", row.id)
+            return course_final.view(row)
 
     @api.get("/v1/progress", response_model=ProgressResponse)
     def progress(request: Request):
