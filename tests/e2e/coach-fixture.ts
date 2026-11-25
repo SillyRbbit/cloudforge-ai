@@ -8,13 +8,15 @@ import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { expect, test as base } from '@playwright/test';
 
-type LocalCoachApp = { url: string; restart: (daysLater?: number) => Promise<void> };
+type LocalCoachApp = { url: string; restart: (daysLater?: number) => Promise<void>; restartApp: () => Promise<void> };
 
 // Each device needs its own first-ever transfer result and a real process restart.
 // Forward the normal Next.js pages and the temporary owner’s API on one loopback origin.
 export const test = base.extend<{ coachApp: LocalCoachApp }>({
   coachApp: async ({ baseURL }, use) => {
-    const frontend = new URL(baseURL!);
+    let frontend = new URL(baseURL!);
+    const build = process.env.CLOUDFORGE_TEST_BUILT_WEB_DIR;
+    let web: ChildProcess | undefined;
     if (frontend.protocol !== 'http:' || !['127.0.0.1', 'localhost', '[::1]'].includes(frontend.hostname)) {
       throw new Error('The coach fixture requires a loopback HTTP frontend.');
     }
@@ -75,12 +77,25 @@ export const test = base.extend<{ coachApp: LocalCoachApp }>({
       CLOUDFORGE_DATABASE_URL: 'sqlite:///' + join(directory, 'account.sqlite3'),
       CLOUDFORGE_ALLOWED_ORIGINS: url,
     };
-    async function stop() {
-      if (child && child.exitCode === null && child.signalCode === null) {
-        const stopped = once(child, 'exit');
-        child.kill('SIGTERM');
+    async function stop(process: ChildProcess | undefined) {
+      if (process && process.exitCode === null && process.signalCode === null) {
+        const stopped = once(process, 'exit');
+        process.kill('SIGTERM');
         await stopped;
       }
+    }
+    // Full-restart QA uses its own optimized web process. The proxy URL stays
+    // stable so bookmarked routes and account cookies survive both restarts.
+    async function startWeb() {
+      if (!build) return;
+      web = spawn(process.execPath, [resolve('node_modules/next/dist/bin/next'), 'start', '--hostname', '127.0.0.1', '--port', '0'], {
+        cwd: build, env: { ...process.env, NEXT_TELEMETRY_DISABLED: '1' }, stdio: ['ignore', 'pipe', 'inherit'],
+      });
+      for await (const line of createInterface({ input: web.stdout! })) {
+        const local = line.match(/http:\/\/127\.0\.0\.1:\d+/);
+        if (local) { frontend = new URL(local[0]); return; }
+      }
+      throw new Error('The isolated production frontend did not start.');
     }
     let offsetDays = 0;
     async function start() {
@@ -106,13 +121,21 @@ export const test = base.extend<{ coachApp: LocalCoachApp }>({
     try {
       execFileSync(python, ['-m', 'cloudforge', 'init-db'], { env, stdio: 'pipe' });
       await start();
-      await use({ url, restart: async (daysLater = offsetDays) => {
-        offsetDays = daysLater;
-        await stop();
-        await start();
-      } });
+      await startWeb();
+      await use({
+        url,
+        restart: async (daysLater = offsetDays) => {
+          offsetDays = daysLater;
+          await stop(child);
+          await start();
+        },
+        restartApp: async () => {
+          await Promise.all([stop(child), stop(web)]);
+          await Promise.all([start(), startWeb()]);
+        },
+      });
     } finally {
-      await stop();
+      await Promise.all([stop(child), stop(web)]);
       const closed = once(proxy, 'close');
       proxy.close();
       for (const socket of webSockets) socket.destroy();

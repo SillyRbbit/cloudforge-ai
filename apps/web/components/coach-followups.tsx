@@ -174,7 +174,10 @@ export function CoachFollowups({ surface, route, coachRevision, scope = "dashboa
       {!loading && <button className="text-button" onClick={onCoach ?? onPlan}>{onCoach ? "Return to coach" : "Back to study plan"}</button>}</>;
     const toDetail = () => onOpen({ id: review.id, screen: "detail" });
     const toExercise = () => onOpen({ id: review.id, screen: "exercise" });
-    const toResult = (resultId: string) => onOpen({ id: review.id, screen: "result", resultId });
+    const toResult = (resultId: string) => {
+      if (route.screen === "exercise") onScheduleChanged?.();
+      onOpen({ id: review.id, screen: "result", resultId });
+    };
     const canWork = review.available && (review.status === "scheduled" || review.status === "needs_repair");
     const workButton = canWork && <button className="button primary" data-testid="followup-enter" onClick={toExercise}>
       {review.status === "needs_repair" ? "Repair saved draft" : "Start delayed check"}</button>;

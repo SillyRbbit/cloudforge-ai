@@ -241,7 +241,8 @@ def test_revision_registry_and_old_draft_conflict_after_update(app, client, tmp_
 
 def test_v2_upgrade_retains_session_and_is_repeatable(app, client):
     with app.state.engine.begin() as connection:
-        from cloudforge.models import FollowupReview
+        from cloudforge.models import CoachBlock, FollowupReview
+        CoachBlock.__table__.drop(connection)
         FollowupReview.__table__.drop(connection)
         CoachSession.__table__.drop(connection)
         ExerciseResult.__table__.drop(connection)

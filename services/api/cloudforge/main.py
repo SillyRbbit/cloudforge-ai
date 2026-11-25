@@ -18,13 +18,14 @@ from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.orm import Session, defer
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import config, coach, followups, outage, outage_reviews, service_case
+from . import config, coach, coach_blocks, followups, outage, outage_reviews, service_case
 from .exercise_registry import COACH_EXERCISE_IDS, GRADERS, load_exercises
 from .catalog import CURRICULUM, DEFAULT_LESSON_ID, LESSONS, LESSON_BY_ID, get_pack, historical_lesson_title, objective_projection, snapshot_questions
 from .database import SCHEMA_VERSION, lock_owner, make_engine, write_session
-from .models import CoachSession, FollowupReview, OutageReview, ExerciseDraft, ExerciseResult, Attempt, AuthSession, Completion, IdempotencyRecord, LoginLimit, SchemaVersion, StudyPlan, User
+from .models import CoachBlock, CoachSession, FollowupReview, OutageReview, ExerciseDraft, ExerciseResult, Attempt, AuthSession, Completion, IdempotencyRecord, LoginLimit, SchemaVersion, StudyPlan, User
 from .planning import generate_entries, plan_view
 from .schemas import (
+    CoachBlockAccept, CoachBlockAttempt, CoachBlockList, CoachBlockProposal, CoachBlockRevision, CoachBlockSwitch, CoachBlockView,
     FollowupCommand, FollowupList, FollowupView, CoachResponse, CoachCommand, CoachStart, CoachScope, AttemptResponse, CompletionInput, CompletionResponse, EmptyInput,
     HealthResponse, LessonResponse, LoginInput, ProgressResponse, ResponseInput,
     SessionResponse, SetupInput, CreateAttemptInput, LessonCatalogResponse,
@@ -218,7 +219,7 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
         # Coaches must only offer cases installed in this app's published catalog.
         return write_session(api.state.engine, info={"service_case": exercises.get(service_case.ID)})
 
-    def render_study_plan(db, plan, completed_ids):
+    def render_study_plan(db, plan, completed_ids, reservations=None):
         source_ids = {entry["source_attempt_id"] for entry in plan.entries if entry.get("source_attempt_id")}
         review_titles = {}
         if source_ids:
@@ -226,7 +227,9 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
                 Attempt.owner_id == plan.owner_id, Attempt.id.in_(source_ids),
             )).all()
             review_titles = {row.id: historical_lesson_title(row.lesson_id, row.lesson_revision) for row in rows}
-        return plan_view(plan, completed_ids, catalog_lessons, review_titles)
+        if reservations is None:
+            reservations = list(coach_blocks.reservations(db, plan.owner_id))
+        return plan_view(plan, completed_ids, catalog_lessons, review_titles, reservations)
 
     @api.middleware("http")
     async def private_responses(request, call_next):
@@ -393,6 +396,24 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
             coach.activity_saved(db, auth.user_id, lesson_id, activity="lesson")
             return {"completed": record is not None, "completed_at": iso(record.completed_at) if record else None}
 
+    def resume_or_create_attempt(db, owner, lesson_id, content, timestamp):
+        active = list(db.scalars(select(Attempt).where(
+            Attempt.owner_id == owner, Attempt.status == "in_progress", Attempt.lesson_id == lesson_id,
+        ).order_by(Attempt.started_at.desc()).with_for_update()))
+        for item in active:
+            expire_if_due(item, timestamp)
+        attempt = next((item for item in active if item.status == "in_progress"), None)
+        if attempt is None:
+            attempt = Attempt(
+                id=str(uuid.uuid4()), owner_id=owner, status="in_progress",
+                lesson_id=lesson_id, lesson_revision=content["revision"],
+                revision=0, started_at=timestamp, deadline_at=timestamp + 600,
+                snapshot=snapshot_questions(lesson_id, selected_pack["revision"]), responses={},
+            )
+            db.add(attempt)
+            db.flush()
+        return attempt
+
     @api.post("/v1/attempts", response_model=AttemptResponse)
     def create_attempt(payload: CreateAttemptInput, request: Request):
         key = request.headers.get("idempotency-key", "")
@@ -412,21 +433,7 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
                     raise APIError(409, "idempotency_conflict", "This request key belongs to a different lesson.")
                 expire_if_due(attempt, timestamp)
                 return attempt_view(attempt, timestamp)
-            active = list(db.scalars(select(Attempt).where(
-                Attempt.owner_id == auth.user_id, Attempt.status == "in_progress", Attempt.lesson_id == payload.lesson_id,
-            ).order_by(Attempt.started_at.desc()).with_for_update()))
-            for item in active:
-                expire_if_due(item, timestamp)
-            attempt = next((item for item in active if item.status == "in_progress"), None)
-            if attempt is None:
-                attempt = Attempt(
-                    id=str(uuid.uuid4()), owner_id=auth.user_id, status="in_progress",
-                    lesson_id=payload.lesson_id, lesson_revision=content["revision"],
-                    revision=0, started_at=timestamp, deadline_at=timestamp + 600,
-                    snapshot=snapshot_questions(payload.lesson_id, selected_pack["revision"]), responses={},
-                )
-                db.add(attempt)
-                db.flush()
+            attempt = resume_or_create_attempt(db, auth.user_id, payload.lesson_id, content, timestamp)
             db.add(IdempotencyRecord(owner_id=auth.user_id, key=key, attempt_id=attempt.id))
             return attempt_view(attempt, timestamp)
 
@@ -799,6 +806,146 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
                 raise APIError(409, "coach_action_unavailable", str(exc)) from exc
             return coach.view(row)
 
+    @contextmanager
+    def block_session(request, *, mutate=False):
+        with coach_transaction() as db:
+            auth = mutation_session(db, request) if mutate else session_from_request(db, request, required=True)
+            lock_owner(db, auth.user_id)
+            expire_due_coach_attempts(db, auth.user_id)
+            yield db, auth.user_id, followups.today(now())
+
+    def owned_block(db, owner, block_id):
+        row = db.get(CoachBlock, block_id)
+        if row is None or row.owner_id != owner:
+            raise APIError(404, "block_not_found", "This study block could not be found.")
+        return row
+
+    def dashboard_session(db, owner, session_id):
+        session = db.get(CoachSession, session_id)
+        if session is None or session.owner_id != owner or session.state.get("scope") != coach.DASHBOARD:
+            raise APIError(404, "coach_not_found", "This dashboard coaching session could not be found.")
+        return session
+
+    def block_decision(db, owner, session, day):
+        return coach_blocks.decision_now(db, owner, session, day, review_sources)
+
+    def block_detail(db, owner, row, day):
+        session = dashboard_session(db, owner, row.session_id)
+        current = block_decision(db, owner, session, day) if row.status == "scheduled" else None
+        return coach_blocks.view(row, current)
+
+    def block_proposal(db, owner, session, day):
+        require_coach_pack()
+        if session.status != "active":
+            raise APIError(409, "coach_changed", "Open an active dashboard recommendation to plan a block.")
+        coach.refresh(db, session)
+        coach.sync_reviews(db, session, day, review_sources)
+        state = session.state
+        decision = coach_blocks.activity(state)
+        if state.get("due_review") or decision["action"] in ("complete", "followup"):
+            raise APIError(409, "activity_unavailable", "Open the due review or select another dashboard activity before planning a block.")
+        key = coach_blocks.decision_key(decision)
+        booked = booked_decision(db, owner, session.id, key)
+        plan = db.get(StudyPlan, owner)
+        reserved = list(coach_blocks.reservations(db, owner))
+        rendered = render_study_plan(db, plan, completed_activity_ids(db, owner), reserved) if plan else None
+        dates, reason = coach_blocks.available_dates(rendered, reserved, day)
+        return {"plan_required": plan is None, "session_id": session.id, "session_revision": session.revision, "decision_key": key,
+                "activity": decision, "available_dates": list(dates), "suggested_date": next(iter(dates), None),
+                "date_reason": reason, "date_reasons": dates, "block": coach_blocks.view(booked) if booked else None}
+
+    def booked_decision(db, owner, session_id, key):
+        return db.scalar(select(CoachBlock).where(CoachBlock.owner_id == owner, CoachBlock.session_id == session_id,
+                                                  CoachBlock.booking_key == key))
+
+    @api.get("/v1/coach/blocks/proposal", response_model=CoachBlockProposal)
+    def propose_block(request: Request, session_id: str):
+        with block_session(request) as (db, owner, day):
+            return block_proposal(db, owner, dashboard_session(db, owner, session_id), day)
+
+    @api.get("/v1/coach/blocks", response_model=CoachBlockList)
+    def list_blocks(request: Request):
+        with Session(api.state.engine) as db:
+            auth = session_from_request(db, request, required=True)
+            rows = db.scalars(select(CoachBlock).where(CoachBlock.owner_id == auth.user_id)
+                              .order_by(CoachBlock.scheduled_date, CoachBlock.id))
+            return {"blocks": [coach_blocks.view(row) for row in rows]}
+
+    @api.post("/v1/coach/blocks", response_model=CoachBlockView)
+    def accept_block(payload: CoachBlockAccept, request: Request):
+        with block_session(request, mutate=True) as (db, owner, day):
+            session = dashboard_session(db, owner, payload.session_id)
+            # Booking is replayable after the horizon passes, the activity changes, or the session ends.
+            existing = booked_decision(db, owner, session.id, payload.decision_key)
+            if existing:
+                if existing.scheduled_date != payload.scheduled_date:
+                    raise APIError(409, "block_booked", "This recommendation already has a block on a different date.")
+                return block_detail(db, owner, existing, day)
+            proposal = block_proposal(db, owner, session, day)
+            if proposal["decision_key"] != payload.decision_key:
+                raise APIError(409, "coach_changed", "The activity changed. Reopen the proposed block.")
+            reason = proposal["date_reasons"].get(payload.scheduled_date)
+            if reason is None:
+                raise APIError(409, "date_unavailable", "That date is unavailable. Reopen the proposal to see the available dates.")
+            activity = proposal["activity"]
+            current = block_decision(db, owner, session, day)
+            baseline = activity if session.state.get("activity_candidate") else current
+            row = CoachBlock(id=str(uuid.uuid4()), owner_id=owner, session_id=session.id, revision=1,
+                             status="scheduled", scheduled_date=payload.scheduled_date, date_reason=reason,
+                             booking_key=payload.decision_key, baseline_key=coach_blocks.decision_key(baseline),
+                             activity=activity, attempt_id=coach_blocks.pinned_attempt(db, owner, activity))
+            db.add(row)
+            return coach_blocks.view(row, current)
+
+    @api.get("/v1/coach/blocks/{block_id}", response_model=CoachBlockView)
+    def read_block(block_id: str, request: Request):
+        with block_session(request) as (db, owner, day):
+            return block_detail(db, owner, owned_block(db, owner, block_id), day)
+
+    @api.post("/v1/coach/blocks/{block_id}/switch", response_model=CoachBlockView)
+    def switch_block(block_id: str, payload: CoachBlockSwitch, request: Request):
+        with block_session(request, mutate=True) as (db, owner, day):
+            row = owned_block(db, owner, block_id)
+            detail = block_detail(db, owner, row, day)
+            candidate = detail["candidate"]
+            if (row.revision != payload.revision or not candidate or detail["candidate_key"] != payload.decision_key
+                    or candidate["action"] == "followup"):
+                raise APIError(409, "block_changed", "Reopen this block before switching activities. Due reviews keep their own date.")
+            row.activity = candidate
+            row.baseline_key = payload.decision_key
+            row.attempt_id = coach_blocks.pinned_attempt(db, owner, candidate)
+            row.revision += 1
+            return coach_blocks.view(row)
+
+    @api.post("/v1/coach/blocks/{block_id}/finish", response_model=CoachBlockView)
+    def finish_block(block_id: str, payload: CoachBlockRevision, request: Request):
+        with block_session(request, mutate=True) as (db, owner, day):
+            row = owned_block(db, owner, block_id)
+            if row.status != "finished":
+                if row.revision != payload.revision:
+                    raise APIError(409, "block_changed", "Reopen this block before finishing it.")
+                row.status = "finished"
+                row.revision += 1
+            return coach_blocks.view(row)
+
+    @api.post("/v1/coach/blocks/{block_id}/attempt", response_model=AttemptResponse)
+    def open_block_attempt(block_id: str, payload: CoachBlockAttempt, request: Request):
+        with block_session(request, mutate=True) as (db, owner, day):
+            row = owned_block(db, owner, block_id)
+            if payload.revision is not None and row.revision != payload.revision:
+                raise APIError(409, "block_changed", "Reopen this block before starting its practice.")
+            if row.activity["action"] != "diagnostic":
+                raise APIError(409, "activity_changed", "This block does not have a practice attempt.")
+            timestamp = now()
+            if row.attempt_id:
+                attempt = owned_attempt(db, owner, row.attempt_id)
+                expire_if_due(attempt, timestamp)
+            else:
+                lesson = row.activity["target_id"]
+                attempt = resume_or_create_attempt(db, owner, lesson, content_for(lesson, lesson_by_id), timestamp)
+                row.attempt_id = attempt.id
+            return attempt_view(attempt, timestamp)
+
     @api.get("/v1/study-plan", response_model=StudyPlanResponse)
     def get_plan(request: Request):
         with Session(api.state.engine) as db:
@@ -819,7 +966,8 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
             if any(entry["scheduled_date"] < payload.start_date for entry in reviews):
                 raise APIError(422, "review_before_start", "The new start date would exclude a saved review. Move that review first or keep an earlier start date.")
             try:
-                entries = generate_entries(auth.user_id, payload.start_date, payload.weekly_minutes, completed, reviews, catalog_lessons) + reviews
+                reserved = [*reviews, *coach_blocks.reservations(db, auth.user_id)]
+                entries = generate_entries(auth.user_id, payload.start_date, payload.weekly_minutes, completed, reserved, catalog_lessons) + reviews
             except OverflowError:
                 raise APIError(422, "invalid_schedule", "Choose a start date with enough remaining calendar days for all lessons.")
             if plan is None:
@@ -834,6 +982,7 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
     def schedule_review(payload: ScheduleReviewInput, request: Request):
         with write_session(api.state.engine) as db:
             auth = mutation_session(db, request)
+            lock_owner(db, auth.user_id)
             attempt = owned_attempt(db, auth.user_id, payload.attempt_id)
             expire_if_due(attempt, now())
             if attempt.status == "in_progress":
