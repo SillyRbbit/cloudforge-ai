@@ -1,4 +1,28 @@
-# Implementation status — Delayed NetworkPolicy reviews
+# Implementation status — Coaching after delayed reviews
+
+Verified locally on November 24, 2026. The dashboard coach uses the learner’s saved results for application configuration (`workloads-02`) and NetworkPolicy (`networking-02`). The lesson, quiz, exercise and delayed-review viewers reopen account-owned snapshots. Content pack 3, the six local YAML exercises and their graders are reused.
+
+## How the coach chooses one activity
+
+| In priority order | Decision for a new dashboard session |
+|---|---|
+| Eligible review is due | Offer the oldest scheduled date, breaking ties by stable review ID. Link the original repair that prompted the review. For an already missed review, link its exact failed check and identify one requirement to fix. |
+| Manifest requirement is unresolved | Check the latest draft revision for each original exercise and the configuration variation. A newer miss outranks an earlier pass and any quiz or completed review. Configuration wins across objectives at this priority. Within an objective, use the most recent unresolved check, then exercise ID for a time tie. |
+| Only one objective has a fresh first unassisted delayed pass | Choose an activity on the other objective. A first success on a previously seen delayed task earns repeat practice credit. A delayed miss followed by a pass earns repair credit. A later repeat or repair preserves the independent first result and its link. |
+| Both objectives have equivalent independent evidence | Choose the objective with no recorded practice or manifest check first, then the one with only quiz practice. An unfinished quiz counts as practice. If both have passing checks, revisit the objective whose latest passing original or variation check is older. Configuration wins an exact tie. |
+
+A learner can inspect the result cited by the coach and return to the same session. The one-sentence reason and its evidence IDs are saved with the decision. A new higher-priority activity is offered as an explicit switch when the learner has unfinished work. Each objective-map coach filters its choices and evidence to the selected objective. On older saved sessions, an absent evidence list stays empty until a new decision supplies exact IDs.
+
+## Verification
+
+- **Upgrade and restart.** A synthetic account created with merged commit `4424359` earned a fresh 5/5 delayed NetworkPolicy pass and then a separate 5/5 repeat. Its older original NetworkPolicy check and newer original configuration check made the previous dashboard recommend networking. The updated coach selected configuration on that same account. Both delayed results reopened by their original IDs. The unfinished scoped networking activity, dated reviews, edited configuration draft, original and delayed workspaces, practice history and study plan survived restart.
+- **Full app restart.** Chromium opened the fresh result from the dashboard. After stopping and restarting both the production web server and API, a new browser context with the saved sign-in reopened the same result URL, returned to the same coach session and opened the separate repeat. All ten captured account views matched the previous release, including review dates, draft text and versioned results.
+- **Desktop and mobile.** All 44 browser scenarios passed on the optimized production build and on the development app. The coaching journeys used 1440 × 900 desktop Chromium and 390 × 844 mobile touch emulation. They established the dashboard’s choice before and after the delayed pass, opened the exact saved quiz, reviewed separate repair/repeat results, and switched from unfinished configuration work to a newer 4/5 NetworkPolicy miss. The miss reopened the learner’s edited draft. Eight screenshots record the choice, newer miss, repaired pass and repeat on both viewports in `work/coach-after-review-{choice,newer-miss,repaired,repeat}-{desktop,mobile}.png`.
+- **Server.** All 256 API tests passed on SQLite and all 256 passed on isolated PostgreSQL 17. Five new regressions cover the shift in both directions, same-time fresh and repeat evidence, stable equivalent-evidence ordering, repaired versus independent credit, missed requirements, explicit switching and restart. Both suites emitted the existing Starlette test-client deprecation warning.
+- **Content and build.** Contract generation, TypeScript, the production build and validation of three immutable packs and six active exercises passed. The content-upgrade test reopened saved attempts, dated reviews, exercise drafts and both coach scopes across API restarts. YAML grading stays local and retains the **manifest checked** label.
+- **Personal SSD installation.** The web app and API restarted on schema 5. Read-only fingerprints of all 12 account database tables matched before and after restart. The home page and health check succeeded, and the signed-out coach request returned 401. Grading and browser checks used disposable accounts.
+
+## Previous release — Delayed NetworkPolicy reviews
 
 Verified locally on November 24, 2026. After a coached repair of the original NetworkPolicy, CloudForge offers a review three calendar days later. The offer identifies one failed requirement and records whether the learner requested a coach hint. Each accepted invitation belongs to the account and uses the original repair result ID. Accepting twice creates one review. Learners can choose a date, reschedule, skip, or defer a due review for the current session.
 

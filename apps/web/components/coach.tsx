@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { CoachObjective, CoachScope, CoachSession } from "../lib/types";
+import type { CoachEvidence, CoachObjective, CoachScope, CoachSession } from "../lib/types";
 import { followupOutcomes, reviewTitles, type FollowupRoute } from "./coach-followups";
 
 type RedirectTarget = "diagnostic" | "lesson" | "original";
@@ -56,10 +56,40 @@ export function CoachActivity({ coach, busy, onReturn, onHint, checked }: {
   </aside>;
 }
 
-export function CoachPanel({ coach, busy, onAction, onCommand, onReview, onNetworkResult }: {
+const evidenceKinds: Record<CoachEvidence["kind"], string> = {
+  delayed_review: "delayed review",
+  manifest: "manifest check",
+  quiz: "practice quiz",
+};
+const evidenceOutcomes: Record<CoachEvidence["outcome"], string> = {
+  first_unassisted: "first unassisted pass",
+  after_repair: "passed after repair",
+  practice_pass: "repeat practice pass",
+  failed: "requirements missed",
+  passed: "passed",
+  submitted: "submitted",
+  expired: "time expired",
+};
+
+function EvidenceResults({ items, prefix, busy, onOpen }: {
+  items?: CoachEvidence[]; prefix: string; busy: boolean; onOpen: (item: CoachEvidence) => void;
+}) {
+  if (!items?.length) return null;
+  return <ul className="coach-result-links" aria-label="Saved results behind this recommendation">
+    {items.map((item) => <li key={item.result_id}>
+      <button className="text-button" disabled={busy} data-testid={`${prefix}-evidence-result-${item.result_id}`}
+        onClick={() => onOpen(item)}>
+        Open {objectives[item.objective_id].name} {evidenceKinds[item.kind]} · {evidenceOutcomes[item.outcome]} ({item.score}/{item.total})
+      </button>
+    </li>)}
+  </ul>;
+}
+
+export function CoachPanel({ coach, busy, onAction, onCommand, onReview, onNetworkResult, onEvidence }: {
   coach: CoachSession | null; busy: boolean; onAction: () => void;
   onCommand: (request: CoachRequest) => void;
   onNetworkResult: (id: string) => void;
+  onEvidence: (item: CoachEvidence) => void;
   onReview: (route: FollowupRoute) => void;
 }) {
   const [redirect, setRedirect] = useState<RedirectTarget | "">("");
@@ -77,6 +107,7 @@ export function CoachPanel({ coach, busy, onAction, onCommand, onReview, onNetwo
       <div className="coach-activity-row"><h2 id="coach-step-title">{ended ? "Session ended" : due ? reviewTitles[due.objective_id] : step.title}</h2>
         {!ended && step.time && <span>{step.time}</span>}</div>
       <p className="coach-reason" data-testid="coach-reason">{coach.reason}</p>
+      <EvidenceResults items={coach.evidence} prefix="coach" busy={busy} onOpen={onEvidence} />
       {!ended && due?.recommendation && <p data-testid="coach-review-recommendation">{due.recommendation}</p>}
       {!ended && coach.action !== "complete" && <div className="button-row">
         <button className="button primary" data-testid="coach-action" data-action={coach.action} disabled={busy} onClick={onAction}>{repairing ? "Reopen review draft" : step.button} →</button>
@@ -95,6 +126,7 @@ export function CoachPanel({ coach, busy, onAction, onCommand, onReview, onNetwo
     {!ended && alternative && <aside className="coach-activity" aria-label="Optional due review">
       <h3>{reviewTitles[alternative.objective_id]} is also due</h3>
       <p data-testid="coach-review-reason">{alternative.reason}</p>
+      <EvidenceResults items={alternative.evidence} prefix="coach-due" busy={busy} onOpen={onEvidence} />
       <div className="button-row">
         <button className="button secondary" data-testid="coach-switch-review" disabled={busy}
           onClick={() => onCommand({ command: "switch_review", review_id: alternative.id })}>Switch to this review</button>
@@ -105,6 +137,7 @@ export function CoachPanel({ coach, busy, onAction, onCommand, onReview, onNetwo
     {!ended && !due && !alternative && nextActivity && <aside className="coach-activity" aria-label="Optional activity">
       <h3>Switch to {objectives[nextActivity.objective_id].name}?</h3>
       <p data-testid="coach-activity-reason">{nextActivity.reason}</p>
+      <EvidenceResults items={nextActivity.evidence} prefix="coach-candidate" busy={busy} onOpen={onEvidence} />
       <button className="button secondary" data-testid="coach-switch-activity" disabled={busy}
         onClick={() => onCommand({ command: "switch_activity" })}>Switch to this activity</button>
     </aside>}

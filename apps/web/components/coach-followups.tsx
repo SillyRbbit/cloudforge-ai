@@ -67,11 +67,12 @@ type Props = {
   onOpen: (route: FollowupRoute) => void;
   onPlan: () => void;
   onCoach?: () => void;
+  currentActivity?: boolean;
   onSessionError: (error: unknown) => Promise<boolean>;
   onDraftChange: (dirty: boolean) => void;
 };
 
-export function CoachFollowups({ surface, route, coachRevision, scope = "dashboard", csrf, onOpen, onPlan, onCoach, onScheduleChanged, onSessionError, onDraftChange }: Props) {
+export function CoachFollowups({ surface, route, coachRevision, scope = "dashboard", csrf, onOpen, onPlan, onCoach, currentActivity, onScheduleChanged, onSessionError, onDraftChange }: Props) {
   const [reviews, setReviews] = useState<FollowupView[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -151,7 +152,7 @@ export function CoachFollowups({ surface, route, coachRevision, scope = "dashboa
   if (detail && route) {
     const review = reviews.find((item) => item.id === route.id);
     if (loading || !review) return <>{feedback}{loading && <p role="status">Opening your coach review…</p>}
-      {!loading && <button className="text-button" onClick={onPlan}>Back to study plan</button>}</>;
+      {!loading && <button className="text-button" onClick={onCoach ?? onPlan}>{onCoach ? "Return to coach" : "Back to study plan"}</button>}</>;
     const toDetail = () => onOpen({ id: review.id, screen: "detail" });
     const toExercise = () => onOpen({ id: review.id, screen: "exercise" });
     const toResult = (resultId: string) => onOpen({ id: review.id, screen: "result", resultId });
@@ -159,7 +160,7 @@ export function CoachFollowups({ surface, route, coachRevision, scope = "dashboa
     const workButton = canWork && <button className="button primary" data-testid="followup-enter" onClick={toExercise}>
       {review.status === "needs_repair" ? "Repair saved draft" : "Start delayed check"}</button>;
     const coachReturn = onCoach && <button className="text-button" data-testid="coach-return" onClick={onCoach}>
-      {review.status === "completed" ? "Next coach activity" : "Return to coach"} →
+      {currentActivity && review.status === "completed" ? "Next coach activity" : "Return to coach"} →
     </button>;
     if (route.screen === "exercise" && canWork) return <>
       {feedback}

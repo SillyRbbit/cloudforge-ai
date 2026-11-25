@@ -181,6 +181,13 @@
             "title": "Action",
             "type": "string"
           },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/CoachEvidence"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
           "objective_id": {
             "enum": [
               "workloads-02",
@@ -281,6 +288,13 @@
       },
       "CoachDueReview": {
         "properties": {
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/CoachEvidence"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -335,6 +349,86 @@
           "recommendation"
         ],
         "title": "CoachDueReview",
+        "type": "object"
+      },
+      "CoachEvidence": {
+        "properties": {
+          "exercise_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exercise Id"
+          },
+          "kind": {
+            "enum": [
+              "delayed_review",
+              "manifest",
+              "quiz"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "objective_id": {
+            "enum": [
+              "workloads-02",
+              "networking-02"
+            ],
+            "title": "Objective Id",
+            "type": "string"
+          },
+          "outcome": {
+            "enum": [
+              "first_unassisted",
+              "after_repair",
+              "practice_pass",
+              "failed",
+              "passed",
+              "submitted",
+              "expired"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result_id": {
+            "title": "Result Id",
+            "type": "string"
+          },
+          "review_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Id"
+          },
+          "score": {
+            "title": "Score",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "objective_id",
+          "result_id",
+          "exercise_id",
+          "review_id",
+          "score",
+          "total",
+          "outcome"
+        ],
+        "title": "CoachEvidence",
         "type": "object"
       },
       "CoachResponse": {
@@ -427,6 +521,13 @@
                 "type": "null"
               }
             ]
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/CoachEvidence"
+            },
+            "title": "Evidence",
+            "type": "array"
           },
           "hint": {
             "anyOf": [
