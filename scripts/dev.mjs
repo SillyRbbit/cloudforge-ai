@@ -54,6 +54,8 @@ for (let i = 0; i < 60 && !stopping; i++) {
 }
 if (!ready) { console.error('The API did not become ready. Check its error above.'); stop(1); }
 else {
-  start(process.execPath, [resolve(root, 'node_modules/next/dist/bin/next'), 'dev', '--hostname', '127.0.0.1', '--port', String(webPort)], resolve(root, 'apps/web'));
+  const builtWeb = test && process.env.CLOUDFORGE_TEST_BUILT_WEB_DIR;
+  start(process.execPath, [resolve(root, 'node_modules/next/dist/bin/next'), builtWeb ? 'start' : 'dev',
+    '--hostname', '127.0.0.1', '--port', String(webPort)], resolve(root, builtWeb || 'apps/web'));
   console.log(`\nCloudForge AI: http://127.0.0.1:${webPort}\n${test ? 'Disposable browser-test database' : 'Create your personal owner account on first visit'}. Press Ctrl+C to stop.\n`);
 }

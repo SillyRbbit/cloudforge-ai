@@ -16,6 +16,12 @@ Implemented and verified locally on November 25, 2026. **Plan for later** books 
 - **Existing accounts.** A disposable schema-8 account created by merged release `511496f` retained edited plan dates, a scheduled outage review, two unfinished coach sessions, a NetworkPolicy draft, and prior results after the version-9 upgrade. Its accepted block and evidence reopened on the next restart. The personal SSD app was backed up and restarted on loopback. All 15 existing account tables matched their pre-upgrade contents, the new booking table was empty, and the blocks API required sign-in.
 - **API and build.** All 356 API tests passed on SQLite and PostgreSQL 17. The nine booking cases cover concurrent acceptance, account isolation, stale decisions, whole-week capacity, reopening a pinned quiz, due priority, and schema migration. The database runs emitted the existing Starlette test-client deprecation warning. TypeScript, generated API contracts, the production build, content validation and the content-upgrade suite passed.
 
+### GitHub verification workflow
+
+The PR #12 baseline took 13m 09s on GitHub, including 10m 05s for 72 browser tests on one worker. The revised workflow runs API and browser verification independently on pull requests and on pushes to `main`. Both browser workers use a production build compiled for the disposable backend. The 18 shared-account cases remain serial, and each of the 54 isolated cases retains a private API and SQLite database. The two scenarios tagged `@restart-web` also own the web process they restart.
+
+Local discovery retained all 72 cases. The test launcher rejected a production build compiled for the personal API before starting any services. An intentional failure with a disposable page produced a Playwright trace, screenshot, and error context in the configured results directory. GitHub collects browser-step failure artifacts for seven days. See the pull request’s Actions run for hosted timing.
+
 ## Previous release — Coaching after a delayed outage recheck
 
 The dashboard coach uses completed **Diagnose the outage** rechecks when choosing the learner’s next 15-minute activity. A first unassisted Service repair counts toward `troubleshooting-05`. A first unassisted NetworkPolicy repair counts toward `networking-02`. The coach reads the fault from the delayed case assigned to the learner because it can differ from the original incident.

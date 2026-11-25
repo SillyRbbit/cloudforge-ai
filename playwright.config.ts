@@ -1,9 +1,11 @@
 import { defineConfig, devices } from '@playwright/test';
 
+const productionRun = Boolean(process.env.CLOUDFORGE_TEST_BUILT_WEB_DIR);
+
 export default defineConfig({
   testDir: './tests/e2e',
-  fullyParallel: false,
-  workers: 1,
+  fullyParallel: productionRun,
+  workers: productionRun ? 2 : 1,
   retries: 0,
   timeout: 45_000,
   expect: { timeout: 10_000 },
