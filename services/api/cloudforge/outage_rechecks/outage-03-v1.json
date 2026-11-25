@@ -1,0 +1,288 @@
+{
+  "id": "outage-03",
+  "revision": 1,
+  "grader_revision": 2,
+  "objectives": [
+    "troubleshooting-05",
+    "networking-02"
+  ],
+  "title": "Diagnose the outage",
+  "ticket": "A reporting client cannot reach an API through its Service.",
+  "instructions": "In study, report-publisher should reach both ledger API Pods through ledger-front on port 8090. Both API processes listen on TCP 9090. Only same-namespace Pods labeled client=reports should reach component=ledger-api on that port. The snapshots contain every applicable policy. DNS, client egress and cluster networking are healthy. Inspect the snapshots, choose a diagnosis and supporting observation, then repair one manifest while preserving its identity, forwarding and intended access.",
+  "service": {
+    "apiVersion": "v1",
+    "kind": "Service",
+    "metadata": {
+      "name": "ledger-front",
+      "namespace": "study"
+    },
+    "spec": {
+      "type": "ClusterIP",
+      "selector": {
+        "component": "ledger-v1"
+      },
+      "ports": [
+        {
+          "port": 8090,
+          "targetPort": 9090,
+          "protocol": "TCP"
+        }
+      ]
+    }
+  },
+  "pods": [
+    {
+      "apiVersion": "v1",
+      "kind": "Pod",
+      "metadata": {
+        "name": "ledger-read-a",
+        "namespace": "study",
+        "labels": {
+          "component": "ledger-api",
+          "plane": "request",
+          "shard": "a"
+        }
+      },
+      "spec": {
+        "containers": [
+          {
+            "name": "api",
+            "image": "example.invalid/ledger/api:2",
+            "ports": [
+              {
+                "containerPort": 9090
+              }
+            ]
+          }
+        ]
+      },
+      "status": {
+        "phase": "Running",
+        "podIP": "10.74.3.31",
+        "conditions": [
+          {
+            "type": "Ready",
+            "status": "True"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "Pod",
+      "metadata": {
+        "name": "ledger-read-b",
+        "namespace": "study",
+        "labels": {
+          "component": "ledger-api",
+          "plane": "request",
+          "shard": "b"
+        }
+      },
+      "spec": {
+        "containers": [
+          {
+            "name": "api",
+            "image": "example.invalid/ledger/api:2",
+            "ports": [
+              {
+                "containerPort": 9090
+              }
+            ]
+          }
+        ]
+      },
+      "status": {
+        "phase": "Running",
+        "podIP": "10.74.3.32",
+        "conditions": [
+          {
+            "type": "Ready",
+            "status": "True"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "Pod",
+      "metadata": {
+        "name": "ledger-batch",
+        "namespace": "study",
+        "labels": {
+          "component": "ledger-batch",
+          "plane": "batch",
+          "shard": "a"
+        }
+      },
+      "spec": {
+        "containers": [
+          {
+            "name": "worker",
+            "image": "example.invalid/ledger/worker:2",
+            "ports": [
+              {
+                "containerPort": 7070
+              }
+            ]
+          }
+        ]
+      },
+      "status": {
+        "phase": "Running",
+        "podIP": "10.74.3.33",
+        "conditions": [
+          {
+            "type": "Ready",
+            "status": "True"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "Pod",
+      "metadata": {
+        "name": "report-publisher",
+        "namespace": "study",
+        "labels": {
+          "component": "reporting",
+          "client": "reports"
+        }
+      },
+      "spec": {
+        "containers": [
+          {
+            "name": "client",
+            "image": "example.invalid/ledger/client:2"
+          }
+        ]
+      },
+      "status": {
+        "phase": "Running",
+        "podIP": "10.74.3.34",
+        "conditions": [
+          {
+            "type": "Ready",
+            "status": "True"
+          }
+        ]
+      }
+    }
+  ],
+  "endpointslice": {
+    "apiVersion": "discovery.k8s.io/v1",
+    "kind": "EndpointSlice",
+    "metadata": {
+      "name": "ledger-front-h4s8c",
+      "namespace": "study",
+      "labels": {
+        "kubernetes.io/service-name": "ledger-front",
+        "endpointslice.kubernetes.io/managed-by": "endpointslice-controller.k8s.io"
+      }
+    },
+    "addressType": "IPv4",
+    "ports": [
+      {
+        "name": "",
+        "protocol": "TCP",
+        "port": 9090
+      }
+    ],
+    "endpoints": []
+  },
+  "policy": {
+    "apiVersion": "networking.k8s.io/v1",
+    "kind": "NetworkPolicy",
+    "metadata": {
+      "name": "ledger-admission",
+      "namespace": "study"
+    },
+    "spec": {
+      "podSelector": {
+        "matchLabels": {
+          "component": "ledger-api"
+        }
+      },
+      "policyTypes": [
+        "Ingress"
+      ],
+      "ingress": [
+        {
+          "from": [
+            {
+              "podSelector": {
+                "matchLabels": {
+                  "client": "reports"
+                }
+              }
+            }
+          ],
+          "ports": [
+            {
+              "port": 9090,
+              "protocol": "TCP"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "diagnoses": [
+    {
+      "id": "service",
+      "label": "The Service selector misses the intended API Pods."
+    },
+    {
+      "id": "policy",
+      "label": "The API ingress policy excludes the reporting client."
+    },
+    {
+      "id": "readiness",
+      "label": "The API Pods are unready."
+    }
+  ],
+  "observations": [
+    {
+      "id": "endpoints",
+      "label": "The EndpointSlice for ledger-front lists no endpoints."
+    },
+    {
+      "id": "ingress",
+      "label": "The only ingress peer selects client=exports on TCP 9090."
+    },
+    {
+      "id": "port",
+      "label": "The Service target port differs from the API listening port."
+    }
+  ],
+  "answer": {
+    "diagnosis": "service",
+    "observation": "endpoints",
+    "snapshot": "endpointslice"
+  },
+  "review": {
+    "status": "approved",
+    "reviewed_by": "Independent CloudForge QA workstream",
+    "reviewed_on": "2026-11-25",
+    "evidence": "Verified one fault, ready Pod identities and addresses, EndpointSlice membership, Service forwarding and NetworkPolicy peer scope. Checked neutral entry text and choices across both variants. Independent selector oracle covered 240 Service submissions and ten NetworkPolicy examples covered equivalent, broad, narrow and incorrect repairs."
+  },
+  "routing": {
+    "service_name": "ledger-front",
+    "policy_name": "ledger-admission",
+    "client_name": "report-publisher",
+    "service_port": 8090,
+    "worker_selector": {
+      "component": "ledger-batch"
+    },
+    "fault_endpoints": [],
+    "excluded_peer_value": "exports",
+    "ingress_task": {
+      "target_key": "component",
+      "target_value": "ledger-api",
+      "source_key": "client",
+      "source_value": "reports",
+      "port": 9090
+    }
+  }
+}

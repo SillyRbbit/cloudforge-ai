@@ -9,8 +9,8 @@ from uuid import uuid4
 from sqlalchemy import case, select
 from sqlalchemy.engine import Row
 
-from . import followups, service_case
-from .models import Attempt, CoachSession, Completion, ExerciseDraft, ExerciseResult, FollowupReview, OutageCheckedResult, OutageRun
+from . import followups, outage, outage_reviews, service_case
+from .models import Attempt, CoachSession, Completion, ExerciseDraft, ExerciseResult, FollowupReview, OutageReview, OutageCheckedResult, OutageRun
 
 
 LESSON = "cka-application-configuration"
@@ -577,7 +577,7 @@ def latest_checkpoint(db, owner, scope):
                     OutageCheckedResult.id, OutageCheckedResult.score, OutageCheckedResult.outcome,
                     OutageCheckedResult.snapshot["feedback"].label("feedback"),
                     OutageCheckedResult.snapshot["recommendation"].as_string().label("recommendation"))
-             .join_from(OutageRun, OutageCheckedResult).where(OutageRun.owner_id == owner))
+             .join_from(OutageRun, OutageCheckedResult).where(OutageRun.owner_id == owner, outage.standalone_run()))
     if scope != DASHBOARD:
         query = query.where(cause == ("service" if scope == TROUBLE else "policy"))
     return db.execute(query.order_by(OutageRun.sequence.desc(), OutageCheckedResult.draft_revision.desc()).limit(1)).first()
@@ -683,6 +683,8 @@ def persist(session, state):
 
 
 def due_summary(db, row):
+    if isinstance(row, OutageReview):
+        return outage_reviews.due_summary(db, row)
     objective = followups.SOURCE_OBJECTIVES[row.source_exercise_id]
     reason = f"For the review scheduled for {row.scheduled_date}, {row.reason[0].lower()}{row.reason[1:]}"
     if row.status == "needs_repair":
@@ -722,8 +724,14 @@ def choose_review(db, owner, state, day, review_sources, *, prioritize=False):
     selected = db.get(FollowupReview, selected_id) if eligible_sources and selected_id else None
     if selected and (selected.owner_id != owner or selected.source_exercise_id not in eligible_sources):
         selected = None
+    if not selected and scope == DASHBOARD and selected_id:
+        delayed = db.get(OutageReview, selected_id)
+        if delayed and delayed.owner_id == owner:
+            selected = delayed
     if selected and selected.status == "completed":
-        state["last_review"] = {"id": selected.id, "objective_id": followups.SOURCE_OBJECTIVES[selected.source_exercise_id],
+        location = ({"kind": "outage", "run_id": selected.run_id, "objective_id": selected.objective_id}
+                    if isinstance(selected, OutageReview) else {"objective_id": followups.SOURCE_OBJECTIVES[selected.source_exercise_id]})
+        state["last_review"] = {"id": selected.id, **location,
                                 "result_id": selected.last_result_id, "outcome": selected.outcome}
         if state.get("review_first") or state["action"] == "complete":
             select_regular(db, owner, state)
@@ -731,14 +739,18 @@ def choose_review(db, owner, state, day, review_sources, *, prioritize=False):
     if selected and (not followups.available(selected, day) or selected.id in deferred):
         selected = None
 
-    oldest = None
-    if eligible_sources:
-        candidates = select(FollowupReview).where(FollowupReview.owner_id == owner,
-                    FollowupReview.source_exercise_id.in_(eligible_sources),
-                    FollowupReview.status.in_(("scheduled", "needs_repair")), FollowupReview.scheduled_date <= day)
+    def earliest(model, *filters):
+        candidates = select(model).where(model.owner_id == owner, model.status.in_(("scheduled", "needs_repair")),
+                                         model.scheduled_date <= day, *filters)
         if deferred:
-            candidates = candidates.where(FollowupReview.id.not_in(deferred))
-        oldest = db.scalar(candidates.order_by(FollowupReview.scheduled_date, FollowupReview.id).limit(1))
+            candidates = candidates.where(model.id.not_in(deferred))
+        return db.scalar(candidates.order_by(model.scheduled_date, model.id).limit(1))
+
+    oldest = earliest(FollowupReview, FollowupReview.source_exercise_id.in_(eligible_sources)) if eligible_sources else None
+    if scope == DASHBOARD:
+        delayed = earliest(OutageReview)
+        if delayed and (not oldest or (delayed.scheduled_date, delayed.id) < (oldest.scheduled_date, oldest.id)):
+            oldest = delayed
 
     if not selected and (prioritize or selected_id or state["action"] == "complete"):
         selected = oldest

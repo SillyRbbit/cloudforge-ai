@@ -1,4 +1,33 @@
-# Implementation status — Checkpoint-to-coach handoff
+# Implementation status — Three-day Diagnose the outage recheck
+
+Verified locally on November 25, 2026. Repairing a missed original **Diagnose the outage** checkpoint now offers a different incident in three days. The offer cites the original missed finding, score and hint use. The learner can accept the suggested date, choose another, reschedule or skip. The original miss, original repair and delayed checks each retain their own saved results.
+
+### Scheduling and scoring
+
+- **One invitation per repair.** The original passing result identifies the invitation. Concurrent or repeated acceptance produces one scheduled review. The review appears on the dashboard and study plan. Its detail page can be read before the date. Opening the exercise when due pins the case, content revision and grading requirements to the account. Reopening or rescheduling retains the same assignment and draft.
+- **One neutral ticket.** Both variants say “A reporting client cannot reach an API through its Service.” The dashboard and review title omit the cause. The server chooses the least-exposed delayed variant. Equal exposure uses a stable hash of learner ID and case ID, then case ID. Opening a variant counts as exposure even if the learner leaves before submitting.
+- **Evidence and attribution.** The server awards one point each for diagnosis, a correct observation backed by an explicitly inspected snapshot, and the responsible YAML repair. The static result is labeled **manifest checked**. A first unassisted solution requires 3/3 on the first submission of an unseen variant without a requested hint. After a miss, the saved result identifies the next action. A later pass retains its hinted or unhinted repair outcome. Reusing an exposed variant earns repeat practice credit, with its hints and submissions still available. Delayed repairs do not create another invitation.
+- **Coaching.** Dashboard sessions compare eligible ordinary and outage reviews by scheduled date and stable review ID. An unfinished activity stays selected unless the learner switches. Deferral affects that session. Cross-objective rechecks appear in dashboard coaching. Objective-map sessions continue to use their own subject’s reviews.
+
+### Independently reviewed content
+
+Both fixtures are revision 1 and use revision 2 of the checkpoint grader, which supplies the existing Service and NetworkPolicy checkers with the assigned case’s labels and ports. Original assignments retain grader revision 1.
+
+| Case | Snapshot finding | Equivalent valid repair |
+|---|---|---|
+| `outage-03` | The retired Service selector matches no Pods. Its EndpointSlice is empty. The policy already admits the reporting client. | Select both ready API Pods with `component=ledger-api` or `plane=request` and preserve TCP forwarding from 8090 to 9090. |
+| `outage-04` | The Service and EndpointSlice target both ready API Pods. The only ingress peer selects `client=exports`, excluding the reporter. | Admit same-namespace `client=reports` to the API group on TCP 9090 with an equivalent label selector. |
+
+An independent review checked neutral wording, readiness, target references, Pod addresses, forwarding and peer scope. Its membership check agreed with the integrated grader on 240 Service selectors, including three valid selectors, and on ten NetworkPolicies, including three equivalent valid policies. The published SHA-256 digests are `7da2d28ecbe1aa89207ce0513c9549b22edd910863c5753bc6c75b7e4020916d` and `2db935f0300bfcb860958adb7887de2bc7db65487c8f5a081417e605d2122b62` in case order.
+
+### Verification
+
+- **Browser.** All 66 optimized Chromium scenarios passed. All ten checkpoint journeys also passed together on the development app. Both new journeys passed again on the final optimized build after adjusting mobile navigation spacing. Desktop used 1440 × 900 and mobile used 390 × 844 touch emulation. Each learner encountered both causes and earned a first unassisted 3/3, a 2/3 followed by a 3/3 hinted repair, and a 3/3 repeat. Tests covered duplicate acceptance, changing dates, skipping, mixed due ordering, scoped coaching, explicit switching, and reopening the original and delayed records. Screenshots are under `work/coach-outage-recheck-{first_unassisted,hinted_repair}-{desktop,mobile}.png`.
+- **Full restart and prior release.** A disposable account created by merged release `78c6165` carried an unfinished dashboard lesson and a hinted 2/3 original miss into the upgrade. Two original repairs generated distinct invitations. On the scheduled day, the dashboard preserved the held lesson and offered the oldest review. The first delayed variant passed independently. The other was paused after a miss, hint and edited YAML. After restarting both the optimized web process and API, desktop and mobile reopened the exact review, draft, hint and results. Mobile submitted the resumed draft for a 3/3 hinted repair. A further restart reopened both final grades and the earlier miss on both screen sizes. Original results and scheduled dates matched. The test advanced only the disposable learner’s server clock.
+- **API and packaging.** All 344 API tests passed on both SQLite and PostgreSQL 17. They cover concurrent scheduling and opening, previously exposed unfinished variants, same-date ties, direct access after rescheduling, pinned content after a revision change, and the schema 7 → 8 upgrade. Both database runs emitted the existing Starlette test-client deprecation warning. TypeScript, generated contracts, production build, content validation and the content-upgrade suite passed. The installable API wheel contains the recheck registry and both fixtures.
+- **Personal SSD app.** After a private backup, the app restarted on loopback with schema 8 and an empty `outage_reviews` table. All prior learning and account records and signed-in sessions matched the backup. The session-table differences were confined to anonymous sessions. The home page and API health check succeeded, and a signed-out recheck request returned 401. Offers apply to repairs completed after the feature is installed. Earlier results remain accessible.
+
+## Previous release — Checkpoint-to-coach handoff
 
 Verified locally on November 25, 2026. A learner can open **Coach my next 15 minutes** from a saved **Diagnose the outage** result. The coach explains one action in a sentence with the checkpoint score. Its evidence link opens the exact submitted result. Returning from the result or the draft reopens the same coach session.
 

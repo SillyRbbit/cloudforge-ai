@@ -160,7 +160,8 @@ def test_restarted_assignment_and_archived_results_survive_updated_content(clien
     for c in updated.values():
         c["revision"] = 2
         c["ticket"] = "Revised ticket."
-    monkeypatch.setattr(outage, "load_cases", lambda: updated)
+    load = outage.load_cases
+    monkeypatch.setattr(outage, "load_cases", lambda directory=None: load(directory) if directory else updated)
     reopened = main.create_app(app.state.engine.url.render_as_string(hide_password=False), {ORIGIN})
     try:
         with TestClient(reopened) as viewer:
@@ -195,6 +196,7 @@ def test_owner_origin_csrf_and_input_validation(client, app):
 
 def test_v6_migration_preserves_existing_data(client, app):
     with app.state.engine.begin() as db:
+        db.execute(text("DROP TABLE outage_reviews"))
         db.execute(text("DROP TABLE outage_results"))
         db.execute(text("DROP TABLE outage_runs"))
         db.execute(text("UPDATE schema_version SET version = 6 WHERE id=1"))
