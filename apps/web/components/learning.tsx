@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import type { LessonSummary, ObjectiveMap, PlanEntry, StudyPlan } from "../lib/types";
+import type { CoachObjective, LessonSummary, ObjectiveMap, PlanEntry, StudyPlan } from "../lib/types";
 
 export function safeSourceUrl(url: string) {
   try { const parsed = new URL(url); return parsed.protocol === "https:" || parsed.protocol === "http:" ? parsed.href : null; }
@@ -37,7 +37,7 @@ export function LessonLibrary({ lessons, busy, onOpen }: {
 }
 
 export function ObjectiveMapPanel({ map, lessons, busy, onOpen, onExercise, onCoach }: {
-  map: ObjectiveMap; lessons: LessonSummary[]; busy: boolean; onOpen: (id: string, practice?: boolean) => void; onExercise: (id: string) => void; onCoach?: () => void;
+  map: ObjectiveMap; lessons: LessonSummary[]; busy: boolean; onOpen: (id: string, practice?: boolean) => void; onExercise: (id: string) => void; onCoach?: (objective: CoachObjective) => void;
 }) {
   const source = safeSourceUrl(map.source_url);
   const domainHeadings = useRef(new Map<string, HTMLHeadingElement>());
@@ -62,6 +62,7 @@ export function ObjectiveMapPanel({ map, lessons, busy, onOpen, onExercise, onCo
       <div className="objective-domain-heading"><h2 id={`domain-${domain.id}`} tabIndex={-1} ref={(node) => { if (node) domainHeadings.current.set(domain.id, node); else domainHeadings.current.delete(domain.id); }}>{domain.title}</h2><span className="badge">{domain.weight_percent}% exam weight</span></div>
       <ul>{domain.objectives.map((objective) => {
         const coverage = objective.coverage === "gap" && objective.exercise_count > 0 ? "exercise_only" : objective.coverage;
+        const coachObjective = objective.id === "workloads-02" || objective.id === "networking-02" ? objective.id : null;
         return <li key={objective.id} data-testid={`objective-${objective.id}`}>
           <div className="objective-outcome"><h3>{objective.title}</h3><span className={`badge ${coverage === "gap" ? "amber" : ""}`} data-testid={`coverage-${objective.id}`}>{coverageLabels[coverage]}</span></div>
           <div className="objective-evidence"><div className="authored-coverage" aria-label="Direct authored content"><span className="evidence-label">Direct authored content</span><p><strong>{objective.lesson_count}</strong> {objective.lesson_count === 1 ? "lesson" : "lessons"}<span aria-hidden="true"> · </span><strong>{objective.question_count}</strong> {objective.question_count === 1 ? "question" : "questions"}</p></div><div className="learner-evidence" aria-label="Your learning progress"><span className="evidence-label">Your learning</span>{objective.total_lessons > 0 ? <><p>{objective.completed_lessons} / {objective.total_lessons} directly mapped lessons studied</p><span className={`learning-status ${objective.status === "studied" ? "teal-text" : ""}`}>{progressLabels[objective.status]}</span></> : <p>No linked lesson to study</p>}</div></div>
@@ -72,7 +73,7 @@ export function ObjectiveMapPanel({ map, lessons, busy, onOpen, onExercise, onCo
             const hasLesson = objective.lesson_ids.includes(id);
             return <div key={id}>{hasLesson && <button className="text-button" data-testid={`objective-lesson-${objective.id}-${id}`} aria-label={`Open ${linked?.title ?? id}`} disabled={busy} onClick={() => onOpen(id)}>{linked?.title ?? id} <span aria-hidden="true">→</span></button>}{objective.practice_lesson_ids.includes(id) && <button className="text-button" data-testid={`objective-practice-${objective.id}-${id}`} aria-label={`Practice ${linked?.title ?? id}`} disabled={busy} onClick={() => onOpen(id, true)}>{hasLesson ? "Practice" : `Practice: ${linked?.title ?? id}`} <span aria-hidden="true">→</span></button>}</div>;
           })}{objective.practice_lesson_ids.length > 0 && <p className="mapped-practice-note">Practice opens the lesson’s full question set.</p>}</div>}
-          {objective.id === "workloads-02" && onCoach && <button className="text-button coach-map-entry" data-testid="objective-coach-workloads-02" disabled={busy} onClick={onCoach}>Coach my next 15 minutes <span aria-hidden="true">→</span></button>}
+          {coachObjective && onCoach && <button className="text-button coach-map-entry" data-testid={`objective-coach-${coachObjective}`} aria-label={`Coach my next 15 minutes on ${objective.title}`} disabled={busy} onClick={() => onCoach(coachObjective)}>Coach my next 15 minutes <span aria-hidden="true">→</span></button>}
           {(objective.supporting_lesson_ids.length > 0 || objective.supporting_question_count > 0) && <div className="objective-foundations" aria-label="Supporting material"><span className="evidence-label">Supporting material</span><p>{new Set(objective.supporting_lesson_ids).size} foundational {new Set(objective.supporting_lesson_ids).size === 1 ? "lesson" : "lessons"} · {objective.supporting_question_count} supporting {objective.supporting_question_count === 1 ? "question" : "questions"}. This material supports prerequisites and does not count as direct coverage.</p><div>{objective.supporting_lesson_ids.map((id) => { const linked = lessons.find((lesson) => lesson.id === id); return <button key={id} className="text-button" data-testid={`objective-supporting-lesson-${objective.id}-${id}`} aria-label={`Open foundation: ${linked?.title ?? id}`} disabled={busy} onClick={() => onOpen(id)}>{linked?.title ?? id} <span aria-hidden="true">→</span></button>; })}</div></div>}
         </li>;
       })}</ul>

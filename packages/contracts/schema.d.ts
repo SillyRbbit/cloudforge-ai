@@ -553,13 +553,30 @@ export interface components {
             /** Exercise Revision */
             exercise_revision: number;
         };
+        /** CoachActivityCandidate */
+        CoachActivityCandidate: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "diagnostic" | "lesson" | "original" | "repair" | "transfer" | "complete" | "followup";
+            /**
+             * Objective Id
+             * @enum {string}
+             */
+            objective_id: "workloads-02" | "networking-02";
+            /** Reason */
+            reason: string;
+            /** Target Id */
+            target_id: string | null;
+        };
         /** CoachCommand */
         CoachCommand: {
             /**
              * Command
              * @enum {string}
              */
-            command: "refresh" | "hint" | "redirect" | "end" | "switch_review" | "defer_review";
+            command: "refresh" | "hint" | "redirect" | "end" | "switch_review" | "defer_review" | "switch_activity";
             /** Review Id */
             review_id?: string | null;
             /** Revision */
@@ -610,6 +627,7 @@ export interface components {
              * @enum {string}
              */
             action: "diagnostic" | "lesson" | "original" | "repair" | "transfer" | "complete" | "followup";
+            activity_candidate?: components["schemas"]["CoachActivityCandidate"] | null;
             due_review?: components["schemas"]["CoachDueReview"] | null;
             /** Hint */
             hint: string | null;
@@ -618,12 +636,23 @@ export interface components {
             /** Id */
             id: string;
             last_review?: components["schemas"]["CoachReviewOutcome"] | null;
+            network_outcome?: components["schemas"]["NetworkOutcome"] | null;
+            /**
+             * Objective Id
+             * @enum {string}
+             */
+            objective_id: "workloads-02" | "networking-02";
             /** Reason */
             reason: string;
             /** Repair Outcome */
             repair_outcome: ("assisted" | "unassisted") | null;
             /** Revision */
             revision: number;
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "dashboard" | "workloads-02" | "networking-02";
             /**
              * Status
              * @enum {string}
@@ -634,6 +663,15 @@ export interface components {
             target_id: string | null;
             /** Transfer Outcome */
             transfer_outcome: ("first_unassisted" | "after_retry" | "assisted") | null;
+        };
+        /** CoachStart */
+        CoachStart: {
+            /**
+             * Scope
+             * @default workloads-02
+             * @enum {string}
+             */
+            scope: "dashboard" | "workloads-02" | "networking-02";
         };
         /** CompletionInput */
         CompletionInput: {
@@ -946,6 +984,16 @@ export interface components {
             email: string;
             /** Password */
             password: string;
+        };
+        /** NetworkOutcome */
+        NetworkOutcome: {
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "first_unassisted" | "assisted_repair" | "unassisted_repair" | "practice_pass";
+            /** Result Id */
+            result_id: string;
         };
         /** ObjectiveDomain */
         ObjectiveDomain: {
@@ -1504,7 +1552,10 @@ export interface operations {
     };
     read_coach_v1_coach_get: {
         parameters: {
-            query?: never;
+            query?: {
+                scope?: "dashboard" | "workloads-02" | "networking-02";
+                session_id?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -1518,6 +1569,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CoachResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -1650,7 +1710,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["EmptyInput"];
+                "application/json": components["schemas"]["CoachStart"];
             };
         };
         responses: {
