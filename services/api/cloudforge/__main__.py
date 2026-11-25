@@ -23,7 +23,9 @@ def main():
         rechecks = load_cases(RECHECK_CATALOG) if active >= 3 else {}
         if cases.keys() & rechecks.keys():
             raise ValueError("Original and recheck case IDs must be distinct")
-        print(f"Validated {len(packs)} immutable content packs, {len(exercises)} active exercises, "
+        from .result_explanations import load_passages
+        passages = load_passages()
+        print(f"Validated {len(passages)} reviewed source passages, {len(packs)} immutable content packs, {len(exercises)} active exercises, "
               f"{len(cases)} outage cases and {len(rechecks)} outage recheck variants; active pack revision {active}.")
         return
     if args.command == "publish-content":

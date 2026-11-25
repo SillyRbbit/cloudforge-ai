@@ -516,6 +516,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/exercise-results/{result_id}/explanation/{requirement_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Explain Exercise Result */
+        post: operations["explain_exercise_result_v1_exercise_results__result_id__explanation__requirement_id__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/exercises/{exercise_id}": {
         parameters: {
             query?: never;
@@ -1891,6 +1908,27 @@ export interface components {
             /** Revision */
             revision: number;
         };
+        /** SavedResultExplanation */
+        SavedResultExplanation: {
+            /** Action */
+            action: string;
+            citation: components["schemas"]["SourcePassage"] | null;
+            /** Draft Revision */
+            draft_revision: number;
+            /** Exercise Id */
+            exercise_id: string;
+            /** Explanation */
+            explanation: string;
+            /** Requirement Id */
+            requirement_id: string;
+            /** Result Id */
+            result_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "explained" | "insufficient_evidence";
+        };
         /** ScheduleReviewInput */
         ScheduleReviewInput: {
             /** Attempt Id */
@@ -1960,6 +1998,19 @@ export interface components {
         };
         /** Source */
         Source: {
+            /** Title */
+            title: string;
+            /** Url */
+            url: string;
+        };
+        /** SourcePassage */
+        SourcePassage: {
+            /** Id */
+            id: string;
+            /** Passage */
+            passage: string;
+            /** Revision */
+            revision: number;
             /** Title */
             title: string;
             /** Url */
@@ -2985,6 +3036,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExerciseResultView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    explain_exercise_result_v1_exercise_results__result_id__explanation__requirement_id__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                result_id: string;
+                requirement_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedResultExplanation"];
                 };
             };
             /** @description Validation Error */

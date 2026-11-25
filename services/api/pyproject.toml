@@ -27,4 +27,4 @@ testpaths = ["tests"]
 addopts = "-q"
 
 [tool.setuptools.package-data]
-cloudforge = ["curriculum.json", "content_packs/*.json", "exercises/*.json", "outage_cases/*.json", "outage_rechecks/*.json"]
+cloudforge = ["curriculum.json", "content_packs/*.json", "exercises/*.json", "outage_cases/*.json", "outage_rechecks/*.json", "sources/*.json"]

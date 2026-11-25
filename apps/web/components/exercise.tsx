@@ -5,7 +5,8 @@ import { ApiError, request } from "../lib/api";
 import type { ExerciseDraft, ExerciseResult, ExerciseWorkspace } from "../lib/types";
 import { useSavedRecord } from "../lib/use-saved-record";
 import { safeSourceUrl } from "./learning";
-import { CaseHint, CaseResultRecord, requestCaseHint, SnapshotEvidence, type CaseWorkspace } from "./service-case";
+import { ResultExplanation } from "./result-explanation";
+import { serviceCaseId, CaseHint, CaseResultRecord, requestCaseHint, SnapshotEvidence, type CaseWorkspace } from "./service-case";
 
 const MANIFEST_LIMIT = 16_384;
 
@@ -28,6 +29,8 @@ function ReadStatus({ error, retry }: { error: string; retry: () => void }) {
 
 type EditorProps = {
   exerciseId: string;
+  submittedResultId?: string;
+  onSavedSubmission?: () => void;
   csrf: string;
   onResult: (id: string) => void;
   onMap: () => void;
@@ -41,14 +44,33 @@ export function ExerciseEditor(props: EditorProps) {
   const { data, error, retry } = useSavedRecord<ExerciseWorkspace>(`/exercises/${encodeURIComponent(props.exerciseId)}`, props.onSessionError);
   return <>
     <button className="text-button back-link" data-testid={props.backTestId} onClick={props.onMap}>← {props.backLabel ?? "Objective map"}</button>
-    {data ? <DraftEditor {...props} initial={data} /> : <ReadStatus error={error} retry={retry} />}
+    {data ? (props.submittedResultId
+      ? <SubmittedDraft {...props} initial={data} resultId={props.submittedResultId} />
+      : <DraftEditor {...props} initial={data} />) : <ReadStatus error={error} retry={retry} />}
   </>;
 }
 
-function DraftEditor({ initial, csrf, onResult, onSessionError, onDraftChange }: EditorProps & { initial: ExerciseWorkspace }) {
+function SubmittedDraft({ initial, resultId, ...props }: EditorProps & { initial: ExerciseWorkspace; resultId: string }) {
+  const record = useSavedRecord<ExerciseResult>(`/exercise-results/${encodeURIComponent(resultId)}`, props.onSessionError);
+  if (!record.data) return <ReadStatus error={record.error} retry={record.retry} />;
+  const saved = record.data;
+  if (saved.exercise_id !== serviceCaseId || saved.exercise_id !== initial.exercise.id || !saved.case) {
+    return <p className="notice error" role="alert">This submission belongs to a different case.</p>;
+  }
+  if (saved.exercise_revision !== initial.exercise.revision) {
+    return <section><h1>Archived submission</h1><p>The case has been revised since this check. Your submitted work is preserved below.</p>
+      <CaseResultRecord record={saved.case} exerciseId={saved.exercise_id} />
+      <pre className="archived-submission">{saved.manifest}</pre></section>;
+  }
+  return <DraftEditor {...props} initial={initial} submitted={saved} />;
+}
+
+function DraftEditor({ initial, submitted, csrf, onResult, onSessionError, onDraftChange, onSavedSubmission }: EditorProps & {
+  initial: ExerciseWorkspace; submitted?: ExerciseResult;
+}) {
   const [workspace, setWorkspace] = useState(initial);
-  const [manifest, setManifest] = useState(initial.draft?.manifest ?? initial.case?.starter_manifest ?? "");
-  const [diagnosis, setDiagnosis] = useState<string>(initial.draft?.diagnosis ?? "");
+  const [manifest, setManifest] = useState(submitted?.manifest ?? initial.draft?.manifest ?? initial.case?.starter_manifest ?? "");
+  const [diagnosis, setDiagnosis] = useState<string>((submitted ? submitted.case?.diagnosis : initial.draft?.diagnosis) ?? "");
   const [operation, setOperation] = useState<"save" | "check" | "compare" | "inspect" | "hint" | null>(null);
   const [error, setError] = useState("");
   const [conflict, setConflict] = useState(false);
@@ -60,13 +82,19 @@ function DraftEditor({ initial, csrf, onResult, onSessionError, onDraftChange }:
   const source = safeSourceUrl(exercise.source_url);
   const inputNote = exercise.input_notice;
   const baseline = draft?.manifest ?? workspace.case?.starter_manifest ?? "";
-  const dirty = manifest !== baseline || diagnosis !== (draft?.diagnosis ?? "");
+  const savedDiagnosis = draft?.diagnosis ?? "";
+  const dirty = manifest !== baseline || diagnosis !== savedDiagnosis;
+  const initialText = submitted?.manifest ?? baseline;
+  const initialDiagnosis = submitted ? submitted.case?.diagnosis ?? "" : savedDiagnosis;
+  const edited = manifest !== initialText || diagnosis !== initialDiagnosis;
+  const newerDraft = !!(submitted && draft &&
+    (submitted.manifest !== baseline || (submitted.case?.diagnosis ?? "") !== savedDiagnosis));
   const latestCheck = results[0];
   const latestMiss = latestCheck && latestCheck.score < latestCheck.total && latestCheck.exercise_revision === exercise.revision ? latestCheck : null;
   const overLimit = manifest.length > MANIFEST_LIMIT && Array.from(manifest).length > MANIFEST_LIMIT;
   const descriptionIds = [inputNote && "manifest-input-note", "draft-status", overLimit && "manifest-size-error"].filter(Boolean).join(" ");
   const staleTask = !!draft && exercise.revision !== draft.exercise_revision;
-  const draftStatus = dirty ? "Unsaved edits" : draft ? "Draft saved to your account." : "No saved draft yet.";
+  const draftStatus = submitted && !edited ? "Showing the submitted draft." : dirty ? "Unsaved edits" : draft ? "Draft saved to your account." : "No saved draft yet.";
 
   useEffect(() => {
     return () => {
@@ -76,16 +104,16 @@ function DraftEditor({ initial, csrf, onResult, onSessionError, onDraftChange }:
   }, [onDraftChange]);
 
   useEffect(() => {
-    if (!dirty) return;
+    if (!edited) return;
     const beforeUnload = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ""; };
     window.addEventListener("beforeunload", beforeUnload);
     return () => window.removeEventListener("beforeunload", beforeUnload);
-  }, [dirty]);
+  }, [edited]);
 
   function edit(text: string, selected = diagnosis) {
     setManifest(text);
     setDiagnosis(selected);
-    onDraftChange(text !== baseline || selected !== (draft?.diagnosis ?? ""));
+    onDraftChange(text !== initialText || selected !== initialDiagnosis);
     setError("");
   }
 
@@ -138,6 +166,7 @@ function DraftEditor({ initial, csrf, onResult, onSessionError, onDraftChange }:
         if (signal.aborted) return;
         setWorkspace({ ...workspace, draft: saved });
         onDraftChange(false);
+        if (submitted && action === "save") onSavedSubmission?.();
       }
       if (action === "check") {
         const result = await request<ExerciseResult>(url + "/check", {
@@ -158,6 +187,11 @@ function DraftEditor({ initial, csrf, onResult, onSessionError, onDraftChange }:
 
   function resolveConflict(keepMine: boolean) {
     if (!comparison) return;
+    if (submitted && !keepMine) {
+      onDraftChange(false);
+      onSavedSubmission?.();
+      return;
+    }
     const theirManifest = comparison.draft?.manifest ?? comparison.case?.starter_manifest ?? "";
     const theirDiagnosis = comparison.draft?.diagnosis ?? "";
     const nextText = keepMine ? manifest : theirManifest;
@@ -165,7 +199,9 @@ function DraftEditor({ initial, csrf, onResult, onSessionError, onDraftChange }:
     setWorkspace(comparison);
     setManifest(nextText);
     setDiagnosis(nextDiagnosis);
-    onDraftChange(nextText !== theirManifest || nextDiagnosis !== theirDiagnosis);
+    const comparisonText = submitted?.manifest ?? theirManifest;
+    const comparisonDiagnosis = submitted ? submitted.case?.diagnosis ?? "" : theirDiagnosis;
+    onDraftChange(nextText !== comparisonText || nextDiagnosis !== comparisonDiagnosis);
     setConflict(false);
     setComparison(null);
     setError("");
@@ -176,6 +212,12 @@ function DraftEditor({ initial, csrf, onResult, onSessionError, onDraftChange }:
     <div className="page-heading"><div><p className="eyebrow">{workspace.case ? "TROUBLESHOOTING CASE" : "CONFIGURATION EXERCISE"}</p><h1>{exercise.title}</h1>
       <p className="lead">{workspace.case ? "Investigate the ticket, choose a diagnosis and check your repaired Service against the saved snapshot." : "Save your YAML to resume later, or check it against the task requirements. The checker runs locally."}</p>
     </div><span className="badge">{workspace.case ? `Snapshot revision ${workspace.case.fixture_revision}` : `Exercise revision ${exercise.revision}`}</span></div>
+    {submitted && <div className="notice submitted-draft-note">
+      <strong>Draft from your saved check</strong>
+      <p>{newerDraft && dirty
+        ? "Your account has a different saved draft. Choose Replace saved draft to save this version."
+        : "You’re editing the YAML and diagnosis from this check."}</p>
+    </div>}
     <div className="exercise-layout">
       <section className="exercise-brief" aria-labelledby="exercise-task">
         <h2 id="exercise-task">{workspace.case ? "Support ticket" : "Your task"}</h2>
@@ -203,10 +245,10 @@ function DraftEditor({ initial, csrf, onResult, onSessionError, onDraftChange }:
         {overLimit && <p className="notice error" id="manifest-size-error" role="alert">Your manifest exceeds 16,384 characters. Shorten it before saving or checking. Your pasted text is still in the editor.</p>}
         <p className="manifest-save-status" id="draft-status" role="status">{operation === "save" ? "Saving draft…" : operation === "check" ? "Checking manifest…" : draftStatus}</p>
         <div className="button-row">
-          <button className="button secondary" disabled={!!operation || overLimit || conflict || (!dirty && !staleTask)} onClick={() => void perform("save")}>Save draft</button>
-          <button className="button primary" disabled={!!operation || overLimit || conflict || staleTask || !manifest.trim()} onClick={() => void perform("check")}>Check manifest</button>
+          <button className="button secondary" disabled={!!operation || overLimit || conflict || (!dirty && !staleTask)} onClick={() => void perform("save")}>{newerDraft ? "Replace saved draft" : "Save draft"}</button>
+          <button className="button primary" disabled={!!operation || overLimit || conflict || (newerDraft && dirty) || staleTask || !manifest.trim()} onClick={() => void perform("check")}>Check manifest</button>
         </div>
-        {workspace.case && latestMiss && <CaseHint investigation={workspace.case} resultId={latestMiss.id}
+        {workspace.case && latestMiss && (!submitted || latestMiss.id === submitted.id) && <CaseHint investigation={workspace.case} resultId={latestMiss.id}
           busy={!!operation || conflict} onHint={() => void updateInvestigation("hint", latestMiss.id)} />}
         {error && <p className="notice error" role="alert">{error}</p>}
         {conflict && <div className="exercise-conflict"><h3>Review the latest saved version</h3>
@@ -269,10 +311,11 @@ function LatestMissHint({ result, csrf, onSessionError }: {
     {error && <p className="notice error" role="alert">{error}</p>}</>;
 }
 
-export function CheckedManifest({ exerciseId, resultId, csrf, onBack, onSessionError, hideBack = false, allowCaseActions = true }: {
-  exerciseId: string; resultId: string; csrf: string; onBack: () => void; onSessionError: SessionErrorHandler; hideBack?: boolean; allowCaseActions?: boolean;
+export function CheckedManifest({ exerciseId, resultId, csrf, onBack, onSubmittedDraft, onSessionError, hideBack = false, allowCaseActions = true }: {
+  exerciseId: string; resultId: string; csrf: string; onBack: () => void; onSubmittedDraft?: () => void; onSessionError: SessionErrorHandler; hideBack?: boolean; allowCaseActions?: boolean;
 }) {
   const { data, error, retry } = useSavedRecord<ExerciseResult>(`/exercise-results/${encodeURIComponent(resultId)}`, onSessionError);
+  const [assistedResult, setAssistedResult] = useState<string | null>(null);
   return <>
     {!hideBack && <button className="text-button back-link" onClick={onBack}>← Back to exercise</button>}
     {!data ? <ReadStatus error={error} retry={retry} /> : data.exercise_id !== exerciseId
@@ -291,7 +334,9 @@ export function CheckedManifest({ exerciseId, resultId, csrf, onBack, onSessionE
             <div><span className={`badge ${item.passed ? "teal" : "amber"}`}>{item.passed ? "Met" : "Needs attention"}</span><h3>{item.label}</h3></div>
             <p>{item.message}</p></li>)}</ul>
         </section>
-        {data.case && allowCaseActions && data.score < data.total && <LatestMissHint result={data} csrf={csrf} onSessionError={onSessionError} />}
+        {onSubmittedDraft && data.exercise_id === serviceCaseId && data.exercise_revision === 1 && data.grader_revision === 1 &&
+          data.feedback.some((item) => !item.passed) && <ResultExplanation result={data} csrf={csrf} onDraft={onSubmittedDraft} onExplained={() => setAssistedResult(data.id)} onSessionError={onSessionError} />}
+        {data.case && allowCaseActions && assistedResult !== data.id && data.score < data.total && <LatestMissHint result={data} csrf={csrf} onSessionError={onSessionError} />}
         {data.case && allowCaseActions && <button className="button secondary case-back" onClick={onBack}>{data.score < data.total ? "Reopen case draft" : "Return to case"}</button>}
         <details className="submitted-manifest"><summary>Submitted YAML and task</summary><p>{data.instructions}</p><pre>{data.manifest}</pre></details>
       </section>}

@@ -57,6 +57,12 @@ The dashboard chooses the earliest eligible scheduled date across all three obje
 
 If you return to unfinished work, you can keep going or switch to the suggested review. To leave a review for another session, defer it for this session. To change when it is due, reschedule it. After a successful check, the coach shows the recorded outcome and recommends the next eligible activity.
 
+## Explain this result
+
+In **Restore endpoints for the inventory Service**, open a saved **manifest checked** result, select a missed requirement, and choose **Explain this result**. The explanation connects the saved finding to a passage from the Kubernetes documentation and suggests one next step. The passages ship with the app and link to the exact upstream lines. When the saved evidence is insufficient, the app says so. Requesting a supported explanation records assistance for the repair.
+
+Choose **Reopen submitted draft** to edit the YAML and diagnosis from that specific check. If you have since saved another draft, you can review the older submission before deciding whether to replace your current work. The original result remains in **Saved checks**.
+
 ## Diagnose the outage
 
 From the dashboard, open **Diagnose the outage** for a 15-minute checkpoint spanning Service troubleshooting and NetworkPolicy. Both cases start with the same reporting-client ticket. Inspect the Service, Pods, EndpointSlice, and NetworkPolicy snapshots, choose a diagnosis and a supporting observation, then edit the resource you think is responsible.

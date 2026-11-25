@@ -197,6 +197,25 @@ class ExerciseResultView(ExerciseSummary):
     diagnostic: str | None
 
 
+class SourcePassage(BaseModel):
+    id: str = Field(min_length=1)
+    revision: int = Field(strict=True, ge=1)
+    title: str = Field(min_length=1)
+    passage: str = Field(min_length=1)
+    url: str
+
+
+class SavedResultExplanation(BaseModel):
+    result_id: str
+    exercise_id: str
+    draft_revision: int
+    requirement_id: str
+    status: Literal["explained", "insufficient_evidence"]
+    explanation: str
+    citation: SourcePassage | None
+    action: str
+
+
 class ExerciseWorkspaceResponse(BaseModel):
     case: ServiceCaseView | None = Field(default=None, exclude_if=lambda value: value is None)
     exercise: ExerciseDetail
