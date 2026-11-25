@@ -1,4 +1,24 @@
-# Implementation status — Ask about my selector
+# Implementation status — Save to my notes
+
+Implemented and verified locally on November 25, 2026. A supported **Ask about my selector** answer in the original inventory Service case now proposes an editable takeaway. The learner chooses **Save to my notes** to keep it. **My notes** opens the learner’s private list, the saved Pod comparison, its pinned Kubernetes passage and the exact original result.
+
+### Saving and recall
+
+- The proposal uses the submitted selector and a concrete Pod from the frozen snapshot. It can describe a matched label, a missing or differing value, or a namespace mismatch. An insufficient-evidence answer has no proposal. Accepting a takeaway saves the learner’s wording and the complete answer with its citation. Editing changes only the wording.
+- A note is unique to the owner, result and question. Retrying acceptance returns the existing note, including subsequent edits. Each edit carries a revision so an older tab cannot silently overwrite a newer edit. Reading the note uses its saved evidence and does not request another assisted answer. Note operations do not update scores, exercise drafts, assistance or independent-practice credit.
+- A later original inventory Service check can offer a note about the same selector finding: zero Pods matched, only some intended API Pods matched, or the worker was included. The note must come from an earlier submitted draft and must already have been saved when the later check occurred. The server orders candidates by save time, then by ascending note ID for ties. Editing the text does not make an older note the newest.
+- The saved result and its coach repair can show the reason and one matching note. Dismissal applies to that result on that account. Deleting a note removes it from recall; another eligible note can then be suggested on an undismissed result.
+
+### Verification
+
+- On desktop Chromium (1440 × 900) and mobile Chromium touch emulation (390 × 844), learners edited a proposal, explicitly accepted it, retried the save, edited the saved note, and reopened its exact note link after restarting both Next.js and FastAPI. Both devices recovered the edited text, original Pod comparison, pinned citation and unchanged 3/4 result. Reading the note did not send an assisted-question request.
+- Both devices signed a second test owner into the same disposable database. That account saw an empty list and received a 404 for the first owner’s copied note link. API tests also rejected foreign edits, deletions and suggestion requests. Multi-owner verification uses test fixtures; the local app retains its existing owner setup flow.
+- When two notes matched, both devices saw the most recently saved one. Dismissing it left the saved result open. Deleting it made the earlier note eligible on a later miss. In the dashboard coach’s active repair editor, dismissal preserved the URL, coach session and unsaved YAML. The two new browser journeys each passed twice in a targeted production-build run, and all 78 scenarios passed in the full browser suite.
+- A disposable account on merged release 19edcb3 retained its original Service result, assistance and newer working draft through the schema 9 → 10 upgrade. It saved a note from the old result and reopened the exact note, evidence and citation in a fresh process. On the personal SSD app, all rows in the 16 pre-existing account tables matched a verified local backup after restart. Both new tables started empty, and the notes endpoint required sign-in.
+- All 408 SQLite API tests and 80 focused PostgreSQL 17 tests passed. These included concurrent acceptance, stale edits, insufficient evidence, same-type recall, isolation, and reopening a saved note when the source library is unavailable. Both database runs reported the existing Starlette test-client deprecation warning. Content validation, the content-upgrade suite, TypeScript and the production build passed. The shared API contracts were regenerated.
+- Browser captures are under `work/service-case-private-note-{desktop,mobile}.png` and `work/service-case-matching-note-{desktop,mobile}.png`.
+
+## Previous release — Ask about my selector
 
 In the original **Restore endpoints for the inventory Service** case, a missed selector unlocks three questions on the saved result. **Which Pods matched?** compares every Pod in the snapshot. **Why was an intended API Pod missed?** shows the omitted API Pods, or confirms that both matched. **Why was the worker included?** shows the worker and whether the submitted Service actually selected it.
 

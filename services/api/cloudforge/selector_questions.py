@@ -123,7 +123,7 @@ def answer(result, failed, question):
             raise ManifestError("The pinned Kubernetes label-selector passage is unavailable for this check.") from None
     except ManifestError as error:
         return SelectorAnswer(**identity, status="insufficient_evidence", explanation=str(error),
-                              service_namespace=None, pods=[], citation=None)
+                              service_namespace=None, pods=[], citation=None, suggested_takeaway=None)
 
     if question == "matched":
         summary = (f"The submitted Service matched {len(matches)} of {len(rows)} Pods in the saved snapshot. "
@@ -147,5 +147,22 @@ def answer(result, failed, question):
         else:
             summary = f"The worker {worker.name} was included because its namespace and every selector label matched."
         relevant = [worker]
+    # A takeaway includes an observation from the frozen sheet even when the
+    # question's summary only describes the overall count.
+    witness = worker if worker.matched else missed[0]
+    if question == "worker":
+        witness = worker
+    elif question == "missed":
+        witness = missed[0] if missed else relevant[0]
+    if witness.matched:
+        label = witness.labels[0]
+        qualifier = " and all other selector labels" if len(witness.labels) > 1 else ""
+        takeaway = f'In {namespace}, {witness.name} matched {label.key}="{label.expected}"{qualifier}.'
+    elif witness.namespace_matches:
+        label = next(label for label in witness.labels if not label.matches)
+        observed = f'the value "{label.actual}"' if label.actual is not None else "no such label"
+        takeaway = f'My selector required {label.key}="{label.expected}", but {witness.name} in {namespace} had {observed}.'
+    else:
+        takeaway = why_excluded(witness, namespace)
     return SelectorAnswer(**identity, status="explained", explanation=summary, service_namespace=namespace,
-                          pods=relevant, citation=citation)
+                          pods=relevant, citation=citation, suggested_takeaway=takeaway)

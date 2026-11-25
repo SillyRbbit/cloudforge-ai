@@ -232,6 +232,54 @@ class SelectorAnswer(BaseModel):
     service_namespace: str | None
     pods: list[SelectorPodComparison]
     citation: SourcePassage | None
+    suggested_takeaway: str | None
+
+
+class SaveSelectorNote(StrictInput):
+    text: str = Field(min_length=1, max_length=600)
+
+    @field_validator("text")
+    @classmethod
+    def valid_text(cls, value):
+        value = value.strip()
+        if not value or "\x00" in value:
+            raise ValueError("Enter a takeaway without NUL characters")
+        try:
+            value.encode("utf-8")
+        except UnicodeEncodeError as exc:
+            raise ValueError("Use valid UTF-8 text") from exc
+        return value
+
+
+class EditSelectorNote(SaveSelectorNote):
+    revision: int = Field(strict=True, ge=1)
+
+
+class SelectorNoteView(BaseModel):
+    id: str
+    text: str
+    result_id: str
+    exercise_id: str
+    question: SelectorQuestion
+    failure_type: Literal["none", "subset", "unintended"]
+    citation: SourcePassage
+    evidence: SelectorAnswer
+    created_at: str
+    updated_at: str
+    revision: int
+
+
+class SelectorNotesList(BaseModel):
+    notes: list[SelectorNoteView]
+
+
+class SelectorNoteSuggestion(BaseModel):
+    note: SelectorNoteView
+    reason: str
+
+
+class NoteSuggestionResponse(BaseModel):
+    suggestion: SelectorNoteSuggestion | None
 
 
 class SavedResultExplanation(BaseModel):

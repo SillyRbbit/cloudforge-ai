@@ -533,6 +533,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/exercise-results/{result_id}/note-suggestion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Note Suggestion */
+        get: operations["read_note_suggestion_v1_exercise_results__result_id__note_suggestion_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/exercise-results/{result_id}/note-suggestion/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Dismiss Note Suggestion */
+        post: operations["dismiss_note_suggestion_v1_exercise_results__result_id__note_suggestion_dismiss_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/exercise-results/{result_id}/selector-questions/{question}": {
         parameters: {
             query?: never;
@@ -544,6 +578,23 @@ export interface paths {
         put?: never;
         /** Ask About Selector */
         post: operations["ask_about_selector_v1_exercise_results__result_id__selector_questions__question__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/exercise-results/{result_id}/selector-questions/{question}/note": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Save Selector Note */
+        post: operations["save_selector_note_v1_exercise_results__result_id__selector_questions__question__note_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -718,6 +769,42 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/v1/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Selector Notes */
+        get: operations["list_selector_notes_v1_notes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/notes/{note_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Selector Note */
+        get: operations["read_selector_note_v1_notes__note_id__get"];
+        put?: never;
+        post?: never;
+        /** Delete Selector Note */
+        delete: operations["delete_selector_note_v1_notes__note_id__delete"];
+        options?: never;
+        head?: never;
+        /** Edit Selector Note */
+        patch: operations["edit_selector_note_v1_notes__note_id__patch"];
         trace?: never;
     };
     "/v1/objectives": {
@@ -1182,6 +1269,13 @@ export interface components {
             /** Label */
             label: string;
         };
+        /** EditSelectorNote */
+        EditSelectorNote: {
+            /** Revision */
+            revision: number;
+            /** Text */
+            text: string;
+        };
         /** EmptyInput */
         EmptyInput: Record<string, never>;
         /** ExerciseDetail */
@@ -1510,6 +1604,10 @@ export interface components {
             outcome: "first_unassisted" | "assisted_repair" | "unassisted_repair" | "practice_pass";
             /** Result Id */
             result_id: string;
+        };
+        /** NoteSuggestionResponse */
+        NoteSuggestionResponse: {
+            suggestion: components["schemas"]["SelectorNoteSuggestion"] | null;
         };
         /** ObjectiveDomain */
         ObjectiveDomain: {
@@ -1925,6 +2023,11 @@ export interface components {
             /** Revision */
             revision: number;
         };
+        /** SaveSelectorNote */
+        SaveSelectorNote: {
+            /** Text */
+            text: string;
+        };
         /** SavedResultExplanation */
         SavedResultExplanation: {
             /** Action */
@@ -1976,6 +2079,8 @@ export interface components {
              * @enum {string}
              */
             status: "explained" | "insufficient_evidence";
+            /** Suggested Takeaway */
+            suggested_takeaway: string | null;
         };
         /** SelectorLabelComparison */
         SelectorLabelComparison: {
@@ -1987,6 +2092,46 @@ export interface components {
             key: string;
             /** Matches */
             matches: boolean;
+        };
+        /** SelectorNoteSuggestion */
+        SelectorNoteSuggestion: {
+            note: components["schemas"]["SelectorNoteView"];
+            /** Reason */
+            reason: string;
+        };
+        /** SelectorNoteView */
+        SelectorNoteView: {
+            citation: components["schemas"]["SourcePassage"];
+            /** Created At */
+            created_at: string;
+            evidence: components["schemas"]["SelectorAnswer"];
+            /** Exercise Id */
+            exercise_id: string;
+            /**
+             * Failure Type
+             * @enum {string}
+             */
+            failure_type: "none" | "subset" | "unintended";
+            /** Id */
+            id: string;
+            /**
+             * Question
+             * @enum {string}
+             */
+            question: "matched" | "missed" | "worker";
+            /** Result Id */
+            result_id: string;
+            /** Revision */
+            revision: number;
+            /** Text */
+            text: string;
+            /** Updated At */
+            updated_at: string;
+        };
+        /** SelectorNotesList */
+        SelectorNotesList: {
+            /** Notes */
+            notes: components["schemas"]["SelectorNoteView"][];
         };
         /** SelectorPodComparison */
         SelectorPodComparison: {
@@ -3149,6 +3294,68 @@ export interface operations {
             };
         };
     };
+    read_note_suggestion_v1_exercise_results__result_id__note_suggestion_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                result_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoteSuggestionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    dismiss_note_suggestion_v1_exercise_results__result_id__note_suggestion_dismiss_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                result_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoteSuggestionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     ask_about_selector_v1_exercise_results__result_id__selector_questions__question__post: {
         parameters: {
             query?: never;
@@ -3168,6 +3375,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SelectorAnswer"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_selector_note_v1_exercise_results__result_id__selector_questions__question__note_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                result_id: string;
+                question: "matched" | "missed" | "worker";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveSelectorNote"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SelectorNoteView"];
                 };
             };
             /** @description Validation Error */
@@ -3478,6 +3721,121 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CompletionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_selector_notes_v1_notes_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SelectorNotesList"];
+                };
+            };
+        };
+    };
+    read_selector_note_v1_notes__note_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                note_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SelectorNoteView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_selector_note_v1_notes__note_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                note_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    edit_selector_note_v1_notes__note_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                note_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditSelectorNote"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SelectorNoteView"];
                 };
             };
             /** @description Validation Error */

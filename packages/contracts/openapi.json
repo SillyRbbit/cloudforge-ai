@@ -1165,6 +1165,28 @@
         "title": "DiagnosisChoice",
         "type": "object"
       },
+      "EditSelectorNote": {
+        "additionalProperties": false,
+        "properties": {
+          "revision": {
+            "minimum": 1.0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "text": {
+            "maxLength": 600,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "revision"
+        ],
+        "title": "EditSelectorNote",
+        "type": "object"
+      },
       "EmptyInput": {
         "additionalProperties": false,
         "properties": {},
@@ -2149,6 +2171,25 @@
           "outcome"
         ],
         "title": "NetworkOutcome",
+        "type": "object"
+      },
+      "NoteSuggestionResponse": {
+        "properties": {
+          "suggestion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SelectorNoteSuggestion"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "suggestion"
+        ],
+        "title": "NoteSuggestionResponse",
         "type": "object"
       },
       "ObjectiveDomain": {
@@ -3409,6 +3450,22 @@
         "title": "SaveExerciseDraft",
         "type": "object"
       },
+      "SaveSelectorNote": {
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "maxLength": 600,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "SaveSelectorNote",
+        "type": "object"
+      },
       "SavedResultExplanation": {
         "properties": {
           "action": {
@@ -3546,6 +3603,17 @@
             ],
             "title": "Status",
             "type": "string"
+          },
+          "suggested_takeaway": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggested Takeaway"
           }
         },
         "required": [
@@ -3555,7 +3623,8 @@
           "explanation",
           "service_namespace",
           "pods",
-          "citation"
+          "citation",
+          "suggested_takeaway"
         ],
         "title": "SelectorAnswer",
         "type": "object"
@@ -3593,6 +3662,110 @@
           "matches"
         ],
         "title": "SelectorLabelComparison",
+        "type": "object"
+      },
+      "SelectorNoteSuggestion": {
+        "properties": {
+          "note": {
+            "$ref": "#/components/schemas/SelectorNoteView"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "note",
+          "reason"
+        ],
+        "title": "SelectorNoteSuggestion",
+        "type": "object"
+      },
+      "SelectorNoteView": {
+        "properties": {
+          "citation": {
+            "$ref": "#/components/schemas/SourcePassage"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "evidence": {
+            "$ref": "#/components/schemas/SelectorAnswer"
+          },
+          "exercise_id": {
+            "title": "Exercise Id",
+            "type": "string"
+          },
+          "failure_type": {
+            "enum": [
+              "none",
+              "subset",
+              "unintended"
+            ],
+            "title": "Failure Type",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "question": {
+            "enum": [
+              "matched",
+              "missed",
+              "worker"
+            ],
+            "title": "Question",
+            "type": "string"
+          },
+          "result_id": {
+            "title": "Result Id",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "text",
+          "result_id",
+          "exercise_id",
+          "question",
+          "failure_type",
+          "citation",
+          "evidence",
+          "created_at",
+          "updated_at",
+          "revision"
+        ],
+        "title": "SelectorNoteView",
+        "type": "object"
+      },
+      "SelectorNotesList": {
+        "properties": {
+          "notes": {
+            "items": {
+              "$ref": "#/components/schemas/SelectorNoteView"
+            },
+            "title": "Notes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "notes"
+        ],
+        "title": "SelectorNotesList",
         "type": "object"
       },
       "SelectorPodComparison": {
@@ -5337,6 +5510,84 @@
         "summary": "Explain Exercise Result"
       }
     },
+    "/v1/exercise-results/{result_id}/note-suggestion": {
+      "get": {
+        "operationId": "read_note_suggestion_v1_exercise_results__result_id__note_suggestion_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "result_id",
+            "required": true,
+            "schema": {
+              "title": "Result Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoteSuggestionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Note Suggestion"
+      }
+    },
+    "/v1/exercise-results/{result_id}/note-suggestion/dismiss": {
+      "post": {
+        "operationId": "dismiss_note_suggestion_v1_exercise_results__result_id__note_suggestion_dismiss_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "result_id",
+            "required": true,
+            "schema": {
+              "title": "Result Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoteSuggestionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Dismiss Note Suggestion"
+      }
+    },
     "/v1/exercise-results/{result_id}/selector-questions/{question}": {
       "post": {
         "operationId": "ask_about_selector_v1_exercise_results__result_id__selector_questions__question__post",
@@ -5388,6 +5639,69 @@
           }
         },
         "summary": "Ask About Selector"
+      }
+    },
+    "/v1/exercise-results/{result_id}/selector-questions/{question}/note": {
+      "post": {
+        "operationId": "save_selector_note_v1_exercise_results__result_id__selector_questions__question__note_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "result_id",
+            "required": true,
+            "schema": {
+              "title": "Result Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "question",
+            "required": true,
+            "schema": {
+              "enum": [
+                "matched",
+                "missed",
+                "worker"
+              ],
+              "title": "Question",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveSelectorNote"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SelectorNoteView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Selector Note"
       }
     },
     "/v1/exercises/{exercise_id}": {
@@ -5785,6 +6099,140 @@
           }
         },
         "summary": "Lesson Completion"
+      }
+    },
+    "/v1/notes": {
+      "get": {
+        "operationId": "list_selector_notes_v1_notes_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SelectorNotesList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Selector Notes"
+      }
+    },
+    "/v1/notes/{note_id}": {
+      "delete": {
+        "operationId": "delete_selector_note_v1_notes__note_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "note_id",
+            "required": true,
+            "schema": {
+              "title": "Note Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Selector Note"
+      },
+      "get": {
+        "operationId": "read_selector_note_v1_notes__note_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "note_id",
+            "required": true,
+            "schema": {
+              "title": "Note Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SelectorNoteView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Selector Note"
+      },
+      "patch": {
+        "operationId": "edit_selector_note_v1_notes__note_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "note_id",
+            "required": true,
+            "schema": {
+              "title": "Note Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditSelectorNote"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SelectorNoteView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Edit Selector Note"
       }
     },
     "/v1/objectives": {

@@ -6,6 +6,7 @@ import type { Attempt, Lesson, Progress, Session, LessonCatalog, LessonSummary, 
 import { LessonLibrary, ObjectiveMapPanel, StudyPlanPanel, safeSourceUrl, calendarDate } from "../components/learning";
 import { PracticeHistoryPanel, SavedResultPanel } from "../components/history";
 
+import { NotesList, NoteDetail, MatchingNote } from "../components/notes";
 import { ExerciseEditor, CheckedManifest } from "../components/exercise";
 import { CheckpointEntry, CheckpointPanel, type CheckpointRoute } from "../components/checkpoint";
 import { serviceCaseId } from "../components/service-case";
@@ -15,16 +16,18 @@ import { CoachFollowups, type FollowupRoute } from "../components/coach-followup
 import type { CoachBlock, CoachDecision, CoachEvidence, CoachResponse, CoachSession } from "../lib/types";
 
 type ExerciseRoute = { id: string; resultId: string | null; submittedDraft?: boolean };
-type View = "dashboard" | "lessons" | "lesson" | "practice" | "objectives" | "plan" | "history" | "review" | "exercise" | "coach" | "coach-review" | "checkpoint" | "coach-block";
+type NoteRoute = { noteId: string };
+type View = "notes" | "dashboard" | "lessons" | "lesson" | "practice" | "objectives" | "plan" | "history" | "review" | "exercise" | "coach" | "coach-review" | "checkpoint" | "coach-block";
 type Notice = { text: string; error: boolean } | null;
 
-function Icon({ name }: { name: "dashboard" | "lesson" | "practice" | "arrow" | "check" | "objectives" | "plan" | "history" }) {
+function Icon({ name }: { name: "dashboard" | "lesson" | "practice" | "arrow" | "check" | "objectives" | "plan" | "history" | "notes" }) {
   const paths = {
     dashboard: <><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></>,
     lesson: <><path d="M12 5C9 3 5 3 2 4v15c3-1 7-1 10 1 3-2 7-2 10-1V4c-3-1-7-1-10 1Z" /><path d="M12 5v15" /></>,
     practice: <><rect x="5" y="4" width="14" height="18" rx="2" /><path d="M9 4V2h6v2M9 10h6M9 14h6M9 18h3" /></>,
     objectives: <><path d="M4 5h16M4 12h16M4 19h16" /><circle cx="8" cy="5" r="2" /><circle cx="16" cy="12" r="2" /><circle cx="10" cy="19" r="2" /></>,
     plan: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M7 2v6M17 2v6M3 11h18m-13 5h3m4 0h2" /></>,
+    notes: <><rect x="5" y="3" width="14" height="18" rx="2" /><path d="M9 3v18m3-13h4m-4 4h4" /></>,
     history: <><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v6l4 2" /></>,
     arrow: <path d="M4 12h16m-6-6 6 6-6 6" />,
     check: <path d="m5 12 4 4L19 6" />,
@@ -73,10 +76,11 @@ export default function Home() {
   const [coachActivity, setCoachActivity] = useState(false);
   const [checkpointRoute, setCheckpointRoute] = useState<CheckpointRoute | null>(null);
   const [exerciseRoute, setExerciseRoute] = useState<ExerciseRoute | null>(null);
+  const [noteId, setNoteId] = useState<string | null>(null);
   const unsavedManifest = useRef(false);
   const recordDraftChange = useCallback((unsaved: boolean) => { unsavedManifest.current = unsaved; }, []);
   const allowLeavingDraft = useCallback(() =>
-    !unsavedManifest.current || window.confirm("Leave without saving your latest exercise edits?"), []);
+    !unsavedManifest.current || window.confirm("Leave without saving your latest edits?"), []);
   const [questionIndex, setQuestionIndex] = useState(0);
   const [busy, setBusy] = useState<string | null>(null);
   const busyRef = useRef(false);
@@ -210,6 +214,11 @@ export default function Home() {
       if ((hash === "lesson" || hash === "practice") && lessonId) {
         try { selectedLesson.current = decodeURIComponent(lessonId); } catch { /* Keep the legacy default for an invalid URL. */ }
       }
+      if (hash === "notes") {
+        try { setNoteId(lessonId ? decodeURIComponent(lessonId) : null); }
+        catch { setNoteId(null); }
+        setView("notes");
+      }
       if (hash === "checkpoint") {
         try {
           if (!lessonId) throw new Error("Missing checkpoint");
@@ -248,7 +257,7 @@ export default function Home() {
       if (event.newURL !== window.location.href) return;
       const route = hash.slice(1).split("/")[0];
       // In-page anchors such as the skip link keep the current workspace.
-      if (!["", "dashboard", "lessons", "lesson", "practice", "history", "objectives", "plan", "coach", "exercise", "coach-review", "checkpoint", "coach-block"].includes(route)) return;
+      if (!["", "dashboard", "lessons", "lesson", "practice", "history", "objectives", "plan", "coach", "exercise", "coach-review", "checkpoint", "coach-block", "notes"].includes(route)) return;
       if (!allowLeavingDraft()) {
         window.history.replaceState(window.history.state, "", event.oldURL);
         return;
@@ -446,11 +455,13 @@ export default function Home() {
     navigate("exercise", undefined, { id, resultId });
   }
 
-  function navigate(target: View | FollowupRoute | CheckpointRoute, planEntryId?: string, nextExercise?: ExerciseRoute, fromCoach: CoachSession | null = null, fromBlock: CoachBlock | null = null) {
+  function navigate(target: View | FollowupRoute | CheckpointRoute | NoteRoute, planEntryId?: string, nextExercise?: ExerciseRoute, fromCoach: CoachSession | null = null, fromBlock: CoachBlock | null = null) {
     if (!allowLeavingDraft()) return false;
     const checkpoint = typeof target !== "string" && "runId" in target ? target : null;
     const followup = typeof target !== "string" && "screen" in target ? target : null;
-    const next = typeof target === "string" ? target : checkpoint ? "checkpoint" : "coach-review";
+    const note = typeof target !== "string" && "noteId" in target ? target : null;
+    const next = typeof target === "string" ? target : note ? "notes" : checkpoint ? "checkpoint" : "coach-review";
+    if (next === "notes") setNoteId(note?.noteId ?? null);
     if (checkpoint) setCheckpointRoute(checkpoint);
     if (followup) setFollowupRoute(followup);
     if (nextExercise) setExerciseRoute(nextExercise);
@@ -470,6 +481,7 @@ export default function Home() {
     let destination = nextExercise
       ? `#exercise/${encodeURIComponent(nextExercise.id)}${nextExercise.resultId ? "/" + encodeURIComponent(nextExercise.resultId) : ""}${nextExercise.submittedDraft ? "/draft" : ""}`
       : route;
+    if (note) destination = `#notes/${encodeURIComponent(note.noteId)}`;
     if (followup) {
       const suffix = followup.screen === "result" && followup.resultId ? `/result/${encodeURIComponent(followup.resultId)}`
         : followup.screen === "exercise" ? "/exercise" : "";
@@ -607,7 +619,7 @@ export default function Home() {
       acceptSession(next);
       const currentEpoch = ++epoch.current;
       await loadLearning(undefined, currentEpoch);
-      if (view !== "coach-block" && !new URLSearchParams(window.location.search).has("block") && view !== "coach-review" && view !== "coach" && view !== "checkpoint" && !(view === "exercise" && exerciseRoute) && !new URLSearchParams(window.location.search).has("coach")) navigate("dashboard");
+      if (view !== "notes" && view !== "coach-block" && !new URLSearchParams(window.location.search).has("block") && view !== "coach-review" && view !== "coach" && view !== "checkpoint" && !(view === "exercise" && exerciseRoute) && !new URLSearchParams(window.location.search).has("coach")) navigate("dashboard");
     } catch (error) {
       setNotice({ text: error instanceof Error ? error.message : "Sign-in failed. Please try again.", error: true });
     } finally { busyRef.current = false; setBusy(null); }
@@ -751,6 +763,9 @@ export default function Home() {
     objective.exercises.some((exercise) => exercise.id === serviceCaseId)));
   const followupProps = { csrf: session.csrf_token, onOpen: (route: FollowupRoute) => { navigate(route); }, onPlan: () => { navigate("plan"); },
     onSessionError: recoverSession, onDraftChange: recordDraftChange, onScheduleChanged: refreshReservedMinutes };
+  const openNote = (id: string) => navigate({ noteId: id }, undefined, undefined, coachActivity || view === "coach" ? coach : null, block);
+  const coachRepair = coach?.status === "active" && coach.action === "repair" && coach.target_id === serviceCaseId
+    ? coach.evidence?.find(item => item.kind === "manifest" && item.exercise_id === serviceCaseId && item.outcome === "failed") : null;
   const selectedSummary = catalog.find((item) => item.id === lesson?.id);
 
   return <div className="app-shell">
@@ -758,11 +773,11 @@ export default function Home() {
     <aside className="sidebar">
       <Brand />
       <p className="eyebrow nav-caption">LEARNING</p>
-      <nav aria-label="Main navigation">{([['dashboard', 'Dashboard'], ['lessons', 'Lessons'], ['practice', 'Practice'], ['history', 'History'], ['objectives', 'Objective map'], ['plan', 'Study plan']] as const).map(([key, label]) => <button key={key} className={`nav-item ${view === key || (key === "lessons" && view === "lesson") || (key === "history" && view === "review") ? "active" : ""}`} aria-current={view === key || (key === "lessons" && view === "lesson") || (key === "history" && view === "review") ? "page" : undefined} disabled={!!busy} onClick={() => navigate(key)}><Icon name={key === "lessons" ? "lesson" : key} />{label}</button>)}</nav>
+      <nav aria-label="Main navigation">{([['dashboard', 'Dashboard'], ['lessons', 'Lessons'], ['practice', 'Practice'], ['history', 'History'], ['objectives', 'Objective map'], ['plan', 'Study plan'], ['notes', 'My notes']] as const).map(([key, label]) => <button key={key} className={`nav-item ${view === key || (key === "lessons" && view === "lesson") || (key === "history" && view === "review") ? "active" : ""}`} aria-current={view === key || (key === "lessons" && view === "lesson") || (key === "history" && view === "review") ? "page" : undefined} disabled={!!busy} onClick={() => navigate(key)}><Icon name={key === "lessons" ? "lesson" : key} />{label}</button>)}</nav>
       <div className="sidebar-footer"><span className="badge"><span className="status-dot" /> Personal edition</span><p>A steady learning rhythm.<br />A foundation to build on.</p><span className="version">CLOUDFORGE / 0.3</span></div>
     </aside>
     <div className="workspace">
-      <header className="topbar"><div className="breadcrumb">Workspace <span>/</span> <strong>{view === "dashboard" ? "Overview" : view === "checkpoint" ? "Checkpoint" : view === "coach-block" ? "Planned activity" : view === "coach" ? "Learning coach" : view === "coach-review" ? "Coach review" : view === "lesson" || view === "lessons" ? "Learning center" : view === "exercise" ? (exerciseRoute?.id === serviceCaseId ? "Troubleshooting case" : "Configuration exercise") : view === "objectives" ? "Objective map" : view === "plan" ? "Study plan" : view === "history" || view === "review" ? "Practice history" : "Concept practice"}</strong></div><div className="user-menu"><span className="avatar" aria-hidden="true">{session.user.display_name.slice(0, 1).toUpperCase()}</span><span className="user-name">{session.user.display_name}</span><button className="text-button" onClick={() => void logout()} disabled={!!busy}>Sign out</button></div></header>
+      <header className="topbar"><div className="breadcrumb">Workspace <span>/</span> <strong>{view === "dashboard" ? "Overview" : view === "checkpoint" ? "Checkpoint" : view === "coach-block" ? "Planned activity" : view === "coach" ? "Learning coach" : view === "coach-review" ? "Coach review" : view === "lesson" || view === "lessons" ? "Learning center" : view === "exercise" ? (exerciseRoute?.id === serviceCaseId ? "Troubleshooting case" : "Configuration exercise") : view === "notes" ? "My notes" : view === "objectives" ? "Objective map" : view === "plan" ? "Study plan" : view === "history" || view === "review" ? "Practice history" : "Concept practice"}</strong></div><div className="user-menu"><span className="avatar" aria-hidden="true">{session.user.display_name.slice(0, 1).toUpperCase()}</span><span className="user-name">{session.user.display_name}</span><button className="text-button" onClick={() => void logout()} disabled={!!busy}>Sign out</button></div></header>
       <div className="release-strip"><span>CKA LEARNING STARTER</span><p>{progress && <>{progress.total_lessons} lessons and {progress.available_questions} concept questions. </>}Partial curriculum; practical skills are not assessed.</p></div>
       <main id="main-content" ref={mainRef} tabIndex={-1} className="main-content">
         {noticeElement}
@@ -777,11 +792,17 @@ export default function Home() {
                 onFinish={() => void loadBlock(block.id, "finish")} onPlan={() => navigate("plan")}
                 onDue={(id) => navigate({ id, screen: "exercise" }, undefined, undefined, null, block)} />
             : <section><h1>Study block unavailable</h1><button className="text-button" onClick={() => navigate("plan")}>Open study plan</button></section>)}
-          {coachActivity && coach && (view === "lesson" || view === "practice" || view === "exercise" || view === "review" || view === "checkpoint") &&
+          {coachActivity && coach && (view === "notes" || view === "lesson" || view === "practice" || view === "exercise" || view === "review" || view === "checkpoint") &&
             <CoachActivity coach={coach} busy={!!busy} showHint={view === "exercise" && exerciseRoute?.id === coach.target_id &&
               !exerciseRoute?.resultId && exerciseRoute?.id !== serviceCaseId}
               onReturn={returnToCoach}
               onHint={() => void coachCommand({ command: "hint" })} />}
+          {coachRepair && (view === "coach" || (coachActivity && view === "exercise" && exerciseRoute?.id === serviceCaseId && !exerciseRoute?.resultId)) &&
+            <MatchingNote key={coachRepair.result_id} resultId={coachRepair.result_id} csrf={session.csrf_token} onOpenNote={openNote} onSessionError={recoverSession} />}
+          {view === "notes" && (noteId
+            ? <NoteDetail key={noteId} noteId={noteId} csrf={session.csrf_token} onSessionError={recoverSession} onList={() => navigate("notes")}
+                onDirty={recordDraftChange} onResult={(id, resultId) => navigate("exercise", undefined, { id, resultId }, coachActivity ? coach : null, block)} />
+            : <NotesList onSessionError={recoverSession} onOpenNote={openNote} />)}
           {view === "checkpoint" && checkpointRoute && <CheckpointPanel key={`${checkpointRoute.runId}/${checkpointRoute.resultId ?? ""}`}
             route={checkpointRoute} csrf={session.csrf_token} onOpen={navigate} onBack={() => navigate("dashboard")}
             resultFollowup={coachAvailable && checkpointRoute.resultId && <CoachFollowups surface="checkpoint"
@@ -827,7 +848,7 @@ export default function Home() {
 
           {view === "exercise" && exerciseRoute && (exerciseRoute.resultId && !exerciseRoute.submittedDraft
             ? <CheckedManifest csrf={session.csrf_token} key={exerciseRoute.resultId} exerciseId={exerciseRoute.id} resultId={exerciseRoute.resultId} onBack={() => openExercise(exerciseRoute.id)}
-                onSubmittedDraft={() => navigate("exercise", undefined, { ...exerciseRoute, submittedDraft: true })} onSessionError={recoverSession} />
+                onOpenNote={openNote} onSubmittedDraft={() => navigate("exercise", undefined, { ...exerciseRoute, submittedDraft: true })} onSessionError={recoverSession} />
             : <ExerciseEditor key={`${exerciseRoute.id}/${exerciseRoute.resultId ?? ""}`} exerciseId={exerciseRoute.id} csrf={session.csrf_token}
                 submittedResultId={exerciseRoute.submittedDraft ? exerciseRoute.resultId ?? undefined : undefined}
                 onSavedSubmission={() => openExercise(exerciseRoute.id)} onResult={(id) => openExercise(exerciseRoute.id, id)}

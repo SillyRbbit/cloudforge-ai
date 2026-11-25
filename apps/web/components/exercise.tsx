@@ -5,6 +5,7 @@ import { ApiError, request } from "../lib/api";
 import type { ExerciseDraft, ExerciseResult, ExerciseWorkspace } from "../lib/types";
 import { useSavedRecord } from "../lib/use-saved-record";
 import { safeSourceUrl } from "./learning";
+import { MatchingNote } from "./notes";
 import { ResultExplanation } from "./result-explanation";
 import { serviceCaseId, CaseHint, CaseResultRecord, requestCaseHint, SnapshotEvidence, type CaseWorkspace } from "./service-case";
 
@@ -311,8 +312,8 @@ function LatestMissHint({ result, csrf, onSessionError }: {
     {error && <p className="notice error" role="alert">{error}</p>}</>;
 }
 
-export function CheckedManifest({ exerciseId, resultId, csrf, onBack, onSubmittedDraft, onSessionError, hideBack = false, allowCaseActions = true }: {
-  exerciseId: string; resultId: string; csrf: string; onBack: () => void; onSubmittedDraft?: () => void; onSessionError: SessionErrorHandler; hideBack?: boolean; allowCaseActions?: boolean;
+export function CheckedManifest({ exerciseId, resultId, csrf, onBack, onSubmittedDraft, onOpenNote, onSessionError, hideBack = false, allowCaseActions = true }: {
+  exerciseId: string; resultId: string; csrf: string; onBack: () => void; onSubmittedDraft?: () => void; onOpenNote?: (id: string) => void; onSessionError: SessionErrorHandler; hideBack?: boolean; allowCaseActions?: boolean;
 }) {
   const { data, error, retry } = useSavedRecord<ExerciseResult>(`/exercise-results/${encodeURIComponent(resultId)}`, onSessionError);
   const [assistedResult, setAssistedResult] = useState<string | null>(null);
@@ -334,8 +335,10 @@ export function CheckedManifest({ exerciseId, resultId, csrf, onBack, onSubmitte
             <div><span className={`badge ${item.passed ? "teal" : "amber"}`}>{item.passed ? "Met" : "Needs attention"}</span><h3>{item.label}</h3></div>
             <p>{item.message}</p></li>)}</ul>
         </section>
-        {onSubmittedDraft && data.exercise_id === serviceCaseId && data.exercise_revision === 1 && data.grader_revision === 1 &&
-          data.feedback.some((item) => !item.passed) && <ResultExplanation result={data} csrf={csrf} onDraft={onSubmittedDraft} onExplained={() => setAssistedResult(data.id)} onSessionError={onSessionError} />}
+        {onOpenNote && data.exercise_id === serviceCaseId && data.feedback.some((item) => item.id === "selector" && !item.passed) &&
+          <MatchingNote resultId={data.id} csrf={csrf} onOpenNote={onOpenNote} onSessionError={onSessionError} />}
+        {onSubmittedDraft && onOpenNote && data.exercise_id === serviceCaseId && data.exercise_revision === 1 && data.grader_revision === 1 &&
+          data.feedback.some((item) => !item.passed) && <ResultExplanation result={data} csrf={csrf} onOpenNote={onOpenNote} onDraft={onSubmittedDraft} onExplained={() => setAssistedResult(data.id)} onSessionError={onSessionError} />}
         {data.case && allowCaseActions && assistedResult !== data.id && data.score < data.total && <LatestMissHint result={data} csrf={csrf} onSessionError={onSessionError} />}
         {data.case && allowCaseActions && <button className="button secondary case-back" onClick={onBack}>{data.score < data.total ? "Reopen case draft" : "Return to case"}</button>}
         <details className="submitted-manifest"><summary>Submitted YAML and task</summary><p>{data.instructions}</p><pre>{data.manifest}</pre></details>

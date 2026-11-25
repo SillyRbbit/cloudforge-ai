@@ -195,3 +195,16 @@ select{font:inherit;color:var(--text);background:var(--side);border:1px solid va
 .block-preview p { max-width: 66ch; color: var(--muted); }
 .block-preview label { display: grid; gap: 6px; width: fit-content; max-width: 100%; color: var(--muted); font-size: 13px; }
 .block-preview select { max-width: 100%; min-height: 44px; border: 1px solid var(--line); border-radius: 5px; padding: 8px; background: var(--side); color: var(--text); font: inherit; }
+
+.takeaway-form, .note-evidence, .matching-note { max-width: 65ch; margin-block: 20px; padding-block: 18px; border-top: 1px solid var(--line); }
+.takeaway-form, .my-notes form { display: grid; justify-items: start; gap: 12px; }
+.note-field { width: 100%; display: grid; gap: 6px; }
+.note-field textarea { width: 100%; min-height: 5.5rem; padding: 10px 12px; resize: vertical; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--text); font: inherit; }
+.note-field small, .source-credit, .note-evidence figcaption { color: var(--muted); font-size: 12px; }
+.my-notes { max-width: 70ch; }
+.note-list { list-style: none; padding: 0; }
+.note-list > li { border-top: 1px solid var(--line); padding-block: 16px; }
+.note-list h2, .matching-note h2 { font-size: 17px; }
+.note-copy { white-space: pre-wrap; overflow-wrap: anywhere; }
+.matching-note blockquote, .note-evidence figure { margin: 12px 0 18px; border-left: 2px solid var(--teal); padding-left: 14px; }
+.note-evidence figure blockquote { margin: 0 0 8px; }
