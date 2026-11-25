@@ -177,7 +177,7 @@ export function CoachFollowups({ surface, route, coachRevision, scope = "dashboa
       {route.resultId === review.last_result_id && <aside className="coach-activity" aria-label="Delayed review next step">
         <ReviewOutcome review={review} />{review.status === "needs_repair" && workButton}</aside>}
       {coachReturn}
-      <CheckedManifest exerciseId={review.exercise_id} resultId={route.resultId} onBack={toDetail} hideBack onSessionError={onSessionError} />
+      <CheckedManifest csrf={csrf} exerciseId={review.exercise_id} resultId={route.resultId} onBack={toDetail} hideBack onSessionError={onSessionError} />
     </>;
     return <section data-testid="followup-detail" data-objective={review.objective_id}>
       {coachReturn || <button className="text-button back-link" onClick={onPlan}>← Study plan</button>}

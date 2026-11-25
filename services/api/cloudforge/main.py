@@ -17,7 +17,7 @@ from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.orm import Session, defer
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import config, coach, followups
+from . import config, coach, followups, service_case
 from .exercise_registry import COACH_EXERCISE_IDS, GRADERS, load_exercises
 from .catalog import CURRICULUM, DEFAULT_LESSON_ID, LESSONS, LESSON_BY_ID, get_pack, historical_lesson_title, objective_projection, snapshot_questions
 from .database import SCHEMA_VERSION, lock_owner, make_engine, write_session
@@ -30,6 +30,7 @@ from .schemas import (
     ObjectiveMapResponse, PlanInput, PlanEntryInput, StudyPlanResponse,
     PracticeHistoryResponse, ScheduleReviewInput,
     ExerciseWorkspaceResponse, ExerciseDraftView, SaveExerciseDraft, CheckExerciseDraft, ExerciseResultView,
+    ServiceCaseView, InspectCase, RequestCaseHint,
 )
 
 COOKIE = "cf_session"
@@ -182,8 +183,9 @@ def completed_activity_ids(db, owner_id):
     return studied & submitted
 
 
-def exercise_draft_view(row):
+def exercise_draft_view(row, case_state=None):
     return {"manifest": row.manifest, "revision": row.revision, "exercise_revision": row.exercise_revision,
+            "diagnosis": case_state.diagnosis if case_state else None,
             "updated_at": iso(row.updated_at)}
 
 
@@ -558,9 +560,43 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
             draft = db.get(ExerciseDraft, (auth.user_id, exercise_id))
             history = db.scalars(select(ExerciseResult).options(defer(ExerciseResult.snapshot)).where(
                 ExerciseResult.owner_id == auth.user_id, ExerciseResult.exercise_id == exercise_id,
-            ).order_by(ExerciseResult.checked_at.desc(), ExerciseResult.id.desc()))
-            return {"exercise": exercise, "draft": exercise_draft_view(draft) if draft else None,
+            ).order_by(ExerciseResult.draft_revision.desc()))
+            state = service_case.progress(db, auth.user_id, exercise) if exercise_id == service_case.ID else None
+            draft_state = state
+            if draft and exercise_id == service_case.ID and draft.exercise_revision != exercise["revision"]:
+                draft_state = service_case.progress(db, auth.user_id, {**exercise, "revision": draft.exercise_revision})
+            return {"exercise": exercise, "draft": exercise_draft_view(draft, draft_state) if draft else None,
+                    "case": service_case.view(exercise["fixture"], state) if exercise_id == service_case.ID else None,
                     "results": [exercise_summary(row) for row in history]}
+
+    def writable_case(db, request, exercise_id, revision):
+        auth = mutation_session(db, request)
+        lock_owner(db, auth.user_id)
+        if exercise_id != service_case.ID:
+            raise APIError(404, "case_not_found", "The troubleshooting case could not be found.")
+        exercise = current_exercise(db, auth.user_id, exercise_id)
+        if exercise["revision"] != revision:
+            raise APIError(409, "exercise_changed", "Reload the updated case before continuing.")
+        return exercise, service_case.progress(db, auth.user_id, exercise, create=True)
+
+    @api.post("/v1/exercises/{exercise_id}/inspect", response_model=ServiceCaseView)
+    def inspect_case(exercise_id: str, payload: InspectCase, request: Request):
+        with write_session(api.state.engine) as db:
+            exercise, state = writable_case(db, request, exercise_id, payload.exercise_revision)
+            if payload.evidence_id not in state.inspected:
+                state.inspected = [*state.inspected, payload.evidence_id]
+            return service_case.view(exercise["fixture"], state)
+
+    @api.post("/v1/exercises/{exercise_id}/hint", response_model=ServiceCaseView)
+    def hint_for_case(exercise_id: str, payload: RequestCaseHint, request: Request):
+        with write_session(api.state.engine) as db:
+            exercise, state = writable_case(db, request, exercise_id, payload.exercise_revision)
+            result = db.scalar(service_case.prior_results(state.owner_id, exercise).limit(1))
+            if result is None or result.id != payload.result_id or result.score == result.total:
+                raise APIError(409, "case_hint_unavailable", "Reopen the latest missed check to request a hint.")
+            if not any(hint["result_id"] == result.id for hint in state.hints):
+                state.hints = [*state.hints, {"result_id": result.id, "text": service_case.targeted_hint(result)}]
+            return service_case.view(exercise["fixture"], state)
 
     @api.put("/v1/exercises/{exercise_id}/draft", response_model=ExerciseDraftView)
     def save_exercise_draft(exercise_id: str, payload: SaveExerciseDraft, request: Request):
@@ -573,15 +609,24 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
                 raise APIError(409, "exercise_changed", "The exercise changed. Reload its instructions before saving.")
             if payload.revision != (draft.revision if draft else 0):
                 raise APIError(409, "draft_changed", "This draft changed. Reload the saved revision before editing.")
+            state = None
+            diagnosis_changed = False
+            if exercise_id == service_case.ID:
+                state = service_case.progress(db, auth.user_id, exercise, create=True)
+                if "diagnosis" in payload.model_fields_set:
+                    diagnosis_changed = state.diagnosis != payload.diagnosis
+                    state.diagnosis = payload.diagnosis
+            elif payload.diagnosis is not None:
+                raise APIError(422, "unexpected_diagnosis", "A diagnosis belongs to a troubleshooting case.")
             if draft is None:
                 draft = ExerciseDraft(owner_id=auth.user_id, exercise_id=exercise_id, revision=0)
                 db.add(draft)
-            if draft.manifest != payload.manifest or draft.exercise_revision != exercise["revision"]:
+            if draft.manifest != payload.manifest or draft.exercise_revision != exercise["revision"] or diagnosis_changed:
                 draft.manifest = payload.manifest
                 draft.exercise_revision = exercise["revision"]
                 draft.revision += 1
                 draft.updated_at = now()
-            return exercise_draft_view(draft)
+            return exercise_draft_view(draft, state)
 
     @api.post("/v1/exercises/{exercise_id}/check", response_model=ExerciseResultView)
     def check_exercise(exercise_id: str, payload: CheckExerciseDraft, request: Request):
@@ -603,7 +648,15 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
             is_followup = exercise_id.startswith(followups.PREFIX)
             grader_id = followups.TEMPLATES[exercise["objective_id"]] if is_followup else exercise_id
             grader = GRADERS[grader_id, exercise["grader_revision"]]
-            feedback, diagnostic = grader.check(draft.manifest, exercise["requirements"])
+            case_snapshot = {}
+            if exercise_id == service_case.ID:
+                state = service_case.progress(db, auth.user_id, exercise)
+                feedback, diagnostic = grader.check(draft.manifest, exercise["requirements"],
+                    fixture=exercise["fixture"], diagnosis=state.diagnosis if state else None)
+                case_snapshot["case"] = service_case.result_view(db, auth.user_id, exercise, state,
+                                                                 all(row["passed"] for row in feedback))
+            else:
+                feedback, diagnostic = grader.check(draft.manifest, exercise["requirements"])
             instructions = exercise["instructions"]
             if exercise.get("input_notice"):
                 instructions = exercise["input_notice"] + "\n\n" + instructions
@@ -612,7 +665,7 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
                 draft_revision=draft.revision, exercise_revision=exercise["revision"],
                 grader_revision=exercise["grader_revision"], title=exercise["title"], checked_at=now(),
                 score=sum(row["passed"] for row in feedback), total=len(feedback),
-                snapshot={"manifest": draft.manifest, "instructions": instructions,
+                snapshot={**case_snapshot, "manifest": draft.manifest, "instructions": instructions,
                           "feedback": feedback, "diagnostic": diagnostic},
             )
             db.add(result)

@@ -1,0 +1,204 @@
+{
+  "id": "cka-service-selector-repair",
+  "revision": 1,
+  "grader_revision": 1,
+  "introduced_in_pack": 3,
+  "objective_id": "troubleshooting-05",
+  "lesson_id": "cka-service-selectors",
+  "title": "Restore endpoints for the inventory Service",
+  "instructions": "Inspect the incident snapshots and identify the cause of the missing endpoints. Repair the supplied Service so it reaches both API Pods and excludes the worker. Preserve the Service identity, ClusterIP settings and TCP forwarding. The local check evaluates the submitted Service against the supplied evidence.",
+  "requirements": [
+    {
+      "id": "diagnosis",
+      "label": "Identify the cause of the empty endpoints."
+    },
+    {
+      "id": "service",
+      "label": "Preserve the supplied Service identity and ClusterIP configuration."
+    },
+    {
+      "id": "port",
+      "label": "Preserve the Service\u2019s TCP forwarding from 80 to 8080."
+    },
+    {
+      "id": "selector",
+      "label": "Select both ready API Pods and exclude the worker in the snapshot."
+    }
+  ],
+  "source_url": "https://kubernetes.io/docs/concepts/services-networking/service/",
+  "fixture": {
+    "revision": 1,
+    "ticket": "The inventory Service in study has no ready endpoints. It should send TCP traffic on port 80 to port 8080 on api-blue and api-green. The worker runs a different workload. Inspect the supplied snapshots, identify the cause, and repair the Service.",
+    "service": {
+      "apiVersion": "v1",
+      "kind": "Service",
+      "metadata": {
+        "name": "inventory",
+        "namespace": "study"
+      },
+      "spec": {
+        "type": "ClusterIP",
+        "selector": {
+          "app": "inventory",
+          "tier": "backend"
+        },
+        "ports": [
+          {
+            "port": 80,
+            "targetPort": 8080,
+            "protocol": "TCP"
+          }
+        ]
+      }
+    },
+    "pods": [
+      {
+        "apiVersion": "v1",
+        "kind": "Pod",
+        "metadata": {
+          "name": "api-blue",
+          "namespace": "study",
+          "labels": {
+            "app": "inventory",
+            "tier": "api",
+            "track": "blue"
+          }
+        },
+        "spec": {
+          "containers": [
+            {
+              "name": "api",
+              "image": "example.invalid/inventory-api:1",
+              "ports": [
+                {
+                  "containerPort": 8080
+                }
+              ]
+            }
+          ]
+        },
+        "status": {
+          "phase": "Running",
+          "podIP": "10.42.0.11",
+          "conditions": [
+            {
+              "type": "Ready",
+              "status": "True"
+            }
+          ]
+        }
+      },
+      {
+        "apiVersion": "v1",
+        "kind": "Pod",
+        "metadata": {
+          "name": "api-green",
+          "namespace": "study",
+          "labels": {
+            "app": "inventory",
+            "tier": "api",
+            "track": "green"
+          }
+        },
+        "spec": {
+          "containers": [
+            {
+              "name": "api",
+              "image": "example.invalid/inventory-api:1",
+              "ports": [
+                {
+                  "containerPort": 8080
+                }
+              ]
+            }
+          ]
+        },
+        "status": {
+          "phase": "Running",
+          "podIP": "10.42.0.12",
+          "conditions": [
+            {
+              "type": "Ready",
+              "status": "True"
+            }
+          ]
+        }
+      },
+      {
+        "apiVersion": "v1",
+        "kind": "Pod",
+        "metadata": {
+          "name": "worker-blue",
+          "namespace": "study",
+          "labels": {
+            "app": "inventory",
+            "tier": "worker",
+            "track": "blue"
+          }
+        },
+        "spec": {
+          "containers": [
+            {
+              "name": "worker",
+              "image": "example.invalid/inventory-worker:1",
+              "ports": [
+                {
+                  "containerPort": 8080
+                }
+              ]
+            }
+          ]
+        },
+        "status": {
+          "phase": "Running",
+          "podIP": "10.42.0.13",
+          "conditions": [
+            {
+              "type": "Ready",
+              "status": "True"
+            }
+          ]
+        }
+      }
+    ],
+    "endpoint_slice": {
+      "apiVersion": "discovery.k8s.io/v1",
+      "kind": "EndpointSlice",
+      "metadata": {
+        "name": "inventory-empty",
+        "namespace": "study",
+        "labels": {
+          "kubernetes.io/service-name": "inventory",
+          "endpointslice.kubernetes.io/managed-by": "endpointslice-controller.k8s.io"
+        }
+      },
+      "addressType": "IPv4",
+      "ports": [],
+      "endpoints": []
+    },
+    "intended_pods": [
+      "api-blue",
+      "api-green"
+    ],
+    "diagnoses": [
+      {
+        "id": "readiness",
+        "label": "The API Pods are not ready."
+      },
+      {
+        "id": "selector",
+        "label": "The Service selector does not match the API Pod labels."
+      },
+      {
+        "id": "port",
+        "label": "The Service forwards to the wrong target port."
+      }
+    ]
+  },
+  "review": {
+    "status": "approved",
+    "reviewed_by": "CloudForge case review",
+    "reviewed_on": "2026-11-24",
+    "evidence": "Fixture and rubric use same-namespace equality selectors, ready API and worker Pods, a Service-associated empty EndpointSlice, and fixed TCP forwarding. Checked against Kubernetes Service and EndpointSlice documentation and local selection tests."
+  }
+}

@@ -162,7 +162,7 @@ def test_configuration_coverage_and_saved_results(client):
     objective = next(row for row in rows if row["id"] == "workloads-02")
     assert (objective["lesson_count"], objective["question_count"]) == (1, 5)
     assert objective["exercises"] == lesson_links and objective["exercise_count"] == 2
-    assert sum(row["exercise_count"] for row in rows) == 3
+    assert sum(row["exercise_count"] for row in rows) == 4
     text = yaml.safe_dump_all(reversed(resources()))
     draft = client.put(URL + "/draft", json={"manifest": text, "revision": 0, "exercise_revision": 1}).raise_for_status().json()
     result = client.post(URL + "/check", json={"draft_revision": draft["revision"], "exercise_revision": 1}).raise_for_status().json()

@@ -145,6 +145,52 @@
         "title": "AttemptResponse",
         "type": "object"
       },
+      "CaseEvidence": {
+        "properties": {
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "id": {
+            "enum": [
+              "service",
+              "pods",
+              "endpointslice"
+            ],
+            "title": "Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "content"
+        ],
+        "title": "CaseEvidence",
+        "type": "object"
+      },
+      "CaseHint": {
+        "properties": {
+          "result_id": {
+            "title": "Result Id",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result_id",
+          "text"
+        ],
+        "title": "CaseHint",
+        "type": "object"
+      },
       "CheckExerciseDraft": {
         "additionalProperties": false,
         "properties": {
@@ -739,6 +785,29 @@
         "title": "CreateAttemptInput",
         "type": "object"
       },
+      "DiagnosisChoice": {
+        "properties": {
+          "id": {
+            "enum": [
+              "selector",
+              "readiness",
+              "port"
+            ],
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label"
+        ],
+        "title": "DiagnosisChoice",
+        "type": "object"
+      },
       "EmptyInput": {
         "additionalProperties": false,
         "properties": {},
@@ -815,6 +884,22 @@
       },
       "ExerciseDraftView": {
         "properties": {
+          "diagnosis": {
+            "anyOf": [
+              {
+                "enum": [
+                  "selector",
+                  "readiness",
+                  "port"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diagnosis"
+          },
           "exercise_revision": {
             "title": "Exercise Revision",
             "type": "integer"
@@ -907,6 +992,16 @@
       },
       "ExerciseResultView": {
         "properties": {
+          "case": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ServiceCaseResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "checked_at": {
             "title": "Checked At",
             "type": "string"
@@ -1045,6 +1140,16 @@
       },
       "ExerciseWorkspaceResponse": {
         "properties": {
+          "case": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ServiceCaseView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "draft": {
             "anyOf": [
               {
@@ -1275,6 +1380,31 @@
           "status"
         ],
         "title": "HealthResponse",
+        "type": "object"
+      },
+      "InspectCase": {
+        "additionalProperties": false,
+        "properties": {
+          "evidence_id": {
+            "enum": [
+              "service",
+              "pods",
+              "endpointslice"
+            ],
+            "title": "Evidence Id",
+            "type": "string"
+          },
+          "exercise_revision": {
+            "minimum": 1.0,
+            "title": "Exercise Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "exercise_revision",
+          "evidence_id"
+        ],
+        "title": "InspectCase",
         "type": "object"
       },
       "LessonCatalogResponse": {
@@ -2158,6 +2288,28 @@
         "title": "QuestionView",
         "type": "object"
       },
+      "RequestCaseHint": {
+        "additionalProperties": false,
+        "properties": {
+          "exercise_revision": {
+            "minimum": 1.0,
+            "title": "Exercise Revision",
+            "type": "integer"
+          },
+          "result_id": {
+            "maxLength": 36,
+            "minLength": 1,
+            "title": "Result Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "exercise_revision",
+          "result_id"
+        ],
+        "title": "RequestCaseHint",
+        "type": "object"
+      },
       "ResponseInput": {
         "additionalProperties": false,
         "properties": {
@@ -2216,6 +2368,22 @@
       "SaveExerciseDraft": {
         "additionalProperties": false,
         "properties": {
+          "diagnosis": {
+            "anyOf": [
+              {
+                "enum": [
+                  "selector",
+                  "readiness",
+                  "port"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diagnosis"
+          },
           "exercise_revision": {
             "minimum": 1.0,
             "title": "Exercise Revision",
@@ -2263,6 +2431,155 @@
           "revision"
         ],
         "title": "ScheduleReviewInput",
+        "type": "object"
+      },
+      "ServiceCaseResult": {
+        "properties": {
+          "diagnoses": {
+            "items": {
+              "$ref": "#/components/schemas/DiagnosisChoice"
+            },
+            "title": "Diagnoses",
+            "type": "array"
+          },
+          "diagnosis": {
+            "anyOf": [
+              {
+                "enum": [
+                  "selector",
+                  "readiness",
+                  "port"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diagnosis"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/CaseEvidence"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "fixture_revision": {
+            "title": "Fixture Revision",
+            "type": "integer"
+          },
+          "hints": {
+            "items": {
+              "$ref": "#/components/schemas/CaseHint"
+            },
+            "title": "Hints",
+            "type": "array"
+          },
+          "inspected": {
+            "items": {
+              "enum": [
+                "service",
+                "pods",
+                "endpointslice"
+              ],
+              "type": "string"
+            },
+            "title": "Inspected",
+            "type": "array"
+          },
+          "outcome": {
+            "enum": [
+              "miss",
+              "first_unassisted",
+              "unassisted_repair",
+              "hinted_repair",
+              "practice_pass"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "starter_manifest": {
+            "title": "Starter Manifest",
+            "type": "string"
+          },
+          "ticket": {
+            "title": "Ticket",
+            "type": "string"
+          }
+        },
+        "required": [
+          "fixture_revision",
+          "ticket",
+          "starter_manifest",
+          "evidence",
+          "inspected",
+          "hints",
+          "diagnoses",
+          "diagnosis",
+          "outcome"
+        ],
+        "title": "ServiceCaseResult",
+        "type": "object"
+      },
+      "ServiceCaseView": {
+        "properties": {
+          "diagnoses": {
+            "items": {
+              "$ref": "#/components/schemas/DiagnosisChoice"
+            },
+            "title": "Diagnoses",
+            "type": "array"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/CaseEvidence"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "fixture_revision": {
+            "title": "Fixture Revision",
+            "type": "integer"
+          },
+          "hints": {
+            "items": {
+              "$ref": "#/components/schemas/CaseHint"
+            },
+            "title": "Hints",
+            "type": "array"
+          },
+          "inspected": {
+            "items": {
+              "enum": [
+                "service",
+                "pods",
+                "endpointslice"
+              ],
+              "type": "string"
+            },
+            "title": "Inspected",
+            "type": "array"
+          },
+          "starter_manifest": {
+            "title": "Starter Manifest",
+            "type": "string"
+          },
+          "ticket": {
+            "title": "Ticket",
+            "type": "string"
+          }
+        },
+        "required": [
+          "fixture_revision",
+          "ticket",
+          "starter_manifest",
+          "evidence",
+          "inspected",
+          "hints",
+          "diagnoses"
+        ],
+        "title": "ServiceCaseView",
         "type": "object"
       },
       "SessionResponse": {
@@ -3205,6 +3522,104 @@
           }
         },
         "summary": "Save Exercise Draft"
+      }
+    },
+    "/v1/exercises/{exercise_id}/hint": {
+      "post": {
+        "operationId": "hint_for_case_v1_exercises__exercise_id__hint_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "exercise_id",
+            "required": true,
+            "schema": {
+              "title": "Exercise Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestCaseHint"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceCaseView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Hint For Case"
+      }
+    },
+    "/v1/exercises/{exercise_id}/inspect": {
+      "post": {
+        "operationId": "inspect_case_v1_exercises__exercise_id__inspect_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "exercise_id",
+            "required": true,
+            "schema": {
+              "title": "Exercise Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InspectCase"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceCaseView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Inspect Case"
       }
     },
     "/v1/lesson": {

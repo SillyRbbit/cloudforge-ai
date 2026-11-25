@@ -1,4 +1,32 @@
-# Implementation status — Coaching after delayed reviews
+# Implementation status — First coached Service troubleshooting case
+
+Verified locally on November 24, 2026. **Restore endpoints for the inventory Service** opens from **Trace a Kubernetes Service to its Pods** and directly from `troubleshooting-05` on the CKA objective map. The map counts one troubleshooting case for that objective. The dashboard coach continues to choose between `workloads-02` and `networking-02`.
+
+## Case and decision rules
+
+The revision-1 ticket names two intended API Pods in namespace `study`. Learners choose which of three labeled snapshots to inspect, select a diagnosis, and edit the supplied Service YAML. All three ready Pods carry `app=inventory`. The original Service selector requires both `app=inventory` and `tier=backend`. None of the Pods has the latter label. The two API Pods have different `track` labels. The worker shares the blue track with one API Pod. The Service-associated EndpointSlice contains no endpoints.
+
+| Observation in the submitted repair | Feedback or coaching action |
+|---|---|
+| No Pods match | Report the empty selection. A requested hint directs the learner to compare each Service selector label with the labels on a ready API Pod. |
+| Only some intended Pods match | Report partial API coverage. The hint points to labels that differ between the two API Pods. |
+| The worker matches, alone or alongside API Pods | Report the unintended workload. The hint asks the learner to compare the worker’s labels with those shared by both API Pods. |
+| Both API Pods match and the worker is excluded | Award the selector requirement. A full 4/4 also requires the selector-mismatch diagnosis, preserved Service identity and ClusterIP configuration, and TCP forwarding from 80 to 8080. |
+| A selector is invalid, or another requirement fails | Explain the affected requirement. A hint for the latest miss addresses one finding in order of Service structure or identity, forwarding, Pod selection, then diagnosis. |
+
+The grader evaluates the conjunction of the submitted equality labels against same-namespace Pods in the supplied fixture. Both `{tier: api}` and `{app: inventory, tier: api}` pass. The result is labeled **manifest checked**. All grading runs locally and evaluates the supplied snapshot. [Kubernetes Services](https://kubernetes.io/docs/concepts/services-networking/service/) · [Service label selectors](https://kubernetes.io/docs/concepts/overview/working-with-objects/labels/#service-and-replicationcontroller) · [EndpointSlices](https://kubernetes.io/docs/concepts/services-networking/endpoint-slices/)
+
+Independent inspection records the chosen snapshots once per account and fixture revision. A requested hint is tied to its failed result ID. A first successful check on this revision earns first-unassisted credit. A pass following a miss is recorded as a repair, with or without a requested hint since the previous pass. A further pass following a successful check earns repeat practice credit. Each result freezes the ticket, fixture, submitted YAML and diagnosis, inspections, hints and feedback as they stood at submission. Later inspections, hints and edits leave that record intact.
+
+## Verification
+
+- **Content and grading.** An independent review checked readiness, namespace, Service association, forwarding and membership against the Kubernetes documentation. A separate membership calculation agreed with the grader for 48 selectors, including 2 equivalent exact matches, 32 zero matches, 6 partial matches, 7 worker-inclusive matches and 1 invalid empty selector. The published SHA-256 is `803b51d409c23fdaa18c7af5ee2e432a52b9060141972b30c5ccaa8dfb58e02e`.
+- **Desktop and mobile.** All 48 browser scenarios passed on the development app and the final optimized production build. The four new journeys used 1440 × 900 desktop Chromium and 390 × 844 mobile touch emulation. Each viewport covered a 4/4 first unassisted check after inspecting evidence, then a separate account with three distinct selector misses, one requested hint, and a 4/4 hinted repair. Both entry points, saved diagnosis, edited draft, exact result URLs and older feedback reopened across API restarts. Eight screenshots from the final production run are saved under `work/service-case-{snapshot,independent,targeted-hint,hinted-repair}-{desktop,mobile}.png`.
+- **Previous release and full restart.** A synthetic account created with merged commit `0e43c1d` retained all eight captured account views across the schema-5-to-6 upgrade, including the dashboard and networking coach sessions, practice history, study plan, dated NetworkPolicy review and original checks. On the upgraded account, a new Chromium context reopened the exact missed and hinted Service results after restarting both the production web server and API. Its inspected evidence, hint, submitted diagnosis and later edited draft also matched.
+- **Backend and publication.** All 281 API tests passed on SQLite and PostgreSQL 17, including 25 case-specific tests. The tests cover malformed YAML, selector membership, identity and forwarding, a diagnosis-only edit, first save, retry, concurrent hint requests, access controls, migration, and historical results after a fixture update. Both database runs emitted the existing test-client deprecation warning. Generated contracts, TypeScript, optimized build, three immutable content packs, seven active exercises and the repeatable content-upgrade check passed.
+- **SSD account.** A private SQLite backup was made before restarting the personal app. Initialization advanced the schema version to 6 and added an empty case-progress table. The other 11 original tables matched their pre-upgrade fingerprints. The app home page and API health check succeeded, and a signed-out case request returned 401. Learner checks used disposable accounts.
+
+## Previous release — Coaching after delayed reviews
 
 Verified locally on November 24, 2026. The dashboard coach uses the learner’s saved results for application configuration (`workloads-02`) and NetworkPolicy (`networking-02`). The lesson, quiz, exercise and delayed-review viewers reopen account-owned snapshots. Content pack 3, the six local YAML exercises and their graders are reused.
 

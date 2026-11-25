@@ -581,12 +581,16 @@ test.describe('CloudForge learning slices against a disposable database', () => 
         const row = page.getByTestId(`objective-${objective.id}`);
         await expect(row.getByRole('heading', { name: objective.title, exact: true })).toBeVisible();
         expect(objective.lesson_count).toBe(objective.lesson_ids.length);
-        const counts: Record<string, number> = { 'networking-02': 1, 'workloads-02': 2 };
+        const counts: Record<string, number> = { 'networking-02': 1, 'workloads-02': 2, 'troubleshooting-05': 1 };
         expect(objective.exercise_count).toBe(counts[objective.id] ?? 0);
         expect(objective.exercises).toHaveLength(objective.exercise_count);
-        await expect(row.getByLabel('Configuration exercise coverage', { exact: true })).toContainText(
-          `${objective.exercise_count} configuration exercise${objective.exercise_count === 1 ? '' : 's'}`,
-        );
+        if (objective.id === 'troubleshooting-05') {
+          await expect(row.getByLabel('Troubleshooting case coverage', { exact: true })).toContainText('1 troubleshooting case');
+        } else {
+          await expect(row.getByLabel('Configuration exercise coverage', { exact: true })).toContainText(
+            `${objective.exercise_count} configuration exercise${objective.exercise_count === 1 ? '' : 's'}`,
+          );
+        }
         expect([objective.lesson_count, objective.question_count]).toEqual(directCounts[objective.id] ?? [0, 0]);
         const expectedCoverage = objective.lesson_count ? (objective.question_count ? 'lesson_and_practice' : 'lesson_only')
           : objective.question_count ? 'practice_only' : 'gap';

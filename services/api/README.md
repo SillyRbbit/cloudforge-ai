@@ -22,7 +22,7 @@ PYTHONPATH=services/api .venv/bin/python -m cloudforge init-db
 PYTHONPATH=services/api .venv/bin/python -m uvicorn cloudforge.main:app --host 127.0.0.1 --port 8000
 ```
 
-`init-db` creates schema version 5 and no default owner or password. It also performs the explicit, transactional version-1-to-2 upgrade: add the lesson ID/revision to existing attempts with Service/revision-1 defaults, create the owner study-plan table, and update the schema version. Existing credentials, sessions, completions, answer snapshots, responses, scores, deadlines, and idempotency records remain intact. The version-2-to-3 migration adds owner-scoped exercise drafts and immutable checked results. The version-3-to-4 migration adds owner-scoped coaching sessions. Repeating initialization is safe. Unknown future versions and unversioned application tables are rejected before schema changes.
+`init-db` creates schema version 6 and no default owner or password. It also performs the explicit, transactional version-1-to-2 upgrade: add the lesson ID/revision to existing attempts with Service/revision-1 defaults, create the owner study-plan table, and update the schema version. Existing credentials, sessions, completions, answer snapshots, responses, scores, deadlines, and idempotency records remain intact. The version-2-to-3 migration adds owner-scoped exercise drafts and immutable checked results. The version-3-to-4 migration adds owner-scoped coaching sessions. Version 5 adds scheduled coach follow-ups. Version 6 adds per-owner, per-revision Service case progress. Repeating initialization is safe. Unknown future versions and unversioned application tables are rejected before schema changes.
 
 SQLite uses an explicit `BEGIN IMMEDIATE` for transactional schema changes; PostgreSQL uses a transaction, an initialization advisory lock, and a schema-row lock. A failure rolls back the complete upgrade, including the added columns. Back up private data before migration and stop the application while upgrading. This is a focused versioned initializer, not a general migration framework.
 
@@ -72,9 +72,20 @@ The lesson and objective map expose exercise IDs and titles. Each objective repo
 | `POST /v1/exercises/{id}/check` | Check the saved draft and return one result per checked draft revision |
 | `GET /v1/exercise-results/{id}` | Read the owner’s original checked snapshot, including per-requirement feedback |
 
-Three catalog exercises, the immediate worker variation, and the scheduled reporting and metrics-policy variations use these routes. The NetworkPolicy grader checks a single resource. The ConfigMap exercise accepts exactly one ConfigMap and one Deployment in either document order, and checks the target container’s `env[].valueFrom.configMapKeyRef` against the submitted ConfigMap. The Secret exercise follows `env[].valueFrom.secretKeyRef` and compares the effective bytes of the target key with the supplied synthetic value. The editor tells learners that their drafts and submitted YAML persist to their account. Exercise coverage belongs to the exercise’s objective. The Deployments lesson hosts the two application configuration exercises. Pack 3 also links them from the directly mapped `workloads-02` lesson via its `exercise_ids`. Publication checks these links against the exercises available in the candidate revision. Each linked exercise contributes once to objective coverage.
+Four catalog exercises, the immediate worker variation, and the scheduled reporting and metrics-policy variations use these routes. The NetworkPolicy grader checks a single resource. The ConfigMap exercise accepts exactly one ConfigMap and one Deployment in either document order, and checks the target container’s `env[].valueFrom.configMapKeyRef` against the submitted ConfigMap. The Secret exercise follows `env[].valueFrom.secretKeyRef` and compares the effective bytes of the target key with the supplied synthetic value. The editor tells learners that their drafts and submitted YAML persist to their account. Exercise coverage belongs to the exercise’s objective. The Deployments lesson hosts the two application configuration exercises. Pack 3 also links them from the directly mapped `workloads-02` lesson via its `exercise_ids`. Publication checks these links against the exercises available in the candidate revision. Each linked exercise contributes once to objective coverage.
 
 The reviewed definitions and exercise index live in `cloudforge/exercises/`. Keep existing numbered definitions in place when adding a new revision. Register the new file and its SHA-256 digest in the index, run `npm run content:validate` from the repository root, and restart the API. Historical results retain their original prompt, submitted text and feedback. Changing grading semantics requires a new grader revision. The check does not invoke a Kubernetes client or execute user input.
+
+## Service troubleshooting case
+
+`cka-service-selector-repair` uses the existing exercise draft, check and historical result routes. The Service selectors lesson hosts the case for `troubleshooting-05`. The workspace includes the fixture revision, ticket, snapshot choices, diagnosis options and the owner’s inspected evidence and hints. Saving the diagnosis and YAML together uses the existing draft revision check.
+
+| Route | Request and result |
+|---|---|
+| `POST /v1/exercises/{id}/inspect` | Send `exercise_revision` and `evidence_id` to record inspection of a Service, Pods or EndpointSlice snapshot. Reopening the same snapshot counts once. |
+| `POST /v1/exercises/{id}/hint` | Send `exercise_revision` and the latest failed `result_id` to request one hint based on that result. Repeating the request returns the recorded hint. |
+
+Both routes require an authenticated owner, the expected origin and a CSRF token. A checked result freezes the ticket, snapshot evidence, chosen diagnosis, inspected IDs, hints available at check time, and outcome alongside the submitted manifest and rubric feedback. Editing a draft or requesting help afterward preserves that historical record.
 
 ## Coaching
 
