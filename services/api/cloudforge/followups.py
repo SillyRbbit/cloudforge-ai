@@ -3,15 +3,18 @@ from datetime import date, timedelta
 
 from sqlalchemy import select
 
+from . import service_case
 from .exercise_registry import FOLLOWUP_ID, NETWORK_FOLLOWUP_ID
-from .models import CoachSession, ExerciseResult, FollowupReview
+from .models import CoachSession, ExerciseResult, FollowupReview, ServiceCaseProgress
 
 TEMPLATE = FOLLOWUP_ID
-TEMPLATES = {"workloads-02": FOLLOWUP_ID, "networking-02": NETWORK_FOLLOWUP_ID}
+TEMPLATES = {"workloads-02": FOLLOWUP_ID, "networking-02": NETWORK_FOLLOWUP_ID,
+             "troubleshooting-05": service_case.FOLLOWUP_ID}
 SOURCE_OBJECTIVES = {
     "cka-secret-deployment": "workloads-02",
     "cka-configmap-deployment": "workloads-02",
     "cka-network-policy-ingress": "networking-02",
+    service_case.ID: "troubleshooting-05",
 }
 PREFIX = "cka-followup-"
 
@@ -24,7 +27,10 @@ def offer_fields(result, assisted, failed_requirement=None):
     task = "Secret" if result.exercise_id == "cka-secret-deployment" else "ConfigMap"
     help_used = " with a coach hint" if assisted else " without requesting a coach hint"
     reason = f"Your repaired {task} manifest met {result.score}/{result.total} requirements{help_used}, so revisit the reference on a different task."
-    if failed_requirement is not None:
+    if result.exercise_id == service_case.ID:
+        reason = (f"Your Service repair fixed the {failed_requirement} and met {result.score}/{result.total} requirements"
+                  f"{help_used}, so investigate a different routing incident.")
+    elif failed_requirement is not None:
         reason = (f"You repaired the {failed_requirement} on your NetworkPolicy and met {result.score}/{result.total} "
                   f"requirements{help_used}, so check a different ingress policy.")
     return dict(id=result.id, owner_id=result.owner_id, repaired_on=today(result.checked_at),
@@ -123,9 +129,16 @@ def record_check(db, row, result):
         return
     row.status = "completed"
     row.recommendation = None
+    if "case" in result.snapshot:
+        row.outcome = result.snapshot["case"]["outcome"]
+        return
     if previous:
         row.outcome = "after_repair"
         return
+    row.outcome = "first_unassisted" if fresh_task(db, row) else "practice_pass"
+
+
+def fresh_task(db, row):
     # A second invitation reuses the same authored task. Any other encounter
     # prevents a fresh attribution, even if it involved reading without submitting.
     objective = SOURCE_OBJECTIVES[row.source_exercise_id]
@@ -133,5 +146,14 @@ def record_check(db, row, result):
     other_exposure = db.scalar(select(FollowupReview.id).where(
         FollowupReview.owner_id == row.owner_id, FollowupReview.id != row.id,
         FollowupReview.opened_on.is_not(None), FollowupReview.source_exercise_id.in_(same_template_sources)).limit(1))
-    fresh = not other_exposure and row.opened_on >= row.scheduled_date and row.opened_on > row.repaired_on
-    row.outcome = "first_unassisted" if fresh else "practice_pass"
+    return not other_exposure and row.opened_on >= row.scheduled_date and row.opened_on > row.repaired_on
+
+
+def service_pass(db, review):
+    if not review.first_result_id:
+        return "first_unassisted" if fresh_task(db, review) else "practice_pass"
+    # This review can only have misses before its one completing pass. Its own
+    # requested hints stay attributable across published fixture revisions.
+    histories = db.scalars(select(ServiceCaseProgress.hints).where(
+        ServiceCaseProgress.owner_id == review.owner_id, ServiceCaseProgress.exercise_id == PREFIX + review.id))
+    return "hinted_repair" if any(histories) else "unassisted_repair"

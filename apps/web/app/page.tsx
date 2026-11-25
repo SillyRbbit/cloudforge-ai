@@ -70,6 +70,8 @@ export default function Home() {
   const [exerciseRoute, setExerciseRoute] = useState<ExerciseRoute | null>(null);
   const unsavedManifest = useRef(false);
   const recordDraftChange = useCallback((unsaved: boolean) => { unsavedManifest.current = unsaved; }, []);
+  const allowLeavingDraft = useCallback(() =>
+    !unsavedManifest.current || window.confirm("Leave without saving your latest exercise edits?"), []);
   const [questionIndex, setQuestionIndex] = useState(0);
   const [busy, setBusy] = useState<string | null>(null);
   const busyRef = useRef(false);
@@ -183,38 +185,63 @@ export default function Home() {
   }, [acceptSession, acceptAttempt, loadLearning]);
 
   useEffect(() => {
-    const controller = new AbortController();
-    const [hash, lessonId, attemptId, followupResult] = window.location.hash.slice(1).split("/");
-    if (["lesson", "practice", "lessons", "objectives", "plan", "history", "coach"].includes(hash)) setView(hash as View);
-    if ((hash === "lesson" || hash === "practice") && lessonId) {
-      try { selectedLesson.current = decodeURIComponent(lessonId); } catch { /* Keep the legacy default for an invalid URL. */ }
+    let controller = new AbortController();
+    function restoreLocation() {
+      const [hash, lessonId, attemptId, followupResult] = window.location.hash.slice(1).split("/");
+      if (!hash || hash === "dashboard") setView("dashboard");
+      requestedAttempt.current = null;
+      requestedArchive.current = null;
+      if (["lesson", "practice", "lessons", "objectives", "plan", "history", "coach"].includes(hash)) setView(hash as View);
+      if ((hash === "lesson" || hash === "practice") && lessonId) {
+        try { selectedLesson.current = decodeURIComponent(lessonId); } catch { /* Keep the legacy default for an invalid URL. */ }
+      }
+      if (hash === "coach-review" && lessonId) {
+        try {
+          const id = decodeURIComponent(lessonId);
+          if (attemptId === "result" && followupResult) setFollowupRoute({ id, screen: "result", resultId: decodeURIComponent(followupResult) });
+          else setFollowupRoute({ id, screen: attemptId === "exercise" ? "exercise" : "detail" });
+          setView("coach-review");
+        } catch { setView("plan"); }
+      }
+      if (hash === "exercise" && lessonId) {
+        try {
+          setExerciseRoute({ id: decodeURIComponent(lessonId), resultId: attemptId ? decodeURIComponent(attemptId) : null });
+          setView("exercise");
+        } catch { setView("objectives"); }
+      }
+      if (hash === "practice" && attemptId) {
+        try { requestedAttempt.current = decodeURIComponent(attemptId); } catch { /* Ignore an invalid URL component. */ }
+      }
+      if (hash === "history" && lessonId) {
+        try { requestedArchive.current = decodeURIComponent(lessonId); setView("review"); } catch { /* Invalid archived IDs show the history list. */ }
+      }
+      if (hash === "history" && attemptId) {
+        try { selectedLesson.current = decodeURIComponent(attemptId); } catch { /* Keep the prior default lesson. */ }
+      }
+      void bootstrap(controller.signal);
     }
-    if (hash === "coach-review" && lessonId) {
-      try {
-        const id = decodeURIComponent(lessonId);
-        if (attemptId === "result" && followupResult) setFollowupRoute({ id, screen: "result", resultId: decodeURIComponent(followupResult) });
-        else setFollowupRoute({ id, screen: attemptId === "exercise" ? "exercise" : "detail" });
-        setView("coach-review");
-      } catch { setView("plan"); }
+    function followBookmark(event: HashChangeEvent) {
+      const { hash } = window.location;
+      if (event.newURL !== window.location.href) return;
+      const route = hash.slice(1).split("/")[0];
+      // In-page anchors such as the skip link keep the current workspace.
+      if (!["", "dashboard", "lessons", "lesson", "practice", "history", "objectives", "plan", "coach", "exercise", "coach-review"].includes(route)) return;
+      if (!allowLeavingDraft()) {
+        window.history.replaceState(window.history.state, "", event.oldURL);
+        return;
+      }
+      controller.abort();
+      controller = new AbortController();
+      selectionEpoch.current += 1;
+      restoreLocation();
     }
-    if (hash === "exercise" && lessonId) {
-      try {
-        setExerciseRoute({ id: decodeURIComponent(lessonId), resultId: attemptId ? decodeURIComponent(attemptId) : null });
-        setView("exercise");
-      } catch { setView("objectives"); }
-    }
-    if (hash === "practice" && attemptId) {
-      try { requestedAttempt.current = decodeURIComponent(attemptId); } catch { /* Ignore an invalid URL component. */ }
-    }
-    if (hash === "history" && lessonId) {
-      try { requestedArchive.current = decodeURIComponent(lessonId); setView("review"); } catch { /* Invalid archived IDs show the history list. */ }
-    }
-    if (hash === "history" && attemptId) {
-      try { selectedLesson.current = decodeURIComponent(attemptId); } catch { /* Keep the prior default lesson. */ }
-    }
-    void bootstrap(controller.signal);
-    return () => controller.abort();
-  }, [bootstrap]);
+    restoreLocation();
+    window.addEventListener("hashchange", followBookmark);
+    return () => {
+      window.removeEventListener("hashchange", followBookmark);
+      controller.abort();
+    };
+  }, [bootstrap, allowLeavingDraft]);
 
   useEffect(() => {
     const timer = window.setInterval(() => setClock(Date.now()), 1000);
@@ -374,10 +401,6 @@ export default function Home() {
     // The deadline comes from the server. A failed expiry check remains recoverable via Refresh saved answers.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [attempt, remainingSeconds, busy]);
-
-  function allowLeavingDraft() {
-    return !unsavedManifest.current || window.confirm("Leave without saving your latest exercise edits?");
-  }
 
   function openExercise(id: string, resultId: string | null = null) {
     navigate("exercise", undefined, { id, resultId });
@@ -660,7 +683,7 @@ export default function Home() {
             currentActivity={coach?.status === "active" && coach.action === "followup" && coach.target_id === followupRoute.id} />}
           {view === "coach" && <CoachPanel key={coach?.id} coach={coach} busy={!!busy} onAction={openCoachAction} onReview={openCoachedReview} onEvidence={openCoachEvidence}
             onNetworkResult={(id) => navigate("exercise", undefined, { id: "cka-network-policy-ingress", resultId: id }, coach)} onCommand={coachCommand} />}
-          {view === "coach" && coachAvailable && coach?.scope !== "troubleshooting-05" && <CoachFollowups surface="coach" scope={coach?.scope} coachRevision={coach?.revision} {...followupProps}
+          {view === "coach" && coachAvailable && <CoachFollowups surface="coach" scope={coach?.scope} coachRevision={coach?.revision} {...followupProps}
             onScheduleChanged={coach?.status === "active" ? () => void coachCommand({ command: "refresh" }) : undefined} />}
           {coachActivity && coach && (view === "lesson" || view === "practice" || view === "exercise" || view === "review") &&
             <CoachActivity coach={coach} busy={!!busy} showHint={view === "exercise" && exerciseRoute?.id === coach.target_id &&

@@ -204,7 +204,7 @@ function DraftEditor({ initial, csrf, onResult, onSessionError, onDraftChange }:
         {source && <a href={source} target="_blank" rel="noopener noreferrer">Kubernetes documentation <span aria-hidden="true">↗</span><span className="sr-only"> (opens in a new tab)</span></a>}
       </section>
       <section className="manifest-editor" aria-labelledby="manifest-heading">
-        {workspace.case && <div className="case-diagnosis"><label htmlFor="case-diagnosis">What caused the outage?</label>
+        {workspace.case && <div className="case-diagnosis"><label htmlFor="case-diagnosis">What caused the Service problem?</label>
           <select id="case-diagnosis" data-testid="case-diagnosis" value={diagnosis} disabled={!!operation}
             onChange={(event) => edit(manifest, event.target.value)}>
             <option value="">Choose a diagnosis</option>
@@ -286,8 +286,8 @@ function LatestMissHint({ result, csrf, onSessionError }: {
     {error && <p className="notice error" role="alert">{error}</p>}</>;
 }
 
-export function CheckedManifest({ exerciseId, resultId, csrf, onBack, onSessionError, hideBack = false }: {
-  exerciseId: string; resultId: string; csrf: string; onBack: () => void; onSessionError: SessionErrorHandler; hideBack?: boolean;
+export function CheckedManifest({ exerciseId, resultId, csrf, onBack, onSessionError, hideBack = false, allowCaseActions = true }: {
+  exerciseId: string; resultId: string; csrf: string; onBack: () => void; onSessionError: SessionErrorHandler; hideBack?: boolean; allowCaseActions?: boolean;
 }) {
   const { data, error, retry } = useExerciseRead<ExerciseResult>(`/exercise-results/${encodeURIComponent(resultId)}`, onSessionError);
   return <>
@@ -300,7 +300,7 @@ export function CheckedManifest({ exerciseId, resultId, csrf, onBack, onSessionE
         </div><span className="badge teal">{data.label}</span></div>
         <div className="exercise-score"><strong>{data.score}<small> / {data.total}</small></strong>
           <div><h2>Requirements met</h2><p>The local checker evaluated the submitted YAML against the requirements below.</p></div></div>
-        {data.case && <CaseResultRecord record={data.case} />}
+        {data.case && <CaseResultRecord record={data.case} exerciseId={data.exercise_id} />}
         {data.diagnostic && <p className="notice error" aria-label="Manifest diagnostic">{data.diagnostic}</p>}
         <section className="exercise-feedback" aria-labelledby="feedback-heading">
           <h2 id="feedback-heading">Requirement feedback</h2>
@@ -308,8 +308,8 @@ export function CheckedManifest({ exerciseId, resultId, csrf, onBack, onSessionE
             <div><span className={`badge ${item.passed ? "teal" : "amber"}`}>{item.passed ? "Met" : "Needs attention"}</span><h3>{item.label}</h3></div>
             <p>{item.message}</p></li>)}</ul>
         </section>
-        {data.case && data.score < data.total && <LatestMissHint result={data} csrf={csrf} onSessionError={onSessionError} />}
-        {data.case && <button className="button secondary case-back" onClick={onBack}>{data.score < data.total ? "Reopen case draft" : "Return to case"}</button>}
+        {data.case && allowCaseActions && data.score < data.total && <LatestMissHint result={data} csrf={csrf} onSessionError={onSessionError} />}
+        {data.case && allowCaseActions && <button className="button secondary case-back" onClick={onBack}>{data.score < data.total ? "Reopen case draft" : "Return to case"}</button>}
         <details className="submitted-manifest"><summary>Submitted YAML and task</summary><p>{data.instructions}</p><pre>{data.manifest}</pre></details>
       </section>}
   </>;

@@ -1,0 +1,249 @@
+{
+  "id": "cka-service-worker-routing-followup",
+  "revision": 1,
+  "grader_revision": 1,
+  "introduced_in_pack": 3,
+  "objective_id": "troubleshooting-05",
+  "lesson_id": "cka-service-selectors",
+  "title": "Stop the ledger Service from routing to a worker",
+  "instructions": "Inspect the supplied incident snapshots and diagnose the intermittent misrouting. Edit the Service so requests reach both intended API Pods and exclude the worker. Preserve its identity, ClusterIP settings and TCP forwarding.",
+  "requirements": [
+    {
+      "id": "diagnosis",
+      "label": "Identify why the Service sends requests to an unintended workload."
+    },
+    {
+      "id": "service",
+      "label": "Preserve the supplied Service identity and ClusterIP configuration."
+    },
+    {
+      "id": "port",
+      "label": "Preserve TCP forwarding from port 8081 to 9090."
+    },
+    {
+      "id": "selector",
+      "label": "Select both ready API Pods and exclude the worker in the snapshot."
+    }
+  ],
+  "source_url": "https://kubernetes.io/docs/concepts/services-networking/service/",
+  "fixture": {
+    "revision": 1,
+    "ticket": "Requests to ledger-gateway in billing sometimes reach a background worker. The Service must send TCP traffic on port 8081 to port 9090 on ledger-http-east and ledger-http-west. Investigate the supplied snapshots, identify the fault and repair the Service.",
+    "service": {
+      "apiVersion": "v1",
+      "kind": "Service",
+      "metadata": {
+        "name": "ledger-gateway",
+        "namespace": "billing"
+      },
+      "spec": {
+        "type": "ClusterIP",
+        "selector": {
+          "suite": "ledger"
+        },
+        "ports": [
+          {
+            "port": 8081,
+            "targetPort": 9090,
+            "protocol": "TCP"
+          }
+        ]
+      }
+    },
+    "pods": [
+      {
+        "apiVersion": "v1",
+        "kind": "Pod",
+        "metadata": {
+          "name": "ledger-http-east",
+          "namespace": "billing",
+          "labels": {
+            "suite": "ledger",
+            "component": "http",
+            "shard": "east"
+          }
+        },
+        "spec": {
+          "containers": [
+            {
+              "name": "http",
+              "image": "example.invalid/ledger-http:2",
+              "ports": [
+                {
+                  "containerPort": 9090
+                }
+              ]
+            }
+          ]
+        },
+        "status": {
+          "phase": "Running",
+          "podIP": "10.43.2.51",
+          "conditions": [
+            {
+              "type": "Ready",
+              "status": "True"
+            }
+          ]
+        }
+      },
+      {
+        "apiVersion": "v1",
+        "kind": "Pod",
+        "metadata": {
+          "name": "ledger-http-west",
+          "namespace": "billing",
+          "labels": {
+            "suite": "ledger",
+            "component": "http",
+            "shard": "west"
+          }
+        },
+        "spec": {
+          "containers": [
+            {
+              "name": "http",
+              "image": "example.invalid/ledger-http:2",
+              "ports": [
+                {
+                  "containerPort": 9090
+                }
+              ]
+            }
+          ]
+        },
+        "status": {
+          "phase": "Running",
+          "podIP": "10.43.2.52",
+          "conditions": [
+            {
+              "type": "Ready",
+              "status": "True"
+            }
+          ]
+        }
+      },
+      {
+        "apiVersion": "v1",
+        "kind": "Pod",
+        "metadata": {
+          "name": "ledger-consumer",
+          "namespace": "billing",
+          "labels": {
+            "suite": "ledger",
+            "component": "jobs",
+            "shard": "east"
+          }
+        },
+        "spec": {
+          "containers": [
+            {
+              "name": "jobs",
+              "image": "example.invalid/ledger-jobs:2",
+              "ports": [
+                {
+                  "containerPort": 9090
+                }
+              ]
+            }
+          ]
+        },
+        "status": {
+          "phase": "Running",
+          "podIP": "10.43.2.53",
+          "conditions": [
+            {
+              "type": "Ready",
+              "status": "True"
+            }
+          ]
+        }
+      }
+    ],
+    "endpoint_slice": {
+      "apiVersion": "discovery.k8s.io/v1",
+      "kind": "EndpointSlice",
+      "metadata": {
+        "name": "ledger-gateway-7h2qk",
+        "namespace": "billing",
+        "labels": {
+          "kubernetes.io/service-name": "ledger-gateway",
+          "endpointslice.kubernetes.io/managed-by": "endpointslice-controller.k8s.io"
+        }
+      },
+      "addressType": "IPv4",
+      "ports": [
+        {
+          "name": "",
+          "protocol": "TCP",
+          "port": 9090
+        }
+      ],
+      "endpoints": [
+        {
+          "addresses": [
+            "10.43.2.51"
+          ],
+          "conditions": {
+            "ready": true
+          },
+          "targetRef": {
+            "kind": "Pod",
+            "namespace": "billing",
+            "name": "ledger-http-east"
+          }
+        },
+        {
+          "addresses": [
+            "10.43.2.52"
+          ],
+          "conditions": {
+            "ready": true
+          },
+          "targetRef": {
+            "kind": "Pod",
+            "namespace": "billing",
+            "name": "ledger-http-west"
+          }
+        },
+        {
+          "addresses": [
+            "10.43.2.53"
+          ],
+          "conditions": {
+            "ready": true
+          },
+          "targetRef": {
+            "kind": "Pod",
+            "namespace": "billing",
+            "name": "ledger-consumer"
+          }
+        }
+      ]
+    },
+    "intended_pods": [
+      "ledger-http-east",
+      "ledger-http-west"
+    ],
+    "diagnoses": [
+      {
+        "id": "readiness",
+        "label": "The API Pods are not ready."
+      },
+      {
+        "id": "selector",
+        "label": "The Service selector includes a worker as well as both API Pods."
+      },
+      {
+        "id": "port",
+        "label": "The Service forwards to the wrong target port."
+      }
+    ]
+  },
+  "review": {
+    "status": "approved",
+    "reviewed_by": "Independent CloudForge QA workstream",
+    "reviewed_on": "2026-11-24",
+    "evidence": "Reviewed Service and EndpointSlice documentation, namespace and identity, readiness, endpoint membership and IPs, numeric TCP forwarding, and diagnosis. Independent membership checks agreed for 48 selectors, including equivalent exact repairs, partial, unintended and empty matches."
+  }
+}

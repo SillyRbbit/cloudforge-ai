@@ -62,11 +62,12 @@ const outcomeLabels: Record<CaseRecord["outcome"], string> = {
   miss: "Repair still needed",
 };
 
-export function CaseResultRecord({ record }: { record: CaseRecord }) {
+export function CaseResultRecord({ record, exerciseId }: { record: CaseRecord; exerciseId: string }) {
+  const outcome = record.outcome === "practice_pass" && exerciseId !== serviceCaseId ? "Practice pass" : outcomeLabels[record.outcome];
   const diagnosis = record.diagnoses.find((option) => option.id === record.diagnosis);
   const inspected = record.inspected.map((id) => record.evidence.find((item) => item.id === id)?.title ?? id);
   return <section className="case-record" aria-labelledby="case-record-title">
-    <h2 id="case-record-title" data-testid="case-outcome" data-outcome={record.outcome}>{outcomeLabels[record.outcome]}</h2>
+    <h2 id="case-record-title" data-testid="case-outcome" data-outcome={record.outcome}>{outcome}</h2>
     <dl>
       <div><dt>Submitted diagnosis</dt><dd>{diagnosis?.label ?? "No diagnosis selected"}</dd></div>
       <div><dt>Snapshot evidence inspected</dt><dd data-testid="case-result-inspected">{inspected.join(", ") || "None"}</dd></div>

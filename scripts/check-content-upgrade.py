@@ -14,6 +14,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 import httpx
+import yaml
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -314,6 +315,74 @@ def verify_service_case_install(exercise_dir, env, sessions):
             for field in ("id", "scope", "objective_id", "action", "target_id", "reason", "evidence"):
                 assert current[field] == prior[field], field
     print("Installed the Service case on pack 3. Its scoped coach, exact draft, result and hint reopened after restart, alongside the two prior saved activities.")
+    verify_service_review_install(exercise_dir, env, saved, miss)
+
+
+def verify_service_review_install(exercise_dir, env, original, miss):
+    """Upgrade an in-progress investigation, then reopen the review-specific draft and results."""
+    template = "cka-service-worker-routing-followup"
+    original_path = "/v1/exercises/" + SERVICE_CASE_ID
+    reviews = "/v1/coach/followups"
+    results = "/v1/exercise-results/"
+    with running_api(env) as client:
+        authenticate(client)
+        prior_reviews = client.get(reviews).raise_for_status().json()["reviews"]
+        prior_plan = client.get("/v1/study-plan").raise_for_status().json()
+
+    install_shipped_exercise(exercise_dir, template)
+    with running_api(env) as client:
+        authenticate(client)
+        assert client.get(original_path).raise_for_status().json() == original
+        assert client.get(reviews).raise_for_status().json()["reviews"] == prior_reviews
+        assert client.get("/v1/exercises/" + template).status_code == 404
+        task_revision = original["exercise"]["revision"]
+        repaired_service = yaml.safe_load(original["draft"]["manifest"])
+        repaired_service["spec"]["selector"] = {"tier": "api"}
+        draft = client.put(original_path + "/draft", json={"exercise_revision": task_revision,
+                           "revision": original["draft"]["revision"], "diagnosis": "selector",
+                           "manifest": json.dumps(repaired_service)}).raise_for_status().json()
+        repaired = client.post(original_path + "/check", json={"exercise_revision": task_revision,
+                               "draft_revision": draft["revision"]}).raise_for_status().json()
+        assert repaired["case"]["outcome"] == "hinted_repair"
+        review_path = reviews + "/" + repaired["id"]
+        offer = client.get(review_path).raise_for_status().json()
+        assert offer["objective_id"] == "troubleshooting-05" and offer["status"] == "offered"
+        accepted = client.post(review_path, json={"command": "accept", "revision": offer["revision"],
+                               "scheduled_date": str(date.today())}).raise_for_status().json()
+        path = "/v1/exercises/" + accepted["exercise_id"]
+        workspace = client.get(path).raise_for_status().json()
+        assert workspace["draft"] is None and workspace["results"] == []
+        revision = workspace["exercise"]["revision"]
+        client.post(path + "/inspect", json={"exercise_revision": revision, "evidence_id": "pods"}).raise_for_status()
+        broad = client.put(path + "/draft", json={"exercise_revision": revision, "revision": 0,
+                           "manifest": workspace["case"]["starter_manifest"], "diagnosis": "selector"}).raise_for_status().json()
+        delayed_miss = client.post(path + "/check", json={"exercise_revision": revision,
+                                   "draft_revision": broad["revision"]}).raise_for_status().json()
+        assert delayed_miss["case"]["outcome"] == "miss" and delayed_miss["score"] == 3
+        client.post(path + "/hint", json={"exercise_revision": revision, "result_id": delayed_miss["id"]}).raise_for_status()
+        fixed = yaml.safe_load(broad["manifest"])
+        fixed["spec"]["selector"] = {"component": "http"}
+        saved = client.put(path + "/draft", json={"exercise_revision": revision, "revision": broad["revision"],
+                           "manifest": json.dumps(fixed), "diagnosis": "selector"}).raise_for_status().json()
+        paused = client.get(path).raise_for_status().json()
+        pending = client.get(review_path).raise_for_status().json()
+
+    with running_api(env) as client:
+        authenticate(client)
+        assert client.get(path).raise_for_status().json() == paused
+        assert client.get(review_path).raise_for_status().json() == pending
+        assert client.get(results + delayed_miss["id"]).raise_for_status().json() == delayed_miss
+        passed = client.post(path + "/check", json={"exercise_revision": revision,
+                             "draft_revision": saved["revision"]}).raise_for_status().json()
+        complete = client.get(review_path).raise_for_status().json()
+        assert passed["case"]["outcome"] == complete["outcome"] == "hinted_repair"
+        assert complete["first_result_id"] == delayed_miss["id"] and complete["last_result_id"] == passed["id"]
+        assert client.get("/v1/study-plan").raise_for_status().json() == prior_plan
+        for expected in [miss, repaired, delayed_miss, passed]:
+            assert client.get(results + expected["id"]).raise_for_status().json() == expected
+        for review in prior_reviews:
+            assert client.get(reviews + "/" + review["id"]).raise_for_status().json() == review
+    print("Installed the worker-routing review. Reopened its exact pending draft, hint and missed result after restart, then checked the hinted repair with the original results and dates preserved.")
 
 
 def verify(directory):

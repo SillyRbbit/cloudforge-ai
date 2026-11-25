@@ -349,7 +349,8 @@
           "objective_id": {
             "enum": [
               "workloads-02",
-              "networking-02"
+              "networking-02",
+              "troubleshooting-05"
             ],
             "title": "Objective Id",
             "type": "string"
@@ -509,7 +510,8 @@
           "objective_id": {
             "enum": [
               "workloads-02",
-              "networking-02"
+              "networking-02",
+              "troubleshooting-05"
             ],
             "title": "Objective Id",
             "type": "string"
@@ -518,7 +520,9 @@
             "enum": [
               "first_unassisted",
               "after_repair",
-              "practice_pass"
+              "practice_pass",
+              "hinted_repair",
+              "unassisted_repair"
             ],
             "title": "Outcome",
             "type": "string"
@@ -1277,7 +1281,8 @@
           "objective_id": {
             "enum": [
               "workloads-02",
-              "networking-02"
+              "networking-02",
+              "troubleshooting-05"
             ],
             "title": "Objective Id",
             "type": "string"
@@ -1288,7 +1293,9 @@
                 "enum": [
                   "first_unassisted",
                   "after_repair",
-                  "practice_pass"
+                  "practice_pass",
+                  "hinted_repair",
+                  "unassisted_repair"
                 ],
                 "type": "string"
               },
