@@ -943,10 +943,11 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
     def check_checkpoint(run_id: str, payload: OutageCheck, request: Request):
         with checkpoint_session(request, mutate=True) as (db, owner):
             run, review = accessible_run(db, owner, run_id)
-            result, created = outage.check(db, run, payload.draft_revision, review)
+            checked_at = now()
+            result, created = outage.check(db, run, payload.draft_revision, review, checked_at=checked_at)
             if created:
                 db.flush()  # The review stores a foreign key to this new frozen result.
-                day = followups.today(now())
+                day = followups.today(checked_at)
                 if review:
                     outage_reviews.record(review, result)
                     coach.sync_all_reviews(db, owner, day, review_sources)

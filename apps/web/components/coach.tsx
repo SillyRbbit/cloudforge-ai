@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { CoachEvidence, CoachObjective, CoachScope, CoachSession } from "../lib/types";
-import { followupOutcomes, reviewTitle, type FollowupRoute } from "./coach-followups";
+import { reviewOutcomeLabel, reviewTitle, type FollowupRoute } from "./coach-followups";
 
 type RedirectTarget = "diagnostic" | "lesson" | "original";
 export type CoachRequest =
@@ -101,7 +101,7 @@ function EvidenceResults({ items, prefix, busy, onOpen }: {
     {items.map((item) => <li key={item.result_id}>
       <button className="text-button" disabled={busy} data-testid={`${prefix}-evidence-result-${item.result_id}`}
         onClick={() => onOpen(item)}>
-        Open {evidenceLabel(item)} · {item.kind === "delayed_review" && item.outcome === "practice_pass" ? "practice pass" : evidenceOutcomes[item.outcome]} ({item.score}/{item.total})
+        Open {evidenceLabel(item)} · {item.kind === "delayed_review" && !item.run_id && item.outcome === "practice_pass" ? "practice pass" : evidenceOutcomes[item.outcome]} ({item.score}/{item.total})
       </button>
     </li>)}
   </ul>;
@@ -171,7 +171,7 @@ export function CoachPanel({ coach, busy, onAction, onCommand, onReview, onNetwo
     </div>}
     {coach?.last_review && <div className="coach-activity" aria-label="Last delayed review">
       <h3>{reviewTitle(coach.last_review)}</h3>
-      <p className="delayed-outcome" data-testid="coach-last-review-outcome">{followupOutcomes[coach.last_review.outcome]}</p>
+      <p className="delayed-outcome" data-testid="coach-last-review-outcome">{reviewOutcomeLabel(coach.last_review.kind, coach.last_review.outcome)}</p>
       <button className="text-button" disabled={busy} onClick={() => onReview({
         id: coach.last_review!.id, screen: "result", resultId: coach.last_review!.result_id,
       })}>Open checked result →</button>

@@ -25,13 +25,18 @@ export function reviewTitle(review: Pick<FollowupView, "kind" | "objective_id">)
 const statuses: Record<FollowupView["status"], string> = {
   offered: "Offered", skipped: "Skipped", scheduled: "Scheduled", needs_repair: "Needs repair", completed: "Completed",
 };
-export const followupOutcomes: Record<NonNullable<FollowupView["outcome"]>, string> = {
+const followupOutcomes: Record<NonNullable<FollowupView["outcome"]>, string> = {
   first_unassisted: "First delayed check passed without a coach hint.",
   after_repair: "Follow-up passed after a repair.",
   hinted_repair: "Follow-up passed after repair with a hint.",
   unassisted_repair: "Follow-up passed after repair without a hint.",
   practice_pass: "Practice check passed.",
 };
+
+export function reviewOutcomeLabel(kind: FollowupView["kind"], outcome: NonNullable<FollowupView["outcome"]>) {
+  if (kind === "outage" && outcome === "practice_pass") return "Repeat practice pass.";
+  return followupOutcomes[outcome];
+}
 
 function ScheduleControls({ review, busy, onChange }: { review: FollowupView; busy: boolean; onChange: ChangeDate }) {
   const offer = review.status === "offered";
@@ -60,7 +65,7 @@ function ReviewEvidence({ review }: { review: FollowupView }) {
 
 function ReviewOutcome({ review }: { review: FollowupView }) {
   return <>
-    {review.outcome && <p className="delayed-outcome" data-testid="followup-outcome">{followupOutcomes[review.outcome]}</p>}
+    {review.outcome && <p className="delayed-outcome" data-testid="followup-outcome">{reviewOutcomeLabel(review.kind, review.outcome)}</p>}
     {review.recommendation && <p data-testid="followup-recommendation">{review.recommendation}</p>}
   </>;
 }

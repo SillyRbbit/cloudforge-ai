@@ -1,4 +1,25 @@
-# Implementation status — Three-day Diagnose the outage recheck
+# Implementation status — Coaching after a delayed outage recheck
+
+The dashboard coach uses completed **Diagnose the outage** rechecks when choosing the learner’s next 15-minute activity. A first unassisted Service repair counts toward `troubleshooting-05`. A first unassisted NetworkPolicy repair counts toward `networking-02`. The coach reads the fault from the delayed case assigned to the learner because it can differ from the original incident.
+
+### Decision rules
+
+- An eligible due review comes first. The dashboard then addresses unresolved checkpoint or manifest misses before using passing results to choose practice.
+- A 3/3 first check on a fresh variant without a hint counts as independent practice. Together with ordinary exercise results, this can shift the next activity toward an objective with less independent evidence. A hinted repair, an unhinted repair after a miss, and a repeat practice pass retain their own outcomes. When a later result and an earlier independent pass both explain the recommendation, the learner can open each exact saved result.
+- An active dashboard session keeps its activity and explanation. The learner can switch when new evidence changes the recommendation, even when the suggested activity stays the same. Cross-objective recheck evidence applies to dashboard decisions. Objective-map coaching remains scoped to its subject.
+
+New checks record the server time. For an older recheck without a timestamp, the coach uses the later of the scheduled day and the day the learner opened it. Exact submission time is unavailable for those records. Equal timestamps use outcome, assignment sequence and stable result ID. With mixed review history, a newer standalone checkpoint pass can become the main explanation while retaining its supporting delayed results.
+
+### Verification
+
+Verified locally on November 25, 2026.
+
+- **Decision change.** With configuration already practiced, the dashboard initially chose NetworkPolicy. After a 3/3 independent delayed policy repair on a review offered for a Service incident, the next choice changed to Service troubleshooting. Tests also covered an ordinary NetworkPolicy review completed before or after the outage recheck, a newer standalone solution, and a newer unresolved manifest miss.
+- **Desktop and mobile.** All 12 affected optimized Chromium scenarios passed at 1440 × 900 and 390 × 844 with touch emulation. Tests opened the exact 3/3 hinted, repeat and first unassisted results. After restarting the test API and reloading the browser, the saved decision and its links reopened. A later 4/5 NetworkPolicy miss offered an explicit switch to the saved manifest. Other checks covered due priority, objective-map scope and handoff for both incident types.
+- **Previous release.** A disposable learner on merged release `c28015f` completed a delayed recheck and held an unfinished dashboard session. The updated app reopened the same activity and explanation. Switching showed the earlier release’s exact delayed result for the assigned fault. The original miss, repair, delayed grade, draft and schedule matched the previous release’s records.
+- **Regression checks.** All 347 API tests passed on SQLite and all 347 passed on PostgreSQL 17. Both runs emitted the existing Starlette test-client deprecation warning. TypeScript, the production build and the content-upgrade suite passed. This slice uses the existing public API contract and database schema version 8. The SSD app restarted on loopback, served the home page and API health check, and required sign-in for the dashboard coach.
+
+## Previous release — Three-day Diagnose the outage recheck
 
 Verified locally on November 25, 2026. Repairing a missed original **Diagnose the outage** checkpoint now offers a different incident in three days. The offer cites the original missed finding, score and hint use. The learner can accept the suggested date, choose another, reschedule or skip. The original miss, original repair and delayed checks each retain their own saved results.
 
