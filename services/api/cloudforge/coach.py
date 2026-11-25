@@ -1,11 +1,13 @@
 """Local coaching for application configuration and NetworkPolicy. All evidence is owner-scoped."""
 
 from copy import deepcopy
+from dataclasses import dataclass
 from datetime import date
 from math import inf, nextafter
 from uuid import uuid4
 
-from sqlalchemy import select
+from sqlalchemy import case, select
+from sqlalchemy.engine import Row
 
 from . import followups
 from .models import Attempt, CoachSession, Completion, ExerciseDraft, ExerciseResult, FollowupReview
@@ -79,13 +81,14 @@ def view(session):
                        for key in ("due_review", "switch_candidate", "last_review") if key in state}
     if state.get("selected_review"):
         due = state["due_review"]
-        displayed = {"action": "followup", "target_id": due["id"], "reason": due["reason"], "hint": None}
+        displayed = {"action": "followup", "target_id": due["id"], "reason": due["reason"],
+                     "evidence": due.get("evidence", []), "hint": None}
     return {"session": {
         "scope": state.get("scope", WORKLOADS),
         "objective_id": review_metadata["due_review"]["objective_id"] if displayed else state.get("objective_id", WORKLOADS),
         "id": session.id, "revision": session.revision, "status": session.status,
         **{key: state[key] for key in ("action", "target_id", "reason", "repair_outcome", "transfer_outcome")},
-        "hint": state.get("hint"), "hints_shown": len(state["hints"]),
+        "hint": state.get("hint"), "hints_shown": len(state["hints"]), "evidence": state.get("evidence", []),
         **review_metadata, **({"network_outcome": state["network_outcome"]} if state.get("network_outcome") else {}),
         **({"activity_candidate": state["activity_candidate"]} if state.get("activity_candidate") and not state.get("due_review") else {}),
         **displayed,
@@ -93,7 +96,7 @@ def view(session):
 
 
 def latest_quiz(db, owner, lesson=LESSON):
-    return db.execute(select(Attempt.id, Attempt.score, Attempt.submitted_at)
+    return db.execute(select(Attempt.id, Attempt.score, Attempt.submitted_at, Attempt.status)
                       .where(Attempt.owner_id == owner, Attempt.lesson_id == lesson, Attempt.status.in_(("submitted", "expired")))
                       .order_by(Attempt.submitted_at.desc(), Attempt.id.desc()).limit(1)).first()
 
@@ -133,8 +136,21 @@ def requirement(result, *, exercise_id=None):
     return DOCUMENT_HINT
 
 
-def set_decision(state, action, target, reason):
-    state.update(action=action, target_id=target, reason=reason, hint=None)
+def manifest_evidence(result, *, objective=None, review_id=None, outcome=None):
+    exercise = result.exercise_id
+    return {"kind": "delayed_review" if review_id else "manifest",
+            "objective_id": objective or (NETWORKING if exercise == NETWORK else WORKLOADS),
+            "result_id": result.id, "exercise_id": exercise, "review_id": review_id,
+            "score": result.score, "total": result.total, "outcome": outcome or ("passed" if graded(result) else "failed")}
+
+
+def quiz_evidence(quiz, objective):
+    return {"kind": "quiz", "objective_id": objective, "result_id": quiz.id, "exercise_id": None,
+            "review_id": None, "score": quiz.score, "total": 5, "outcome": quiz.status}
+
+
+def set_decision(state, action, target, reason, *evidence):
+    state.update(action=action, target_id=target, reason=reason, hint=None, evidence=list(evidence))
 
 
 def update_repair(db, owner, state):
@@ -156,7 +172,7 @@ def update_repair(db, owner, state):
         state.pop("repair_focus")
 
 
-def offer_transfer(db, owner, state, reason):
+def offer_transfer(db, owner, state, reason, original):
     prior = last_check(db, owner, TRANSFER)
     if prior and graded(prior):
         previous = state.get("transfer_result_id")
@@ -172,13 +188,13 @@ def offer_transfer(db, owner, state, reason):
             reason = f"Your variation now meets {prior.score}/{prior.total} requirements after an earlier check."
         else:
             reason = f"Your saved variation now meets {prior.score}/{prior.total} requirements."
-        set_decision(state, "complete", None, reason)
+        set_decision(state, "complete", None, reason, manifest_evidence(prior))
         return
     if "transfer_fresh" not in state:
         state["transfer_fresh"] = prior is None and db.get(ExerciseDraft, (owner, TRANSFER)) is None
     if prior:
         reason = f"Your variation check met {prior.score}/{prior.total} requirements, so reopen its saved draft to address the remaining feedback."
-    set_decision(state, "transfer", TRANSFER, reason)
+    set_decision(state, "transfer", TRANSFER, reason, manifest_evidence(prior or original))
 
 
 def redirect_marker(db, owner, action, objective=WORKLOADS):
@@ -206,9 +222,9 @@ def decide_config(db, owner, state):
     if quiz.score < 4:
         studied = redirect_marker(db, owner, "lesson")
         if studied and studied >= quiz.submitted_at:
-            set_decision(state, "diagnostic", LESSON, f"You studied the lesson after your {quiz.score}/5 quiz, so try the diagnostic again.")
+            set_decision(state, "diagnostic", LESSON, f"You studied the lesson after your {quiz.score}/5 quiz, so try the diagnostic again.", quiz_evidence(quiz, WORKLOADS))
         else:
-            set_decision(state, "lesson", LESSON, f"Your latest configuration quiz scored {quiz.score}/5, so review how a container resolves its configuration.")
+            set_decision(state, "lesson", LESSON, f"Your latest configuration quiz scored {quiz.score}/5, so review how a container resolves its configuration.", quiz_evidence(quiz, WORKLOADS))
         return
 
     failed = next((row for row in originals if not graded(row)), None)
@@ -217,7 +233,7 @@ def decide_config(db, owner, state):
         label, _hint = requirement(failed)
         reason = (f"Your configuration quiz scored {quiz.score}/5, but your {name} check met {failed.score}/{failed.total} "
                   f"requirements and flagged the {label}, so reopen that draft.")
-        set_repair(state, failed, reason)
+        set_repair(state, failed, reason, quiz)
         return
 
     if originals:
@@ -227,13 +243,16 @@ def decide_config(db, owner, state):
                       "the Secret variation with different names and keys.")
         else:
             reason = f"Your original manifest met {passed.score}/{passed.total} requirements, so try tracing the references on the Secret variation."
-        offer_transfer(db, owner, state, reason)
+        offer_transfer(db, owner, state, reason, passed)
         return
-    set_decision(state, "original", SECRET, f"Your quiz scored {quiz.score}/5 and you have no checked configuration manifest yet, so try the Secret exercise.")
+    set_decision(state, "original", SECRET, f"Your quiz scored {quiz.score}/5 and you have no checked configuration manifest yet, so try the Secret exercise.", quiz_evidence(quiz, WORKLOADS))
 
 
-def set_repair(state, failed, reason):
-    set_decision(state, "repair", failed.exercise_id, reason)
+def set_repair(state, failed, reason, quiz=None):
+    evidence = manifest_evidence(failed)
+    set_decision(state, "repair", failed.exercise_id, reason, evidence)
+    if quiz:
+        state["evidence"].append(quiz_evidence(quiz, evidence["objective_id"]))
     field = "network_focus" if failed.exercise_id == NETWORK else "repair_focus"
     focus = state.get(field)
     if not focus or focus["exercise"] != failed.exercise_id:
@@ -251,7 +270,7 @@ def recommend_repair(db, owner, state, objective, failed):
     finding, _hint = requirement(failed)
     evidence = f"Your {label} quiz scored {quiz.score}/5, and your" if quiz else "Your"
     name = {NETWORK: "NetworkPolicy", SECRET: "Secret", CONFIG: "ConfigMap", TRANSFER: "Secret variation"}[failed.exercise_id]
-    set_repair(state, failed, f"{evidence} {name} manifest checked {failed.score}/{failed.total} and flagged the {finding}, so reopen that draft.")
+    set_repair(state, failed, f"{evidence} {name} manifest checked {failed.score}/{failed.total} and flagged the {finding}, so reopen that draft.", quiz)
 
 
 def repair_was_hinted(db, owner, result):
@@ -285,17 +304,17 @@ def decide_network(db, owner, state):
     elif checked:
         state["network_outcome"] = network_pass(db, owner, checked)
         state.pop("network_focus", None)
-        set_decision(state, "complete", None, f"Your NetworkPolicy manifest checked {checked.score}/{checked.total}, so you can end this session.")
+        set_decision(state, "complete", None, f"Your NetworkPolicy manifest checked {checked.score}/{checked.total}, so you can end this session.", manifest_evidence(checked))
     elif not quiz:
         set_decision(state, "diagnostic", NET_LESSON, "You have no scored NetworkPolicy quiz or manifest check yet, so start with five questions.")
     elif quiz.score < 4:
         studied = redirect_marker(db, owner, "lesson", NETWORKING)
         if studied and studied >= quiz.submitted_at:
-            set_decision(state, "diagnostic", NET_LESSON, f"You studied NetworkPolicy after your {quiz.score}/5 quiz, so retry the five questions.")
+            set_decision(state, "diagnostic", NET_LESSON, f"You studied NetworkPolicy after your {quiz.score}/5 quiz, so retry the five questions.", quiz_evidence(quiz, NETWORKING))
         else:
-            set_decision(state, "lesson", NET_LESSON, f"Your NetworkPolicy quiz scored {quiz.score}/5, so review how ingress rules select sources and ports.")
+            set_decision(state, "lesson", NET_LESSON, f"Your NetworkPolicy quiz scored {quiz.score}/5, so review how ingress rules select sources and ports.", quiz_evidence(quiz, NETWORKING))
     else:
-        set_decision(state, "original", NETWORK, f"Your NetworkPolicy quiz scored {quiz.score}/5 and you have no checked policy yet, so try the ingress exercise.")
+        set_decision(state, "original", NETWORK, f"Your NetworkPolicy quiz scored {quiz.score}/5 and you have no checked policy yet, so try the ingress exercise.", quiz_evidence(quiz, NETWORKING))
 
 
 def decide(db, owner, state):
@@ -311,9 +330,70 @@ def decide(db, owner, state):
         decide_config(db, owner, state)
 
 
+OBJECTIVE_NAMES = {WORKLOADS: "configuration", NETWORKING: "NetworkPolicy"}
+
+
+def delayed_history(db, owner, objectives):
+    """Keep the latest outcome and independent proof separately, without reading submitted YAML."""
+    sources = [key for key, objective in followups.SOURCE_OBJECTIVES.items() if objective in objectives]
+    query = (select(ExerciseResult.id, ExerciseResult.exercise_id, ExerciseResult.score, ExerciseResult.total,
+                    FollowupReview.id.label("review_id"), FollowupReview.source_exercise_id, FollowupReview.outcome)
+             .join_from(FollowupReview, ExerciseResult, FollowupReview.last_result_id == ExerciseResult.id)
+             .where(FollowupReview.owner_id == owner, ExerciseResult.owner_id == owner, FollowupReview.status == "completed",
+                    FollowupReview.source_exercise_id.in_(sources))
+             # Freshness excludes other prior exposure to this task. A later
+             # repeat can share its timestamp when a clock has coarse precision.
+             .order_by(ExerciseResult.checked_at.desc(),
+                       case((FollowupReview.outcome == "first_unassisted", 1), else_=0), ExerciseResult.id.desc()))
+    latest, independent = {}, {}
+    for row in db.execute(query):
+        objective = followups.SOURCE_OBJECTIVES[row.source_exercise_id]
+        evidence = manifest_evidence(row, objective=objective, review_id=row.review_id, outcome=row.outcome)
+        latest.setdefault(objective, evidence)
+        if row.outcome == "first_unassisted":
+            independent.setdefault(objective, evidence)
+    return latest, independent
+
+
+def describe_delayed(state, latest, independent, source, conclusion, *, include_regular=False):
+    result = latest[source]
+    score = f"{result['score']}/{result['total']}"
+    practice = "repeat practice pass" if source in independent else "practice pass"
+    descriptions = {"first_unassisted": f"scored {score} on a fresh first pass without a hint",
+                    "after_repair": f"scored {score} after a repair",
+                    "practice_pass": f"scored {score} on a {practice}"}
+    reason = f"Your {OBJECTIVE_NAMES[source]} delayed review {descriptions[result['outcome']]}"
+    evidence = [result]
+    first = independent.get(source)
+    if first and first["result_id"] != result["result_id"]:
+        reason += f" following an earlier fresh first pass of {first['score']}/{first['total']} without a hint"
+        evidence.append(first)
+    if include_regular:
+        evidence.extend(state["evidence"])
+    state.update(reason=f"{reason}, {conclusion}", evidence=evidence)
+
+
+@dataclass
+class ObjectiveChoice:
+    objective: str
+    lesson: str
+    failure: ExerciseResult | None
+    latest_manifest: ExerciseResult | None
+    quiz: Row | None
+    pending: Row | None
+    tier: int
+    recency: float
+    order: int
+
+    def priority(self, independent):
+        return (self.failure is None, self.failure is None and self.objective in independent,
+                self.tier, self.recency, self.order)
+
+
 def dashboard_pick(db, owner, state):
     """Equal priority uses the authored order: workloads first, then networking."""
     objectives = ((WORKLOADS, LESSON, (*ORIGINALS, TRANSFER)), (NETWORKING, NET_LESSON, (NETWORK,)))
+    latest, independent = delayed_history(db, owner, OBJECTIVE_NAMES)
     choices = []
     for order, (objective, lesson, exercises) in enumerate(objectives):
         rows = [row for exercise in exercises if (row := last_check(db, owner, exercise))]
@@ -331,23 +411,60 @@ def dashboard_pick(db, owner, state):
             rank = 3
         # In the refresher tier, rotate to the least recently checked objective.
         recency = max((row.checked_at for row in rows), default=0) if rank == 3 else 0
-        choices.append(((rank, recency, order), objective, lesson, failures, pending))
-    (rank, recency, _order), objective, lesson, failures, pending = min(choices, key=lambda item: item[0])
+        last = max(rows, key=lambda row: (row.checked_at, row.id), default=None)
+        choices.append(ObjectiveChoice(objective, lesson, failures[0] if failures else None, last, quiz,
+                                       pending, rank, recency, order))
+    choice, peer = sorted(choices, key=lambda item: item.priority(independent))
+    objective, lesson = choice.objective, choice.lesson
+    rank, recency = choice.tier, choice.recency
     state["objective_id"] = objective
     state.pop("redirect", None)
-    if failures:
-        recommend_repair(db, owner, state, objective, failures[0])
-    elif rank == 1 and all(choice[0][0] == 1 for choice in choices):
+    if choice.failure:
+        recommend_repair(db, owner, state, objective, choice.failure)
+        return
+    if rank == 1 and peer.tier == 1:
         set_decision(state, "diagnostic", lesson, "Neither objective has a scored quiz or manifest check yet, so start with the configuration questions, which come first on a tie.")
-    elif rank == 2 and pending is not None:
+    elif rank == 2 and choice.pending is not None:
         name = "configuration" if objective == WORKLOADS else "NetworkPolicy"
-        answered = sum(value is not None for value in pending.responses.values())
+        answered = sum(value is not None for value in choice.pending.responses.values())
         set_decision(state, "diagnostic", lesson, f"Your unfinished {name} diagnostic has {answered} of 5 answers saved, so resume that practice.")
     elif rank == 3:
         name = "configuration" if objective == WORKLOADS else "NetworkPolicy"
-        set_decision(state, "diagnostic", lesson, f"Both objectives have passing manifest checks, so revisit {name}, whose latest passing check on {date.fromtimestamp(recency)} is the oldest.")
+        passing = choice.latest_manifest
+        reason = (f"Both objectives have passing manifests and your latest {name} check "
+                  f"({passing.score}/{passing.total} on {date.fromtimestamp(recency)}) is the oldest of the two, so revisit its questions.")
+        if recency == peer.recency:
+            reason = (f"Both objectives have passing manifests with the same latest check time on {date.fromtimestamp(recency)}, "
+                      f"so revisit configuration ({passing.score}/{passing.total}), which comes first on a tie.")
+        set_decision(state, "diagnostic", lesson, reason, manifest_evidence(passing))
     else:
         decide(db, owner, state)
+    if rank == 1 and not latest:
+        # A cold objective can win because its peer already has a scored check.
+        if peer.latest_manifest or peer.quiz:
+            if peer.latest_manifest:
+                kind, proof = "manifest", manifest_evidence(peer.latest_manifest)
+            else:
+                kind, proof = "quiz", quiz_evidence(peer.quiz, peer.objective)
+            set_decision(state, "diagnostic", lesson,
+                         f"Your {OBJECTIVE_NAMES[peer.objective]} {kind} scored {proof['score']}/{proof['total']} and you have no "
+                         f"scored {OBJECTIVE_NAMES[objective]} check yet, so start its questions.", proof)
+    if latest:
+        # Only a fresh delayed success changes the ranking. Other outcomes explain
+        # the history while the ordinary practice and recency tie-breakers apply.
+        shifted = len(independent) == 1 and objective not in independent
+        source = next(iter(independent)) if shifted else objective if objective in latest else next(iter(latest))
+        name = OBJECTIVE_NAMES[objective]
+        activities = {"diagnostic": f"revisit the {name} questions", "lesson": f"study the {name} lesson",
+                      "original": f"try the {name} manifest", "transfer": "try the configuration variation"}
+        action = activities[state["action"]]
+        if shifted:
+            conclude = f"so {action} to build independent practice on this objective."
+            describe_delayed(state, latest, independent, source, conclude)
+        else:
+            regular = state["reason"]
+            conclude = f"and {regular[0].lower()}{regular[1:]}"
+            describe_delayed(state, latest, independent, source, conclude, include_regular=True)
 
 
 def select_regular(db, owner, state):
@@ -362,6 +479,19 @@ def select_regular(db, owner, state):
             recommend_repair(db, owner, state, WORKLOADS, failed)
             return
     decide(db, owner, state)
+    if not state.get("legacy_progression") and state["action"] != "repair" and not state.get("redirect"):
+        latest, independent = delayed_history(db, owner, [objective])
+        if objective in latest:
+            name = OBJECTIVE_NAMES[objective]
+            # Once the original task and delayed review are passed, offer scoped
+            # practice even if the earlier single-session progression was complete.
+            if state["action"] == "complete":
+                set_decision(state, "diagnostic", NET_LESSON if objective == NETWORKING else LESSON, "")
+                describe_delayed(state, latest, independent, objective, f"so revisit the {name} questions.")
+            else:
+                regular = state["reason"]
+                describe_delayed(state, latest, independent, objective, f"and {regular[0].lower()}{regular[1:]}",
+                                 include_regular=True)
 
 
 def refresh_candidate(db, owner, state):
@@ -371,11 +501,11 @@ def refresh_candidate(db, owner, state):
     proposal = deepcopy(state)
     proposal.pop("redirect", None)
     select_regular(db, owner, proposal)
-    if state["scope"] != DASHBOARD and proposal["action"] != "repair":
+    if state["scope"] != DASHBOARD and proposal["action"] != "repair" and state["action"] != "complete":
         return
     if (proposal["objective_id"], proposal["target_id"], proposal["action"]) != (
             state["objective_id"], state["target_id"], state["action"]):
-        state["activity_candidate"] = {key: proposal[key] for key in ("objective_id", "action", "target_id", "reason")}
+        state["activity_candidate"] = {key: proposal[key] for key in ("objective_id", "action", "target_id", "reason", "evidence")}
 
 
 def persist(session, state):
@@ -384,10 +514,32 @@ def persist(session, state):
         session.revision += 1
 
 
-def due_summary(row):
+def due_summary(db, row):
+    objective = followups.SOURCE_OBJECTIVES[row.source_exercise_id]
     reason = f"For the review scheduled for {row.scheduled_date}, {row.reason[0].lower()}{row.reason[1:]}"
-    return {"id": row.id, "objective_id": followups.SOURCE_OBJECTIVES[row.source_exercise_id], "scheduled_date": row.scheduled_date, "status": row.status, "revision": row.revision,
-            "reason": reason, "recommendation": row.recommendation}
+    if row.status == "needs_repair":
+        result = db.scalar(checks(row.owner_id, followups.PREFIX + row.id).where(ExerciseResult.id == row.last_result_id))
+        finding, _ = requirement(result, exercise_id=row.source_exercise_id)
+        reason = (f"Your {OBJECTIVE_NAMES[objective]} delayed review scheduled for {row.scheduled_date} scored "
+                  f"{result.score}/{result.total} and flagged the {finding}, so reopen that review draft.")
+        evidence = manifest_evidence(result, objective=objective, review_id=row.id, outcome="failed")
+    else:
+        result = db.scalar(checks(row.owner_id, row.source_exercise_id).where(ExerciseResult.id == row.id))
+        evidence = manifest_evidence(result, outcome="after_repair")
+    return {"id": row.id, "objective_id": objective, "scheduled_date": row.scheduled_date, "status": row.status,
+            "revision": row.revision, "reason": reason, "recommendation": row.recommendation, "evidence": [evidence]}
+
+
+def has_unfinished_activity(db, owner, state):
+    target = state["target_id"]
+    if state["action"] == "diagnostic":
+        return db.scalar(select(Attempt.id).where(Attempt.owner_id == owner, Attempt.lesson_id == target,
+                                                  Attempt.status == "in_progress").limit(1)) is not None
+    if state["action"] in ("original", "repair", "transfer"):
+        draft = db.get(ExerciseDraft, (owner, target))
+        checked = last_check(db, owner, target) if draft else None
+        return draft is not None and (checked is None or draft.revision > checked.draft_revision)
+    return False
 
 
 def choose_review(db, owner, state, day, review_sources, *, prioritize=False):
@@ -403,6 +555,9 @@ def choose_review(db, owner, state, day, review_sources, *, prioritize=False):
     if selected and selected.status == "completed":
         state["last_review"] = {"id": selected.id, "objective_id": followups.SOURCE_OBJECTIVES[selected.source_exercise_id],
                                 "result_id": selected.last_result_id, "outcome": selected.outcome}
+        if state.get("review_first") or state["action"] == "complete":
+            select_regular(db, owner, state)
+            state.pop("activity_candidate", None)
     if selected and (not followups.available(selected, day) or selected.id in deferred):
         selected = None
 
@@ -420,12 +575,16 @@ def choose_review(db, owner, state, day, review_sources, *, prioritize=False):
     for key in ("selected_review", "due_review", "switch_candidate"):
         state.pop(key, None)
     if selected:
+        if prioritize and not has_unfinished_activity(db, owner, state):
+            state["review_first"] = True
         state["selected_review"] = selected.id
-        state["due_review"] = due_summary(selected)
+        state["due_review"] = due_summary(db, selected)
         if oldest and oldest.id != selected.id:
-            state["switch_candidate"] = due_summary(oldest)
+            state["switch_candidate"] = due_summary(db, oldest)
     elif oldest:
-        state["due_review"] = due_summary(oldest)
+        state["due_review"] = due_summary(db, oldest)
+    if not selected:
+        state.pop("review_first", None)
 
 
 def sync_reviews(db, session, day, review_sources):
@@ -438,6 +597,7 @@ def sync_reviews(db, session, day, review_sources):
 def sync_all_reviews(db, owner, day, review_sources):
     for session in active_sessions(db, owner):
         sync_reviews(db, session, day, review_sources)
+        refresh(db, session)
 
 
 def refresh(db, session):

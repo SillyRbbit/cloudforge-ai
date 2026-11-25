@@ -560,6 +560,8 @@ export interface components {
              * @enum {string}
              */
             action: "diagnostic" | "lesson" | "original" | "repair" | "transfer" | "complete" | "followup";
+            /** Evidence */
+            evidence?: components["schemas"]["CoachEvidence"][];
             /**
              * Objective Id
              * @enum {string}
@@ -588,6 +590,8 @@ export interface components {
         };
         /** CoachDueReview */
         CoachDueReview: {
+            /** Evidence */
+            evidence?: components["schemas"]["CoachEvidence"][];
             /** Id */
             id: string;
             /**
@@ -608,6 +612,34 @@ export interface components {
              * @enum {string}
              */
             status: "scheduled" | "needs_repair";
+        };
+        /** CoachEvidence */
+        CoachEvidence: {
+            /** Exercise Id */
+            exercise_id: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "delayed_review" | "manifest" | "quiz";
+            /**
+             * Objective Id
+             * @enum {string}
+             */
+            objective_id: "workloads-02" | "networking-02";
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "first_unassisted" | "after_repair" | "practice_pass" | "failed" | "passed" | "submitted" | "expired";
+            /** Result Id */
+            result_id: string;
+            /** Review Id */
+            review_id: string | null;
+            /** Score */
+            score: number;
+            /** Total */
+            total: number;
         };
         /** CoachResponse */
         CoachResponse: {
@@ -639,6 +671,8 @@ export interface components {
             action: "diagnostic" | "lesson" | "original" | "repair" | "transfer" | "complete" | "followup";
             activity_candidate?: components["schemas"]["CoachActivityCandidate"] | null;
             due_review?: components["schemas"]["CoachDueReview"] | null;
+            /** Evidence */
+            evidence?: components["schemas"]["CoachEvidence"][];
             /** Hint */
             hint: string | null;
             /** Hints Shown */

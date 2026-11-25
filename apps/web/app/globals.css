@@ -110,6 +110,8 @@ select{font:inherit;color:var(--text);background:var(--side);border:1px solid va
 .coach-step .button-row, .coach-step > .text-button { margin-top: 16px; }
 .coach-reason { max-width: 66ch; line-height: 1.55; }
 .coach-evidence { margin: 22px 0 0; display: flex; flex-wrap: wrap; gap: 18px 26px; }
+.coach-result-links { list-style: none; padding: 0; margin: 8px 0 12px; }
+.coach-result-links .text-button { padding-block: 7px; text-align: left; line-height: 1.5; }
 .coach-evidence dt, .coach-controls label { font-size: 13px; color: var(--muted); }
 .coach-evidence dd { margin: 4px 0 0; }
 .coach-controls { align-items: flex-end; }

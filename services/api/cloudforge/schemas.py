@@ -408,7 +408,19 @@ class CoachCommand(StrictInput):
         return self
 
 
+class CoachEvidence(BaseModel):
+    kind: Literal["delayed_review", "manifest", "quiz"]
+    objective_id: CoachObjective
+    result_id: str
+    exercise_id: str | None
+    review_id: str | None
+    score: int
+    total: int
+    outcome: Literal["first_unassisted", "after_repair", "practice_pass", "failed", "passed", "submitted", "expired"]
+
+
 class CoachDueReview(BaseModel):
+    evidence: list[CoachEvidence] = Field(default_factory=list)
     objective_id: CoachObjective
     id: str
     revision: int
@@ -426,6 +438,7 @@ class CoachReviewOutcome(BaseModel):
 
 
 class CoachActivityCandidate(BaseModel):
+    evidence: list[CoachEvidence] = Field(default_factory=list)
     objective_id: CoachObjective
     action: CoachAction
     target_id: str | None
@@ -438,6 +451,7 @@ class NetworkOutcome(BaseModel):
 
 
 class CoachSessionView(BaseModel):
+    evidence: list[CoachEvidence] = Field(default_factory=list)
     scope: CoachScope
     objective_id: CoachObjective
     activity_candidate: CoachActivityCandidate | None = Field(default=None, exclude_if=lambda value: value is None)

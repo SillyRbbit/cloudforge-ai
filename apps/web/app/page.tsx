@@ -9,7 +9,7 @@ import { PracticeHistoryPanel, SavedResultPanel } from "../components/history";
 import { ExerciseEditor, CheckedManifest } from "../components/exercise";
 import { CoachPanel, CoachActivity, type CoachRequest } from "../components/coach";
 import { CoachFollowups, type FollowupRoute } from "../components/coach-followups";
-import type { CoachResponse, CoachSession } from "../lib/types";
+import type { CoachEvidence, CoachResponse, CoachSession } from "../lib/types";
 
 type ExerciseRoute = { id: string; resultId: string | null };
 type View = "dashboard" | "lessons" | "lesson" | "practice" | "objectives" | "plan" | "history" | "review" | "exercise" | "coach" | "coach-review";
@@ -275,7 +275,7 @@ export default function Home() {
     } finally { busyRef.current = false; setBusy(null); }
   }
 
-  async function openArchived(attemptId: string) {
+  async function openArchived(attemptId: string, fromCoach: CoachSession | null = null) {
     if (busyRef.current) return;
     busyRef.current = true; setBusy("history"); setNotice(null);
     const ticket = ++selectionEpoch.current;
@@ -285,7 +285,7 @@ export default function Home() {
       if (saved.status === "in_progress") throw new Error("This practice is still in progress. Resume it from Practice before opening its saved result.");
       // Archived results never replace the selected lesson, active attempt, timer, or attempt cache.
       archivedRef.current = saved; setArchivedAttempt(saved); requestedArchive.current = null;
-      navigate("review");
+      navigate("review", undefined, undefined, fromCoach);
     } catch (error) {
       if (ticket === selectionEpoch.current && !await recoverSession(error)) setNotice({ text: error instanceof Error ? error.message : "This saved result could not be opened.", error: true });
     } finally { busyRef.current = false; setBusy(null); }
@@ -461,6 +461,18 @@ export default function Home() {
 
   function openCoachedReview(route: FollowupRoute) {
     navigate(route, undefined, undefined, coach);
+  }
+
+  function openCoachEvidence(item: CoachEvidence) {
+    if (item.kind === "quiz") {
+      void openArchived(item.result_id, coach);
+    } else if (item.kind === "delayed_review" && item.review_id) {
+      openCoachedReview({ id: item.review_id, screen: "result", resultId: item.result_id });
+    } else if (item.kind === "manifest" && item.exercise_id) {
+      navigate("exercise", undefined, { id: item.exercise_id, resultId: item.result_id }, coach);
+    } else {
+      setNotice({ text: "This recommendation is missing its saved result location.", error: true });
+    }
   }
 
   function returnToCoach() {
@@ -641,13 +653,14 @@ export default function Home() {
       <main id="main-content" ref={mainRef} tabIndex={-1} className="main-content">
         {noticeElement}
         {!lesson || !progress ? <section className="empty-state"><h1>Your progress is unavailable</h1><p>We could not load the learning service. Your saved work has not been replaced.</p><button className="button primary" disabled={!!busy} onClick={() => void bootstrap()}>Retry connection</button></section> : <>
-          {view === "coach-review" && followupRoute && <CoachFollowups surface="detail" route={followupRoute} {...followupProps} onCoach={coachActivity ? returnToCoach : undefined} />}
-          {view === "coach" && <CoachPanel key={coach?.id} coach={coach} busy={!!busy} onAction={openCoachAction} onReview={openCoachedReview}
+          {view === "coach-review" && followupRoute && <CoachFollowups surface="detail" route={followupRoute} {...followupProps} onCoach={coachActivity ? returnToCoach : undefined}
+            currentActivity={coach?.status === "active" && coach.action === "followup" && coach.target_id === followupRoute.id} />}
+          {view === "coach" && <CoachPanel key={coach?.id} coach={coach} busy={!!busy} onAction={openCoachAction} onReview={openCoachedReview} onEvidence={openCoachEvidence}
             onNetworkResult={(id) => navigate("exercise", undefined, { id: "cka-network-policy-ingress", resultId: id }, coach)} onCommand={coachCommand} />}
           {view === "coach" && coachAvailable && <CoachFollowups surface="coach" scope={coach?.scope} coachRevision={coach?.revision} {...followupProps}
             onScheduleChanged={coach?.status === "active" ? () => void coachCommand({ command: "refresh" }) : undefined} />}
-          {coachActivity && coach && (view === "lesson" || view === "practice" || view === "exercise") &&
-            <CoachActivity coach={coach} busy={!!busy} checked={!!exerciseRoute?.resultId && view === "exercise"}
+          {coachActivity && coach && (view === "lesson" || view === "practice" || view === "exercise" || view === "review") &&
+            <CoachActivity coach={coach} busy={!!busy} checked={view === "review" || (!!exerciseRoute?.resultId && view === "exercise")}
               onReturn={returnToCoach}
               onHint={() => void coachCommand({ command: "hint" })} />}
           {view === "dashboard" && <>

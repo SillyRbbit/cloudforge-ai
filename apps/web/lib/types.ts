@@ -16,6 +16,7 @@ export type PlanEntry = components["schemas"]["PlanEntry"];
 export type PracticeHistoryItem = components["schemas"]["PracticeHistoryItem"];
 export type PracticeHistory = components["schemas"]["PracticeHistoryResponse"];
 export type CoachSession = components["schemas"]["CoachSessionView"];
+export type CoachEvidence = NonNullable<CoachSession["evidence"]>[number];
 export type CoachObjective = CoachSession["objective_id"];
 export type CoachScope = CoachSession["scope"];
 export type CoachResponse = components["schemas"]["CoachResponse"];

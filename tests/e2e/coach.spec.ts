@@ -457,10 +457,19 @@ for (const device of ['desktop', 'mobile'] as const) {
     test('recognizes a first unassisted NetworkPolicy pass from the scoped objective map', async ({ page, coachApp }) => {
       await setupOwner(page, coachApp.url);
       const { read, save } = account(page, coachApp.url);
-      await passNetworkQuiz(page, coachApp.url);
+      const quiz = await passNetworkQuiz(page, coachApp.url);
       await openMapCoach(page, 'networking-02');
       const action = page.getByTestId('coach-action');
       await expect(action).toHaveAttribute('data-action', 'original');
+      const quizDecision = (await read(networkSession)).session;
+      await page.getByTestId('coach-evidence-result-' + quiz.id).click();
+      await expect(page).toHaveURL(new RegExp('#history/' + quiz.id + '/'));
+      await expect(page.getByTestId('coach-return')).toBeVisible();
+      await page.reload();
+      await expect(page).toHaveURL(new RegExp('#history/' + quiz.id + '/'));
+      await page.getByTestId('coach-return').click();
+      await expect(action).toHaveAttribute('data-action', 'original');
+      expect((await read(networkSession)).session.id).toBe(quizDecision.id);
       await action.click();
       await expect(page.getByRole('textbox', { name: 'YAML manifest' })).toHaveValue('');
       const result = await checkYAML(page, networkExercise, validPolicy, 5, 5);
@@ -649,6 +658,98 @@ for (const device of ['desktop', 'mobile'] as const) {
       });
     }
 
+    test('uses a fresh delayed pass to choose configuration until a newer policy miss needs repair', async ({ page, coachApp }) => {
+      const { url } = coachApp;
+      await setupOwner(page, url);
+      const { read, save } = account(page, url);
+      const { offer } = await seedPolicyRepair(page, url, false);
+      const scheduled = await save('post', '/coach/followups/' + offer.id, { command: 'accept', revision: offer.revision });
+      const configPath = '/exercises/' + original;
+      const yaml = manifest('api');
+      const saved = await save('put', configPath + '/draft', { exercise_revision: 1, revision: 0, manifest: yaml });
+      const config = await save('post', configPath + '/check', { exercise_revision: 1, draft_revision: saved.revision });
+      expect(config.score).toBe(6);
+      const pendingDraft = yaml + '# My configuration notes before coaching.\n';
+      await save('put', configPath + '/draft', { exercise_revision: 1, revision: saved.revision, manifest: pendingDraft });
+
+      // With both original checks passing, the older NetworkPolicy check wins the original fallback.
+      await page.getByTestId('dashboard-coach').click();
+      const objective = page.getByTestId('coach-objective');
+      await expect(objective).toHaveAttribute('data-objective', 'networking-02');
+      await page.getByTestId('coach-end').click();
+      await expect(page.getByTestId('coach-start')).toBeVisible();
+
+      await coachApp.restart(4);
+      await signInAfterTimeAdvance(page, url);
+      await page.getByTestId('dashboard-followup-' + offer.id).getByTestId('followup-open-' + offer.id).click();
+      await page.getByTestId('followup-enter').click();
+      const fresh = await checkYAML(page, offer.exercise_id, delayedPolicy, 5, 5);
+      const completed = await read('/coach/followups/' + offer.id);
+      expect(completed).toMatchObject({ scheduled_date: scheduled.scheduled_date, outcome: 'first_unassisted', first_result_id: fresh.id });
+      await page.getByRole('button', { name: 'Dashboard', exact: true }).click();
+      await page.getByTestId('dashboard-coach').click();
+      await expect(objective).toHaveAttribute('data-objective', 'workloads-02');
+      const decision = (await read(dashboardSession)).session;
+      expect(decision.evidence).toEqual(expect.arrayContaining([expect.objectContaining({
+        kind: 'delayed_review', objective_id: 'networking-02', result_id: fresh.id,
+        review_id: offer.id, outcome: 'first_unassisted', score: 5, total: 5,
+      })]));
+      const reason = page.getByTestId('coach-reason');
+      await expect(reason).toHaveText(decision.reason);
+      await expect(reason).toContainText(/NetworkPolicy|networking-02/i);
+      await expect(reason).toContainText(/5\/5/);
+      await expect(reason).toContainText(/independent|unassisted|without.*hint/i);
+      const source = page.getByTestId('coach-evidence-result-' + fresh.id);
+      await source.scrollIntoViewIfNeeded();
+      await capture(page, 'after-review-choice-' + device);
+      await source.click();
+      await expect(page).toHaveURL(new RegExp('#coach-review/' + offer.id + '/result/' + fresh.id));
+      const evidenceRoute = page.url();
+      await expect(page.getByTestId('exercise-result')).toContainText(/manifest checked/i);
+      await coachApp.restart();
+      await page.reload();
+      await expect(page).toHaveURL(evidenceRoute);
+      await expect(page.getByTestId('exercise-result')).toContainText(/manifest checked/i);
+      await page.getByTestId('coach-return').click();
+      await expect(reason).toHaveText(decision.reason);
+      expect((await read(dashboardSession)).session).toMatchObject({
+        id: decision.id, target_id: decision.target_id, reason: decision.reason, evidence: decision.evidence,
+      });
+      expect(await read('/coach/followups/' + offer.id)).toEqual(completed);
+      expect((await read(configPath)).draft.manifest).toBe(pendingDraft);
+
+      // Learning evidence changes outside the unfinished dashboard session.
+      const { miss, edited } = await saveNetworkMiss(page, url);
+      await page.reload();
+      await expect(reason).toHaveText(decision.reason);
+      await expect(objective).toHaveAttribute('data-objective', 'workloads-02');
+      const switchLink = page.getByTestId('coach-candidate-evidence-result-' + miss.id);
+      await expect(switchLink).toBeVisible();
+      await page.getByTestId('coach-switch-activity').click();
+      const action = page.getByTestId('coach-action');
+      await expect(action).toHaveAttribute('data-action', 'repair');
+      await expect(objective).toHaveAttribute('data-objective', 'networking-02');
+      await expect(reason).toContainText(/4\/5/);
+      await expect(reason).toContainText(/source|peer/i);
+      const failedSource = page.getByTestId('coach-evidence-result-' + miss.id);
+      await failedSource.scrollIntoViewIfNeeded();
+      await capture(page, 'after-review-newer-miss-' + device);
+      await failedSource.click();
+      await expect(page).toHaveURL(new RegExp(miss.id));
+      await expect(page.getByTestId('exercise-result')).toContainText(/manifest checked/i);
+      await page.getByTestId('coach-return').click();
+      await action.click();
+      const editor = page.getByRole('textbox', { name: 'YAML manifest', exact: true });
+      await expect(editor).toHaveValue(edited);
+      await coachApp.restart();
+      await page.reload();
+      await expect(editor).toHaveValue(edited);
+      expect(await read('/exercise-results/' + fresh.id)).toEqual(fresh);
+      expect(await read('/exercise-results/' + miss.id)).toEqual(miss);
+      expect(await read('/coach/followups/' + offer.id)).toEqual(completed);
+      expect((await read(configPath)).draft.manifest).toBe(pendingDraft);
+    });
+
     test('orders delayed NetworkPolicy and configuration reviews while preserving scoped work', async ({ page, coachApp }) => {
       await setupOwner(page, coachApp.url);
       const { read, save } = account(page, coachApp.url);
@@ -805,11 +906,14 @@ for (const device of ['desktop', 'mobile'] as const) {
           expect(await read('/exercise-results/' + checked.id)).toEqual(checked);
         }
         expect(await read('/study-plan')).toEqual(before.plan);
+        let lastReviewId: string = offer.id;
+        let lastId: string = pass.id;
         if (!retry) {
           // The same delayed template on a new review earns practice credit after prior exposure.
           const prior = (await read(networkSession)).session;
           await save('post', '/coach/session', { session_id: prior.id, revision: prior.revision, command: 'end' });
           const { offer: later } = await seedPolicyRepair(page, coachApp.url, false);
+          lastReviewId = later.id;
           expect(later.id).not.toBe(offer.id);
           await openMapCoach(page, 'networking-02');
           await acceptVisibleOffer(page, later);
@@ -820,12 +924,47 @@ for (const device of ['desktop', 'mobile'] as const) {
           await page.getByTestId('followup-enter').click();
           await expect(editor).toHaveValue('');
           const repeat = await checkYAML(page, later.exercise_id, delayedPolicy, 5, 5);
+          lastId = repeat.id;
           await expect(page.getByTestId('followup-outcome')).toContainText(/practice check passed/i);
           expect(await read('/coach/followups/' + later.id)).toMatchObject({
             first_result_id: repeat.id, last_result_id: repeat.id, outcome: 'practice_pass',
           });
           expect((await read('/coach/followups/' + offer.id)).outcome).toBe('first_unassisted');
         }
+        // Start a new objective-map session after the delayed check.
+        const networkDecision = (await read(networkSession)).session;
+        if (networkDecision.status === 'active') {
+          await save('post', '/coach/session', { command: 'end', session_id: networkDecision.id, revision: networkDecision.revision });
+        }
+        await openMapCoach(page, 'networking-02');
+        await expect(page.getByTestId('coach-objective')).toHaveAttribute('data-objective', 'networking-02');
+        const scoped = (await read(networkSession)).session;
+        expect(scoped.evidence.every((entry: { objective_id: string }) => entry.objective_id === 'networking-02')).toBe(true);
+        const lastOutcome = retry ? 'after_repair' : 'practice_pass';
+        expect(scoped.evidence).toEqual(expect.arrayContaining([expect.objectContaining({
+          result_id: lastId, review_id: lastReviewId, outcome: lastOutcome, score: 5, total: 5,
+        })]));
+        const reason = page.getByTestId('coach-reason');
+        await expect(reason).toHaveText(scoped.reason);
+        await expect(reason).toContainText(/5\/5/);
+        await expect(reason).toContainText(retry ? /repair/i : /repeat|practice pass/i);
+        if (!retry) {
+          expect(scoped.evidence).toEqual(expect.arrayContaining([expect.objectContaining({
+            result_id: pass.id, review_id: offer.id, outcome: 'first_unassisted',
+          })]));
+          const firstLink = page.getByTestId('coach-evidence-result-' + pass.id);
+          await firstLink.click();
+          await expect(page).toHaveURL(new RegExp('#coach-review/' + offer.id + '/result/' + pass.id));
+          await page.getByTestId('coach-return').click();
+        }
+        const resultLink = page.getByTestId('coach-evidence-result-' + lastId);
+        await resultLink.scrollIntoViewIfNeeded();
+        await capture(page, 'after-review-' + (retry ? 'repaired-' : 'repeat-') + device);
+        await resultLink.click();
+        await expect(page).toHaveURL(new RegExp('#coach-review/' + lastReviewId + '/result/' + lastId));
+        await expect(page.getByTestId('exercise-result')).toContainText(/manifest checked/i);
+        await page.getByTestId('coach-return').click();
+        await expect(reason).toHaveText(scoped.reason);
       });
     }
 
