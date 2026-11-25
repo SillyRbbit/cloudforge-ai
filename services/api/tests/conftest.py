@@ -47,3 +47,11 @@ def client(app):
     client.headers["X-CSRF-Token"] = response.json()["csrf_token"]
     yield client
     client.close()
+
+
+
+@pytest.fixture
+def independent_service(client):
+    """Credit the third objective in tests comparing the two delayed-review tracks."""
+    from test_service_case import document, saved_check
+    return saved_check(client, document({"tier": "api"}), "selector")[1]

@@ -64,7 +64,8 @@ export function ObjectiveMapPanel({ map, lessons, busy, onOpen, onExercise, onCo
       <ul>{domain.objectives.map((objective) => {
         const coverage = objective.coverage === "gap" && objective.exercise_count > 0 ? "exercise_only" : objective.coverage;
         const isCase = objective.exercises.some((exercise) => exercise.id === serviceCaseId);
-        const coachObjective = objective.id === "workloads-02" || objective.id === "networking-02" ? objective.id : null;
+        const coachObjective = objective.id === "workloads-02" || objective.id === "networking-02"
+          || (objective.id === "troubleshooting-05" && isCase) ? objective.id : null;
         return <li key={objective.id} data-testid={`objective-${objective.id}`}>
           <div className="objective-outcome"><h3>{objective.title}</h3><span className={`badge ${coverage === "gap" ? "amber" : ""}`} data-testid={`coverage-${objective.id}`}>{coverageLabels[coverage]}</span></div>
           <div className="objective-evidence"><div className="authored-coverage" aria-label="Direct authored content"><span className="evidence-label">Direct authored content</span><p><strong>{objective.lesson_count}</strong> {objective.lesson_count === 1 ? "lesson" : "lessons"}<span aria-hidden="true"> · </span><strong>{objective.question_count}</strong> {objective.question_count === 1 ? "question" : "questions"}</p></div><div className="learner-evidence" aria-label="Your learning progress"><span className="evidence-label">Your learning</span>{objective.total_lessons > 0 ? <><p>{objective.completed_lessons} / {objective.total_lessons} directly mapped lessons studied</p><span className={`learning-status ${objective.status === "studied" ? "teal-text" : ""}`}>{progressLabels[objective.status]}</span></> : <p>No linked lesson to study</p>}</div></div>

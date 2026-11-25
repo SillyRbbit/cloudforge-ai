@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { ApiError, request } from "../lib/api";
-import type { CoachObjective, CoachScope, FollowupView } from "../lib/types";
+import type { CoachScope, FollowupView } from "../lib/types";
 import { calendarDate, localToday } from "./learning";
 import { CheckedManifest, ExerciseEditor } from "./exercise";
 
@@ -11,7 +11,7 @@ type Surface = "coach" | "dashboard" | "plan" | "detail";
 type Command = "accept" | "reschedule" | "skip";
 type ChangeDate = (review: FollowupView, command: Command, date?: string) => Promise<void>;
 
-export const reviewTitles: Record<CoachObjective, string> = {
+export const reviewTitles: Record<FollowupView["objective_id"], string> = {
   "networking-02": "Delayed NetworkPolicy review",
   "workloads-02": "Delayed configuration review",
 };

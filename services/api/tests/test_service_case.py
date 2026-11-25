@@ -107,7 +107,9 @@ def test_inspections_and_hints_are_separate_and_frozen(client, app):
     assert repaired["case"]["outcome"] == "hinted_repair" and repaired["case"]["hints"] == responses[0]["hints"]
     assert client.post(URL + "/hint", json=payload).status_code == 409
     assert client.post(URL + "/check", json={"exercise_revision": 1, "draft_revision": draft["revision"]}).json() == repaired
-    assert client.get("/v1/coach?scope=dashboard").raise_for_status().json() == saved
+    resumed = client.get("/v1/coach?scope=dashboard").raise_for_status().json()["session"]
+    assert {k: v for k, v in resumed.items() if k != "revision"} == {
+        k: v for k, v in saved["session"].items() if k != "revision"}
     assert client.get("/v1/exercise-results/" + first["id"]).json() == first
 
 

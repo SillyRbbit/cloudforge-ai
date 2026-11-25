@@ -636,6 +636,8 @@ export default function Home() {
   const nextPlanEntry = plan?.entries.filter((entry) => !entry.completed && !entry.skipped).sort((a, b) => a.scheduled_date.localeCompare(b.scheduled_date))[0];
   const recommended = catalog.find((item) => item.id === nextPlanEntry?.lesson_id) ?? catalog.find((item) => !item.completed) ?? catalog.find((item) => item.attempt_count === 0) ?? catalog[0];
   const coachAvailable = catalog.some((item) => item.id === "cka-application-configuration");
+  const hasServiceCase = objectives?.domains.some((domain) => domain.objectives.some((objective) =>
+    objective.exercises.some((exercise) => exercise.id === serviceCaseId)));
   const followupProps = { csrf: session.csrf_token, onOpen: (route: FollowupRoute) => { navigate(route); }, onPlan: () => { navigate("plan"); },
     onSessionError: recoverSession, onDraftChange: recordDraftChange };
   const selectedSummary = catalog.find((item) => item.id === lesson?.id);
@@ -658,10 +660,11 @@ export default function Home() {
             currentActivity={coach?.status === "active" && coach.action === "followup" && coach.target_id === followupRoute.id} />}
           {view === "coach" && <CoachPanel key={coach?.id} coach={coach} busy={!!busy} onAction={openCoachAction} onReview={openCoachedReview} onEvidence={openCoachEvidence}
             onNetworkResult={(id) => navigate("exercise", undefined, { id: "cka-network-policy-ingress", resultId: id }, coach)} onCommand={coachCommand} />}
-          {view === "coach" && coachAvailable && <CoachFollowups surface="coach" scope={coach?.scope} coachRevision={coach?.revision} {...followupProps}
+          {view === "coach" && coachAvailable && coach?.scope !== "troubleshooting-05" && <CoachFollowups surface="coach" scope={coach?.scope} coachRevision={coach?.revision} {...followupProps}
             onScheduleChanged={coach?.status === "active" ? () => void coachCommand({ command: "refresh" }) : undefined} />}
           {coachActivity && coach && (view === "lesson" || view === "practice" || view === "exercise" || view === "review") &&
-            <CoachActivity coach={coach} busy={!!busy} checked={view === "review" || (!!exerciseRoute?.resultId && view === "exercise")}
+            <CoachActivity coach={coach} busy={!!busy} showHint={view === "exercise" && exerciseRoute?.id === coach.target_id &&
+              !exerciseRoute?.resultId && exerciseRoute?.id !== serviceCaseId}
               onReturn={returnToCoach}
               onHint={() => void coachCommand({ command: "hint" })} />}
           {view === "dashboard" && <>
@@ -672,7 +675,7 @@ export default function Home() {
               <div className="stat"><span>PRACTICAL EVIDENCE</span><strong className="stat-text">Not assessed</strong><p>Knowledge practice only</p></div>
             </div>
             {coachAvailable && <section className="coach-entry" aria-label="Coached study">
-              <div><h2>Choose my next CKA activity</h2><p>Your review dates and saved results guide the choice between application configuration and NetworkPolicy.</p></div>
+              <div><h2>Choose my next CKA activity</h2><p>Your review dates and saved results guide practice in {hasServiceCase ? "application configuration, NetworkPolicy, and Service troubleshooting" : "application configuration and NetworkPolicy"}.</p></div>
               <button className="button primary" data-testid="dashboard-coach" disabled={!!busy} onClick={() => void coachCommand({ command: "start", scope: "dashboard" })}>Coach my next 15 minutes <Icon name="arrow" /></button>
             </section>}
             {coachAvailable && <CoachFollowups surface="dashboard" {...followupProps} />}

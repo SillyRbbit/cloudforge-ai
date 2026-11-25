@@ -127,7 +127,7 @@ def test_fresh_first_pass_and_repeated_pass_keep_distinct_results(client):
 
 
 @pytest.mark.parametrize("first,same_day", [(coach.WORKLOADS, True), (coach.NETWORKING, False)])
-def test_oldest_passing_objective_fallback_and_tie(client, monkeypatch, first, same_day):
+def test_oldest_passing_objective_fallback_and_tie(client, independent_service, monkeypatch, first, same_day):
     now = main.now()
     monkeypatch.setattr(main, "now", lambda: now)
     if first == coach.NETWORKING:
@@ -166,7 +166,7 @@ def test_first_compatible_entry_adopts_legacy_saved_id_once(client, app):
     assert len({dash["id"], net["id"], workloads["id"]}) == 3
 
 
-def test_partial_diagnostic_counts_as_practice_and_reopens_exact_answers(client, monkeypatch):
+def test_partial_diagnostic_counts_as_practice_and_reopens_exact_answers(client, independent_service, monkeypatch):
     def open_quiz(lesson):
         return client.post("/v1/attempts", json={"lesson_id": lesson}, headers={"Idempotency-Key": str(uuid4())}).raise_for_status().json()
     scoped = start(client, coach.WORKLOADS)

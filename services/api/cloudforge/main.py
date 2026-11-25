@@ -210,6 +210,10 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
     api.state.allowed_origins = origins if origins is not None else config.allowed_origins()
     api.state.cookie_secure = os.getenv("CLOUDFORGE_COOKIE_SECURE", "false").lower() == "true"
 
+    def coach_transaction():
+        # Coaches must only offer cases installed in this app's published catalog.
+        return write_session(api.state.engine, info={"service_case": exercises.get(service_case.ID)})
+
     def render_study_plan(db, plan, completed_ids):
         source_ids = {entry["source_attempt_id"] for entry in plan.entries if entry.get("source_attempt_id")}
         review_titles = {}
@@ -371,7 +375,7 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
 
     @api.put("/v1/lessons/{lesson_id}/completion", response_model=CompletionResponse)
     def lesson_completion(lesson_id: str, payload: CompletionInput, request: Request):
-        with write_session(api.state.engine) as db:
+        with coach_transaction() as db:
             auth = mutation_session(db, request)
             content_for(lesson_id, lesson_by_id)
             lock_owner(db, auth.user_id)
@@ -458,7 +462,7 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
 
     @api.post("/v1/attempts/{attempt_id}/submit", response_model=AttemptResponse)
     def submit(attempt_id: str, _payload: EmptyInput, request: Request):
-        with write_session(api.state.engine) as db:
+        with coach_transaction() as db:
             auth = mutation_session(db, request)
             attempt = owned_attempt(db, auth.user_id, attempt_id)
             timestamp = now()
@@ -591,11 +595,10 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
     def hint_for_case(exercise_id: str, payload: RequestCaseHint, request: Request):
         with write_session(api.state.engine) as db:
             exercise, state = writable_case(db, request, exercise_id, payload.exercise_revision)
-            result = db.scalar(service_case.prior_results(state.owner_id, exercise).limit(1))
-            if result is None or result.id != payload.result_id or result.score == result.total:
-                raise APIError(409, "case_hint_unavailable", "Reopen the latest missed check to request a hint.")
-            if not any(hint["result_id"] == result.id for hint in state.hints):
-                state.hints = [*state.hints, {"result_id": result.id, "text": service_case.targeted_hint(result)}]
+            try:
+                service_case.record_hint(db, state, exercise, payload.result_id)
+            except ValueError as error:
+                raise APIError(409, "case_hint_unavailable", str(error)) from error
             return service_case.view(exercise["fixture"], state)
 
     @api.put("/v1/exercises/{exercise_id}/draft", response_model=ExerciseDraftView)
@@ -630,7 +633,7 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
 
     @api.post("/v1/exercises/{exercise_id}/check", response_model=ExerciseResultView)
     def check_exercise(exercise_id: str, payload: CheckExerciseDraft, request: Request):
-        with write_session(api.state.engine) as db:
+        with coach_transaction() as db:
             auth = mutation_session(db, request)
             lock_owner(db, auth.user_id)
             # An identical retry returns its original snapshot even after an edit or update.
@@ -707,7 +710,7 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
 
     @api.post("/v1/coach/followups/{review_id}", response_model=FollowupView)
     def edit_followup(review_id: str, payload: FollowupCommand, request: Request):
-        with write_session(api.state.engine) as db:
+        with coach_transaction() as db:
             auth = mutation_session(db, request)
             lock_owner(db, auth.user_id)
             row = owned_followup(db, auth.user_id, review_id)
@@ -721,20 +724,22 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
 
     def expire_due_coach_attempts(db, owner):
         timestamp = now()
-        overdue = select(Attempt).where(Attempt.owner_id == owner, Attempt.lesson_id.in_((coach.LESSON, coach.NET_LESSON)),
+        overdue = select(Attempt).where(Attempt.owner_id == owner, Attempt.lesson_id.in_(coach.OBJECTIVE_LESSONS.values()),
                                         Attempt.status == "in_progress", Attempt.deadline_at <= timestamp)
         for attempt in db.scalars(overdue):
             expire_if_due(attempt, timestamp)
 
-    def require_coach_pack():
+    def require_coach_pack(scope=None):
+        if scope == coach.TROUBLE and service_case.ID not in exercises:
+            raise APIError(404, "coach_unavailable", "The Service troubleshooting case is unavailable in this installation.")
         if coach.LESSON not in lesson_by_id or coach.TRANSFER not in exercises:
             raise APIError(404, "coach_unavailable", "This content pack does not include the configuration coach.")
 
     @api.get("/v1/coach", response_model=CoachResponse)
     def read_coach(request: Request, scope: CoachScope = coach.WORKLOADS, session_id: str | None = None):
-        with write_session(api.state.engine) as db:
+        with coach_transaction() as db:
             auth = session_from_request(db, request, required=True)
-            require_coach_pack()
+            require_coach_pack(scope if not session_id else None)
             lock_owner(db, auth.user_id)
             expire_due_coach_attempts(db, auth.user_id)
             if session_id:
@@ -750,9 +755,9 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
 
     @api.post("/v1/coach/start", response_model=CoachResponse)
     def start_coach(payload: CoachStart, request: Request):
-        with write_session(api.state.engine) as db:
+        with coach_transaction() as db:
             auth = mutation_session(db, request)
-            require_coach_pack()
+            require_coach_pack(payload.scope)
             lock_owner(db, auth.user_id)
             expire_due_coach_attempts(db, auth.user_id)
             return coach.view(coach.start(db, auth.user_id, now(), review_sources, payload.scope,
@@ -760,7 +765,7 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
 
     @api.post("/v1/coach/session", response_model=CoachResponse)
     def update_coach(payload: CoachCommand, request: Request):
-        with write_session(api.state.engine) as db:
+        with coach_transaction() as db:
             auth = mutation_session(db, request)
             require_coach_pack()
             lock_owner(db, auth.user_id)

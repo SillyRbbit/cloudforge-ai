@@ -433,8 +433,9 @@ CoachAction = Literal["diagnostic", "lesson", "original", "repair", "transfer", 
 CoachRedirect = Literal["diagnostic", "lesson", "original"]
 
 
-CoachObjective = Literal["workloads-02", "networking-02"]
-CoachScope = Literal["dashboard", "workloads-02", "networking-02"]
+ReviewObjective = Literal["workloads-02", "networking-02"]
+CoachObjective = Literal["workloads-02", "networking-02", "troubleshooting-05"]
+CoachScope = Literal["dashboard", "workloads-02", "networking-02", "troubleshooting-05"]
 
 
 class CoachStart(StrictInput):
@@ -465,12 +466,12 @@ class CoachEvidence(BaseModel):
     review_id: str | None
     score: int
     total: int
-    outcome: Literal["first_unassisted", "after_repair", "practice_pass", "failed", "passed", "submitted", "expired"]
+    outcome: Literal["first_unassisted", "after_repair", "practice_pass", "hinted_repair", "unassisted_repair", "failed", "passed", "submitted", "expired"]
 
 
 class CoachDueReview(BaseModel):
     evidence: list[CoachEvidence] = Field(default_factory=list)
-    objective_id: CoachObjective
+    objective_id: ReviewObjective
     id: str
     revision: int
     status: Literal["scheduled", "needs_repair"]
@@ -480,7 +481,7 @@ class CoachDueReview(BaseModel):
 
 
 class CoachReviewOutcome(BaseModel):
-    objective_id: CoachObjective
+    objective_id: ReviewObjective
     id: str
     result_id: str
     outcome: Literal["first_unassisted", "after_repair", "practice_pass"]
@@ -525,7 +526,7 @@ class CoachResponse(BaseModel):
 
 
 class FollowupView(BaseModel):
-    objective_id: CoachObjective
+    objective_id: ReviewObjective
     id: str
     revision: int
     status: Literal["offered", "skipped", "scheduled", "needs_repair", "completed"]

@@ -127,11 +127,15 @@ for (const device of ['desktop', 'mobile'] as const) {
       await expect(editor).toHaveValue(repair);
       await expect(page.getByTestId('exercise-result-' + pass.id)).toBeVisible();
 
-      // This third objective is outside the dashboard's configured coaching scope.
+      // An independent case pass favors an objective with less independent work.
       await page.getByRole('button', { name: 'Dashboard', exact: true }).click();
       await page.getByTestId('dashboard-coach').click();
       await expect(page.getByTestId('coach-objective')).toHaveAttribute('data-objective', 'workloads-02');
-      expect((await read(page, coachApp.url + '/api/v1/coach?scope=dashboard')).session.evidence).toEqual([]);
+      const decision = (await read(page, coachApp.url + '/api/v1/coach?scope=dashboard')).session;
+      expect(decision.evidence).toContainEqual(expect.objectContaining({
+        kind: 'manifest', objective_id: objective, exercise_id: exerciseId, result_id: pass.id, outcome: 'first_unassisted',
+      }));
+      await expect(page.getByTestId('coach-evidence-result-' + pass.id)).toBeVisible();
     });
 
     test('distinct selector misses, one requested hint and the repaired check keep their own history', async ({ page, coachApp }) => {

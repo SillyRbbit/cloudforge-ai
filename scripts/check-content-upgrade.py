@@ -280,7 +280,7 @@ def configuration_counts(client, revision):
 
 
 def verify_service_case_install(exercise_dir, env, sessions):
-    """An existing pack-3 account gains the case without changing either coach decision."""
+    """Install the case, preserve existing sessions and reopen its scoped repair."""
     install_shipped_exercise(exercise_dir, SERVICE_CASE_ID)
     path = "/v1/exercises/" + SERVICE_CASE_ID
     with running_api(env) as client:
@@ -299,14 +299,21 @@ def verify_service_case_install(exercise_dir, env, sessions):
         client.post(path + "/hint", json={"exercise_revision": revision, "result_id": miss["id"]}).raise_for_status()
         saved = client.get(path).raise_for_status().json()
         assert saved["case"]["hints"][0]["result_id"] == miss["id"]
+        scope = {"scope": "troubleshooting-05"}
+        coached = client.post("/v1/coach/start", json=scope).raise_for_status().json()["session"]
+        assert (coached["scope"], coached["action"], coached["target_id"]) == (scope["scope"], "repair", SERVICE_CASE_ID)
+        assert any(row["result_id"] == miss["id"] for row in coached["evidence"])
     with running_api(env) as client:
         authenticate(client)
         assert client.get(path).raise_for_status().json() == saved
         assert client.get("/v1/exercise-results/" + miss["id"]).raise_for_status().json() == miss
+        resumed = client.get("/v1/coach", params={"session_id": coached["id"]}).raise_for_status().json()["session"]
+        assert resumed == coached
         for scope, prior in sessions.items():
             current = client.post("/v1/coach/start", json={"scope": scope}).raise_for_status().json()["session"]
-            assert current == prior
-    print("Installed the Service case on pack 3. Its snapshots, draft, checked result, hint and both original coach sessions reopened after restart.")
+            for field in ("id", "scope", "objective_id", "action", "target_id", "reason", "evidence"):
+                assert current[field] == prior[field], field
+    print("Installed the Service case on pack 3. Its scoped coach, exact draft, result and hint reopened after restart, alongside the two prior saved activities.")
 
 
 def verify(directory):
