@@ -8,6 +8,7 @@ import { PracticeHistoryPanel, SavedResultPanel } from "../components/history";
 
 import { CoursePanel, CourseFinalPanel } from "../components/course";
 import { NotesList, NoteDetail, MatchingNote } from "../components/notes";
+import { OverlayPanel, overlayLessonId, overlayTitle, type OverlayRoute } from "../components/overlay";
 import { NotePracticePanel, type NotePracticeRoute } from "../components/note-practice";
 import { ExerciseEditor, CheckedManifest } from "../components/exercise";
 import { CheckpointEntry, CheckpointPanel, type CheckpointRoute } from "../components/checkpoint";
@@ -20,7 +21,7 @@ import type { CoachBlock, CoachDecision, CoachEvidence, CoachResponse, CoachSess
 type ExerciseRoute = { id: string; resultId: string | null; draft?: "submitted" | "connection" };
 type NoteRoute = { noteId: string };
 type CourseRoute = { courseFinalId: string };
-type View = "course" | "notes" | "dashboard" | "lessons" | "lesson" | "practice" | "objectives" | "plan" | "history" | "review" | "exercise" | "coach" | "coach-review" | "checkpoint" | "coach-block";
+type View = "overlay" | "course" | "notes" | "dashboard" | "lessons" | "lesson" | "practice" | "objectives" | "plan" | "history" | "review" | "exercise" | "coach" | "coach-review" | "checkpoint" | "coach-block";
 type Notice = { text: string; error: boolean } | null;
 
 function Icon({ name }: { name: "dashboard" | "lesson" | "practice" | "arrow" | "check" | "objectives" | "plan" | "history" | "notes" }) {
@@ -73,6 +74,7 @@ export default function Home() {
   const [attempt, setAttempt] = useState<Attempt | null>(null);
   const attemptRef = useRef<Attempt | null>(null);
   const [view, setView] = useState<View>("dashboard");
+  const [overlay, setOverlay] = useState<OverlayRoute | null>(null);
   const [courseFinalId, setCourseFinalId] = useState<string | null>(null);
   const [courseLinked, setCourseLinked] = useState(false);
   const [coach, setCoach] = useState<CoachSession | null>(null);
@@ -217,6 +219,13 @@ export default function Home() {
       requestedAttempt.current = null;
       requestedArchive.current = null;
       setCourseLinked(new URLSearchParams(window.location.search).get("course") === "cka");
+      if (hash === "overlay") {
+        try {
+          if (!lessonId) throw new Error("Missing overlay exercise");
+          setOverlay({ overlayId: decodeURIComponent(lessonId), resultId: attemptId ? decodeURIComponent(attemptId) : null });
+          setView("overlay");
+        } catch { setView("objectives"); }
+      }
       if (hash === "course") {
         try { setCourseFinalId(lessonId === "final" && attemptId ? decodeURIComponent(attemptId) : null); }
         catch { setCourseFinalId(null); }
@@ -282,7 +291,7 @@ export default function Home() {
       if (event.newURL !== window.location.href) return;
       const route = hash.slice(1).split("/")[0];
       // In-page anchors such as the skip link keep the current workspace.
-      if (!["", "dashboard", "course", "lessons", "lesson", "practice", "history", "objectives", "plan", "coach", "exercise", "coach-review", "checkpoint", "coach-block", "notes", "note-practice"].includes(route)) return;
+      if (!["", "dashboard", "course", "lessons", "lesson", "practice", "history", "objectives", "plan", "coach", "exercise", "coach-review", "checkpoint", "coach-block", "notes", "note-practice", "overlay"].includes(route)) return;
       if (!allowLeavingDraft()) {
         window.history.replaceState(window.history.state, "", event.oldURL);
         return;
@@ -483,14 +492,37 @@ export default function Home() {
     navigate("exercise", undefined, { id, resultId });
   }
 
-  function navigate(target: View | CourseRoute | FollowupRoute | CheckpointRoute | NoteRoute | NotePracticeRoute, planEntryId?: string, nextExercise?: ExerciseRoute, fromCoach: CoachSession | null = null, fromBlock: CoachBlock | null = null) {
+  async function openOverlay() {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setBusy("overlay");
+    setNotice(null);
+    const ticket = ++selectionEpoch.current;
+    try {
+      const run = await request<{ id: string }>("/overlay/runs", {
+        method: "POST", csrf: sessionRef.current?.csrf_token, body: { variant: "summary" },
+      });
+      if (ticket === selectionEpoch.current) navigate({ overlayId: run.id, resultId: null });
+    } catch (reason) {
+      if (ticket === selectionEpoch.current && !await recoverSession(reason)) {
+        setNotice({ text: reason instanceof Error ? reason.message : "Unable to open the overlay exercise.", error: true });
+      }
+    } finally {
+      busyRef.current = false;
+      setBusy(null);
+    }
+  }
+
+  function navigate(target: View | OverlayRoute | CourseRoute | FollowupRoute | CheckpointRoute | NoteRoute | NotePracticeRoute, planEntryId?: string, nextExercise?: ExerciseRoute, fromCoach: CoachSession | null = null, fromBlock: CoachBlock | null = null) {
     if (!allowLeavingDraft()) return false;
+    const overlayTarget = typeof target !== "string" && "overlayId" in target ? target : null;
     const courseTarget = typeof target !== "string" && "courseFinalId" in target ? target : null;
     const checkpoint = typeof target !== "string" && "runId" in target ? target : null;
     const followup = typeof target !== "string" && "screen" in target ? target : null;
     const note = typeof target !== "string" && "noteId" in target ? target : null;
     const practiceNote = typeof target !== "string" && "notePracticeId" in target ? target : null;
-    const next = typeof target === "string" ? target : courseTarget ? "course" : note || practiceNote ? "notes" : checkpoint ? "checkpoint" : "coach-review";
+    const next = typeof target === "string" ? target : overlayTarget ? "overlay" : courseTarget ? "course" : note || practiceNote ? "notes" : checkpoint ? "checkpoint" : "coach-review";
+    if (overlayTarget) setOverlay(overlayTarget);
     if (next === "course") setCourseFinalId(courseTarget?.courseFinalId ?? null);
     if (next === "notes") {
       setNoteId(note?.noteId ?? null);
@@ -515,6 +547,8 @@ export default function Home() {
     let destination = nextExercise
       ? `#exercise/${encodeURIComponent(nextExercise.id)}${nextExercise.resultId ? "/" + encodeURIComponent(nextExercise.resultId) : ""}${nextExercise.draft === "submitted" ? "/draft" : nextExercise.draft === "connection" ? "/connection-draft" : ""}`
       : route;
+    if (overlayTarget) destination = `#overlay/${encodeURIComponent(overlayTarget.overlayId)}`
+      + (overlayTarget.resultId ? `/${encodeURIComponent(overlayTarget.resultId)}` : "");
     if (courseTarget) destination = `#course/final/${encodeURIComponent(courseTarget.courseFinalId)}`;
     if (note) destination = `#notes/${encodeURIComponent(note.noteId)}`;
     if (practiceNote) {
@@ -545,7 +579,7 @@ export default function Home() {
     setCoachActivity(!!linked && next !== "coach");
     const url = new URL(window.location.href);
     const continuingCourse = !linked && !planned && (view === "course" || courseLinked)
-      && ["lesson", "practice", "exercise", "review"].includes(next);
+      && ["lesson", "practice", "exercise", "review", "overlay"].includes(next);
     setCourseLinked(continuingCourse);
     if (continuingCourse) url.searchParams.set("course", "cka");
     else url.searchParams.delete("course");
@@ -831,7 +865,7 @@ export default function Home() {
       <div className="sidebar-footer"><span className="badge"><span className="status-dot" /> Personal edition</span><p>A steady learning rhythm.<br />A foundation to build on.</p><span className="version">CLOUDFORGE / 0.3</span></div>
     </aside>
     <div className="workspace">
-      <header className="topbar"><div className="breadcrumb">Workspace <span>/</span> <strong>{view === "dashboard" ? "Overview" : view === "course" ? "CKA course" : view === "checkpoint" ? "Checkpoint" : view === "coach-block" ? "Planned activity" : view === "coach" ? "Learning coach" : view === "coach-review" ? "Coach review" : view === "lesson" || view === "lessons" ? "Learning center" : view === "exercise" ? (exerciseRoute?.id === serviceCaseId ? "Troubleshooting case" : "Configuration exercise") : view === "notes" ? "My notes" : view === "objectives" ? "Objective map" : view === "plan" ? "Study plan" : view === "history" || view === "review" ? "Practice history" : "Concept practice"}</strong></div><div className="user-menu"><span className="avatar" aria-hidden="true">{session.user.display_name.slice(0, 1).toUpperCase()}</span><span className="user-name">{session.user.display_name}</span><button className="text-button" onClick={() => void logout()} disabled={!!busy}>Sign out</button></div></header>
+      <header className="topbar"><div className="breadcrumb">Workspace <span>/</span> <strong>{view === "overlay" ? "Local render exercise" : view === "dashboard" ? "Overview" : view === "course" ? "CKA course" : view === "checkpoint" ? "Checkpoint" : view === "coach-block" ? "Planned activity" : view === "coach" ? "Learning coach" : view === "coach-review" ? "Coach review" : view === "lesson" || view === "lessons" ? "Learning center" : view === "exercise" ? (exerciseRoute?.id === serviceCaseId ? "Troubleshooting case" : "Configuration exercise") : view === "notes" ? "My notes" : view === "objectives" ? "Objective map" : view === "plan" ? "Study plan" : view === "history" || view === "review" ? "Practice history" : "Concept practice"}</strong></div><div className="user-menu"><span className="avatar" aria-hidden="true">{session.user.display_name.slice(0, 1).toUpperCase()}</span><span className="user-name">{session.user.display_name}</span><button className="text-button" onClick={() => void logout()} disabled={!!busy}>Sign out</button></div></header>
       <div className="release-strip"><span>{courseAvailable ? "CKA COURSE" : "CKA LEARNING STARTER"}</span><p>{progress && <>{progress.total_lessons} lessons and {progress.available_questions} concept questions. </>}{courseAvailable ? "Local manifest checks and troubleshooting snapshots." : "Partial curriculum."}</p></div>
       <main id="main-content" ref={mainRef} tabIndex={-1} className="main-content">
         {noticeElement}
@@ -909,7 +943,10 @@ export default function Home() {
             <div className="dashboard-bottom"><section><div className="section-title"><h2>Your study rhythm</h2><button className="text-button" disabled={!!busy} onClick={() => navigate("plan")}>{plan ? "Open study plan" : "Create a study plan"} →</button></div>{plan ? <><div className="plan-dashboard-stat"><strong>{plan.remaining_minutes}</strong><span>minutes remaining in your plan</span></div><p className="muted">{plan.weekly_minutes} minutes per week, starting {calendarDate(plan.start_date)}. Your dates and skipped activities stay as you set them.</p>{plan.warnings.length > 0 && <p className="small-note">Your plan has {plan.warnings.length} schedule {plan.warnings.length === 1 ? "warning" : "warnings"} to review.</p>}</> : <><p className="muted">Choose your weekly study time and a start date. Build a schedule for the {catalog.length} lessons, then adjust it as life changes.</p><button className="button secondary" disabled={!!busy} onClick={() => navigate("plan")}>Set your study rhythm<Icon name="arrow" /></button></>}<p className="small-note">Activity completion records study and a submitted practice. It does not measure practical competency.</p></section><section className="recent-section"><div className="section-title"><h2>Latest practice</h2><span>SAVED RECORD</span></div>{latest ? <><h3>{latest.lesson_title}</h3>{latest.status === "in_progress" ? <><div className="record-status"><span className="status-dot" /> Practice in progress</div><p className="muted">Your timer continues while you are away.</p></> : <><div className="latest-score">{latest.score}<span> / {latest.total}</span></div><p className="muted">{latest.status === "expired" ? "Time expired" : "Submitted"} · {dateLabel(latest.submitted_at)}</p></>}<button className="text-button" disabled={!!busy} onClick={() => latest.status === "in_progress" ? void openLesson(latest.lesson_id, true) : void openArchived(latest.id)}>{latest.status === "in_progress" ? "Resume practice" : "Review answers"} →</button></> : <><div className="empty-symbol" aria-hidden="true"><Icon name="practice" /></div><p className="muted">No scored practice yet. Start with a lesson, then check your understanding.</p></>}</section></div>
           </>}
           {view === "lessons" && <LessonLibrary courseAvailable={courseAvailable} lessons={catalog} busy={!!busy} onOpen={(id, practice) => void openLesson(id, practice)} />}
-          {view === "objectives" && objectives && <ObjectiveMapPanel map={objectives} lessons={catalog} busy={!!busy} onExercise={openExercise} onCoach={coachAvailable ? (scope) => void coachCommand({ command: "start", scope }) : undefined} onOpen={(id, practice) => void openLesson(id, practice)} />}
+          {view === "overlay" && overlay && <OverlayPanel key={`${overlay.overlayId}/${overlay.resultId ?? ""}`}
+            route={overlay} csrf={session.csrf_token} onOpen={target => navigate(target)}
+            onLesson={() => void openLesson(overlayLessonId)} onDirty={recordDraftChange} onSessionError={recoverSession} />}
+          {view === "objectives" && objectives && <ObjectiveMapPanel onOverlay={() => void openOverlay()} map={objectives} lessons={catalog} busy={!!busy} onExercise={openExercise} onCoach={coachAvailable ? (scope) => void coachCommand({ command: "start", scope }) : undefined} onOpen={(id, practice) => void openLesson(id, practice)} />}
           {view === "history" && <PracticeHistoryPanel history={history} busy={!!busy} onOpen={(id) => void openArchived(id)} onRefresh={refreshHistory} onLessons={() => navigate("lessons")} />}
           {view === "review" && (archivedAttempt ? <SavedResultPanel key={archivedAttempt.id} attempt={archivedAttempt} plan={plan} busy={!!busy} conflict={planConflict} onHistory={() => navigate("history")} onLesson={(id) => void openLesson(id)} onPlan={() => navigate("plan")} onScheduledReview={(entryId) => navigate("plan", entryId)} onSchedule={scheduleReview} onRefreshPlan={refreshPlan} /> : <section className="empty-state"><h1>Saved result unavailable</h1><p>This result could not be opened. It may be unfinished or unavailable to this account.</p><button className="button secondary" disabled={!!busy} onClick={() => navigate("history")}>Back to history</button></section>)}
           {view === "plan" && <>{archivedAttempt && <button className="text-button back-link" disabled={!!busy} onClick={() => void openArchived(archivedAttempt.id)}>← Return to saved result</button>}<StudyPlanPanel coachReviews={coachAvailable && <><CoachFollowups surface="plan" {...followupProps} />
@@ -930,7 +967,10 @@ export default function Home() {
           {view === "lesson" && <>
             {!courseLinked && <button className="text-button back-link" disabled={!!busy} onClick={() => navigate("lessons")}>← Back to lessons</button>}
             <div className="page-heading"><div><p className="eyebrow">LEARNING CENTER / KUBERNETES</p><h1>{lesson.title}</h1><p className="lead">{lesson.subtitle}</p></div><span className={`badge ${lesson.completed ? "teal" : ""}`}>{lesson.completed ? "Completed" : `${lesson.minutes} min read`}</span></div>
-            <div className="lesson-layout"><article className="lesson-article"><div className="lesson-meta"><span>{lesson.domain}</span><span>Lesson revision {lesson.revision}</span></div>{lesson.sections.map((section, index) => <section key={`${section.heading}-${index}`}><h2>{section.heading}</h2>{section.paragraphs.map((paragraph, i) => <p key={i}>{paragraph}</p>)}{section.code && <pre><code>{section.code}</code></pre>}</section>)}<div className="completion-block"><div><h2>{lesson.completed ? "Lesson complete" : "Ready for a knowledge check?"}</h2><p>Marking complete records that you studied this lesson.</p></div><button className={`button ${lesson.completed ? "secondary" : "primary"}`} onClick={() => void toggleCompletion()} disabled={!!busy}>{busy === "completion" ? "Saving…" : lesson.completed ? "Mark lesson incomplete" : "Mark lesson complete"}{lesson.completed && <Icon name="check" />}</button></div>{lesson.exercises.map((exercise) => <section className="lesson-exercise" key={exercise.id}><div><p className="eyebrow">{exercise.id === serviceCaseId ? "Troubleshooting case" : "Configuration exercise"}</p><h2>{exercise.title}</h2></div><button className="button secondary" data-testid={`lesson-exercise-${exercise.id}`} aria-label={`Open ${exercise.id === serviceCaseId ? "case" : "exercise"}: ${exercise.title}`} disabled={!!busy} onClick={() => openExercise(exercise.id)}>Open {exercise.id === serviceCaseId ? "case" : "exercise"} <Icon name="arrow" /></button></section>)}<div className="lesson-next"><p>Put the concept into practice{selectedSummary ? ` with ${selectedSummary.question_count} questions` : ""}.</p><button className="button secondary" onClick={() => courseLinked ? void openLesson(lesson.id, true) : navigate("practice")}>Open practice<Icon name="arrow" /></button></div></article><aside className="lesson-aside"><p className="eyebrow">OFFICIAL DOCUMENTATION</p><h2>Go to the source.</h2><p>Use the documentation to explore the concept in more detail.</p><ul className="source-list">{lesson.sources.map((source, index) => { const url = safeSourceUrl(source.url); return <li key={index}>{url ? <a href={url} target="_blank" rel="noopener noreferrer">{source.title}<span aria-hidden="true">↗</span><span className="sr-only"> (opens in a new tab)</span></a> : <span>{source.title} — link unavailable</span>}</li>; })}</ul><div className="scope-note"><span className="eyebrow">WHAT THIS COVERS</span><p>{mappedObjectives.map(item => item.title).join(" · ") || lesson.mapping_note}</p></div></aside></div>
+            <div className="lesson-layout"><article className="lesson-article"><div className="lesson-meta"><span>{lesson.domain}</span><span>Lesson revision {lesson.revision}</span></div>{lesson.sections.map((section, index) => <section key={`${section.heading}-${index}`}><h2>{section.heading}</h2>{section.paragraphs.map((paragraph, i) => <p key={i}>{paragraph}</p>)}{section.code && <pre><code>{section.code}</code></pre>}</section>)}<div className="completion-block"><div><h2>{lesson.completed ? "Lesson complete" : "Ready for a knowledge check?"}</h2><p>Marking complete records that you studied this lesson.</p></div><button className={`button ${lesson.completed ? "secondary" : "primary"}`} onClick={() => void toggleCompletion()} disabled={!!busy}>{busy === "completion" ? "Saving…" : lesson.completed ? "Mark lesson incomplete" : "Mark lesson complete"}{lesson.completed && <Icon name="check" />}</button></div>{lesson.exercises.map((exercise) => <section className="lesson-exercise" key={exercise.id}><div><p className="eyebrow">{exercise.id === serviceCaseId ? "Troubleshooting case" : "Configuration exercise"}</p><h2>{exercise.title}</h2></div><button className="button secondary" data-testid={`lesson-exercise-${exercise.id}`} aria-label={`Open ${exercise.id === serviceCaseId ? "case" : "exercise"}: ${exercise.title}`} disabled={!!busy} onClick={() => openExercise(exercise.id)}>Open {exercise.id === serviceCaseId ? "case" : "exercise"} <Icon name="arrow" /></button></section>)}{lesson.id === overlayLessonId && <section className="lesson-exercise">
+              <div><p className="eyebrow">Local render exercise</p><h2>{overlayTitle}</h2></div>
+              <button className="button secondary" aria-label={overlayTitle} disabled={!!busy} onClick={() => void openOverlay()}>Open exercise <Icon name="arrow" /></button>
+            </section>}<div className="lesson-next"><p>Put the concept into practice{selectedSummary ? ` with ${selectedSummary.question_count} questions` : ""}.</p><button className="button secondary" onClick={() => courseLinked ? void openLesson(lesson.id, true) : navigate("practice")}>Open practice<Icon name="arrow" /></button></div></article><aside className="lesson-aside"><p className="eyebrow">OFFICIAL DOCUMENTATION</p><h2>Go to the source.</h2><p>Use the documentation to explore the concept in more detail.</p><ul className="source-list">{lesson.sources.map((source, index) => { const url = safeSourceUrl(source.url); return <li key={index}>{url ? <a href={url} target="_blank" rel="noopener noreferrer">{source.title}<span aria-hidden="true">↗</span><span className="sr-only"> (opens in a new tab)</span></a> : <span>{source.title} — link unavailable</span>}</li>; })}</ul><div className="scope-note"><span className="eyebrow">WHAT THIS COVERS</span><p>{mappedObjectives.map(item => item.title).join(" · ") || lesson.mapping_note}</p></div></aside></div>
           </>}
 
           {view === "practice" && <>

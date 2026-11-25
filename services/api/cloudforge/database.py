@@ -8,9 +8,9 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
 
 from . import followups
-from .models import CourseFinal, CoursePosition, PolicyConnectionComparison, FollowupReview, Base, CoachBlock, CoachSession, ExerciseDraft, ExerciseResult, SchemaVersion, ServiceCaseProgress, StudyPlan, SelectorNote, NotePractice, NotePracticeResult, NoteSuggestionDismissal, OutageRun, OutageCheckedResult, OutageReview
+from .models import OverlayRun, OverlayResult, CourseFinal, CoursePosition, PolicyConnectionComparison, FollowupReview, Base, CoachBlock, CoachSession, ExerciseDraft, ExerciseResult, SchemaVersion, ServiceCaseProgress, StudyPlan, SelectorNote, NotePractice, NotePracticeResult, NoteSuggestionDismissal, OutageRun, OutageCheckedResult, OutageReview
 
-SCHEMA_VERSION = 13
+SCHEMA_VERSION = 14
 
 
 def make_engine(url: str):
@@ -55,7 +55,7 @@ def initialize(engine) -> None:
                 lock_clause = " FOR UPDATE" if engine.dialect.name == "postgresql" else ""
                 version = connection.execute(text("SELECT version FROM schema_version WHERE id = 1" + lock_clause)).scalar_one_or_none()
                 # Check before any CREATE/ALTER/UPDATE, including on future schemas.
-                if version not in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, SCHEMA_VERSION):
+                if version not in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, SCHEMA_VERSION):
                     raise RuntimeError("Unsupported schema version; database left unchanged")
                 if version == 1:
                     columns = {column["name"] for column in inspect(connection).get_columns("attempts")}
@@ -93,6 +93,9 @@ def initialize(engine) -> None:
                 if version < 13:
                     CourseFinal.__table__.create(connection, checkfirst=True)
                     CoursePosition.__table__.create(connection, checkfirst=True)
+                if version < 14:
+                    OverlayRun.__table__.create(connection, checkfirst=True)
+                    OverlayResult.__table__.create(connection, checkfirst=True)
                     connection.execute(SchemaVersion.__table__.update().where(SchemaVersion.id == 1).values(version=SCHEMA_VERSION))
             connection.commit()
         except Exception:

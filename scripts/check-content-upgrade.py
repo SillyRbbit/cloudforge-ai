@@ -446,6 +446,11 @@ def verify_outage_revision(directory, env):
 
 
 def verify(directory):
+    # Recreate the checkout layout so content validation reads the same reviewed client fixture.
+    for folder in ("base", "reporting"):
+        shutil.copytree(ROOT / "labs/cka-local" / folder, directory / "labs/cka-local" / folder)
+    directory = directory / "services/api"
+    directory.mkdir(parents=True)
     # Each invocation owns a fresh package registry and a fresh database.
     shutil.copytree(SOURCE, directory / "cloudforge", ignore=shutil.ignore_patterns("content_packs", "exercises", "__pycache__"))
     # Start with the real revision-1 file and its published digest, even after

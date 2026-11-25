@@ -1,3 +1,32 @@
+# Predict and check my Kustomize overlay
+
+Available locally on the SSD branch `feature/kustomize-overlay-prediction`, based on merged course PR #22 at `649538ac21aec654f1ce21efcd6a35ba447fbd31`. Open **Predict and check my Kustomize overlay** from the **Install and customize packaged components** lesson or the cluster-06 objective. The map shows one local render exercise separately from its existing lesson, questions and configuration checks.
+
+## What the learner checks
+
+Predict the replica count, whether the `api` container’s `REPORT_MODE` uses the literal generator name or a generated name with a suffix, and the exact ConfigMap key. The three supplied fixture files can be inspected before checking. A passing summary prediction unlocks a second assignment. Changing the generator from `MODE=summary` to `MODE=detail` asks the learner to predict independently whether the generated name and the consuming reference each change.
+
+The server verifies the SHA-256 of the three reviewed inputs, creates a temporary directory, records the installed client versions and runs a fixed `kubectl kustomize reporting` command. The follow-up renders both inputs with the same client. No command text or file paths come from the learner. The renderer uses an empty client configuration and cleans its temporary files. This measures the actual client output. Cluster admission, rollout and runtime environment are outside this exercise.
+
+| Observed field using kubectl 1.34.1 and Kustomize 5.7.1 | Summary | Detail |
+| --- | --- | --- |
+| Deployment and namespace | reporting/report-api | reporting/report-api |
+| Replicas | 2 | 2 |
+| Generated ConfigMap and referenced name | `report-settings-4682g6t799` | `report-settings-g9tc8dmk89` |
+| Referenced key and actual value | `MODE` → `summary` | `MODE` → `detail` |
+
+The graded result includes the actual reference under `REPORT_MODE.valueFrom.configMapKeyRef.name`, the exact prediction, full rendered YAML, fixture revision 1, both tool versions and the **local render verified** label. The suffix shown above is an observation from this client. The grader compares predictions with the actual render each time.
+
+## Feedback, persistence and verification
+
+- A miss shows one observation. If several predictions disagree, the first finding is replicas, then generated name, then key. For the detail follow-up it is the ConfigMap name, then the consuming reference. A targeted hint is recorded only on request and reopens on that result. A first unassisted pass, correct retry, hinted retry and repeat practice have distinct outcomes. Asking for help on the summary leaves the first detail prediction eligible for independent credit.
+- The owner can save a partial prediction, resume either assignment and reopen a historical check by its exact URL. Repeated submissions of one saved revision return the same result. A concurrent edit while rendering requires the learner to reopen the newer prediction. A missing client, failed command, timeout or unusable render leaves the prediction saved without creating a grade.
+- Four production browser journeys passed on desktop Chromium (1440 × 900) and Pixel 7 Chromium touch emulation (390 × 844). The learner predicted one replica, reopened that draft after both Next.js and FastAPI restarted, saw the observed two replicas, requested the hint, and made a successful hinted retry. The detail follow-up recorded a first unassisted pass. A second restart reopened the exact historic miss, saved hint and follow-up evidence. Both profiles also tested a missing executable, saw the explanation and recovered the saved prediction after restart with zero recorded checks.
+- Two independent browser journeys verified keyboard input, stale saves across two tabs, explicit reload, a first unassisted summary pass, a partially saved follow-up reopened from the map, and the rendered YAML layout at 320 pixels. Two coach scenarios preserved the original Service grade, exact scheduled review, dashboard due-review selection and unfinished scoped coach session after a render pass.
+- A disposable learner created with the actual merged release retained the same quiz result, due study-plan entry, active networking coach and unfinished course final after schema 13 upgraded to 14. The new render result reopened with its full evidence after restarting the API with the client unavailable. A rehearsal and an integrity-checked private backup preceded the personal SSD demo upgrade. Every original row matched across all 23 preexisting owner-data tables and the foreign-key check passed.
+- All 96 production browser scenarios passed in 4.2 minutes with zero skips or retries. The four feature journeys also passed against the private demo frontend build with isolated accounts. All 497 API tests passed on SQLite and all 497 passed on disposable PostgreSQL 17, including 12 overlay tests. The preexisting Starlette test-client deprecation warning remains. Content validation, upgrade checks, generated API contracts, TypeScript, both production builds and all seven CI-selection tests passed.
+- The local production frontend responded successfully on loopback, the API health check passed, and an anonymous overlay request returned HTTP 401. Validation of the fixture and content also passed with the kubectl executable deliberately unavailable.
+
 # Private CKA course milestone
 
 Verified application and course revision `2f2cb19e5501ad6ebb420baccab9a3d7c31b3d9f` on the local SSD branch `milestone/private-cka-course`. The final bank is revision 1, SHA-256 `e1c88acb730b74a1c8a252e48e964c896b0b2a45c9e4e4f254208326727c46c0`. The subsequent closeout commit changes this verification record only.

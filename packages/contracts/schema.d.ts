@@ -1046,6 +1046,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/overlay/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start Overlay */
+        post: operations["start_overlay_v1_overlay_runs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/overlay/runs/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Overlay */
+        get: operations["get_overlay_v1_overlay_runs__run_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/overlay/runs/{run_id}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check Overlay */
+        post: operations["check_overlay_v1_overlay_runs__run_id__check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/overlay/runs/{run_id}/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save Overlay */
+        put: operations["save_overlay_v1_overlay_runs__run_id__draft_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/overlay/runs/{run_id}/hint": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Hint Overlay */
+        post: operations["hint_overlay_v1_overlay_runs__run_id__hint_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/practice-history": {
         parameters: {
             query?: never;
@@ -2494,6 +2579,124 @@ export interface components {
             ticket: string;
             /** Title */
             title: string;
+        };
+        /** OverlayCheck */
+        OverlayCheck: {
+            /** Revision */
+            revision: number;
+        };
+        /** OverlayCheckedResult */
+        OverlayCheckedResult: {
+            /** Draft Revision */
+            draft_revision: number;
+            evidence: components["schemas"]["OverlayEvidence"];
+            /** Fixture Revision */
+            fixture_revision: number;
+            /** Hint */
+            hint: string | null;
+            /** Id */
+            id: string;
+            /**
+             * Label
+             * @constant
+             */
+            label: "local render verified";
+            /** Observation */
+            observation: string;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "miss" | "first_unassisted" | "retry" | "hinted_retry" | "repeat";
+            /** Passed */
+            passed: boolean;
+            prediction: components["schemas"]["OverlayPrediction"];
+        };
+        /** OverlayDraft */
+        OverlayDraft: {
+            prediction: components["schemas"]["OverlayPrediction"];
+            /** Revision */
+            revision: number;
+        };
+        /** OverlayEvidence */
+        OverlayEvidence: {
+            detail: components["schemas"]["OverlayFields"] | null;
+            /** Kubectl Version */
+            kubectl_version: string;
+            /** Kustomize Version */
+            kustomize_version: string;
+            summary: components["schemas"]["OverlayFields"];
+        };
+        /** OverlayFields */
+        OverlayFields: {
+            /** Config Map */
+            config_map: string;
+            /** Key */
+            key: string;
+            /** Manifest Yaml */
+            manifest_yaml: string;
+            /** Namespace */
+            namespace: string;
+            /** Reference Name */
+            reference_name: string;
+            /** Replicas */
+            replicas: number;
+            /** Value */
+            value: string;
+        };
+        /** OverlayFile */
+        OverlayFile: {
+            /** Content */
+            content: string;
+            /** Path */
+            path: string;
+        };
+        /** OverlayHint */
+        OverlayHint: {
+            /** Result Id */
+            result_id: string;
+        };
+        /** OverlayPrediction */
+        OverlayPrediction: {
+            /** Config Map */
+            config_map?: ("generated" | "literal") | null;
+            /** Key */
+            key?: string | null;
+            /** Name Changes */
+            name_changes?: boolean | null;
+            /** Reference Changes */
+            reference_changes?: boolean | null;
+            /** Replicas */
+            replicas?: number | null;
+        };
+        /** OverlayStart */
+        OverlayStart: {
+            /**
+             * Variant
+             * @enum {string}
+             */
+            variant: "summary" | "detail";
+        };
+        /** OverlayView */
+        OverlayView: {
+            /** Detail Unlocked */
+            detail_unlocked: boolean;
+            /** Fixture Revision */
+            fixture_revision: number;
+            /** Id */
+            id: string;
+            /** Inputs */
+            inputs: components["schemas"]["OverlayFile"][];
+            prediction: components["schemas"]["OverlayPrediction"];
+            /** Results */
+            results: components["schemas"]["OverlayCheckedResult"][];
+            /** Revision */
+            revision: number;
+            /**
+             * Variant
+             * @enum {string}
+             */
+            variant: "summary" | "detail";
         };
         /** PlanEntry */
         PlanEntry: {
@@ -4951,6 +5154,175 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ObjectiveMapResponse"];
+                };
+            };
+        };
+    };
+    start_overlay_v1_overlay_runs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OverlayStart"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OverlayView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_overlay_v1_overlay_runs__run_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OverlayView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_overlay_v1_overlay_runs__run_id__check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OverlayCheck"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OverlayView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_overlay_v1_overlay_runs__run_id__draft_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OverlayDraft"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OverlayView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    hint_overlay_v1_overlay_runs__run_id__hint_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OverlayHint"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OverlayView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

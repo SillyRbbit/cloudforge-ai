@@ -21,7 +21,7 @@ npm run demo
 
 Open [CloudForge AI](http://127.0.0.1:3000). On the first visit, choose your owner display name, email and password. There is no default account or password, no email is sent, and setup closes after the first owner is created. Later visits use Sign in. Keep your password safely; account recovery is not included yet.
 
-The launcher initializes schema version 13 or transactionally upgrades versions 1–12 without deleting existing data, then starts the API on port 8000 and web app on port 3000. Both bind to `127.0.0.1`. Stop both with Ctrl+C. If a port is already occupied, set `CLOUDFORGE_WEB_PORT` / `CLOUDFORGE_API_PORT` before starting. Use the same hostname consistently so your browser uses the same session cookie.
+The launcher initializes schema version 14 or transactionally upgrades versions 1–13 without deleting existing data, then starts the API on port 8000 and web app on port 3000. Both bind to `127.0.0.1`. Stop both with Ctrl+C. If a port is already occupied, set `CLOUDFORGE_WEB_PORT` / `CLOUDFORGE_API_PORT` before starting. Use the same hostname consistently so your browser uses the same session cookie.
 
 ## What works
 
@@ -33,10 +33,11 @@ The launcher initializes schema version 13 or transactionally upgrades versions 
 - Practice history across all lessons. Reopen a submitted or expired attempt to review its saved answers and explanations. Schedule a ten-minute follow-up for a date you choose in your study plan.
 - A dashboard and lesson catalog showing actual completion, attempts and per-lesson best scores.
 - A map of all 27 objectives in the pinned CKA curriculum. Each objective shows linked lessons, distinct practice questions, configuration exercises and gaps. Supporting material and personal study activity are shown separately.
+- **Predict and check my Kustomize overlay** opens from the cluster-06 objective and its lesson. The server runs the installed kubectl client on the supplied reporting fixture. It saves the prediction, tool versions and render evidence to the owner account. For a client outside PATH, set `CLOUDFORGE_KUBECTL` to its absolute executable path before starting the app.
 - A deterministic study plan using your weekly time budget and start date. Adjust dates, skip or restore activities, and explicitly regenerate the schedule when needed. Conflicting edits require a refresh rather than overwriting another saved change.
 - SQLite persistence by default, plus a verified PostgreSQL alternative. API contracts generate the frontend's TypeScript response types.
 
-Lesson completion and question scores remain separate from practical evidence. Repeating the same small question bank is useful practice, not fresh evidence that you can pass CKA. The app does not execute the example commands.
+Lesson completion and question scores remain separate from practical evidence. Repeating the same small question bank is useful practice, not fresh evidence that you can pass CKA. Lesson command examples are for study. The overlay exercise runs its own fixed client-side render on the local server.
 
 ## Coach my next 15 minutes
 

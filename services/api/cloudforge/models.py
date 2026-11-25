@@ -278,3 +278,25 @@ class CourseFinal(Base):
     responses: Mapped[dict] = mapped_column(JSON, default=dict)
     manifests: Mapped[dict] = mapped_column(JSON, default=dict)
     result: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)
+
+
+class OverlayRun(Base):
+    __tablename__ = "overlay_runs"
+    __table_args__ = (UniqueConstraint("owner_id", "variant", "fixture_revision"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    owner_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    variant: Mapped[str] = mapped_column(String(12))
+    fixture_revision: Mapped[int] = mapped_column(Integer)
+    inputs: Mapped[list] = mapped_column(JSON)
+    revision: Mapped[int] = mapped_column(Integer)
+    prediction: Mapped[dict] = mapped_column(JSON)
+
+
+class OverlayResult(Base):
+    __tablename__ = "overlay_results"
+    __table_args__ = (UniqueConstraint("run_id", "draft_revision"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    run_id: Mapped[str] = mapped_column(ForeignKey("overlay_runs.id"), index=True)
+    draft_revision: Mapped[int] = mapped_column(Integer)
+    snapshot: Mapped[dict] = mapped_column(JSON)
+    hint: Mapped[str | None] = mapped_column(String(500))
