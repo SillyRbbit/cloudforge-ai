@@ -71,6 +71,8 @@ When you repair a checkpoint after a missed check, the result offers a **Diagnos
 
 Opening the delayed exercise assigns a separate, versioned incident. Returning to it reopens the same snapshots and draft. A first unassisted solution requires 3/3 on the first check of a previously unseen variant without a hint. Once both variants have been seen, the next success earns repeat practice credit. The review links to the original miss, original repair and delayed results.
 
+After you complete the recheck, the dashboard coach uses the incident you solved as evidence for its next recommendation. A first unassisted solution can shift your next activity toward a less-practiced objective. The coach distinguishes a hinted repair or repeat pass and links to the saved check. Due reviews and unresolved misses still take priority.
+
 ## Configuration exercises
 
 Open **Restrict ingress to the API Pods** from the NetworkPolicy lesson or its objective in the map. Write one NetworkPolicy for the study namespace and save your YAML to your account. Choose **Check manifest** for five requirement-level findings covering resource identity, destination Pods, traffic direction, source Pods and allowed ports.

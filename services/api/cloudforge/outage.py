@@ -294,7 +294,7 @@ def grade(run):
     return findings, action
 
 
-def check(db, run, revision, review=None):
+def check(db, run, revision, review, *, checked_at):
     replay = db.scalar(result_query(run).where(OutageCheckedResult.draft_revision == revision))
     if replay:
         return replay.snapshot, False
@@ -327,7 +327,8 @@ def check(db, run, revision, review=None):
             "total": TOTAL, "outcome": outcome, "feedback": feedback, "recommendation": recommendation}
     if review:
         view["review_id"] = review.id
-    db.add(OutageCheckedResult(id=result_id, run_id=run.id, draft_revision=revision, score=score, outcome=outcome, snapshot=view))
+    db.add(OutageCheckedResult(id=result_id, run_id=run.id, draft_revision=revision, score=score, outcome=outcome,
+                               snapshot={**view, "checked_at": checked_at}))
     return view, True
 
 

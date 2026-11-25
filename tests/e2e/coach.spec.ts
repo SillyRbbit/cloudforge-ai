@@ -310,6 +310,14 @@ function checkpointRepair(starter: string, resource: 'service' | 'policy', alter
   return repaired;
 }
 
+function delayedOutageRepair(starter: string, resource: 'service' | 'policy', alternate: boolean) {
+  const valid = resource === 'service'
+    ? starter.replace('component: ledger-v1', alternate ? 'plane: request' : 'component: ledger-api')
+    : starter.replace('client: exports', 'client: reports');
+  expect(valid).not.toBe(starter);
+  return valid;
+}
+
 async function seedOutageRepair(page: Page, url: string, resource: 'service' | 'policy', previousRun: string | null, hinted: boolean) {
   const { save } = account(page, url);
   const run = await save('post', checkpointPath + '/start', { after_run_id: previousRun });
@@ -336,6 +344,57 @@ for (const device of ['desktop', 'mobile'] as const) {
     test.use(device === 'mobile'
       ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, userAgent: devices['Pixel 7'].userAgent }
       : { viewport: { width: 1440, height: 900 } });
+
+    test('outage recheck evidence identifies a hinted solution without assigning independent credit', async ({ page, coachApp }) => {
+      await setupOwner(page, coachApp.url);
+      const { read, save } = account(page, coachApp.url);
+      const { repair } = await seedOutageRepair(page, coachApp.url, 'service', null, false);
+      const route = '/coach/followups/' + repair.id;
+      const offered = await read(route);
+      await save('post', route, { command: 'accept', scheduled_date: offered.suggested_date, revision: offered.revision });
+      await coachApp.restart(3);
+      await signInAfterTimeAdvance(page, coachApp.url);
+      await page.getByTestId('dashboard-followup-' + repair.id).getByTestId('followup-open-' + repair.id).click();
+      await page.getByTestId('followup-enter').click();
+      await expect(page.getByTestId('checkpoint-resource')).toBeVisible();
+      const { run_id: runId } = await read(route);
+      const path = checkpointPath + '/' + runId;
+      const run = await read(path);
+      const resource = run.case_id === 'outage-03' ? 'service' : 'policy';
+      await chooseOutage(page, resource);
+      const runUrl = coachApp.url + '/api/v1' + path;
+      await checkOutage(page, runUrl, 'miss', [true, true, false], repair.id);
+      await page.getByTestId('followup-back').click();
+      await page.getByTestId('followup-enter').click();
+      await page.getByTestId('checkpoint-hint').click();
+      await expect(page.getByTestId('checkpoint-shown-hint')).toBeVisible();
+      await page.getByTestId('checkpoint-yaml').fill(delayedOutageRepair(run.starters[resource], resource, device === 'mobile'));
+      const passed = await checkOutage(page, runUrl, 'hinted_repair', [true, true, true], repair.id);
+      await page.getByRole('button', { name: 'Dashboard', exact: true }).click();
+      await page.getByTestId('dashboard-coach').click();
+      const reason = page.getByTestId('coach-reason');
+      await expect(reason).toContainText('3/3');
+      await expect(reason).toContainText(/hint/i);
+      const evidence = (await read(dashboardSession)).session.evidence;
+      expect(evidence).toContainEqual(expect.objectContaining({
+        kind: 'delayed_review', outcome: 'hinted_repair', result_id: passed.id, review_id: repair.id, run_id: run.id,
+        objective_id: resource === 'service' ? 'troubleshooting-05' : 'networking-02',
+      }));
+      expect(evidence.some((entry: {outcome?: string}) => entry.outcome === 'first_unassisted')).toBe(false);
+      const proof = page.getByTestId('coach-evidence-result-' + passed.id);
+      await expect(proof).toContainText(/hinted repair/i);
+      await capture(page, 'outage-recheck-hinted-evidence-' + device);
+      await proof.click();
+      await expect(page).toHaveURL(new RegExp('#coach-review/' + repair.id + '/result/' + passed.id + '$'));
+      await expect(page.getByTestId('checkpoint-outcome')).toHaveAttribute('data-outcome', 'hinted_repair');
+
+      const scopedObjective = resource === 'service' ? 'troubleshooting-05' : 'networking-02';
+      await openMapCoach(page, scopedObjective);
+      await expect(page.getByTestId('coach-objective')).toHaveAttribute('data-objective', scopedObjective);
+      await expect(page.getByTestId('coach-evidence-result-' + passed.id)).toHaveCount(0);
+      const scoped = (await read('/coach?scope=' + scopedObjective)).session;
+      expect(scoped.evidence.every((entry: { objective_id: string }) => entry.objective_id === scopedObjective)).toBe(true);
+    });
 
     test('three-day outage rechecks preserve mixed due order, both unseen causes, exact repairs and repeat credit', async ({ page, coachApp }) => {
       test.setTimeout(180_000);
@@ -411,6 +470,7 @@ for (const device of ['desktop', 'mobile'] as const) {
       await expect(action).toHaveAttribute('data-action', 'followup');
 
       const assignments: string[] = [];
+      const delayedProofs: Array<{ result_id: string; run_id: string; review_id: string; objective_id: string; outcome: string }> = [];
       for (const [i, source] of sources.slice(0, 3).entries()) {
         const reviewId = source.repair.id, reviewPath = list + '/' + reviewId;
         if (i > 0) {
@@ -448,10 +508,7 @@ for (const device of ['desktop', 'mobile'] as const) {
         expect(run).toMatchObject({ inspected: [], hints: [], results: [], case_revision: 1, grader_revision: 2 });
         await chooseOutage(page, resource);
         const editor = page.getByTestId('checkpoint-yaml');
-        const valid = resource === 'service'
-          ? run.starters.service.replace('component: ledger-v1', device === 'mobile' ? 'plane: request' : 'component: ledger-api')
-          : run.starters.policy.replace('client: exports', 'client: reports');
-        expect(valid).not.toBe(run.starters[resource]);
+        const valid = delayedOutageRepair(run.starters[resource], resource, device === 'mobile');
         let missed;
         const runUrl = coachApp.url + '/api/v1' + path;
         if (i === 1) {
@@ -484,6 +541,10 @@ for (const device of ['desktop', 'mobile'] as const) {
         expect((await read(reviewPath)).run_id).toBe(runId);
         const outcome = ['first_unassisted', 'hinted_repair', 'practice_pass'][i];
         const passed = await checkOutage(page, runUrl, outcome, [true, true, true], reviewId);
+        delayedProofs.push({
+          result_id: passed.id, run_id: runId, review_id: reviewId,
+          objective_id: resource === 'service' ? 'troubleshooting-05' : 'networking-02', outcome,
+        });
         expect(passed.hints.map((h: {result_id:string}) => h.result_id)).toEqual(missed ? [missed.id] : []);
         expect(await read(reviewPath)).toMatchObject({ run_id: runId, status: 'completed', first_result_id: missed?.id ?? passed.id, last_result_id: passed.id, outcome });
         const resultUrl = page.url();
@@ -507,6 +568,53 @@ for (const device of ['desktop', 'mobile'] as const) {
       expect(assignments[2]).toBe(assignments[0]);
       expect((await read(checkpointPath)).runs.map((r: {id:string}) => r.id).sort()).toEqual(sources.map(s => s.run.id).sort());
       expect((await read(list)).reviews.filter((r: {kind:string}) => r.kind === 'outage')).toHaveLength(4);
+
+      const previous = (await read(dashboardSession)).session;
+      await save('post', '/coach/session', { command: 'end', session_id: previous.id, revision: previous.revision });
+      await page.getByRole('button', { name: 'Dashboard', exact: true }).click();
+      await page.getByTestId('dashboard-coach').click();
+      const objective = page.getByTestId('coach-objective'), reason = page.getByTestId('coach-reason');
+      await expect(objective).toHaveAttribute('data-objective', 'workloads-02');
+      await expect(reason).toContainText(/repeat practice pass/i);
+      await expect(reason).toContainText(/earlier fresh first pass/i);
+      await expect(reason).toContainText('3/3');
+      const decision = (await read(dashboardSession)).session;
+      const [fresh, , repeat] = delayedProofs;
+      await capture(page, 'outage-recheck-repeat-evidence-' + device);
+      for (const proof of [repeat, fresh]) {
+        expect(decision.evidence).toContainEqual(expect.objectContaining({
+          ...proof, kind: 'delayed_review', score: 3, total: 3,
+        }));
+        const link = page.getByTestId('coach-evidence-result-' + proof.result_id);
+        await expect(link).toContainText(/outage recheck/i);
+        await expect(link).toContainText(proof === fresh ? /first unassisted/i : /repeat practice/i);
+        await link.click();
+        await expect(page).toHaveURL(new RegExp('#coach-review/' + proof.review_id + '/result/' + proof.result_id + '$'));
+        if (proof === repeat) {
+          await coachApp.restart();
+          await page.reload();
+        }
+        await expect(page.getByTestId('checkpoint-outcome')).toHaveAttribute('data-outcome', proof.outcome);
+        await page.getByTestId('coach-return').click();
+        await expect(reason).toHaveText(decision.reason);
+        expect((await read(dashboardSession)).session).toMatchObject({
+          id: decision.id, target_id: decision.target_id, evidence: decision.evidence,
+        });
+      }
+
+      const { miss, edited } = await saveNetworkMiss(page, coachApp.url);
+      await page.reload();
+      await expect(reason).toHaveText(decision.reason);
+      await expect(page.getByTestId('coach-candidate-evidence-result-' + miss.id)).toBeVisible();
+      await page.getByTestId('coach-switch-activity').click();
+      await expect(action).toHaveAttribute('data-action', 'repair');
+      await expect(objective).toHaveAttribute('data-objective', 'networking-02');
+      await expect(reason).toContainText('4/5');
+      await page.getByTestId('coach-evidence-result-' + miss.id).click();
+      await expect(page).toHaveURL(new RegExp(miss.id + '$'));
+      await page.getByTestId('coach-return').click();
+      await action.click();
+      await expect(page.getByRole('textbox', {name: 'YAML manifest', exact: true})).toHaveValue(edited);
     });
 
     test('checkpoint assigns both unseen incidents then records independent and repeat solutions', async ({ page, coachApp }) => {

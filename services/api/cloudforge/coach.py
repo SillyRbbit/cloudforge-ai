@@ -2,11 +2,11 @@
 
 from copy import deepcopy
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 from math import inf, nextafter
 from uuid import uuid4
 
-from sqlalchemy import case, select
+from sqlalchemy import select
 from sqlalchemy.engine import Row
 
 from . import followups, outage, outage_reviews, service_case
@@ -396,38 +396,68 @@ def decide(db, owner, state):
 
 
 
-def delayed_history(db, owner, objectives):
+def outage_delayed_evidence(db, owner):
+    cause = OutageRun.content["answer"]["diagnosis"].as_string()
+    query = (select(OutageReview.id.label("review_id"), OutageReview.scheduled_date, OutageReview.opened_on,
+                    OutageRun.id.label("run_id"),
+                    OutageRun.sequence, cause.label("cause"), OutageCheckedResult.id, OutageCheckedResult.score,
+                    OutageCheckedResult.outcome, OutageCheckedResult.snapshot["checked_at"].as_float().label("checked_at"))
+             .join_from(OutageReview, OutageRun, OutageReview.run_id == OutageRun.id)
+             .join(OutageCheckedResult, (OutageReview.last_result_id == OutageCheckedResult.id)
+                   & (OutageCheckedResult.run_id == OutageRun.id))
+             .where(OutageReview.owner_id == owner, OutageRun.owner_id == owner, OutageReview.status == "completed"))
+    for row in db.execute(query):
+        # Older snapshots have no check timestamp. Use the latest known day lower bound.
+        recorded = row.checked_at
+        if recorded is None:
+            known_day = max(row.scheduled_date, row.opened_on or row.scheduled_date)
+            recorded = datetime.fromisoformat(known_day).timestamp()
+        evidence = {"kind": "delayed_review", "objective_id": TROUBLE if row.cause == "service" else NETWORKING,
+                    "run_id": row.run_id, "review_id": row.review_id, "result_id": row.id, "exercise_id": None,
+                    "score": row.score, "total": outage.TOTAL, "outcome": row.outcome}
+        yield recorded, row.sequence, evidence
+
+
+def delayed_history(db, owner, objectives, *, include_outage=False):
     """Keep the latest outcome and independent proof separately, without reading submitted YAML."""
     sources = [key for key, objective in followups.SOURCE_OBJECTIVES.items() if objective in objectives]
     query = (select(ExerciseResult.id, ExerciseResult.exercise_id, ExerciseResult.score, ExerciseResult.total,
-                    FollowupReview.id.label("review_id"), FollowupReview.source_exercise_id, FollowupReview.outcome)
+                    ExerciseResult.checked_at, FollowupReview.id.label("review_id"),
+                    FollowupReview.source_exercise_id, FollowupReview.outcome)
              .join_from(FollowupReview, ExerciseResult, FollowupReview.last_result_id == ExerciseResult.id)
              .where(FollowupReview.owner_id == owner, ExerciseResult.owner_id == owner, FollowupReview.status == "completed",
-                    FollowupReview.source_exercise_id.in_(sources))
-             # Freshness excludes other prior exposure to this task. A later
-             # repeat can share its timestamp when a clock has coarse precision.
-             .order_by(ExerciseResult.checked_at.desc(),
-                       case((FollowupReview.outcome == "first_unassisted", 1), else_=0), ExerciseResult.id.desc()))
+                    FollowupReview.source_exercise_id.in_(sources)))
+    outcomes = [(row.checked_at, 0, manifest_evidence(row, objective=followups.SOURCE_OBJECTIVES[row.source_exercise_id],
+                                                     review_id=row.review_id, outcome=row.outcome))
+                for row in db.execute(query)]
+    outage_results = list(outage_delayed_evidence(db, owner)) if include_outage else []
+    outcomes.extend(outage_results)
+    # On simultaneous checks, a repeat can only follow its first exposure.
+    # Remaining ties use assignment sequence then stable result ID.
+    outcomes.sort(key=lambda item: (item[0], item[2]["outcome"] != "first_unassisted", item[1], item[2]["result_id"]),
+                  reverse=True)
     latest, independent = {}, {}
-    for row in db.execute(query):
-        objective = followups.SOURCE_OBJECTIVES[row.source_exercise_id]
-        evidence = manifest_evidence(row, objective=objective, review_id=row.review_id, outcome=row.outcome)
+    for _, _, evidence in outcomes:
+        objective = evidence["objective_id"]
         latest.setdefault(objective, evidence)
-        if row.outcome == "first_unassisted":
+        if evidence["outcome"] == "first_unassisted":
             independent.setdefault(objective, evidence)
-    return latest, independent
+    # Preserve the original checkpoint handoff until an outage recheck is completed.
+    mixed_review_times = {proof["result_id"]: recorded for recorded, _, proof in outcomes} if outage_results else {}
+    return latest, independent, mixed_review_times
 
 
 def describe_delayed(state, latest, independent, source, conclusion, *, include_regular=False):
     result = latest[source]
     score = f"{result['score']}/{result['total']}"
-    practice = "repeat practice pass" if source in independent else "practice pass"
+    practice = "repeat practice pass" if source in independent or result.get("run_id") else "practice pass"
     descriptions = {"first_unassisted": f"scored {score} on a fresh first pass without a hint",
                     "after_repair": f"scored {score} after a repair",
                     "hinted_repair": f"scored {score} after a repair with a requested hint",
                     "unassisted_repair": f"scored {score} after a repair without a requested hint",
                     "practice_pass": f"scored {score} on a {practice}"}
-    reason = f"Your {OBJECTIVE_NAMES[source]} delayed review {descriptions[result['outcome']]}"
+    activity = "outage recheck" if result.get("run_id") else "delayed review"
+    reason = f"Your {OBJECTIVE_NAMES[source]} {activity} {descriptions[result['outcome']]}"
     evidence = [result]
     first = independent.get(source)
     if first and first["result_id"] != result["result_id"]:
@@ -501,7 +531,7 @@ def dashboard_choices(db, owner, independent):
 
 
 def dashboard_pick(db, owner, state):
-    latest, independent = delayed_history(db, owner, OBJECTIVE_NAMES)
+    latest, independent, mixed_review_times = delayed_history(db, owner, OBJECTIVE_NAMES, include_outage=True)
     choices = dashboard_choices(db, owner, independent)
     choice, peers = choices[0], choices[1:]
     objective, lesson, name = choice.objective, choice.lesson, OBJECTIVE_NAMES[choice.objective]
@@ -536,13 +566,17 @@ def dashboard_pick(db, owner, state):
                   "transfer": "try the configuration variation"}
     action = activities[state["action"]]
     stronger = [peer for peer in peers if peer.credit > choice.credit]
-    source = next((peer.objective for peer in stronger if peer.objective in independent), None)
+    stronger_objectives = {peer.objective for peer in stronger}
+    source = next((key for key in latest if key in stronger_objectives and key in independent), None)
     if source:
         describe_delayed(state, latest, independent, source, f"so {action} to build independent practice on this objective.")
     elif latest and (objective in latest or not stronger):
         source = objective if objective in latest else next(iter(latest))
         regular = state["reason"]
-        describe_delayed(state, latest, independent, source, f"and {regular[0].lower()}{regular[1:]}", include_regular=True)
+        if latest[source].get("run_id") and choice.tier == 1:
+            describe_delayed(state, latest, independent, source, f"so {action} to build independent practice.")
+        else:
+            describe_delayed(state, latest, independent, source, f"and {regular[0].lower()}{regular[1:]}", include_regular=True)
     elif stronger and (choice.tier == 1 or choice.tier == 2 and not choice.pending):
         peer = stronger[0]
         proof = peer.first
@@ -564,6 +598,8 @@ def dashboard_pick(db, owner, state):
             proof = manifest_evidence(peer.latest_manifest) if peer.latest_manifest else quiz_evidence(peer.quiz, peer.objective)
             subject = "Service selectors" if peer.objective == TROUBLE and kind == "quiz" else OBJECTIVE_NAMES[peer.objective]
             state.update(reason=f"Your {subject} {kind} scored {proof['score']}/{proof['total']} and you have no scored {name} check yet, so {action}.", evidence=[proof])
+    if source:
+        return mixed_review_times.get(latest[source]["result_id"])
 
 
 
@@ -575,6 +611,7 @@ def latest_checkpoint(db, owner, scope):
     query = (select(OutageRun.id.label("run_id"), cause.label("cause"),
                     OutageRun.content["answer"]["snapshot"].as_string().label("supporting_snapshot"),
                     OutageCheckedResult.id, OutageCheckedResult.score, OutageCheckedResult.outcome,
+                    OutageCheckedResult.snapshot["checked_at"].as_float().label("checked_at"),
                     OutageCheckedResult.snapshot["feedback"].label("feedback"),
                     OutageCheckedResult.snapshot["recommendation"].as_string().label("recommendation"))
              .join_from(OutageRun, OutageCheckedResult).where(OutageRun.owner_id == owner, outage.standalone_run()))
@@ -615,7 +652,9 @@ def select_regular(db, owner, state):
     if row and row.outcome == "miss":
         checkpoint_repair(state, row)
         return
-    select_objective_activity(db, owner, state)
+    review_time = select_objective_activity(db, owner, state)
+    if row and review_time is not None and (row.checked_at is None or row.checked_at <= review_time):
+        return
     if row and state["action"] != "repair" and not state.get("redirect"):
         objective = state["objective_id"]
         name = OBJECTIVE_NAMES[objective]
@@ -630,8 +669,7 @@ def select_regular(db, owner, state):
 
 def select_objective_activity(db, owner, state):
     if state.get("scope") == DASHBOARD:
-        dashboard_pick(db, owner, state)
-        return
+        return dashboard_pick(db, owner, state)
     objective = state.get("objective_id", WORKLOADS)
     if objective == WORKLOADS and not state.get("legacy_progression"):
         rows = [row for task in (*ORIGINALS, TRANSFER) if (row := last_check(db, owner, task)) and not graded(row)]
@@ -641,7 +679,7 @@ def select_objective_activity(db, owner, state):
             return
     decide(db, owner, state)
     if not state.get("legacy_progression") and state["action"] != "repair" and not state.get("redirect"):
-        latest, independent = delayed_history(db, owner, [objective])
+        latest, independent, _ = delayed_history(db, owner, [objective])
         if objective in latest:
             name = OBJECTIVE_NAMES[objective]
             # Once the original task and delayed review are passed, offer scoped
@@ -663,8 +701,11 @@ def refresh_candidate(db, owner, state):
     proposal = deepcopy(state)
     proposal.pop("redirect", None)
     select_regular(db, owner, proposal)
-    proof = proposal.get("evidence", [])[:1]
-    new_checkpoint = bool(proof and proof[0]["kind"] == "checkpoint" and proof != state.get("evidence", [])[:1])
+    before, after = state.get("evidence", []), proposal.get("evidence", [])
+    new_checkpoint = bool(after and after[0]["kind"] == "checkpoint" and after[:1] != before[:1])
+    changed_recheck = state["scope"] == DASHBOARD and before != after and any(
+        proof["kind"] == "delayed_review" and proof.get("run_id") for proof in [*before, *after]
+    )
     if (state["scope"] != DASHBOARD and not new_checkpoint and proposal["action"] not in ("repair", "checkpoint")
             and state["action"] not in ("complete", "checkpoint")):
         return
@@ -672,7 +713,7 @@ def refresh_candidate(db, owner, state):
             and state["evidence"] == proposal["evidence"]):
         state["hint"] = proposal["hint"]
     changed = any(proposal[key] != state[key] for key in ("objective_id", "target_id", "action"))
-    if changed or new_checkpoint:
+    if changed or new_checkpoint or changed_recheck:
         state["activity_candidate"] = {key: proposal[key] for key in ("objective_id", "action", "target_id", "reason", "evidence")}
 
 

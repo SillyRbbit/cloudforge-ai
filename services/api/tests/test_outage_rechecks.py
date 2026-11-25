@@ -3,16 +3,20 @@
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 
+import pytest
 import yaml
 from fastapi.testclient import TestClient
 from sqlalchemy import text
+from sqlalchemy.orm import Session
 
 from cloudforge import coach, main, outage
 from cloudforge.database import initialize
+from cloudforge.models import OutageCheckedResult
 from conftest import ORIGIN, anonymous_client
-from test_coach import post
-from test_coach_scopes import saved, start as start_coach
+from test_coach import check, post
+from test_coach_scopes import policy, saved, start as start_coach
 from test_followups import URL, advance, make_offer, read, schedule
+from test_network_followups import check_review, end, metrics_policy, offer_policy
 from test_outage import BASE, path, save, see, solution, start, submit
 
 
@@ -191,3 +195,99 @@ def test_schema_seven_upgrade_preserves_old_checkpoints_without_retrospective_of
     initialize(app.state.engine)
     assert client.get(path(run)+"/results/"+checked["id"]).json() == checked
     assert client.get(URL).json() == {"reviews":[]}
+
+def test_delayed_network_success_changes_the_dashboard_objective_but_not_map_sessions(client, advance, app):
+    check(client, coach.SECRET)
+    original, _, _, first_offer = original_repair(client)
+    other = start(client, original["id"])
+    submit(client, solution(client, other))
+    _, _, _, second_offer = original_repair(client, other["id"])
+    assert first_offer["objective_id"] == second_offer["objective_id"] == coach.TROUBLE
+    for offer in (first_offer, second_offer):
+        schedule(client, offer).raise_for_status()
+
+    initial = start_coach(client, coach.DASHBOARD)
+    assert initial["objective_id"] == coach.NETWORKING
+    end(client, coach.DASHBOARD)
+    scoped = start_coach(client, coach.NETWORKING)
+    advance(3)
+    for offer in (first_offer, second_offer):
+        run = open_review(client, offer).raise_for_status().json()
+        if run["case_id"] == "outage-03":
+            miss = submit(client, run)
+            run = client.post(path(run) + "/hint", json={"result_id": miss["id"]}).raise_for_status().json()
+            assert submit(client, delayed_solution(client, run))["outcome"] == "hinted_repair"
+        else:
+            result = submit(client, delayed_solution(client, run))
+            assert result["outcome"] == "first_unassisted"
+            proof = {"kind": "delayed_review", "objective_id": coach.NETWORKING, "run_id": run["id"],
+                     "review_id": offer["id"], "result_id": result["id"], "exercise_id": None, "score": 3, "total": 3,
+                     "outcome": "first_unassisted"}
+    # Simulate a previously published result whose immutable snapshot predates check timestamps.
+    with Session(app.state.engine) as db:
+        old = db.get(OutageCheckedResult, proof["result_id"])
+        assert "checked_at" in old.snapshot
+        old.snapshot = {key: value for key, value in old.snapshot.items() if key != "checked_at"}
+        db.commit()
+    changed = start_coach(client, coach.DASHBOARD)
+    assert changed["objective_id"] == coach.TROUBLE and changed["evidence"] == [proof]
+    assert "NetworkPolicy outage recheck" in changed["reason"] and "3/3" in changed["reason"]
+    assert start_coach(client, coach.NETWORKING) == scoped
+    newer = policy(client, False)
+    held = start_coach(client, coach.DASHBOARD)
+    assert held["reason"] == changed["reason"] and held["evidence"] == [proof]
+    assert held["activity_candidate"]["evidence"][0]["result_id"] == newer["id"]
+
+
+@pytest.mark.parametrize("ordinary_first", [False, True])
+def test_fresh_ordinary_and_outage_evidence_follow_the_durable_check_order(client, advance, ordinary_first):
+    ordinary, _, _ = offer_policy(client)
+    original, _, _, offer = original_repair(client)
+    last_original, _, _, second = original_repair(client, original["id"])
+    for review in (offer, second):
+        schedule(client, review).raise_for_status()
+    scheduled = schedule(client, ordinary).raise_for_status().json()
+    if not ordinary_first:
+        later = (date.fromisoformat(scheduled["scheduled_date"]) + timedelta(days=3)).isoformat()
+        schedule(client, scheduled, "reschedule", scheduled_date=later).raise_for_status()
+    advance(3)
+    if ordinary_first:
+        fresh, _ = check_review(client, ordinary, metrics_policy())
+    runs = sorted([open_review(client, review).raise_for_status().json() for review in (offer, second)],
+                  key=lambda run: run["case_id"])
+    for day, run in enumerate(runs, 4):
+        advance(day)
+        missed = submit(client, run)
+        if run["case_id"] == "outage-04":
+            checked = client.post(path(run) + "/hint", json={"result_id": missed["id"]}).raise_for_status().json()
+            repaired = submit(client, delayed_solution(client, checked))
+            assert repaired["outcome"] == "hinted_repair"
+        else:
+            assert submit(client, delayed_solution(client, run))["outcome"] == "unassisted_repair"
+    if ordinary_first:
+        result = start_coach(client, coach.DASHBOARD)
+    else:
+        held = start_coach(client, coach.DASHBOARD)
+        assert held["evidence"][0]["result_id"] == repaired["id"]
+        advance(6)
+        fresh, _ = check_review(client, ordinary, metrics_policy())
+        current = start_coach(client, coach.DASHBOARD)
+        assert current["evidence"] == held["evidence"] and current["reason"] == held["reason"]
+        candidate = current["activity_candidate"]
+        assert candidate["target_id"] == held["target_id"] and candidate["evidence"][0]["result_id"] == fresh["id"]
+        result = post(client, current, "switch_activity").raise_for_status().json()["session"]
+    assert result["objective_id"] == coach.WORKLOADS
+    ordered = [(item["result_id"], item["outcome"]) for item in result["evidence"]]
+    if ordinary_first:
+        assert ordered == [(repaired["id"], "hinted_repair"), (fresh["id"], "first_unassisted")]
+        assert "requested hint" in result["reason"] and "earlier fresh first pass" in result["reason"]
+    else:
+        assert ordered == [(fresh["id"], "first_unassisted")]
+        assert "5/5" in result["reason"] and "fresh first pass" in result["reason"]
+
+    advance(7)
+    new_run = start(client, last_original["id"])
+    newest = submit(client, solution(client, new_run))
+    candidate = start_coach(client, coach.DASHBOARD)["activity_candidate"]
+    assert candidate["evidence"][0]["result_id"] == newest["id"] and "3/3" in candidate["reason"]
+    assert candidate["evidence"][1:] == result["evidence"]
