@@ -670,3 +670,53 @@ class OutageResult(OutageRecord, OutageScore):
     label: Literal["manifest checked"]
     feedback: list[OutageFinding]
     recommendation: str | None
+
+
+class CoachBlockView(BaseModel):
+    id: str
+    session_id: str
+    revision: int
+    status: Literal["scheduled", "finished"]
+    scheduled_date: str
+    date_reason: str
+    activity: CoachActivityCandidate
+    attempt_id: str | None
+    candidate: CoachActivityCandidate | None
+    candidate_key: str | None
+
+
+class CoachBlockList(BaseModel):
+    blocks: list[CoachBlockView]
+
+
+class CoachBlockProposal(BaseModel):
+    plan_required: bool
+    session_id: str
+    session_revision: int
+    decision_key: str
+    activity: CoachActivityCandidate
+    available_dates: list[str]
+    suggested_date: str | None
+    date_reason: str
+    date_reasons: dict[str, str]
+    block: CoachBlockView | None
+
+
+class CoachBlockAccept(StrictInput):
+    session_id: str = Field(max_length=36, min_length=1)
+    decision_key: str = Field(pattern=r"^[a-f0-9]{64}$")
+    scheduled_date: str
+
+    _valid_date = field_validator("scheduled_date")(calendar_date)
+
+
+class CoachBlockRevision(StrictInput):
+    revision: int = Field(strict=True, ge=1)
+
+
+class CoachBlockSwitch(CoachBlockRevision):
+    decision_key: str = Field(pattern=r"^[a-f0-9]{64}$")
+
+
+class CoachBlockAttempt(StrictInput):
+    revision: int | None = Field(default=None, strict=True, ge=1)

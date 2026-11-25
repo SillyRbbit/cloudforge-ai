@@ -1,4 +1,4 @@
-"""Schema version 7. Private assessment snapshots never cross the API boundary."""
+"""Private assessment snapshots never cross the API boundary."""
 
 from sqlalchemy import JSON, Float, ForeignKey, Integer, String, Text, UniqueConstraint, select
 from sqlalchemy.orm import DeclarativeBase, Mapped, column_property, mapped_column
@@ -186,3 +186,20 @@ class OutageReview(ReviewSchedule, Base):
     run_id: Mapped[str | None] = mapped_column(ForeignKey("outage_runs.id"), unique=True)
     first_result_id: Mapped[str | None] = mapped_column(ForeignKey("outage_results.id"))
     last_result_id: Mapped[str | None] = mapped_column(ForeignKey("outage_results.id"))
+
+
+class CoachBlock(Base):
+    __tablename__ = "coach_blocks"
+    __table_args__ = (UniqueConstraint("owner_id", "session_id", "booking_key"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    owner_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    session_id: Mapped[str] = mapped_column(ForeignKey("coach_sessions.id"))
+    booking_key: Mapped[str] = mapped_column(String(64))
+    scheduled_date: Mapped[str] = mapped_column(String(10))
+    date_reason: Mapped[str] = mapped_column(Text)
+    activity: Mapped[dict] = mapped_column(JSON)
+    # Latest dashboard evidence at booking/switch; a learner can book a redirected activity.
+    baseline_key: Mapped[str] = mapped_column(String(64))
+    attempt_id: Mapped[str | None] = mapped_column(ForeignKey("attempts.id"))
+    revision: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(16))

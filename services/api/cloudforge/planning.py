@@ -16,7 +16,7 @@ def generate_entries(owner_id, start_date, weekly_minutes, completed_ids, fixed_
         offset = (date.fromisoformat(review["scheduled_date"]) - start).days
         occupied.add(offset)
         if not review.get("completed", False) and not review.get("skipped", False):
-            used[offset // 7] += 10
+            used[offset // 7] += review.get("estimated_minutes", 10)
     entries = []
     for lesson in (LESSONS if catalog_lessons is None else catalog_lessons):
         minutes = lesson["minutes"] + 10
@@ -40,7 +40,7 @@ def generate_entries(owner_id, start_date, weekly_minutes, completed_ids, fixed_
     return entries
 
 
-def plan_view(plan, completed_ids, catalog_lessons=None, review_titles=None):
+def plan_view(plan, completed_ids, catalog_lessons=None, review_titles=None, reservations=()):
     active_lessons = LESSONS if catalog_lessons is None else catalog_lessons
     active_ids = {lesson["id"] for lesson in active_lessons}
     lesson_by_id = {lesson["id"]: lesson for lesson in active_lessons}
@@ -60,7 +60,7 @@ def plan_view(plan, completed_ids, catalog_lessons=None, review_titles=None):
     remaining = [entry for entry in entries if not entry["completed"] and not entry["skipped"]]
     weekly = defaultdict(int)
     start = date.fromisoformat(plan.start_date)
-    for entry in remaining:
+    for entry in (*remaining, *reservations):
         bucket = (date.fromisoformat(entry["scheduled_date"]) - start).days // 7
         weekly[bucket] += entry["estimated_minutes"]
     warnings = []
@@ -89,6 +89,6 @@ def plan_view(plan, completed_ids, catalog_lessons=None, review_titles=None):
     return {
         "revision": plan.revision, "weekly_minutes": plan.weekly_minutes,
         "start_date": plan.start_date, "entries": entries,
-        "remaining_minutes": sum(entry["estimated_minutes"] for entry in remaining),
+        "remaining_minutes": sum(weekly.values()),
         "warnings": warnings,
     }

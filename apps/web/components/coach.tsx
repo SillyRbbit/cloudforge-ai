@@ -1,5 +1,5 @@
-import { useState } from "react";
-import type { CoachEvidence, CoachObjective, CoachScope, CoachSession } from "../lib/types";
+import { useState, type ReactNode } from "react";
+import type { CoachDecision, CoachEvidence, CoachObjective, CoachScope, CoachSession } from "../lib/types";
 import { reviewOutcomeLabel, reviewTitle, type FollowupRoute } from "./coach-followups";
 
 type RedirectTarget = "diagnostic" | "lesson" | "original";
@@ -33,7 +33,7 @@ const nextSteps: Record<CoachSession["action"], { title: string; button: string;
   complete: { title: "Session outcome", button: "", time: "" },
 };
 
-function nextStep(coach: CoachSession) {
+export function nextStep(coach: CoachDecision) {
   if (coach.action === "checkpoint") {
     const finding = coach.evidence?.find((item) => item.kind === "checkpoint" && item.run_id === coach.target_id)?.finding;
     if (finding === "diagnosis") return { title: "Trace the Service’s endpoint targets", button: "Compare EndpointSlice and Pod snapshots", time: "About 5 minutes" };
@@ -93,7 +93,7 @@ function evidenceLabel(item: CoachEvidence) {
   return `${objectives[item.objective_id].name} ${evidenceKinds[item.kind]}`;
 }
 
-function EvidenceResults({ items, prefix, busy, onOpen }: {
+export function EvidenceResults({ items, prefix, busy, onOpen }: {
   items?: CoachEvidence[]; prefix: string; busy: boolean; onOpen: (item: CoachEvidence) => void;
 }) {
   if (!items?.length) return null;
@@ -107,7 +107,8 @@ function EvidenceResults({ items, prefix, busy, onOpen }: {
   </ul>;
 }
 
-export function CoachPanel({ coach, busy, onAction, onCommand, onReview, onNetworkResult, onEvidence }: {
+export function CoachPanel({ coach, busy, onAction, onCommand, onReview, onNetworkResult, onEvidence, planning }: {
+  planning?: ReactNode;
   coach: CoachSession | null; busy: boolean; onAction: () => void;
   onCommand: (request: CoachRequest) => void;
   onNetworkResult: (id: string) => void;
@@ -136,6 +137,7 @@ export function CoachPanel({ coach, busy, onAction, onCommand, onReview, onNetwo
         {due && <button className="button secondary" data-testid="coach-reschedule" disabled={busy}
           onClick={() => onReview({ id: due.id, screen: "detail" })}>Change review date</button>}
       </div>}
+      {planning}
       {!ended && due && <button className="text-button" data-testid="coach-defer-review" disabled={busy}
         onClick={() => onCommand({ command: "defer_review", review_id: due.id })}>Leave this review for another session</button>}
       {!ended && <CoachHint coach={coach} busy={busy} onHint={() => onCommand({ command: "hint" })} />}

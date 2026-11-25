@@ -20,7 +20,7 @@ npm run dev
 
 Open [CloudForge AI](http://127.0.0.1:3000). On the first visit, choose your owner display name, email and password. There is no default account or password, no email is sent, and setup closes after the first owner is created. Later visits use Sign in. Keep your password safely; account recovery is not included yet.
 
-The launcher initializes schema version 8 or transactionally upgrades versions 1–7 without deleting existing data, then starts the API on port 8000 and web app on port 3000. Both bind to `127.0.0.1`. Stop both with Ctrl+C. If a port is already occupied, set `CLOUDFORGE_WEB_PORT` / `CLOUDFORGE_API_PORT` before starting. Use the same hostname consistently so your browser uses the same session cookie.
+The launcher initializes schema version 9 or transactionally upgrades versions 1–8 without deleting existing data, then starts the API on port 8000 and web app on port 3000. Both bind to `127.0.0.1`. Stop both with Ctrl+C. If a port is already occupied, set `CLOUDFORGE_WEB_PORT` / `CLOUDFORGE_API_PORT` before starting. Use the same hostname consistently so your browser uses the same session cookie.
 
 ## What works
 
@@ -118,11 +118,17 @@ A regular activity is complete only after you mark its lesson studied and submit
 
 A follow-up review links to the original attempt. You can move, skip, or mark that review complete independently. Each finalized attempt can have one follow-up. A saved review keeps its date when you regenerate the lesson schedule.
 
+### Plan my next 15 minutes
+
+In the dashboard coach, choose **Plan for later** to reserve the suggested activity. Create a study plan first so the coach can use your weekly budget. It checks today and the next six days, starting no earlier than your plan start date. It suggests the first open date with at least 15 minutes left in that plan week. Lessons use their study estimates, quiz reviews take 10 minutes, and delayed coach reviews and planned coach blocks take 15 minutes each. Finished or skipped work frees that capacity.
+
+Pick an available date and accept it, or skip the suggestion. If the week is full, your dates stay as you set them. Open an accepted block from the dashboard or study plan to return to the saved activity and the result behind it. If a newer result changes the coach’s advice, you can keep the booked activity or explicitly switch. A due review keeps its own appointment.
+
 ## Data and privacy
 
 The default database is `.data/cloudforge.sqlite3`, ignored by Git. It contains the owner password hash, session records, completions, private attempt snapshots and study plan. Back it up securely before upgrades. The easiest consistent manual copy is made after stopping the app. Do not delete it to restart the server; normal starts preserve it.
 
-The supported version 1 → 2 upgrade adds lesson identity to existing attempts and creates the study-plan table. The version 2 → 3 upgrade adds storage for exercise drafts and checked results. Version 3 → 4 adds owner-scoped coaching sessions. Version 4 → 5 adds delayed exercise reviews. Versions 6 and 7 add Service case progress and outage checkpoint history. Version 8 adds one table linking outage rechecks to their original and delayed results. Old attempts retain their original Service lesson, revision, answers, score and deadline. Migration is repeatable and rejects unknown future schema versions before changing tables. A general migration framework, automatic backups and cross-database data transfer are future work.
+The supported version 1 → 2 upgrade adds lesson identity to existing attempts and creates the study-plan table. The version 2 → 3 upgrade adds storage for exercise drafts and checked results. Version 3 → 4 adds owner-scoped coaching sessions. Version 4 → 5 adds delayed exercise reviews. Versions 6 and 7 add Service case progress and outage checkpoint history. Version 8 links outage rechecks to their original and delayed results. Version 9 adds account-saved coach study blocks. Old attempts retain their original Service lesson, revision, answers, score and deadline. Migration is repeatable and rejects unknown future schema versions before changing tables. A general migration framework, automatic backups and cross-database data transfer are future work.
 
 The browser receives an opaque HttpOnly SameSite=Strict cookie. Cookies are not marked Secure for local HTTP; set `CLOUDFORGE_COOKIE_SECURE=true` only when a future HTTPS deployment is configured. This profile is for local use and is not ready for public internet deployment. OIDC, account recovery, public registration and multi-user operations are not implemented.
 

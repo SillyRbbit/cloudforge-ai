@@ -310,6 +310,109 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/coach/blocks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Blocks */
+        get: operations["list_blocks_v1_coach_blocks_get"];
+        put?: never;
+        /** Accept Block */
+        post: operations["accept_block_v1_coach_blocks_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/coach/blocks/proposal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Propose Block */
+        get: operations["propose_block_v1_coach_blocks_proposal_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/coach/blocks/{block_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Block */
+        get: operations["read_block_v1_coach_blocks__block_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/coach/blocks/{block_id}/attempt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Open Block Attempt */
+        post: operations["open_block_attempt_v1_coach_blocks__block_id__attempt_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/coach/blocks/{block_id}/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Finish Block */
+        post: operations["finish_block_v1_coach_blocks__block_id__finish_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/coach/blocks/{block_id}/switch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Switch Block */
+        post: operations["switch_block_v1_coach_blocks__block_id__switch_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/coach/followups": {
         parameters: {
             query?: never;
@@ -777,6 +880,84 @@ export interface components {
             reason: string;
             /** Target Id */
             target_id: string | null;
+        };
+        /** CoachBlockAccept */
+        CoachBlockAccept: {
+            /** Decision Key */
+            decision_key: string;
+            /** Scheduled Date */
+            scheduled_date: string;
+            /** Session Id */
+            session_id: string;
+        };
+        /** CoachBlockAttempt */
+        CoachBlockAttempt: {
+            /** Revision */
+            revision?: number | null;
+        };
+        /** CoachBlockList */
+        CoachBlockList: {
+            /** Blocks */
+            blocks: components["schemas"]["CoachBlockView"][];
+        };
+        /** CoachBlockProposal */
+        CoachBlockProposal: {
+            activity: components["schemas"]["CoachActivityCandidate"];
+            /** Available Dates */
+            available_dates: string[];
+            block: components["schemas"]["CoachBlockView"] | null;
+            /** Date Reason */
+            date_reason: string;
+            /** Date Reasons */
+            date_reasons: {
+                [key: string]: string;
+            };
+            /** Decision Key */
+            decision_key: string;
+            /** Plan Required */
+            plan_required: boolean;
+            /** Session Id */
+            session_id: string;
+            /** Session Revision */
+            session_revision: number;
+            /** Suggested Date */
+            suggested_date: string | null;
+        };
+        /** CoachBlockRevision */
+        CoachBlockRevision: {
+            /** Revision */
+            revision: number;
+        };
+        /** CoachBlockSwitch */
+        CoachBlockSwitch: {
+            /** Decision Key */
+            decision_key: string;
+            /** Revision */
+            revision: number;
+        };
+        /** CoachBlockView */
+        CoachBlockView: {
+            activity: components["schemas"]["CoachActivityCandidate"];
+            /** Attempt Id */
+            attempt_id: string | null;
+            candidate: components["schemas"]["CoachActivityCandidate"] | null;
+            /** Candidate Key */
+            candidate_key: string | null;
+            /** Date Reason */
+            date_reason: string;
+            /** Id */
+            id: string;
+            /** Revision */
+            revision: number;
+            /** Scheduled Date */
+            scheduled_date: string;
+            /** Session Id */
+            session_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "scheduled" | "finished";
         };
         /** CoachCommand */
         CoachCommand: {
@@ -2370,6 +2551,226 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CoachResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_blocks_v1_coach_blocks_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoachBlockList"];
+                };
+            };
+        };
+    };
+    accept_block_v1_coach_blocks_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoachBlockAccept"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoachBlockView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    propose_block_v1_coach_blocks_proposal_get: {
+        parameters: {
+            query: {
+                session_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoachBlockProposal"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_block_v1_coach_blocks__block_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                block_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoachBlockView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    open_block_attempt_v1_coach_blocks__block_id__attempt_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                block_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoachBlockAttempt"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttemptResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    finish_block_v1_coach_blocks__block_id__finish_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                block_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoachBlockRevision"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoachBlockView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    switch_block_v1_coach_blocks__block_id__switch_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                block_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoachBlockSwitch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoachBlockView"];
                 };
             };
             /** @description Validation Error */

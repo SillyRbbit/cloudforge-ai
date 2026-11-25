@@ -269,6 +269,261 @@
         "title": "CoachActivityCandidate",
         "type": "object"
       },
+      "CoachBlockAccept": {
+        "additionalProperties": false,
+        "properties": {
+          "decision_key": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Decision Key",
+            "type": "string"
+          },
+          "scheduled_date": {
+            "title": "Scheduled Date",
+            "type": "string"
+          },
+          "session_id": {
+            "maxLength": 36,
+            "minLength": 1,
+            "title": "Session Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id",
+          "decision_key",
+          "scheduled_date"
+        ],
+        "title": "CoachBlockAccept",
+        "type": "object"
+      },
+      "CoachBlockAttempt": {
+        "additionalProperties": false,
+        "properties": {
+          "revision": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision"
+          }
+        },
+        "title": "CoachBlockAttempt",
+        "type": "object"
+      },
+      "CoachBlockList": {
+        "properties": {
+          "blocks": {
+            "items": {
+              "$ref": "#/components/schemas/CoachBlockView"
+            },
+            "title": "Blocks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "blocks"
+        ],
+        "title": "CoachBlockList",
+        "type": "object"
+      },
+      "CoachBlockProposal": {
+        "properties": {
+          "activity": {
+            "$ref": "#/components/schemas/CoachActivityCandidate"
+          },
+          "available_dates": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Available Dates",
+            "type": "array"
+          },
+          "block": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CoachBlockView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "date_reason": {
+            "title": "Date Reason",
+            "type": "string"
+          },
+          "date_reasons": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Date Reasons",
+            "type": "object"
+          },
+          "decision_key": {
+            "title": "Decision Key",
+            "type": "string"
+          },
+          "plan_required": {
+            "title": "Plan Required",
+            "type": "boolean"
+          },
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          },
+          "session_revision": {
+            "title": "Session Revision",
+            "type": "integer"
+          },
+          "suggested_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggested Date"
+          }
+        },
+        "required": [
+          "plan_required",
+          "session_id",
+          "session_revision",
+          "decision_key",
+          "activity",
+          "available_dates",
+          "suggested_date",
+          "date_reason",
+          "date_reasons",
+          "block"
+        ],
+        "title": "CoachBlockProposal",
+        "type": "object"
+      },
+      "CoachBlockRevision": {
+        "additionalProperties": false,
+        "properties": {
+          "revision": {
+            "minimum": 1.0,
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revision"
+        ],
+        "title": "CoachBlockRevision",
+        "type": "object"
+      },
+      "CoachBlockSwitch": {
+        "additionalProperties": false,
+        "properties": {
+          "decision_key": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Decision Key",
+            "type": "string"
+          },
+          "revision": {
+            "minimum": 1.0,
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revision",
+          "decision_key"
+        ],
+        "title": "CoachBlockSwitch",
+        "type": "object"
+      },
+      "CoachBlockView": {
+        "properties": {
+          "activity": {
+            "$ref": "#/components/schemas/CoachActivityCandidate"
+          },
+          "attempt_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attempt Id"
+          },
+          "candidate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CoachActivityCandidate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "candidate_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Candidate Key"
+          },
+          "date_reason": {
+            "title": "Date Reason",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "scheduled_date": {
+            "title": "Scheduled Date",
+            "type": "string"
+          },
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "scheduled",
+              "finished"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "session_id",
+          "revision",
+          "status",
+          "scheduled_date",
+          "date_reason",
+          "activity",
+          "attempt_id",
+          "candidate",
+          "candidate_key"
+        ],
+        "title": "CoachBlockView",
+        "type": "object"
+      },
       "CoachCommand": {
         "additionalProperties": false,
         "properties": {
@@ -4252,6 +4507,285 @@
           }
         },
         "summary": "Read Coach"
+      }
+    },
+    "/v1/coach/blocks": {
+      "get": {
+        "operationId": "list_blocks_v1_coach_blocks_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoachBlockList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Blocks"
+      },
+      "post": {
+        "operationId": "accept_block_v1_coach_blocks_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CoachBlockAccept"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoachBlockView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Accept Block"
+      }
+    },
+    "/v1/coach/blocks/proposal": {
+      "get": {
+        "operationId": "propose_block_v1_coach_blocks_proposal_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoachBlockProposal"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Propose Block"
+      }
+    },
+    "/v1/coach/blocks/{block_id}": {
+      "get": {
+        "operationId": "read_block_v1_coach_blocks__block_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "block_id",
+            "required": true,
+            "schema": {
+              "title": "Block Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoachBlockView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Block"
+      }
+    },
+    "/v1/coach/blocks/{block_id}/attempt": {
+      "post": {
+        "operationId": "open_block_attempt_v1_coach_blocks__block_id__attempt_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "block_id",
+            "required": true,
+            "schema": {
+              "title": "Block Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CoachBlockAttempt"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttemptResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Open Block Attempt"
+      }
+    },
+    "/v1/coach/blocks/{block_id}/finish": {
+      "post": {
+        "operationId": "finish_block_v1_coach_blocks__block_id__finish_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "block_id",
+            "required": true,
+            "schema": {
+              "title": "Block Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CoachBlockRevision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoachBlockView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Finish Block"
+      }
+    },
+    "/v1/coach/blocks/{block_id}/switch": {
+      "post": {
+        "operationId": "switch_block_v1_coach_blocks__block_id__switch_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "block_id",
+            "required": true,
+            "schema": {
+              "title": "Block Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CoachBlockSwitch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoachBlockView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Switch Block"
       }
     },
     "/v1/coach/followups": {

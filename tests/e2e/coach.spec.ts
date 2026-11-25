@@ -1,4 +1,5 @@
 import { devices, type Page } from '@playwright/test';
+import type { StudyPlan } from '../../apps/web/lib/types';
 import { mkdir } from 'node:fs/promises';
 import { test, expect } from './coach-fixture';
 
@@ -72,7 +73,7 @@ function account(page: Page, url: string) {
     expect(response.ok(), path).toBe(true);
     return response.json();
   }
-  async function save(method: 'post' | 'put', path: string, data: object, extra: Record<string, string> = {}) {
+  async function save(method: 'post' | 'put' | 'patch', path: string, data: object, extra: Record<string, string> = {}) {
     const session = await read('/auth/session');
     const response = await page.request[method](url + '/api/v1' + path, {
       headers: { Origin: url, 'X-CSRF-Token': session.csrf_token, ...extra }, data,
@@ -197,6 +198,30 @@ function daysAfter(date: string, days: number) {
   const next = new Date(date + 'T12:00:00Z');
   next.setUTCDate(next.getUTCDate() + days);
   return next.toISOString().slice(0, 10);
+}
+
+// All lesson and quiz-review entries retain their original state. The extra
+// review dates affect only the remaining minutes and weekly budget warnings.
+function expectPlanWithReservations(actual: StudyPlan, original: StudyPlan, dates: string[]) {
+  const weeks = new Map<number, number>();
+  function count(date: string, minutes: number) {
+    const week = Math.floor((Date.parse(date) - Date.parse(original.start_date)) / (7 * 86_400_000));
+    weeks.set(week, (weeks.get(week) ?? 0) + minutes);
+  }
+  for (const entry of original.entries) {
+    if (!entry.skipped && !entry.completed) count(entry.scheduled_date, entry.estimated_minutes);
+  }
+  for (const date of dates) count(date, 15);
+  const warnings = original.warnings.filter(text => !text.startsWith('Week starting '));
+  for (const [week, minutes] of weeks) {
+    if (minutes > original.weekly_minutes) {
+      const start = daysAfter(original.start_date, week * 7);
+      warnings.push(`Week starting ${start} has ${minutes} minutes of remaining work, above your ${original.weekly_minutes}-minute budget.`);
+    }
+  }
+  expect({ ...actual, warnings: [...actual.warnings].sort() }).toEqual({
+    ...original, remaining_minutes: original.remaining_minutes + 15 * dates.length, warnings: warnings.sort(),
+  });
 }
 
 async function signInAfterTimeAdvance(page: Page, url: string) {
@@ -344,6 +369,183 @@ for (const device of ['desktop', 'mobile'] as const) {
     test.use(device === 'mobile'
       ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, userAgent: devices['Pixel 7'].userAgent }
       : { viewport: { width: 1440, height: 900 } });
+
+    test('Plan for later keeps the chosen date, exact outage evidence and activity across restart and a newer miss', async ({ page, coachApp }) => {
+      test.setTimeout(90_000);
+      await setupOwner(page, coachApp.url);
+      const { read, save } = account(page, coachApp.url);
+      const primary = await seedOutageRepair(page, coachApp.url, 'service', null, false);
+      const other = await seedOutageRepair(page, coachApp.url, 'policy', primary.run.id, false);
+      const reviews = '/coach/followups/';
+      const first = await read(reviews + primary.repair.id), second = await read(reviews + other.repair.id);
+      const today = first.suggested_date, reserved = daysAfter(today, 1);
+      for (const [review, date] of [[first, today], [second, reserved]] as const) {
+        await save('post', reviews + review.id, { command: 'accept', scheduled_date: date, revision: review.revision });
+      }
+      await coachApp.restart(3);
+      await signInAfterTimeAdvance(page, coachApp.url);
+      const run = await save('post', reviews + first.id + '/checkpoint', {});
+      const resource = run.case_id === 'outage-03' ? 'service' : 'policy';
+      const runPath = checkpointPath + '/' + run.id;
+      const inspected = await save('post', runPath + '/inspect', { snapshot_id: resource === 'service' ? 'endpointslice' : 'policy' });
+      const fixed = await save('put', runPath + '/draft', {
+        ...inspected.draft, diagnosis: resource, resource,
+        observation: resource === 'service' ? 'endpoints' : 'ingress',
+        manifest: delayedOutageRepair(run.starters[resource], resource, false),
+      });
+      const fresh = await save('post', runPath + '/check', { draft_revision: fixed.draft.revision });
+      expect(fresh).toMatchObject({ review_id: first.id, outcome: 'first_unassisted', score: 3 });
+      // Anchor this seven-day week at today. Only its first two dates are occupied:
+      // one manually scheduled lesson and tomorrow's already accepted outage review.
+      const { plan } = await save('put', '/study-plan', { start_date: daysAfter(today, -98), weekly_minutes: 90, revision: null });
+      const unchangedPlan = await save('patch', '/study-plan/entries/' + plan.entries[0].id, {
+        revision: plan.revision, scheduled_date: today, skipped: false,
+      });
+      await page.reload();
+      await page.getByTestId('dashboard-coach').click();
+      await expect(page.getByTestId('coach-objective')).toHaveAttribute('data-objective', 'workloads-02');
+      const session = (await read(dashboardSession)).session;
+      expect(session.evidence[0].result_id).toBe(fresh.id);
+      const propose = page.getByTestId('coach-plan-later'), accept = page.getByTestId('coach-block-accept');
+      await propose.click();
+      const date = page.getByTestId('coach-block-date');
+      await expect(date).toHaveValue(daysAfter(today, 2));
+      await expect(page.getByTestId('coach-block-date-reason')).toContainText(/minute/i);
+      await page.getByTestId('coach-block-skip').click();
+      expect((await read('/coach/blocks')).blocks).toEqual([]);
+      await propose.click();
+      const chosen = daysAfter(today, 3);
+      await date.selectOption(chosen);
+      const accepting = page.waitForResponse(r => r.url().endsWith('/coach/blocks') && r.request().method() === 'POST');
+      await accept.click();
+      const accepted = await accepting;
+      expect(accepted.ok()).toBe(true);
+      const block = await accepted.json();
+      expect(block).toMatchObject({ scheduled_date: chosen, activity: {
+        objective_id: 'workloads-02', action: 'diagnostic', target_id: lesson, reason: session.reason,
+      } });
+      expect(block.activity.evidence[0].result_id).toBe(fresh.id);
+      const replay = await save('post', '/coach/blocks', accepted.request().postDataJSON());
+      expect(replay.id).toBe(block.id);
+      expect((await read('/coach/blocks')).blocks.map((item: { id: string }) => item.id)).toEqual([block.id]);
+
+      const savedReason = page.getByTestId('coach-block-reason'), launch = page.getByTestId('coach-block-action');
+      const back = page.getByTestId('coach-block-return'), switchActivity = page.getByTestId('coach-block-switch');
+      await expect(page).toHaveURL(new RegExp('#coach-block/' + block.id + '$'));
+      const bookmark = page.url();
+      await expect(savedReason).toHaveText(session.reason);
+      await launch.click();
+      await expect(page).toHaveURL(new RegExp('#practice/' + lesson + '$'));
+      const begin = page.waitForResponse(r => r.url().endsWith('/coach/blocks/' + block.id + '/attempt') && r.request().method() === 'POST');
+      await page.getByRole('button', {name: 'Start practice', exact: true}).click();
+      const attempt = await (await begin).json();
+      const question = attempt.questions[0], option = question.options[0];
+      const saving = page.waitForResponse(r => r.url().endsWith('/responses/' + question.id) && r.request().method() === 'PUT');
+      await page.getByRole('radio', {name: option.text, exact: true}).check();
+      expect((await saving).ok()).toBe(true);
+      await back.click();
+      await page.getByRole('button', {name: 'Dashboard', exact: true}).click();
+      const dashboard = page.getByTestId('dashboard-coach-block-' + block.id);
+      const displayedDate = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).format(new Date(chosen + 'T12:00:00'));
+      await expect(dashboard).toContainText(displayedDate);
+      await expect(page.locator('.plan-dashboard-stat strong')).toHaveText(String(unchangedPlan.plan.remaining_minutes + 15));
+      await page.getByRole('button', {name: 'Study plan', exact: true}).click();
+      const planBlock = page.getByTestId('plan-coach-block-' + block.id);
+      await expect(planBlock).toContainText(displayedDate);
+      await expect(page.locator('.plan-overview')).toContainText((unchangedPlan.plan.remaining_minutes + 15) + ' min remaining');
+      await planBlock.getByTestId('coach-block-open-' + block.id).click();
+      await expect(page).toHaveURL(bookmark);
+
+      const { miss, edited } = await saveNetworkMiss(page, coachApp.url);
+      await coachApp.restartApp();
+      await page.reload();
+      await expect(page).toHaveURL(bookmark);
+      await expect(savedReason).toHaveText(session.reason);
+      const archivedQuiz = page.waitForResponse(r => r.url().endsWith('/attempts/' + attempt.id) && r.request().method() === 'GET');
+      await launch.click();
+      const reopened = await (await archivedQuiz).json();
+      expect(reopened.questions[0]).toMatchObject({ id: question.id, selected_option_id: option.id });
+      await expect(page.getByRole('group', {name: attempt.questions[1].prompt, exact: true})).toBeVisible();
+      await back.click();
+      await expect(switchActivity).toBeVisible();
+      const detail = '/coach/blocks/' + block.id;
+      expect(await read(detail)).toMatchObject({ scheduled_date: chosen, activity: block.activity,
+        candidate: { objective_id: 'networking-02', action: 'repair', target_id: networkExercise } });
+      await page.getByTestId('coach-block-evidence-result-' + fresh.id).click();
+      await expect(page).toHaveURL(new RegExp('#coach-review/' + first.id + '/result/' + fresh.id + '$'));
+      await expect(page.getByTestId('checkpoint-outcome')).toHaveAttribute('data-outcome', 'first_unassisted');
+      await back.click();
+      await expect(savedReason).toHaveText(session.reason);
+      await page.getByTestId('coach-block-candidate-evidence-result-' + miss.id).click();
+      await expect(page).toHaveURL(new RegExp(miss.id + '$'));
+      await back.click();
+      await expect(switchActivity).toBeVisible();
+      await switchActivity.scrollIntoViewIfNeeded();
+      await capture(page, 'planned-block-switch-' + device);
+      await switchActivity.click();
+      await expect(savedReason).toContainText('4/5');
+      expect((await read(detail)).scheduled_date).toBe(chosen);
+      await launch.click();
+      const editor = page.getByRole('textbox', {name: 'YAML manifest', exact: true});
+      await expect(editor).toHaveValue(edited);
+      await coachApp.restartApp();
+      await page.reload();
+      await expect(editor).toHaveValue(edited);
+      await back.click();
+      await page.getByTestId('coach-block-evidence-result-' + miss.id).click();
+      await expect(page).toHaveURL(new RegExp(miss.id + '$'));
+      expect(await read(runPath + '/results/' + fresh.id)).toEqual(fresh);
+      expect((await read(reviews + second.id)).scheduled_date).toBe(reserved);
+      expect((await read('/study-plan')).plan.entries).toEqual(unchangedPlan.plan.entries);
+      const held = (await read(dashboardSession)).session;
+      expect(held).toMatchObject({ id: session.id, action: session.action, target_id: session.target_id });
+
+      await coachApp.restart(4);
+      await signInAfterTimeAdvance(page, coachApp.url);
+      await page.goto(bookmark);
+      await expect(savedReason).toContainText('4/5');
+      await expect(page.getByRole('button', {name: 'Open due review'})).toBeVisible();
+      expect((await read(detail)).candidate).toMatchObject({ action: 'followup', target_id: second.id });
+      await expect(switchActivity).toHaveCount(0);
+      await page.getByRole('button', {name: 'Open due review'}).click();
+      await expect(page).toHaveURL(new RegExp('#coach-review/' + second.id + '/exercise$'));
+      expect((await read(detail)).scheduled_date).toBe(chosen);
+      await back.click();
+      await page.getByRole('button', {name: 'Mark block finished'}).click();
+      await expect(page.getByTestId('coach-block-detail')).toContainText('Finished');
+      await page.getByRole('button', {name: 'Study plan', exact: true}).click();
+      await expect(planBlock).toContainText('Finished');
+      await expect(page.locator('.plan-overview')).toContainText(unchangedPlan.plan.remaining_minutes + ' min remaining');
+      await page.getByRole('button', {name: 'Dashboard', exact: true}).click();
+      await expect(dashboard).toHaveCount(0);
+      await expect(page.locator('.plan-dashboard-stat strong')).toHaveText(String(unchangedPlan.plan.remaining_minutes));
+    });
+
+    test('Plan for later explains a full week without booking or moving existing work', async ({ page, coachApp }) => {
+      await setupOwner(page, coachApp.url);
+      const { read, save } = account(page, coachApp.url);
+      const now = new Date();
+      const today = new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
+      await page.getByTestId('dashboard-coach').click();
+      await page.getByTestId('coach-plan-later').click();
+      const preview = page.getByTestId('coach-block-suggestion');
+      await expect(preview.getByRole('button', {name: 'Create a study plan'})).toBeVisible();
+      await page.getByTestId('coach-block-skip').click();
+      // A learner can create the budget in another tab while this coach stays open.
+      const originalPlan = await save('put', '/study-plan', { start_date: today, weekly_minutes: 30, revision: null });
+      const work = originalPlan.plan.entries.find((entry: {scheduled_date: string}) => entry.scheduled_date === today);
+      expect(30 - work.estimated_minutes).toBeLessThan(15);
+      const before = (await read(dashboardSession)).session;
+      await page.getByTestId('coach-plan-later').click();
+      await expect(page.getByTestId('coach-block-date-reason')).toContainText(/no|cannot|doesn.t|insufficient|full/i);
+      await expect(page.getByTestId('coach-block-accept')).toHaveCount(0);
+      await expect(preview.getByRole('button', {name: 'Create a study plan'})).toHaveCount(0);
+      await capture(page, 'planned-block-full-week-' + device);
+      expect((await read('/coach/blocks')).blocks).toEqual([]);
+      expect((await read('/study-plan')).plan).toEqual(originalPlan.plan);
+      const after = (await read(dashboardSession)).session;
+      expect(after).toMatchObject({ id: before.id, target_id: before.target_id, reason: before.reason });
+    });
 
     test('outage recheck evidence identifies a hinted solution without assigning independent credit', async ({ page, coachApp }) => {
       await setupOwner(page, coachApp.url);
@@ -1156,7 +1358,7 @@ for (const device of ['desktop', 'mobile'] as const) {
       await expect(action).toHaveAttribute('data-action', 'repair');
       expect((await read(dashboardSession)).session).toMatchObject({ objective_id: 'troubleshooting-05', target_id: serviceCase });
       expect((await read('/coach/followups/' + review.id)).scheduled_date).toBe(review.scheduled_date);
-      expect(await read('/study-plan')).toEqual(before.plan);
+      expectPlanWithReservations((await read('/study-plan')).plan, before.plan.plan, [review.scheduled_date!]);
       expect(await read('/exercise-results/' + miss.id)).toEqual(miss);
     });
 
@@ -1214,7 +1416,7 @@ for (const device of ['desktop', 'mobile'] as const) {
       await expect(action).toHaveAttribute('data-action', 'followup');
       expect((await read(dashboardSession)).session).toMatchObject({ id: dashboard.id, target_id: review.id });
       expect((await read('/coach/followups/' + review.id)).scheduled_date).toBe(review.scheduled_date);
-      expect(await read('/study-plan')).toEqual(before.plan);
+      expectPlanWithReservations((await read('/study-plan')).plan, before.plan.plan, [review.scheduled_date!]);
       expect(await read('/practice-history')).toEqual(history);
       expect(await read('/exercise-results/' + miss.id)).toEqual(miss);
       expect(await read('/exercises/' + original)).toEqual(originalWorkspace);
@@ -1383,7 +1585,7 @@ for (const device of ['desktop', 'mobile'] as const) {
         expect((await moved).ok()).toBe(true);
         const future = await read(path);
         expect(future).toMatchObject({ scheduled_date: newDate, available: false });
-        expect((await read('/study-plan')).plan).toEqual(before.plan.plan);
+        expectPlanWithReservations((await read('/study-plan')).plan, before.plan.plan, [newDate]);
 
         await coachApp.restart(5);
         await page.goto(coachApp.url);
@@ -1688,7 +1890,7 @@ for (const device of ['desktop', 'mobile'] as const) {
         expect(await read(path)).toEqual(savedReview);
         expect((await read('/coach/followups/' + config.id)).scheduled_date).toBe(config.scheduled_date);
         expect((await read('/coach/followups/' + policy.offer.id)).scheduled_date).toBe(config.scheduled_date);
-        expect(await read('/study-plan')).toEqual(before.plan);
+        expectPlanWithReservations((await read('/study-plan')).plan, before.plan.plan, [config.scheduled_date!, config.scheduled_date!]);
       });
     }
 
@@ -1776,7 +1978,7 @@ for (const device of ['desktop', 'mobile'] as const) {
         expect((await read('/coach?scope=' + scope)).session).toMatchObject({ scope, objective_id: scope, target_id: id });
         await expect(page.getByTestId('coach-switch-review')).toHaveCount(0);
       }
-      expect(await read('/study-plan')).toEqual(before.plan);
+      expectPlanWithReservations((await read('/study-plan')).plan, before.plan.plan, [config.suggested_date, config.suggested_date]);
       expect(await read('/exercise-results/' + repaired.id)).toEqual(repaired);
       expect(await read('/exercise-results/' + repair.id)).toEqual(repair);
       expect((await read('/coach/followups/' + config.id)).scheduled_date).toBe(config.suggested_date);
@@ -1968,7 +2170,7 @@ for (const device of ['desktop', 'mobile'] as const) {
       expect(await read('/coach/followups/' + skipped.id)).toMatchObject({ status: 'skipped' });
       expect(await read('/exercise-results/' + result.id)).toEqual(result);
       expect(await read('/exercises/' + original)).toEqual(originalWorkspace);
-      expect(await read('/study-plan')).toEqual(before.plan);
+      expectPlanWithReservations((await read('/study-plan')).plan, before.plan.plan, [futureDate, later.scheduled_date!]);
       expect(await read('/practice-history')).toEqual(before.history);
     });
 
