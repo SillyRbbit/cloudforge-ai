@@ -8,9 +8,9 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
 
 from . import followups
-from .models import FollowupReview, Base, CoachBlock, CoachSession, ExerciseDraft, ExerciseResult, SchemaVersion, ServiceCaseProgress, StudyPlan, OutageRun, OutageCheckedResult, OutageReview
+from .models import FollowupReview, Base, CoachBlock, CoachSession, ExerciseDraft, ExerciseResult, SchemaVersion, ServiceCaseProgress, StudyPlan, SelectorNote, NoteSuggestionDismissal, OutageRun, OutageCheckedResult, OutageReview
 
-SCHEMA_VERSION = 9
+SCHEMA_VERSION = 10
 
 
 def make_engine(url: str):
@@ -55,7 +55,7 @@ def initialize(engine) -> None:
                 lock_clause = " FOR UPDATE" if engine.dialect.name == "postgresql" else ""
                 version = connection.execute(text("SELECT version FROM schema_version WHERE id = 1" + lock_clause)).scalar_one_or_none()
                 # Check before any CREATE/ALTER/UPDATE, including on future schemas.
-                if version not in (1, 2, 3, 4, 5, 6, 7, 8, SCHEMA_VERSION):
+                if version not in (1, 2, 3, 4, 5, 6, 7, 8, 9, SCHEMA_VERSION):
                     raise RuntimeError("Unsupported schema version; database left unchanged")
                 if version == 1:
                     columns = {column["name"] for column in inspect(connection).get_columns("attempts")}
@@ -82,7 +82,10 @@ def initialize(engine) -> None:
                     OutageReview.__table__.create(connection, checkfirst=True)
                 if version < 9:
                     CoachBlock.__table__.create(connection, checkfirst=True)
-                    connection.execute(text("UPDATE schema_version SET version = 9 WHERE id = 1"))
+                if version < 10:
+                    SelectorNote.__table__.create(connection, checkfirst=True)
+                    NoteSuggestionDismissal.__table__.create(connection, checkfirst=True)
+                    connection.execute(SchemaVersion.__table__.update().where(SchemaVersion.id == 1).values(version=10))
             connection.commit()
         except Exception:
             connection.rollback()

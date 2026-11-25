@@ -203,3 +203,24 @@ class CoachBlock(Base):
     attempt_id: Mapped[str | None] = mapped_column(ForeignKey("attempts.id"))
     revision: Mapped[int] = mapped_column(Integer)
     status: Mapped[str] = mapped_column(String(16))
+
+
+class SelectorNote(Base):
+    __tablename__ = "selector_notes"
+    __table_args__ = (UniqueConstraint("owner_id", "result_id", "question"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    owner_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    result_id: Mapped[str] = mapped_column(ForeignKey("exercise_results.id"))
+    question: Mapped[str] = mapped_column(String(16))
+    failure_type: Mapped[str] = mapped_column(String(16))
+    text: Mapped[str] = mapped_column(Text)
+    evidence: Mapped[dict] = mapped_column(JSON)
+    created_at: Mapped[float] = mapped_column(Float)
+    updated_at: Mapped[float] = mapped_column(Float)
+    revision: Mapped[int] = mapped_column(Integer)
+
+
+class NoteSuggestionDismissal(Base):
+    __tablename__ = "note_suggestion_dismissals"
+    owner_id: Mapped[str] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    result_id: Mapped[str] = mapped_column(ForeignKey("exercise_results.id"), primary_key=True)

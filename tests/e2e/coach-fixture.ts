@@ -1,5 +1,6 @@
 import { type ChildProcess, spawn, execFileSync } from 'node:child_process';
 import { once } from 'node:events';
+import { randomUUID } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { createServer, request } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -8,7 +9,12 @@ import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { expect, test as base } from '@playwright/test';
 
-type LocalCoachApp = { url: string; restart: (daysLater?: number) => Promise<void>; restartApp: () => Promise<void> };
+type LocalCoachApp = {
+  url: string;
+  restart: (daysLater?: number) => Promise<void>;
+  restartApp: () => Promise<void>;
+  seedSecondOwner: () => { email: string; password: string };
+};
 
 // Each device needs its own first-ever transfer result and a real process restart.
 // Forward the normal Next.js pages and the temporary owner’s API on one loopback origin.
@@ -124,6 +130,22 @@ export const test = base.extend<{ coachApp: LocalCoachApp }>({
       if (testInfo.tags.includes('@restart-web')) await startWeb();
       await use({
         url,
+        // Setup intentionally permits a single owner. Seed a second identity only
+        // inside this test's temporary database to exercise signed-in isolation.
+        seedSecondOwner: () => {
+          const email = 'second-owner@cloudforge.test';
+          const password = randomUUID();
+          const setup = [
+            'import os, sys, uuid',
+            'from cloudforge.database import make_engine, write_session',
+            'from cloudforge.main import HASHER',
+            'from cloudforge.models import User',
+            'with write_session(make_engine(os.environ["CLOUDFORGE_DATABASE_URL"])) as db:',
+            '    db.add(User(id=str(uuid.uuid4()), owner_slot=2, email=sys.argv[1], display_name="Second owner", password_hash=HASHER.hash(sys.stdin.read())))',
+          ].join('\n');
+          execFileSync(python, ['-c', setup, email], { env, input: password });
+          return { email, password };
+        },
         restart: async (daysLater = offsetDays) => {
           offsetDays = daysLater;
           await stop(child);

@@ -18,11 +18,11 @@ from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.orm import Session, defer
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import config, coach, coach_blocks, followups, outage, outage_reviews, service_case, result_explanations, selector_questions
+from . import config, coach, coach_blocks, followups, outage, outage_reviews, service_case, result_explanations, selector_questions, selector_notes
 from .exercise_registry import COACH_EXERCISE_IDS, GRADERS, load_exercises
 from .catalog import CURRICULUM, DEFAULT_LESSON_ID, LESSONS, LESSON_BY_ID, get_pack, historical_lesson_title, objective_projection, snapshot_questions
 from .database import SCHEMA_VERSION, lock_owner, make_engine, write_session
-from .models import CoachBlock, CoachSession, FollowupReview, OutageReview, ExerciseDraft, ExerciseResult, Attempt, AuthSession, Completion, IdempotencyRecord, LoginLimit, SchemaVersion, StudyPlan, User
+from .models import CoachBlock, CoachSession, FollowupReview, OutageReview, ExerciseDraft, ExerciseResult, Attempt, AuthSession, Completion, IdempotencyRecord, LoginLimit, SchemaVersion, StudyPlan, User, SelectorNote, NoteSuggestionDismissal, ServiceCaseProgress
 from .planning import generate_entries, plan_view
 from .schemas import (
     CoachBlockAccept, CoachBlockAttempt, CoachBlockList, CoachBlockProposal, CoachBlockRevision, CoachBlockSwitch, CoachBlockView,
@@ -33,6 +33,7 @@ from .schemas import (
     PracticeHistoryResponse, ScheduleReviewInput,
     ExerciseWorkspaceResponse, ExerciseDraftView, SaveExerciseDraft, CheckExerciseDraft, ExerciseResultView,
     ServiceCaseView, InspectCase, RequestCaseHint, SavedResultExplanation, SelectorAnswer, SelectorQuestion,
+    SaveSelectorNote, EditSelectorNote, SelectorNoteView, SelectorNotesList, NoteSuggestionResponse,
     OutageStart, OutageWorkspace, OutageHistory, OutageResult, OutageInspection, OutageHintRequest, OutageDraft, OutageCheck,
 )
 
@@ -735,14 +736,107 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
             auth = mutation_session(db, request)
             lock_owner(db, auth.user_id)
             result = owned_exercise_result(db, auth.user_id, result_id)
-            failed = next((row for row in result.snapshot.get("feedback", [])
-                           if row.get("id") == "selector" and row.get("passed") is False), None)
-            if result.exercise_id != service_case.ID or failed is None:
+            failed = selector_notes.selector_miss(result)
+            if failed is None:
                 raise APIError(404, "finding_not_found", "This saved check has no eligible inventory Service selector miss.")
             answer = selector_questions.answer(result, failed, question)
             if answer.status == "explained":
                 result_explanations.record_assistance(db, result, service_case.HINTS[failed["finding"]])
             return answer
+
+    def note_view(note):
+        return {"id": note.id, "text": note.text, "result_id": note.result_id, "exercise_id": service_case.ID,
+                "question": note.question, "failure_type": note.failure_type, "evidence": note.evidence,
+                "citation": note.evidence["citation"], "created_at": iso(note.created_at),
+                "updated_at": iso(note.updated_at), "revision": note.revision}
+
+    def owned_note(db, owner_id, note_id):
+        note = db.scalar(select(SelectorNote).where(SelectorNote.id == note_id, SelectorNote.owner_id == owner_id))
+        if note is None:
+            raise APIError(404, "note_not_found", "This note could not be found.")
+        return note
+
+    @api.post("/v1/exercise-results/{result_id}/selector-questions/{question}/note", response_model=SelectorNoteView)
+    def save_selector_note(result_id: str, question: SelectorQuestion, payload: SaveSelectorNote, request: Request):
+        with write_session(api.state.engine) as db:
+            auth = mutation_session(db, request)
+            lock_owner(db, auth.user_id)
+            result = owned_exercise_result(db, auth.user_id, result_id)
+            existing = db.scalar(select(SelectorNote).where(SelectorNote.owner_id == auth.user_id,
+                                 SelectorNote.result_id == result_id, SelectorNote.question == question))
+            if existing:
+                return note_view(existing)
+            failed = selector_notes.selector_miss(result)
+            if not failed:
+                raise APIError(404, "finding_not_found", "This check has no inventory Service selector miss.")
+            answer = selector_questions.answer(result, failed, question)
+            if answer.status != "explained":
+                raise APIError(409, "insufficient_evidence", answer.explanation)
+            # The save endpoint must not become a way to obtain a supported
+            # answer while the learner's repair still appears unassisted.
+            progress = db.get(ServiceCaseProgress, (auth.user_id, result.exercise_id, result.exercise_revision))
+            if not progress or not any(hint["result_id"] == result_id for hint in progress.hints):
+                raise APIError(409, "ask_first", "Ask the selector question before saving its takeaway.")
+            timestamp = now()
+            note = SelectorNote(id=str(uuid.uuid4()), owner_id=auth.user_id, result_id=result_id,
+                                question=question, failure_type=failed["finding"], text=payload.text,
+                                evidence=answer.model_dump(), created_at=timestamp, updated_at=timestamp, revision=1)
+            db.add(note)
+            return note_view(note)
+
+    @api.get("/v1/notes", response_model=SelectorNotesList)
+    def list_selector_notes(request: Request):
+        with Session(api.state.engine) as db:
+            auth = session_from_request(db, request, required=True)
+            notes = db.scalars(select(SelectorNote).where(SelectorNote.owner_id == auth.user_id)
+                               .order_by(SelectorNote.created_at.desc(), SelectorNote.id.asc()))
+            return {"notes": [note_view(note) for note in notes]}
+
+    @api.get("/v1/notes/{note_id}", response_model=SelectorNoteView)
+    def read_selector_note(note_id: str, request: Request):
+        with Session(api.state.engine) as db:
+            auth = session_from_request(db, request, required=True)
+            return note_view(owned_note(db, auth.user_id, note_id))
+
+    @api.patch("/v1/notes/{note_id}", response_model=SelectorNoteView)
+    def edit_selector_note(note_id: str, payload: EditSelectorNote, request: Request):
+        with write_session(api.state.engine) as db:
+            auth = mutation_session(db, request)
+            lock_owner(db, auth.user_id)
+            note = owned_note(db, auth.user_id, note_id)
+            if note.text != payload.text:
+                if payload.revision != note.revision:
+                    raise APIError(409, "note_changed", "This note changed. Reopen it before saving your edit.")
+                note.text = payload.text
+                note.revision += 1
+                note.updated_at = now()
+            return note_view(note)
+
+    @api.delete("/v1/notes/{note_id}", status_code=204)
+    def delete_selector_note(note_id: str, request: Request):
+        with write_session(api.state.engine) as db:
+            auth = mutation_session(db, request)
+            lock_owner(db, auth.user_id)
+            db.delete(owned_note(db, auth.user_id, note_id))
+        return Response(status_code=204)
+
+    @api.get("/v1/exercise-results/{result_id}/note-suggestion", response_model=NoteSuggestionResponse)
+    def read_note_suggestion(result_id: str, request: Request):
+        with Session(api.state.engine) as db:
+            auth = session_from_request(db, request, required=True)
+            result = owned_exercise_result(db, auth.user_id, result_id)
+            match = selector_notes.suggestion(db, result)
+            return {"suggestion": {"note": note_view(match[0]), "reason": match[1]} if match else None}
+
+    @api.post("/v1/exercise-results/{result_id}/note-suggestion/dismiss", response_model=NoteSuggestionResponse)
+    def dismiss_note_suggestion(result_id: str, request: Request):
+        with write_session(api.state.engine) as db:
+            auth = mutation_session(db, request)
+            lock_owner(db, auth.user_id)
+            result = owned_exercise_result(db, auth.user_id, result_id)
+            if selector_notes.suggestion(db, result):
+                db.add(NoteSuggestionDismissal(owner_id=auth.user_id, result_id=result_id))
+            return {"suggestion": None}
 
     @api.get("/v1/coach/followups", response_model=FollowupList)
     def list_followups(request: Request):

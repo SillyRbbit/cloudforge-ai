@@ -358,9 +358,175 @@ for (const device of ['desktop', 'mobile'] as const) {
       const malformed = await check(page, 'spec: [', 'miss', 1);
       const insufficient = await ask(malformed.id, 'matched');
       expect(insufficient).toMatchObject({ status: 'insufficient_evidence', pods: [], citation: null });
+      await expect(answer.getByRole('button', { name: 'Save to my notes' })).toHaveCount(0);
       await expect(answer).toContainText(/YAML/i);
       await expect(citation).toHaveCount(0);
       expect((await read(page, workspaceUrl)).case.hints).toEqual(malformed.case.hints);
+    });
+
+    test('save to my notes reopens private evidence and recalls a matching miss', { tag: '@restart-web' }, async ({ page, browser, coachApp }) => {
+      await createAccount(page, coachApp.url);
+      await openCase(page, false);
+      await page.getByTestId('case-diagnosis').selectOption('selector');
+      const notesUrl = coachApp.url + '/api/v1/notes';
+      const workspaceUrl = coachApp.url + exercisePath;
+      const resultApi = coachApp.url + '/api/v1/exercise-results/';
+      const myNotes = page.getByRole('button', { name: 'My notes', exact: true });
+      const back = page.getByRole('button', { name: /Back to exercise/ });
+      const suggestion = page.getByRole('complementary', { name: 'From your notes' });
+      const original = await check(page, service({ app: 'inventory' }), 'miss');
+      const originalUrl = page.url();
+      const privateText = 'The inventory label also selected our worker. I should compare its labels with the API Pods.';
+      const editedText = 'Before changing an inventory selector, compare the worker with both intended API Pods.';
+
+      // Count assisted requests separately from the read-only calls made while reviewing a note.
+      const assistedQuestions: string[] = [];
+      page.on('request', request => {
+        if (request.method() === 'POST' && /\/selector-questions\/(matched|missed|worker)$/.test(request.url())) {
+          assistedQuestions.push(request.url());
+        }
+      });
+      async function saveWorkerNote(resultId: string, text: string, expectedCount: number) {
+        const questionUrl = resultApi + resultId + '/selector-questions/worker';
+        const answering = page.waitForResponse(r => r.url() === questionUrl && r.request().method() === 'POST');
+        await page.getByRole('button', { name: 'Why was the worker included?', exact: true }).click();
+        const answer = await (await answering).json();
+        expect(answer.suggested_takeaway).toContain('worker-blue');
+        const takeaway = page.getByRole('textbox', { name: 'Takeaway', exact: true });
+        await expect(takeaway).toHaveValue(answer.suggested_takeaway);
+        await takeaway.fill(text);
+        expect((await read(page, notesUrl)).notes).toHaveLength(expectedCount);
+        const before = await read(page, workspaceUrl);
+        const saving = page.waitForResponse(r => r.url() === questionUrl + '/note' && r.request().method() === 'POST');
+        await page.getByRole('button', { name: 'Save to my notes', exact: true }).click();
+        const saved = await saving;
+        expect(saved.ok()).toBe(true);
+        const note = await saved.json();
+        expect(note).toMatchObject({ text, result_id: resultId, question: 'worker', citation: answer.citation, evidence: answer });
+        await expect(page.getByText('Saved to My notes.', { exact: true })).toBeVisible();
+
+        // Replay the exact accepted request as a network retry. It must return the same note.
+        const headers = await saved.request().allHeaders();
+        const retry = await page.request.post(saved.url(), {
+          headers: { Origin: coachApp.url, 'X-CSRF-Token': headers['x-csrf-token'] }, data: { text },
+        });
+        expect(retry.ok()).toBe(true);
+        expect(await retry.json()).toEqual(note);
+        expect((await read(page, notesUrl)).notes).toHaveLength(expectedCount + 1);
+        expect(await read(page, workspaceUrl)).toEqual(before);
+        return note;
+      }
+      const first = await saveWorkerNote(original.id, privateText, 0);
+      const assistedHistory = await read(page, workspaceUrl);
+      await myNotes.click();
+      await page.getByTestId('note-' + first.id).getByRole('button', { name: 'Open note' }).click();
+      await expect(page.getByText(privateText, { exact: true })).toBeVisible();
+      await page.getByRole('button', { name: 'Edit note', exact: true }).click();
+      await page.getByRole('textbox', { name: 'Note text', exact: true }).fill(editedText);
+      await page.getByRole('button', { name: 'Save changes', exact: true }).click();
+      await expect(page.getByText(editedText, { exact: true })).toBeVisible();
+      const noteUrl = page.url();
+      expect(noteUrl).toBe(coachApp.url + '/#notes/' + first.id);
+      await coachApp.restartApp();
+      await page.reload();
+      await expect(page).toHaveURL(noteUrl);
+      await expect(page.getByRole('heading', { name: 'Saved note', exact: true })).toBeVisible();
+      await expect(page.getByText(editedText, { exact: true })).toBeVisible();
+      await expect(page.getByText(first.evidence.explanation, { exact: true })).toBeVisible();
+      const worker = page.getByTestId('selector-pod-worker-blue');
+      await expect(worker).toContainText('study');
+      const appLabel = worker.getByRole('row').filter({ has: page.getByRole('rowheader', { name: 'app', exact: true }) });
+      await expect(appLabel.getByRole('cell').first()).toHaveText('inventory');
+      await expect(appLabel.getByRole('cell').last()).toContainText('inventory');
+      const citation = page.getByTestId('note-citation');
+      await expect(citation).toContainText(first.citation.passage);
+      await expect(citation.getByRole('link').first()).toHaveAttribute('href', first.citation.url);
+      await capture(page, 'private-note-' + device);
+      await page.getByRole('button', { name: 'Open original result', exact: true }).click();
+      await expect(page).toHaveURL(originalUrl);
+      await expect(page.getByTestId('feedback-selector')).toContainText('worker-blue');
+      expect(await read(page, resultApi + original.id)).toEqual(original);
+      expect(await read(page, workspaceUrl)).toEqual(assistedHistory);
+      expect(assistedQuestions).toHaveLength(1);
+
+      const credentials = coachApp.seedSecondOwner();
+      const other = await browser.newPage();
+      try {
+        await other.goto(coachApp.url);
+        await other.getByLabel('Email', { exact: true }).fill(credentials.email);
+        await other.getByLabel('Password', { exact: true }).fill(credentials.password);
+        await other.getByRole('button', { name: 'Sign in', exact: true }).click();
+        await other.getByRole('button', { name: 'My notes', exact: true }).click();
+        await expect(other.getByText('No saved notes yet.', { exact: true })).toBeVisible();
+        expect((await read(other, notesUrl)).notes).toEqual([]);
+        await other.goto(noteUrl);
+        await expect(other.getByRole('alert').filter({ hasText: 'This note could not be found.' })).toBeVisible();
+        expect((await other.request.get(notesUrl + '/' + first.id)).status()).toBe(404);
+        await expect(other.getByText(editedText, { exact: true })).toHaveCount(0);
+      } finally {
+        await other.close();
+      }
+
+      await back.click();
+      const second = await check(page, service({ tier: 'worker' }), 'miss');
+      await expect(suggestion).toContainText(editedText);
+      await suggestion.getByRole('button', { name: 'Open suggested note' }).click();
+      await expect(page).toHaveURL(noteUrl);
+      await page.getByRole('button', { name: 'Open original result', exact: true }).click();
+      await expect(page).toHaveURL(originalUrl);
+      await back.click();
+      await page.getByTestId('exercise-result-' + second.id).click();
+      await expect(page).toHaveURL(coachApp.url + '/#exercise/' + exerciseId + '/' + second.id);
+      const recentText = 'A worker-only selector can match a real Pod and still send traffic to the wrong workload.';
+      const recent = await saveWorkerNote(second.id, recentText, 1);
+      await back.click();
+      const third = await check(page, service({ track: 'blue' }), 'miss');
+      const thirdUrl = page.url();
+      const match = (await read(page, resultApi + third.id + '/note-suggestion')).suggestion;
+      expect(match.note.id).toBe(recent.id);
+      await expect(suggestion).toContainText(match.reason);
+      await expect(suggestion).toContainText(recentText);
+      await suggestion.scrollIntoViewIfNeeded();
+      await capture(page, 'matching-note-' + device);
+      const beforeDismiss = await read(page, workspaceUrl);
+      await suggestion.getByRole('button', { name: 'Dismiss suggestion' }).click();
+      await expect(suggestion).toHaveCount(0);
+      await expect(page).toHaveURL(thirdUrl);
+      await expect(page.getByTestId('case-outcome')).toHaveAttribute('data-outcome', 'miss');
+      expect((await read(page, resultApi + third.id + '/note-suggestion')).suggestion).toBeNull();
+      expect(await read(page, workspaceUrl)).toEqual(beforeDismiss);
+
+      await myNotes.click();
+      await page.getByTestId('note-' + recent.id).getByRole('button', { name: 'Open note' }).click();
+      await page.getByRole('button', { name: 'Delete note', exact: true }).click();
+      await page.getByRole('button', { name: 'Confirm deletion', exact: true }).click();
+      await expect(page).toHaveURL(coachApp.url + '/#notes');
+      await expect(page.getByTestId('note-' + recent.id)).toHaveCount(0);
+      expect((await page.request.get(notesUrl + '/' + recent.id)).status()).toBe(404);
+      await openCase(page, false);
+      const later = await check(page, service({ app: 'inventory', tier: 'worker' }), 'miss');
+      const fallback = (await read(page, resultApi + later.id + '/note-suggestion')).suggestion;
+      expect(fallback.note.id).toBe(first.id);
+      await expect(suggestion).toContainText(editedText);
+      await expect(suggestion).not.toContainText(recentText);
+      expect(await read(page, resultApi + original.id)).toEqual(original);
+      await page.getByRole('button', { name: 'Dashboard', exact: true }).click();
+      await page.getByTestId('dashboard-coach').click();
+      await expect(page.getByTestId('coach-action')).toHaveAttribute('data-action', 'repair');
+      await expect(suggestion).toContainText(editedText);
+      const activeSession = await read(page, coachApp.url + '/api/v1/coach?scope=dashboard');
+      await page.getByTestId('coach-action').click();
+      const working = page.getByRole('textbox', { name: 'YAML manifest' });
+      await expect(working).toHaveValue(later.manifest);
+      const unsaved = later.manifest + '# Work in progress.\n';
+      await working.fill(unsaved);
+      const activeUrl = page.url();
+      await suggestion.getByRole('button', { name: 'Dismiss suggestion' }).click();
+      await expect(suggestion).toHaveCount(0);
+      await expect(working).toHaveValue(unsaved);
+      await expect(page).toHaveURL(activeUrl);
+      expect(await read(page, coachApp.url + '/api/v1/coach?scope=dashboard')).toEqual(activeSession);
+      expect(assistedQuestions).toHaveLength(2);
     });
 
     test('distinct selector misses, one requested hint and the repaired check keep their own history', async ({ page, coachApp }) => {

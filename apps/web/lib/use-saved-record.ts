@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { ApiError, request } from "./api";
 
 type SessionErrorHandler = (error: unknown) => Promise<boolean>;
@@ -23,5 +23,6 @@ export function useSavedRecord<T>(path: string, onSessionError: SessionErrorHand
     });
     return () => controller.abort();
   }, [path, reload, onSessionError]);
-  return { data, error, missing, retry: () => setReload((n) => n + 1) };
+  const retry = useCallback(() => setReload((n) => n + 1), []);
+  return { data, error, missing, retry };
 }
