@@ -1368,6 +1368,20 @@ for (const device of ['desktop', 'mobile'] as const) {
       expect(await read(path)).toEqual(practiceHistory);
       expect((await read(caseSession)).session).toMatchObject({ id: scoped.id, target_id: serviceCase });
       expect((await read(dashboardSession)).session).toMatchObject({ id: due.id, target_id: review.id, action: 'followup' });
+
+      // A separate local render must preserve both coach sessions, the due review and the original grade.
+      const originalGrade = await read('/exercise-results/' + miss.id);
+      const originalReview = await read('/coach/followups/' + review.id);
+      const overlay = await save('post', '/overlay/runs', { variant: 'summary' });
+      const overlayDraft = await save('put', '/overlay/runs/' + overlay.id + '/draft', {
+        revision: overlay.revision, prediction: { replicas: 2, config_map: 'generated', key: 'MODE' },
+      });
+      const render = await save('post', '/overlay/runs/' + overlay.id + '/check', { revision: overlayDraft.revision });
+      expect(render.results[0].outcome).toBe('first_unassisted');
+      expect((await read(dashboardSession)).session).toMatchObject({ id: due.id, target_id: review.id, action: 'followup' });
+      expect((await read(caseSession)).session).toMatchObject({ id: scoped.id, target_id: serviceCase });
+      expect(await read('/coach/followups/' + review.id)).toEqual(originalReview);
+      expect(await read('/exercise-results/' + miss.id)).toEqual(originalGrade);
       await page.getByTestId('coach-defer-review').click();
       await expect(action).toHaveAttribute('data-action', 'repair');
       expect((await read(dashboardSession)).session).toMatchObject({ objective_id: 'troubleshooting-05', target_id: serviceCase });

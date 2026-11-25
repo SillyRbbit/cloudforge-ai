@@ -42,3 +42,4 @@ export type PolicyComparison = components["schemas"]["NetworkPolicyComparison"];
 export type PolicyDraftPreview = components["schemas"]["NetworkPolicyDraftPreview"];
 export type Course = components["schemas"]["CourseView"];
 export type CourseFinal = components["schemas"]["CourseFinalView"];
+export type OverlayView = components["schemas"]["OverlayView"];

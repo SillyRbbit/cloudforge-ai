@@ -18,13 +18,14 @@ from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.orm import Session, defer
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import course, course_final, config, coach, coach_blocks, followups, outage, outage_reviews, service_case, result_explanations, selector_questions, selector_notes, note_practice, connection_comparisons
+from . import overlay, course, course_final, config, coach, coach_blocks, followups, outage, outage_reviews, service_case, result_explanations, selector_questions, selector_notes, note_practice, connection_comparisons
 from .exercise_registry import COACH_EXERCISE_IDS, GRADERS, load_exercises
 from .catalog import CURRICULUM, DEFAULT_LESSON_ID, LESSONS, LESSON_BY_ID, get_pack, historical_lesson_title, objective_projection, snapshot_questions
 from .database import SCHEMA_VERSION, lock_owner, make_engine, write_session
 from .models import CourseFinal, PolicyConnectionComparison, CoachBlock, CoachSession, FollowupReview, OutageReview, ExerciseDraft, ExerciseResult, Attempt, AuthSession, Completion, IdempotencyRecord, LoginLimit, SchemaVersion, StudyPlan, User, SelectorNote, NoteSuggestionDismissal, ServiceCaseProgress, NotePractice, NotePracticeResult
 from .planning import generate_entries, plan_view
 from .schemas import (
+    OverlayStart, OverlayView, OverlayDraft, OverlayCheck, OverlayHint,
     CourseView, CourseResumeInput, CourseFinalView, FinalStart, FinalDraft, FinalSubmit,
     CoachBlockAccept, CoachBlockAttempt, CoachBlockList, CoachBlockProposal, CoachBlockRevision, CoachBlockSwitch, CoachBlockView,
     FollowupCommand, FollowupList, FollowupView, CoachResponse, CoachCommand, CoachStart, CoachScope, AttemptResponse, CompletionInput, CompletionResponse, EmptyInput,
@@ -241,6 +242,7 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
         response.headers["Referrer-Policy"] = "no-referrer"
         return response
 
+    @api.exception_handler(overlay.OverlayError)
     @api.exception_handler(APIError)
     async def api_error(_request, exc):
         body = {"code": exc.code, "message": exc.message}
@@ -483,6 +485,60 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
             finalize(attempt, "submitted", timestamp)
             coach.activity_saved(db, auth.user_id, attempt.lesson_id, activity="diagnostic")
             return attempt_view(attempt, timestamp)
+
+    @api.post("/v1/overlay/runs", response_model=OverlayView)
+    def start_overlay(payload: OverlayStart, request: Request):
+        with write_session(api.state.engine) as db:
+            auth = mutation_session(db, request)
+            lock_owner(db, auth.user_id)
+            row = overlay.start(db, auth.user_id, payload.variant, lesson_by_id)
+            return overlay.view(db, row)
+
+    @api.get("/v1/overlay/runs/{run_id}", response_model=OverlayView)
+    def get_overlay(run_id: str, request: Request):
+        with Session(api.state.engine) as db:
+            auth = session_from_request(db, request, required=True)
+            return overlay.view(db, overlay.get_run(db, auth.user_id, run_id))
+
+    @api.put("/v1/overlay/runs/{run_id}/draft", response_model=OverlayView)
+    def save_overlay(run_id: str, payload: OverlayDraft, request: Request):
+        with write_session(api.state.engine) as db:
+            auth = mutation_session(db, request)
+            lock_owner(db, auth.user_id)
+            row = overlay.get_run(db, auth.user_id, run_id)
+            overlay.save_draft(db, row, payload)
+            return overlay.view(db, row)
+
+    @api.post("/v1/overlay/runs/{run_id}/check", response_model=OverlayView)
+    def check_overlay(run_id: str, payload: OverlayCheck, request: Request):
+        # A slow/missing client must not hold a database write lock or consume an attempt.
+        with Session(api.state.engine) as db:
+            auth = mutation_session(db, request)
+            row = overlay.get_run(db, auth.user_id, run_id)
+            overlay.ready(row, payload.revision)
+            previous = overlay.history(db, row)
+            if previous and previous[-1].draft_revision == row.revision:
+                return overlay.view(db, row)
+            inputs, fixture_revision, variant = row.inputs, row.fixture_revision, row.variant
+        evidence = overlay.render(inputs, fixture_revision, variant)
+        with write_session(api.state.engine) as db:
+            auth = mutation_session(db, request)
+            lock_owner(db, auth.user_id)
+            row = overlay.get_run(db, auth.user_id, run_id)
+            overlay.ready(row, payload.revision)
+            previous = overlay.history(db, row)
+            if not previous or previous[-1].draft_revision != row.revision:
+                overlay.record(db, row, evidence, previous)
+            return overlay.view(db, row)
+
+    @api.post("/v1/overlay/runs/{run_id}/hint", response_model=OverlayView)
+    def hint_overlay(run_id: str, payload: OverlayHint, request: Request):
+        with write_session(api.state.engine) as db:
+            auth = mutation_session(db, request)
+            lock_owner(db, auth.user_id)
+            row = overlay.get_run(db, auth.user_id, run_id)
+            overlay.give_hint(db, row, payload.result_id)
+            return overlay.view(db, row)
 
     def course_history(db, owner):
         return list(db.scalars(select(CourseFinal).where(CourseFinal.owner_id == owner)

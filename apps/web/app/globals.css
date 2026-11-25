@@ -291,3 +291,23 @@ select{font:inherit;color:var(--text);background:var(--side);border:1px solid va
   .course-entry,.course-domain header,.course-domain li,.course-finals li { align-items: flex-start; flex-direction: column; gap: 8px; }
   .course-start,.course-entry,.course-domain,.final-entry { padding: 17px; }
 }
+
+.overlay-exercise { max-width: 850px; }
+.overlay-intro p { line-height: 1.55; }
+.overlay-card { min-width: 0; margin: 18px 0; padding: clamp(14px, 3vw, 24px); border: 1px solid var(--line); border-radius: 8px; }
+.overlay-card h2, .overlay-intro h2 { margin-top: 0; }
+.overlay-card > .badge { margin-bottom: 12px; }
+.overlay-card details { padding: 8px 0; }
+.overlay-card summary { cursor: pointer; overflow-wrap: anywhere; }
+.overlay-card pre { margin: 10px 0 2px; padding: 12px; background: var(--side); overflow-x: auto; font-size: 13px; }
+.overlay-card fieldset { margin: 0 0 16px; padding: 0; border: 0; }
+.overlay-card label { display: grid; gap: 5px; max-width: 26rem; margin: 12px 0; font-weight: 600; }
+.overlay-card input, .overlay-card select { width: 100%; min-width: 0; min-height: 44px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--side); color: var(--text); font: inherit; }
+.overlay-card dl { display: grid; grid-template-columns: minmax(110px, 10rem) minmax(0, 1fr); gap: 7px 12px; }
+.overlay-card dt, .overlay-history small { color: var(--muted); }
+.overlay-card dd { margin: 0; overflow-wrap: anywhere; }
+.overlay-evidence + .overlay-evidence { border-top: 1px solid var(--line); margin-top: 14px; }
+.overlay-hint { border-inline-start: 3px solid var(--teal); padding-inline-start: 12px; }
+.overlay-history ol { padding-inline-start: 1.4rem; }
+.overlay-history li { padding: 6px 0; }
+.overlay-history li > :last-child { margin-inline-start: 12px; }

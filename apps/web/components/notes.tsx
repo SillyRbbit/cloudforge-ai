@@ -1,6 +1,6 @@
-import { useEffect, useId, useRef, useState } from "react";
-import { ApiError, request } from "../lib/api";
-import { useSavedRecord } from "../lib/use-saved-record";
+import { useEffect, useId, useState } from "react";
+import { request } from "../lib/api";
+import { useSavedRecord, useSavedMutation } from "../lib/use-saved-record";
 import type { NotePractice, NoteSuggestion, SelectorAnswer, SelectorNote, SelectorNotesList } from "../lib/types";
 import { PodComparisons, selectorQuestions, SourceCitation } from "./selector-evidence";
 
@@ -13,34 +13,7 @@ function validText(text: string) {
   return !!text.trim() && Array.from(text).length <= noteLimit;
 }
 
-export function useNoteMutation(onSessionError: SessionErrorHandler) {
-  const active = useRef<AbortController | null>(null);
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState("");
-  const [conflict, setConflict] = useState(false);
-  useEffect(() => () => active.current?.abort(), []);
-
-  async function run(operation: (signal: AbortSignal) => Promise<void>) {
-    if (active.current) return;
-    const controller = new AbortController();
-    active.current = controller;
-    setPending(true);
-    setError("");
-    setConflict(false);
-    try {
-      await operation(controller.signal);
-    } catch (reason) {
-      if (!controller.signal.aborted && !await onSessionError(reason)) {
-        setError(reason instanceof Error ? reason.message : "Unable to update your notes. Please try again.");
-        setConflict(reason instanceof ApiError && (reason.status === 409 || reason.status === 404));
-      }
-    } finally {
-      if (!controller.signal.aborted) setPending(false);
-      active.current = null;
-    }
-  }
-  return { pending, error, conflict, run };
-}
+export const useNoteMutation = useSavedMutation;
 
 function NoteField({ label, value, onChange, disabled }: {
   label: string; value: string; onChange: (value: string) => void; disabled: boolean;

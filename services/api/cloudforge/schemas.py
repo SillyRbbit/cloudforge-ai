@@ -1050,3 +1050,73 @@ class CourseFinalView(FinalSummary):
     findings: list[FinalFinding] | None
     revisit_objective_ids: list[str]
     pass_score: int
+
+
+class OverlayStart(StrictInput):
+    variant: Literal["summary", "detail"]
+
+
+class OverlayPrediction(StrictInput):
+    replicas: int | None = Field(default=None, ge=0, le=1000, strict=True)
+    config_map: Literal["generated", "literal"] | None = None
+    key: str | None = Field(default=None, max_length=253)
+    name_changes: bool | None = Field(default=None, strict=True)
+    reference_changes: bool | None = Field(default=None, strict=True)
+
+
+class OverlayCheck(StrictInput):
+    revision: int = Field(ge=0)
+
+
+class OverlayDraft(OverlayCheck):
+    prediction: OverlayPrediction
+
+
+class OverlayHint(StrictInput):
+    result_id: str = Field(min_length=1, max_length=36)
+
+
+class OverlayFile(BaseModel):
+    path: str
+    content: str
+
+
+class OverlayFields(BaseModel):
+    namespace: str
+    replicas: int
+    config_map: str
+    reference_name: str
+    key: str
+    value: str
+    manifest_yaml: str
+
+
+class OverlayEvidence(BaseModel):
+    kubectl_version: str
+    kustomize_version: str
+    summary: OverlayFields
+    detail: OverlayFields | None
+
+
+class OverlayCheckedResult(BaseModel):
+    id: str
+    draft_revision: int
+    fixture_revision: int
+    prediction: OverlayPrediction
+    passed: bool
+    outcome: Literal["miss", "first_unassisted", "retry", "hinted_retry", "repeat"]
+    observation: str
+    hint: str | None
+    evidence: OverlayEvidence
+    label: Literal["local render verified"]
+
+
+class OverlayView(BaseModel):
+    id: str
+    variant: Literal["summary", "detail"]
+    revision: int
+    fixture_revision: int
+    inputs: list[OverlayFile]
+    prediction: OverlayPrediction
+    results: list[OverlayCheckedResult]
+    detail_unlocked: bool

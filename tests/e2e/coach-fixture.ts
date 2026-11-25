@@ -79,6 +79,8 @@ export const test = base.extend<{ coachApp: LocalCoachApp }>({
     const url = `http://127.0.0.1:${(proxy.address() as AddressInfo).port}`;
     const env = {
       ...process.env,
+      ...(testInfo.tags.includes('@missing-kubectl')
+        ? { CLOUDFORGE_KUBECTL: join(directory, 'kubectl-unavailable') } : {}),
       PYTHONPATH: resolve('services/api'),
       CLOUDFORGE_DATABASE_URL: 'sqlite:///' + join(directory, 'account.sqlite3'),
       CLOUDFORGE_ALLOWED_ORIGINS: url,

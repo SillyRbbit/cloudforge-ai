@@ -4170,6 +4170,365 @@
         "title": "OutageWorkspace",
         "type": "object"
       },
+      "OverlayCheck": {
+        "additionalProperties": false,
+        "properties": {
+          "revision": {
+            "minimum": 0.0,
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revision"
+        ],
+        "title": "OverlayCheck",
+        "type": "object"
+      },
+      "OverlayCheckedResult": {
+        "properties": {
+          "draft_revision": {
+            "title": "Draft Revision",
+            "type": "integer"
+          },
+          "evidence": {
+            "$ref": "#/components/schemas/OverlayEvidence"
+          },
+          "fixture_revision": {
+            "title": "Fixture Revision",
+            "type": "integer"
+          },
+          "hint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hint"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "const": "local render verified",
+            "title": "Label",
+            "type": "string"
+          },
+          "observation": {
+            "title": "Observation",
+            "type": "string"
+          },
+          "outcome": {
+            "enum": [
+              "miss",
+              "first_unassisted",
+              "retry",
+              "hinted_retry",
+              "repeat"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "passed": {
+            "title": "Passed",
+            "type": "boolean"
+          },
+          "prediction": {
+            "$ref": "#/components/schemas/OverlayPrediction"
+          }
+        },
+        "required": [
+          "id",
+          "draft_revision",
+          "fixture_revision",
+          "prediction",
+          "passed",
+          "outcome",
+          "observation",
+          "hint",
+          "evidence",
+          "label"
+        ],
+        "title": "OverlayCheckedResult",
+        "type": "object"
+      },
+      "OverlayDraft": {
+        "additionalProperties": false,
+        "properties": {
+          "prediction": {
+            "$ref": "#/components/schemas/OverlayPrediction"
+          },
+          "revision": {
+            "minimum": 0.0,
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revision",
+          "prediction"
+        ],
+        "title": "OverlayDraft",
+        "type": "object"
+      },
+      "OverlayEvidence": {
+        "properties": {
+          "detail": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OverlayFields"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kubectl_version": {
+            "title": "Kubectl Version",
+            "type": "string"
+          },
+          "kustomize_version": {
+            "title": "Kustomize Version",
+            "type": "string"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/OverlayFields"
+          }
+        },
+        "required": [
+          "kubectl_version",
+          "kustomize_version",
+          "summary",
+          "detail"
+        ],
+        "title": "OverlayEvidence",
+        "type": "object"
+      },
+      "OverlayFields": {
+        "properties": {
+          "config_map": {
+            "title": "Config Map",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "manifest_yaml": {
+            "title": "Manifest Yaml",
+            "type": "string"
+          },
+          "namespace": {
+            "title": "Namespace",
+            "type": "string"
+          },
+          "reference_name": {
+            "title": "Reference Name",
+            "type": "string"
+          },
+          "replicas": {
+            "title": "Replicas",
+            "type": "integer"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "namespace",
+          "replicas",
+          "config_map",
+          "reference_name",
+          "key",
+          "value",
+          "manifest_yaml"
+        ],
+        "title": "OverlayFields",
+        "type": "object"
+      },
+      "OverlayFile": {
+        "properties": {
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "content"
+        ],
+        "title": "OverlayFile",
+        "type": "object"
+      },
+      "OverlayHint": {
+        "additionalProperties": false,
+        "properties": {
+          "result_id": {
+            "maxLength": 36,
+            "minLength": 1,
+            "title": "Result Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result_id"
+        ],
+        "title": "OverlayHint",
+        "type": "object"
+      },
+      "OverlayPrediction": {
+        "additionalProperties": false,
+        "properties": {
+          "config_map": {
+            "anyOf": [
+              {
+                "enum": [
+                  "generated",
+                  "literal"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Config Map"
+          },
+          "key": {
+            "anyOf": [
+              {
+                "maxLength": 253,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key"
+          },
+          "name_changes": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name Changes"
+          },
+          "reference_changes": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference Changes"
+          },
+          "replicas": {
+            "anyOf": [
+              {
+                "maximum": 1000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replicas"
+          }
+        },
+        "title": "OverlayPrediction",
+        "type": "object"
+      },
+      "OverlayStart": {
+        "additionalProperties": false,
+        "properties": {
+          "variant": {
+            "enum": [
+              "summary",
+              "detail"
+            ],
+            "title": "Variant",
+            "type": "string"
+          }
+        },
+        "required": [
+          "variant"
+        ],
+        "title": "OverlayStart",
+        "type": "object"
+      },
+      "OverlayView": {
+        "properties": {
+          "detail_unlocked": {
+            "title": "Detail Unlocked",
+            "type": "boolean"
+          },
+          "fixture_revision": {
+            "title": "Fixture Revision",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "inputs": {
+            "items": {
+              "$ref": "#/components/schemas/OverlayFile"
+            },
+            "title": "Inputs",
+            "type": "array"
+          },
+          "prediction": {
+            "$ref": "#/components/schemas/OverlayPrediction"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/OverlayCheckedResult"
+            },
+            "title": "Results",
+            "type": "array"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "variant": {
+            "enum": [
+              "summary",
+              "detail"
+            ],
+            "title": "Variant",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "variant",
+          "revision",
+          "fixture_revision",
+          "inputs",
+          "prediction",
+          "results",
+          "detail_unlocked"
+        ],
+        "title": "OverlayView",
+        "type": "object"
+      },
       "PlanEntry": {
         "properties": {
           "completed": {
@@ -8065,6 +8424,230 @@
           }
         },
         "summary": "Objectives"
+      }
+    },
+    "/v1/overlay/runs": {
+      "post": {
+        "operationId": "start_overlay_v1_overlay_runs_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OverlayStart"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OverlayView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Overlay"
+      }
+    },
+    "/v1/overlay/runs/{run_id}": {
+      "get": {
+        "operationId": "get_overlay_v1_overlay_runs__run_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OverlayView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Overlay"
+      }
+    },
+    "/v1/overlay/runs/{run_id}/check": {
+      "post": {
+        "operationId": "check_overlay_v1_overlay_runs__run_id__check_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OverlayCheck"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OverlayView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check Overlay"
+      }
+    },
+    "/v1/overlay/runs/{run_id}/draft": {
+      "put": {
+        "operationId": "save_overlay_v1_overlay_runs__run_id__draft_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OverlayDraft"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OverlayView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Overlay"
+      }
+    },
+    "/v1/overlay/runs/{run_id}/hint": {
+      "post": {
+        "operationId": "hint_overlay_v1_overlay_runs__run_id__hint_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OverlayHint"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OverlayView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Hint Overlay"
       }
     },
     "/v1/practice-history": {
