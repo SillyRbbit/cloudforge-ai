@@ -1,9 +1,25 @@
 import { useState } from "react";
-import type { CoachSession } from "../lib/types";
+import type { CoachObjective, CoachScope, CoachSession } from "../lib/types";
 import { followupOutcomes, type FollowupRoute } from "./coach-followups";
 
-export type RedirectTarget = "diagnostic" | "lesson" | "original";
-export type CoachCommand = "start" | "refresh" | "hint" | "redirect" | "end" | "switch_review" | "defer_review";
+type RedirectTarget = "diagnostic" | "lesson" | "original";
+export type CoachRequest =
+  | { command: "start"; scope: CoachScope }
+  | { command: "redirect"; target: RedirectTarget }
+  | { command: "switch_review" | "defer_review"; review_id: string }
+  | { command: "refresh" | "hint" | "end" | "switch_activity" };
+
+const objectives: Record<CoachObjective, { name: string; title: string }> = {
+  "workloads-02": { name: "ConfigMaps and Secrets", title: "Supply application configuration using ConfigMaps and Secrets." },
+  "networking-02": { name: "NetworkPolicy", title: "Define NetworkPolicies and understand how they are enforced." },
+};
+
+const networkOutcomes: Record<NonNullable<CoachSession["network_outcome"]>["outcome"], string> = {
+  first_unassisted: "First check passed without a coach hint.",
+  assisted_repair: "Repaired with a coach hint.",
+  unassisted_repair: "Repaired without a coach hint.",
+  practice_pass: "Practice check passed.",
+};
 
 const nextSteps: Record<CoachSession["action"], { title: string; button: string; time: string }> = {
   diagnostic: { title: "Check your understanding", button: "Open diagnostic practice", time: "10-minute practice timer" },
@@ -14,6 +30,14 @@ const nextSteps: Record<CoachSession["action"], { title: string; button: string;
   followup: { title: "Your due review", button: "Open due review", time: "About 10 minutes" },
   complete: { title: "Session outcome", button: "", time: "" },
 };
+
+function nextStep(coach: CoachSession) {
+  if (coach.objective_id === "networking-02") {
+    if (coach.action === "original") return { title: "Restrict ingress to the API Pods", button: "Open the NetworkPolicy exercise", time: "About 10 minutes" };
+    if (coach.action === "lesson") return { title: "Read a focused NetworkPolicy allowlist", button: "Open the lesson", time: "15-minute lesson" };
+  }
+  return nextSteps[coach.action];
+}
 
 function CoachHint({ coach, busy, onHint }: { coach: CoachSession; busy: boolean; onHint: () => void }) {
   if (coach.action !== "repair" || coach.status !== "active") return null;
@@ -26,38 +50,42 @@ export function CoachActivity({ coach, busy, onReturn, onHint, checked }: {
   coach: CoachSession; busy: boolean; onReturn: () => void; onHint: () => void; checked: boolean;
 }) {
   return <aside className="coach-activity" aria-label="Coached activity">
-    <div className="coach-activity-row"><span>15-minute coach · ConfigMaps and Secrets</span>
+    <div className="coach-activity-row"><span>15-minute coach · {objectives[coach.objective_id].name}</span>
       <button className="text-button" data-testid="coach-return" disabled={busy} onClick={onReturn}>Return to coach →</button></div>
     {!checked && <CoachHint coach={coach} busy={busy} onHint={onHint} />}
   </aside>;
 }
 
-export function CoachPanel({ coach, busy, onAction, onCommand, onReview }: {
+export function CoachPanel({ coach, busy, onAction, onCommand, onReview, onNetworkResult }: {
   coach: CoachSession | null; busy: boolean; onAction: () => void;
-  onCommand: (command: CoachCommand, target?: RedirectTarget, reviewId?: string) => void;
+  onCommand: (request: CoachRequest) => void;
+  onNetworkResult: (id: string) => void;
   onReview: (route: FollowupRoute) => void;
 }) {
   const [redirect, setRedirect] = useState<RedirectTarget | "">("");
   const ended = coach?.status === "ended";
+  const step = coach && nextStep(coach);
+  const objective = coach && objectives[coach.objective_id];
+  const nextActivity = coach?.activity_candidate;
   const due = coach?.action === "followup" ? coach.due_review : null;
   const alternative = due ? coach?.switch_candidate : coach?.due_review;
   const repairing = due?.status === "needs_repair";
   return <div data-testid="coach-session">
-    <div className="page-heading"><div><p className="eyebrow">CKA · WORKLOADS-02</p><h1>Coach my next 15 minutes</h1>
-      <p className="lead">Supply application configuration using ConfigMaps and Secrets.</p></div></div>
-    {coach && <section className="coach-step" aria-labelledby="coach-step-title" aria-live="polite">
-      <div className="coach-activity-row"><h2 id="coach-step-title">{ended ? "Session ended" : repairing ? "Repair your delayed review" : nextSteps[coach.action].title}</h2>
-        {!ended && nextSteps[coach.action].time && <span>{nextSteps[coach.action].time}</span>}</div>
+    <div className="page-heading"><div><p className="eyebrow">CKA · {coach && coach.scope !== "dashboard" ? "Objective coach" : "Dashboard coach"}{coach && <> · <span data-testid="coach-objective" data-objective={coach.objective_id}>{coach.objective_id}</span></>}</p><h1>Coach my next 15 minutes</h1>
+      <p className="lead">{objective?.title ?? "Choose between application configuration and NetworkPolicy using your saved progress."}</p></div></div>
+    {coach && step && <section className="coach-step" aria-labelledby="coach-step-title" aria-live="polite">
+      <div className="coach-activity-row"><h2 id="coach-step-title">{ended ? "Session ended" : repairing ? "Repair your delayed review" : step.title}</h2>
+        {!ended && step.time && <span>{step.time}</span>}</div>
       <p className="coach-reason" data-testid="coach-reason">{coach.reason}</p>
       {!ended && due?.recommendation && <p data-testid="coach-review-recommendation">{due.recommendation}</p>}
       {!ended && coach.action !== "complete" && <div className="button-row">
-        <button className="button primary" data-testid="coach-action" data-action={coach.action} disabled={busy} onClick={onAction}>{repairing ? "Reopen review draft" : nextSteps[coach.action].button} →</button>
+        <button className="button primary" data-testid="coach-action" data-action={coach.action} disabled={busy} onClick={onAction}>{repairing ? "Reopen review draft" : step.button} →</button>
         {due && <button className="button secondary" data-testid="coach-reschedule" disabled={busy}
           onClick={() => onReview({ id: due.id, screen: "detail" })}>Change review date</button>}
       </div>}
       {!ended && due && <button className="text-button" data-testid="coach-defer-review" disabled={busy}
-        onClick={() => onCommand("defer_review", undefined, due.id)}>Leave this review for another session</button>}
-      {!ended && <CoachHint coach={coach} busy={busy} onHint={() => onCommand("hint")} />}
+        onClick={() => onCommand({ command: "defer_review", review_id: due.id })}>Leave this review for another session</button>}
+      {!ended && <CoachHint coach={coach} busy={busy} onHint={() => onCommand({ command: "hint" })} />}
       {(coach.repair_outcome || coach.transfer_outcome || coach.hints_shown > 0) && <dl className="coach-evidence">
         {coach.repair_outcome && <div><dt>Original manifest</dt><dd data-testid="coach-repair-outcome">{coach.repair_outcome === "assisted" ? "Repaired with a coach hint" : "Repaired without a coach hint"}</dd></div>}
         {coach.transfer_outcome && <div><dt>Variation</dt><dd data-testid="coach-transfer-outcome">{coach.transfer_outcome === "first_unassisted" ? "First check passed without a hint" : coach.transfer_outcome === "after_retry" ? "Passed on a later check" : "Passed with assistance"}</dd></div>}
@@ -69,27 +97,39 @@ export function CoachPanel({ coach, busy, onAction, onCommand, onReview }: {
       <p data-testid="coach-review-reason">{alternative.reason}</p>
       <div className="button-row">
         <button className="button secondary" data-testid="coach-switch-review" disabled={busy}
-          onClick={() => onCommand("switch_review", undefined, alternative.id)}>Switch to this review</button>
+          onClick={() => onCommand({ command: "switch_review", review_id: alternative.id })}>Switch to this review</button>
         {!due && <button className="text-button" data-testid="coach-defer-review" disabled={busy}
-          onClick={() => onCommand("defer_review", undefined, alternative.id)}>Keep my activity for this session</button>}
+          onClick={() => onCommand({ command: "defer_review", review_id: alternative.id })}>Keep my activity for this session</button>}
       </div>
     </aside>}
+    {!ended && !due && !alternative && nextActivity && <aside className="coach-activity" aria-label="Optional activity">
+      <h3>Switch to {objectives[nextActivity.objective_id].name}?</h3>
+      <p data-testid="coach-activity-reason">{nextActivity.reason}</p>
+      <button className="button secondary" data-testid="coach-switch-activity" disabled={busy}
+        onClick={() => onCommand({ command: "switch_activity" })}>Switch to this activity</button>
+    </aside>}
+    {coach?.network_outcome && <div className="coach-activity" aria-label="NetworkPolicy manifest result">
+      <h3>NetworkPolicy · manifest checked</h3>
+      <p data-testid="coach-network-outcome">{networkOutcomes[coach.network_outcome.outcome]}</p>
+      <button className="text-button" data-testid="coach-network-result" disabled={busy}
+        onClick={() => onNetworkResult(coach.network_outcome!.result_id)}>Open checked result →</button>
+    </div>}
     {coach?.last_review && <div className="coach-activity" aria-label="Last delayed review">
       <p className="delayed-outcome" data-testid="coach-last-review-outcome">{followupOutcomes[coach.last_review.outcome]}</p>
       <button className="text-button" disabled={busy} onClick={() => onReview({
         id: coach.last_review!.id, screen: "result", resultId: coach.last_review!.result_id,
       })}>Open checked result →</button>
     </div>}
-    {(!coach || ended) ? <button className="button primary" data-testid="coach-start" disabled={busy} onClick={() => onCommand("start")}>{coach ? "Start another session" : "Start session"}</button> :
+    {(!coach || ended) ? <button className="button primary" data-testid="coach-start" disabled={busy} onClick={() => onCommand({ command: "start", scope: coach?.scope ?? "dashboard" })}>{coach ? "Start another session" : "Start session"}</button> :
       <div className="coach-controls">
-        <form onSubmit={(event) => { event.preventDefault(); if (redirect) onCommand("redirect", redirect); }}>
+        <form onSubmit={(event) => { event.preventDefault(); if (redirect) onCommand({ command: "redirect", target: redirect }); }}>
           <label htmlFor="coach-redirect">Choose a different activity</label>
           <div className="button-row"><select id="coach-redirect" data-testid="coach-redirect" value={redirect} disabled={busy} onChange={(event) => setRedirect(event.target.value as RedirectTarget | "")}>
             <option value="">Select an activity</option><option value="diagnostic">Practice questions</option>
-            <option value="lesson">Review the lesson</option><option value="original">Configuration exercise</option>
+            <option value="lesson">Review the lesson</option><option value="original">{coach.objective_id === "networking-02" ? "NetworkPolicy exercise" : "Configuration exercise"}</option>
           </select><button className="button secondary" data-testid="coach-redirect-submit" disabled={busy || !redirect}>Switch activity</button></div>
         </form>
-        <button className="text-button" data-testid="coach-end" disabled={busy} onClick={() => onCommand("end")}>End session</button>
+        <button className="text-button" data-testid="coach-end" disabled={busy} onClick={() => onCommand({ command: "end" })}>End session</button>
       </div>}
   </div>;
 }

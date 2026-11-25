@@ -78,7 +78,18 @@ The reviewed definitions and exercise index live in `cloudforge/exercises/`. Kee
 
 ## Coaching
 
-The authenticated coach is scoped to `workloads-02`. `GET /v1/coach` reads the owner’s latest session. `POST /v1/coach/start` creates or resumes an active session. `POST /v1/coach/session` accepts its ID, revision and an explicit command to refresh, reveal a hint, redirect or end. Session updates and their source evidence are scoped to the signed-in owner. Decisions use the current configuration lesson’s submitted quiz score and the existing exercises’ frozen results. Redirects and hints are saved. Starting or resuming the coach does not regenerate the study plan.
+The local coach uses three entry points. The dashboard compares `workloads-02` and `networking-02`. Each objective-map entry works within its own objective. The account can keep an unfinished session in each scope.
+
+| Route | Behavior |
+|---|---|
+| `POST /v1/coach/start` | Pass `scope` as `dashboard`, `workloads-02` or `networking-02` to create or resume the session for that entry. Older clients can omit the field for the configuration coach. |
+| `GET /v1/coach?scope={scope}` | Read the signed-in owner’s latest session for that entry. |
+| `GET /v1/coach?session_id={id}` | Restore a bookmarked session by its exact owner-scoped ID. |
+| `POST /v1/coach/session` | Send the session ID, current revision and command to refresh, request a hint, redirect, switch or end. A stale revision returns 409. |
+
+The dashboard orders due reviews by scheduled date and ID. For other activities it gives priority to a failed latest check on an exercise, then an objective with neither a saved practice attempt nor a manifest check, then one with practice evidence only. An unfinished quiz counts as practice and can be resumed. Submitted and expired quizzes supply the server’s saved scores. Application configuration wins equal objective ranks. Within an objective, the most recent unresolved check wins, with exercise ID breaking equal timestamps. When both objectives have passing checks, the coach recommends practice for the objective whose latest passing check is older.
+
+Each recommendation returns one action, its target and an evidence sentence. An unfinished activity stays primary when a higher-priority choice becomes available. The learner can accept the saved alternative with `switch_activity` or use `switch_review` for a specific due review. A NetworkPolicy hint is recorded against its failed result. A later successful check distinguishes a first pass without a coach hint, repair with or without a coach hint, and repeat practice. Both map and dashboard sessions can reopen the original result by ID.
 
 The worker transfer task uses its own exercise ID, draft and checked results. The curated map still lists the two instructional exercises. Its coach entry provides access to the independent worker task when the source evidence supports it. Stored outcomes describe these local checks and whether a coach hint was requested.
 

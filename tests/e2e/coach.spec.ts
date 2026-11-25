@@ -5,6 +5,22 @@ import { test, expect } from './coach-fixture';
 const original = 'cka-secret-deployment';
 const variation = 'cka-secret-deployment-transfer';
 const lesson = 'cka-application-configuration';
+const networkLesson = 'cka-network-policy';
+const networkExercise = 'cka-network-policy-ingress';
+const dashboardSession = '/coach?scope=dashboard';
+const networkSession = '/coach?scope=networking-02';
+
+const validPolicy = `apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: api-ingress, namespace: study}
+spec:
+  podSelector: {matchLabels: {app: api}}
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{podSelector: {matchLabels: {role: client}}}]
+      ports: [{protocol: TCP, port: 8080}]
+`;
+const broadPolicy = validPolicy.replace('podSelector: {matchLabels: {role: client}}', 'podSelector: {}');
 
 function manifest(app: 'api' | 'worker' | 'reporter') {
   const [name, key, variable] = {
@@ -60,9 +76,47 @@ function account(page: Page, url: string) {
   return { read, save };
 }
 
+async function submitPerfectQuiz(page: Page, url: string, lessonId: string, answers: string[]) {
+  const { save } = account(page, url);
+  let quiz = await save('post', '/attempts', { lesson_id: lessonId }, { 'Idempotency-Key': crypto.randomUUID() });
+  for (const [i, item] of quiz.questions.entries()) {
+    const option = item.options.find((o: {text: string}) => o.text === answers[i]);
+    quiz = await save('put', `/attempts/${quiz.id}/responses/${item.id}`, { option_id: option.id, revision: quiz.revision });
+  }
+  const result = await save('post', '/attempts/' + quiz.id + '/submit', {});
+  expect(result.score).toBe(5);
+  return result;
+}
+
+async function passNetworkQuiz(page: Page, url: string) {
+  return submitPerfectQuiz(page, url, networkLesson, [
+    'Enforcement still needs a compatible network implementation and verification',
+    'Their ingress',
+    'Matching Pods in the policy namespace',
+    'Their permitted traffic is combined, allowing A or B when other required controls permit',
+    'The connection remains blocked by the source egress restriction',
+  ]);
+}
+
+async function saveNetworkMiss(page: Page, url: string) {
+  const { save } = account(page, url);
+  const path = '/exercises/' + networkExercise;
+  const draft = await save('put', path + '/draft', { exercise_revision: 1, revision: 0, manifest: broadPolicy });
+  const miss = await save('post', path + '/check', { exercise_revision: 1, draft_revision: draft.revision });
+  expect(miss).toMatchObject({ label: 'manifest checked', score: 4, total: 5 });
+  expect(miss.feedback.filter((finding: {passed: boolean}) => !finding.passed)).toMatchObject([{ id: 'sources' }]);
+  const edited = broadPolicy + '# My saved edit since the failed check.\n';
+  await save('put', path + '/draft', { exercise_revision: 1, revision: draft.revision, manifest: edited });
+  return { miss, edited };
+}
+
+async function openMapCoach(page: Page, scope: 'workloads-02' | 'networking-02') {
+  await page.getByRole('button', { name: 'Objective map', exact: true }).click();
+  await page.getByTestId('objective-coach-' + scope).click();
+}
+
 async function seedDisagreement(page: Page, url: string) {
   const { read, save } = account(page, url);
-  let quiz = await save('post', '/attempts', { lesson_id: lesson }, { 'Idempotency-Key': crypto.randomUUID() });
   const answers = [
     'A ConfigMap for the log level and a Secret for the token',
     'name APP_LOG_LEVEL with configMapKeyRef name app-settings and key LOG_LEVEL',
@@ -70,12 +124,7 @@ async function seedDisagreement(page: Page, url: string) {
     'Move the APP_TOKEN env entry from metrics to api',
     'Change secretKeyRef.key to api-token',
   ];
-  for (const [i, item] of quiz.questions.entries()) {
-    const option = item.options.find((o: {text: string}) => o.text === answers[i]);
-    quiz = await save('put', `/attempts/${quiz.id}/responses/${item.id}`, { option_id: option.id, revision: quiz.revision });
-  }
-  const result = await save('post', '/attempts/' + quiz.id + '/submit', {});
-  expect(result.score).toBe(5);
+  const quiz = await submitPerfectQuiz(page, url, lesson, answers);
   const date = new Date().toISOString().slice(0, 10);
   const { plan } = await save('put', '/study-plan', { weekly_minutes: 90, start_date: date, revision: null });
   await save('post', '/study-plan/reviews', { scheduled_date: date, revision: plan.revision, attempt_id: quiz.id });
@@ -89,14 +138,14 @@ async function seedDisagreement(page: Page, url: string) {
   return { edited, checked, plan: await read('/study-plan'), history: await read('/practice-history') };
 }
 
-async function checkYAML(page: Page, id: string, yaml: string, score = 6) {
+async function checkYAML(page: Page, id: string, yaml: string, score = 6, total = 6) {
   await page.getByRole('textbox', { name: 'YAML manifest', exact: true }).fill(yaml);
   const checked = page.waitForResponse(r => r.url().endsWith('/exercises/' + id + '/check') && r.request().method() === 'POST');
   await page.getByRole('button', { name: 'Check manifest', exact: true }).click();
   const response = await checked;
   expect(response.ok()).toBe(true);
   const result = await response.json();
-  expect(result).toMatchObject({ score, total: 6, manifest: yaml, label: 'manifest checked' });
+  expect(result).toMatchObject({ score, total, manifest: yaml, label: 'manifest checked' });
   await expect(page.getByTestId('exercise-result')).toBeVisible();
   return result;
 }
@@ -183,9 +232,11 @@ for (const device of ['desktop', 'mobile'] as const) {
       const action = page.getByTestId('coach-action');
       await expect(action).toHaveAttribute('data-action', 'diagnostic');
       const { read } = account(page, coachApp.url);
-      const { session } = await read('/coach');
+      const { session } = await read(dashboardSession);
+      expect(session).toMatchObject({ scope: 'dashboard', objective_id: 'workloads-02', target_id: lesson });
       await expect(page.getByTestId('coach-reason')).toHaveText(session.reason);
-      expect(session.reason).toMatch(/no |first|yet/i);
+      expect(session.reason).toMatch(/neither objective|both objectives/i);
+      expect(session.reason).toMatch(/configuration.*first/i);
       await capture(page, 'diagnostic-' + device);
       await action.click();
       await expect(page.getByTestId('coach-return')).toBeVisible();
@@ -200,7 +251,209 @@ for (const device of ['desktop', 'mobile'] as const) {
       await page.getByTestId('coach-return').click();
       await page.getByTestId('coach-end').click();
       await expect(page.getByTestId('coach-start')).toBeVisible();
-      expect((await read('/coach')).session).toMatchObject({ id: session.id, status: 'ended', hints_shown: 0 });
+      expect((await read(dashboardSession)).session).toMatchObject({ id: session.id, status: 'ended', hints_shown: 0 });
+      await page.getByTestId('coach-start').click();
+      await expect(action).toHaveAttribute('data-action', 'diagnostic');
+      const next = (await read(dashboardSession)).session;
+      expect(next.id).not.toBe(session.id);
+      expect(next).toMatchObject({ objective_id: session.objective_id, target_id: session.target_id, reason: session.reason });
+
+      await action.click();
+      const starting = page.waitForResponse(r => r.url().endsWith('/attempts') && r.request().method() === 'POST');
+      await page.getByRole('button', { name: 'Start practice', exact: true }).click();
+      const attempt = await (await starting).json();
+      const question = attempt.questions[0];
+      const choice = question.options[0];
+      const saving = page.waitForResponse(r => r.url().endsWith('/responses/' + question.id) && r.request().method() === 'PUT');
+      await page.getByRole('radio', { name: choice.text, exact: true }).check();
+      expect((await saving).ok()).toBe(true);
+      await page.getByTestId('coach-return').click();
+      await page.getByTestId('coach-end').click();
+      await expect(page.getByTestId('coach-start')).toBeVisible();
+      await page.getByTestId('coach-start').click();
+      await expect(page.getByTestId('coach-objective')).toHaveAttribute('data-objective', 'networking-02');
+      await expect(action).toHaveAttribute('data-action', 'diagnostic');
+      const untouched = (await read(dashboardSession)).session;
+      expect(untouched).toMatchObject({ objective_id: 'networking-02', target_id: networkLesson });
+      expect(untouched.id).not.toBe(next.id);
+      await action.click();
+      await expect(page).toHaveURL(new RegExp('#practice/' + networkLesson));
+      const originalQuiz = await read('/attempts/' + attempt.id);
+      expect(originalQuiz).toMatchObject({ id: attempt.id, lesson_id: lesson, status: 'in_progress', score: null, deadline_at: attempt.deadline_at });
+      expect(originalQuiz.questions[0]).toMatchObject({ id: question.id, selected_option_id: choice.id });
+    });
+
+
+    test('keeps unfinished dashboard work and explicitly switches to the saved NetworkPolicy repair', async ({ page, coachApp }) => {
+      const { read } = account(page, coachApp.url);
+      await setupOwner(page, coachApp.url);
+      await page.getByTestId('dashboard-coach').click();
+      const action = page.getByTestId('coach-action');
+      await expect(action).toHaveAttribute('data-action', 'diagnostic');
+      const initial = (await read(dashboardSession)).session;
+      await page.getByTestId('coach-redirect').selectOption('original');
+      await page.getByTestId('coach-redirect-submit').click();
+      await expect(action).toHaveAttribute('data-action', 'original');
+      await action.click();
+      const editor = page.getByRole('textbox', { name: 'YAML manifest', exact: true });
+      const unfinished = '# My configuration draft, left unfinished.\n';
+      await editor.fill(unfinished);
+      const saving = page.waitForResponse(r => r.url().endsWith('/draft') && r.request().method() === 'PUT');
+      await page.getByRole('button', { name: 'Save draft', exact: true }).click();
+      expect((await saving).ok()).toBe(true);
+
+      await passNetworkQuiz(page, coachApp.url);
+      const { miss, edited } = await saveNetworkMiss(page, coachApp.url);
+      const history = await read('/practice-history');
+      await page.getByTestId('coach-return').click();
+      await expect(action).toHaveAttribute('data-action', 'original');
+      const alternative = page.getByTestId('coach-switch-activity');
+      await expect(alternative).toBeVisible();
+      await alternative.click();
+      await expect(action).toHaveAttribute('data-action', 'repair');
+      const switched = (await read(dashboardSession)).session;
+      expect(switched).toMatchObject({ id: initial.id, objective_id: 'networking-02', target_id: networkExercise });
+      const reason = page.getByTestId('coach-reason');
+      await expect(reason).toHaveText(switched.reason);
+      await expect(reason).toContainText('5/5');
+      await expect(reason).toContainText('4/5');
+      await expect(reason).toContainText(/source|peer/i);
+      await capture(page, 'two-objective-recommendation-' + device);
+      await action.click();
+      await expect(editor).toHaveValue(edited);
+      await page.getByTestId('coach-hint-button').click();
+      const hint = page.getByTestId('coach-hint');
+      await expect(hint).toContainText(/source|peer|ingress|selector/i);
+      const saved = (await read(dashboardSession)).session;
+      expect(saved.hints_shown).toBe(1);
+      const exactRoute = page.url();
+      await coachApp.restart();
+      await page.reload();
+      await expect(page).toHaveURL(exactRoute);
+      await expect(editor).toHaveValue(edited);
+      await expect(hint).toHaveText(/source|peer|ingress|selector/i);
+      await page.getByRole('button', { name: 'Dashboard', exact: true }).click();
+      await page.getByTestId('dashboard-coach').click();
+      await expect(action).toHaveAttribute('data-action', 'repair');
+      expect((await read(dashboardSession)).session).toEqual(saved);
+      await action.click();
+      await expect(page).toHaveURL(exactRoute);
+      const checked = await checkYAML(page, networkExercise, validPolicy, 5, 5);
+      await page.getByTestId('coach-return').click();
+      await expect(page.getByTestId('coach-network-outcome')).toContainText(/repair/i);
+      const resultSession = (await read(dashboardSession)).session;
+      expect(resultSession.network_outcome).toEqual({ result_id: checked.id, outcome: 'assisted_repair' });
+      expect(resultSession.hints_shown).toBe(1);
+      await page.getByTestId('coach-network-result').click();
+      await expect(page.getByTestId('exercise-result')).toContainText(/manifest checked/i);
+      expect(await read('/exercise-results/' + checked.id)).toEqual(checked);
+      expect(await read('/exercise-results/' + miss.id)).toEqual(miss);
+      expect((await read('/exercises/' + original)).draft.manifest).toBe(unfinished);
+      expect(await read('/practice-history')).toEqual(history);
+    });
+
+    test('prioritizes a due configuration review on the dashboard while the networking map resumes its own repair', async ({ page, coachApp }) => {
+      await setupOwner(page, coachApp.url);
+      const { read } = account(page, coachApp.url);
+      const { before, reviews: [review], originalWorkspace } = await seedReviewQueue(page, coachApp.url, [3]);
+      await passNetworkQuiz(page, coachApp.url);
+      const { miss, edited } = await saveNetworkMiss(page, coachApp.url);
+      const history = await read('/practice-history');
+      await page.getByTestId('dashboard-coach').click();
+      const action = page.getByTestId('coach-action');
+      await expect(action).toHaveAttribute('data-action', 'repair');
+      expect((await read(dashboardSession)).session).toMatchObject({ objective_id: 'networking-02', target_id: networkExercise });
+      await expect(page.getByTestId('coach-reason')).toContainText(/source|peer/i);
+      await page.getByTestId('coach-end').click();
+      await expect(page.getByTestId('coach-start')).toBeVisible();
+
+      await coachApp.restart(5);
+      await signInAfterTimeAdvance(page, coachApp.url);
+      await page.getByTestId('dashboard-coach').click();
+      await expect(action).toHaveAttribute('data-action', 'followup');
+      const dashboard = (await read(dashboardSession)).session;
+      expect(dashboard).toMatchObject({ scope: 'dashboard', objective_id: 'workloads-02', target_id: review.id });
+      await expect(page.getByTestId('coach-reason')).toContainText(review.scheduled_date!);
+      await action.click();
+      await expect(page).toHaveURL(new RegExp('#coach-review/' + review.id + '/exercise$'));
+      await expect(page.getByRole('textbox', { name: 'YAML manifest' })).toBeVisible();
+
+      await openMapCoach(page, 'networking-02');
+      await expect(action).toHaveAttribute('data-action', 'repair');
+      await expect(page.getByTestId('coach-switch-review')).toHaveCount(0);
+      await expect(page.getByTestId('coach-reason')).toContainText(/source|peer/i);
+      const scoped = (await read(networkSession)).session;
+      expect(scoped).toMatchObject({ scope: 'networking-02', objective_id: 'networking-02', target_id: networkExercise });
+      expect(scoped.id).not.toBe(dashboard.id);
+      await action.click();
+      const editor = page.getByRole('textbox', { name: 'YAML manifest' });
+      await expect(editor).toHaveValue(edited);
+      const mapRoute = page.url();
+      await coachApp.restart();
+      await page.reload();
+      await expect(page).toHaveURL(mapRoute);
+      await expect(editor).toHaveValue(edited);
+      await expect(page.getByTestId('coach-return')).toBeVisible();
+
+      await openMapCoach(page, 'networking-02');
+      await expect(action).toHaveAttribute('data-action', 'repair');
+      expect((await read(networkSession)).session).toEqual(scoped);
+      await action.click();
+      await expect(page).toHaveURL(mapRoute);
+      await expect(editor).toHaveValue(edited);
+      await page.getByRole('button', { name: 'Dashboard', exact: true }).click();
+      await page.getByTestId('dashboard-coach').click();
+      await expect(action).toHaveAttribute('data-action', 'followup');
+      expect((await read(dashboardSession)).session).toMatchObject({ id: dashboard.id, target_id: review.id });
+      expect((await read('/coach/followups/' + review.id)).scheduled_date).toBe(review.scheduled_date);
+      expect(await read('/study-plan')).toEqual(before.plan);
+      expect(await read('/practice-history')).toEqual(history);
+      expect(await read('/exercise-results/' + miss.id)).toEqual(miss);
+      expect(await read('/exercises/' + original)).toEqual(originalWorkspace);
+    });
+
+    test('recognizes a first unassisted NetworkPolicy pass from the scoped objective map', async ({ page, coachApp }) => {
+      await setupOwner(page, coachApp.url);
+      const { read, save } = account(page, coachApp.url);
+      await passNetworkQuiz(page, coachApp.url);
+      await openMapCoach(page, 'networking-02');
+      const action = page.getByTestId('coach-action');
+      await expect(action).toHaveAttribute('data-action', 'original');
+      await action.click();
+      await expect(page.getByRole('textbox', { name: 'YAML manifest' })).toHaveValue('');
+      const result = await checkYAML(page, networkExercise, validPolicy, 5, 5);
+      await page.getByTestId('coach-return').click();
+      const outcome = page.getByTestId('coach-network-outcome');
+      await expect(outcome).toContainText(/first/i);
+      await expect(outcome).toContainText(/unassisted|without/i);
+      const saved = (await read(networkSession)).session;
+      expect(saved).toMatchObject({ hints_shown: 0, network_outcome: { result_id: result.id, outcome: 'first_unassisted' } });
+      await outcome.scrollIntoViewIfNeeded();
+      await capture(page, 'two-objective-first-pass-' + device);
+      await page.getByTestId('coach-network-result').click();
+      await expect(page.getByTestId('exercise-result')).toContainText(/manifest checked/i);
+      expect(await read('/exercise-results/' + result.id)).toEqual(result);
+
+      await page.getByRole('button', { name: 'Dashboard', exact: true }).click();
+      await page.getByTestId('dashboard-coach').click();
+      await expect(action).toHaveAttribute('data-action', 'diagnostic');
+      expect((await read(dashboardSession)).session.target_id).toBe(lesson);
+      await page.getByTestId('coach-end').click();
+      await expect(page.getByTestId('coach-start')).toBeVisible();
+      const draft = await save('put', '/exercises/' + original + '/draft', {
+        exercise_revision: 1, revision: 0, manifest: manifest('api'),
+      });
+      const config = await save('post', '/exercises/' + original + '/check', {
+        exercise_revision: 1, draft_revision: draft.revision,
+      });
+      expect(config.score).toBe(config.total);
+      await page.getByTestId('coach-start').click();
+      await expect(action).toHaveAttribute('data-action', 'diagnostic');
+      const fallback = (await read(dashboardSession)).session;
+      expect(fallback).toMatchObject({ objective_id: 'networking-02', target_id: networkLesson });
+      await expect(page.getByTestId('coach-reason')).toContainText(/both objectives.*passing.*oldest/i);
+      await action.click();
+      await expect(page).toHaveURL(new RegExp('#practice/' + networkLesson));
     });
 
     test('an assisted repair leads to a fresh unassisted check after restart', async ({ page, coachApp }) => {
@@ -269,7 +522,7 @@ for (const device of ['desktop', 'mobile'] as const) {
         await setupOwner(page, coachApp.url);
         const { read, save } = account(page, coachApp.url);
         const { before, repaired, immediate } = await seedRepairedOwner(page, coachApp.url);
-        await page.getByTestId('dashboard-coach').click();
+        await openMapCoach(page, 'workloads-02');
         await expect(page.getByTestId('followup-offer')).toBeVisible();
         const { reviews } = await read('/coach/followups');
         expect(reviews).toHaveLength(1);
@@ -368,7 +621,7 @@ for (const device of ['desktop', 'mobile'] as const) {
       const action = page.getByTestId('coach-action');
       const reason = page.getByTestId('coach-reason');
       await expect(action).toHaveAttribute('data-action', 'followup');
-      let selected = (await read('/coach')).session;
+      let selected = (await read(dashboardSession)).session;
       expect(selected).toMatchObject({ target_id: oldest.id, due_review: { id: oldest.id, scheduled_date: oldest.scheduled_date } });
       await expect(reason).toHaveText(selected.reason);
       expect(selected.reason).toContain(oldest.scheduled_date);
@@ -385,7 +638,7 @@ for (const device of ['desktop', 'mobile'] as const) {
       expect((await moved).ok()).toBe(true);
       await page.getByTestId('coach-return').click();
       await expect(action).toHaveAttribute('data-action', 'followup');
-      selected = (await read('/coach')).session;
+      selected = (await read(dashboardSession)).session;
       expect(selected.target_id).toBe(tied.id);
       const tiedState = await read('/coach/followups/' + tied.id);
       await page.getByTestId('coach-defer-review').click();
@@ -393,12 +646,12 @@ for (const device of ['desktop', 'mobile'] as const) {
       await coachApp.restart();
       await page.reload();
       await expect(action).not.toHaveAttribute('data-action', 'followup');
-      expect((await read('/coach')).session.id).toBe(selected.id);
+      expect((await read(dashboardSession)).session.id).toBe(selected.id);
       expect(await read('/coach/followups/' + tied.id)).toEqual(tiedState);
       await page.getByTestId('coach-end').click();
       await page.getByTestId('coach-start').click();
       await expect(action).toHaveAttribute('data-action', 'followup');
-      expect((await read('/coach')).session.target_id).toBe(tied.id);
+      expect((await read(dashboardSession)).session.target_id).toBe(tied.id);
 
       await action.click();
       await expect(page).toHaveURL(new RegExp('#coach-review/' + tied.id + '/exercise$'));
@@ -407,7 +660,7 @@ for (const device of ['desktop', 'mobile'] as const) {
       await page.getByTestId('coach-return').click();
       await expect(page.getByTestId('coach-last-review-outcome')).toContainText(/first|unassisted/i);
       await expect(action).toHaveAttribute('data-action', 'followup');
-      expect((await read('/coach')).session.target_id).toBe(later.id);
+      expect((await read(dashboardSession)).session.target_id).toBe(later.id);
       expect(await read('/coach/followups/' + oldest.id)).toMatchObject({ scheduled_date: futureDate, available: false });
       expect(await read('/coach/followups/' + skipped.id)).toMatchObject({ status: 'skipped' });
       expect(await read('/exercise-results/' + result.id)).toEqual(result);
@@ -430,7 +683,7 @@ for (const device of ['desktop', 'mobile'] as const) {
 
       await coachApp.restart(5);
       await signInAfterTimeAdvance(page, coachApp.url);
-      await page.getByTestId('dashboard-coach').click();
+      await openMapCoach(page, 'workloads-02');
       const action = page.getByTestId('coach-action');
       await expect(action).toHaveAttribute('data-action', 'original');
       const resumed = (await read('/coach')).session;

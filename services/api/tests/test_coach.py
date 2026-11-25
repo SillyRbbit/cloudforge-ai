@@ -30,10 +30,10 @@ def post(client, session, command, **fields):
     })
 
 
-def quiz(client, score):
-    bank = {row["id"]: row for row in get_pack()["questions"] if row["lesson_id"] == coach.LESSON}
+def quiz(client, score, lesson=coach.LESSON):
+    bank = {row["id"]: row for row in get_pack()["questions"] if row["lesson_id"] == lesson}
     path = "/v1/attempts"
-    attempt = client.post(path, json={"lesson_id": coach.LESSON}, headers={"Idempotency-Key": str(uuid4())}).raise_for_status().json()
+    attempt = client.post(path, json={"lesson_id": lesson}, headers={"Idempotency-Key": str(uuid4())}).raise_for_status().json()
     path += "/" + attempt["id"]
     for q in attempt["questions"][:score]:
         item = bank[q["item_id"]]

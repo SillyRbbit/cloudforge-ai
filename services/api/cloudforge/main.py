@@ -21,10 +21,10 @@ from . import config, coach, followups
 from .exercise_registry import COACH_EXERCISE_IDS, GRADERS, load_exercises
 from .catalog import CURRICULUM, DEFAULT_LESSON_ID, LESSONS, LESSON_BY_ID, get_pack, historical_lesson_title, objective_projection, snapshot_questions
 from .database import SCHEMA_VERSION, lock_owner, make_engine, write_session
-from .models import FollowupReview, ExerciseDraft, ExerciseResult, Attempt, AuthSession, Completion, IdempotencyRecord, LoginLimit, SchemaVersion, StudyPlan, User
+from .models import CoachSession, FollowupReview, ExerciseDraft, ExerciseResult, Attempt, AuthSession, Completion, IdempotencyRecord, LoginLimit, SchemaVersion, StudyPlan, User
 from .planning import generate_entries, plan_view
 from .schemas import (
-    FollowupCommand, FollowupList, FollowupView, CoachResponse, CoachCommand, AttemptResponse, CompletionInput, CompletionResponse, EmptyInput,
+    FollowupCommand, FollowupList, FollowupView, CoachResponse, CoachCommand, CoachStart, CoachScope, AttemptResponse, CompletionInput, CompletionResponse, EmptyInput,
     HealthResponse, LessonResponse, LoginInput, ProgressResponse, ResponseInput,
     SessionResponse, SetupInput, CreateAttemptInput, LessonCatalogResponse,
     ObjectiveMapResponse, PlanInput, PlanEntryInput, StudyPlanResponse,
@@ -378,7 +378,7 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
             elif not payload.completed and record is not None:
                 db.delete(record)
                 record = None
-            coach.activity_saved(db, auth.user_id, lesson_id)
+            coach.activity_saved(db, auth.user_id, lesson_id, activity="lesson")
             return {"completed": record is not None, "completed_at": iso(record.completed_at) if record else None}
 
     @api.post("/v1/attempts", response_model=AttemptResponse)
@@ -460,7 +460,7 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
             timestamp = now()
             expire_if_due(attempt, timestamp)
             finalize(attempt, "submitted", timestamp)
-            coach.activity_saved(db, auth.user_id, attempt.lesson_id)
+            coach.activity_saved(db, auth.user_id, attempt.lesson_id, activity="diagnostic")
             return attempt_view(attempt, timestamp)
 
     @api.get("/v1/progress", response_model=ProgressResponse)
@@ -617,7 +617,7 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
                 db.flush()
                 row = owned_followup(db, auth.user_id, exercise_id[len(followups.PREFIX):])
                 followups.record_check(db, row, result)
-                coach.sync_reviews(db, coach.latest_session(db, auth.user_id), followups.today(result.checked_at), True)
+                coach.sync_all_reviews(db, auth.user_id, followups.today(result.checked_at), True)
             else:
                 coach.activity_saved(db, auth.user_id, exercise_id, result)
             return {**exercise_summary(result), **result.snapshot}
@@ -659,32 +659,49 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
             day = followups.today(now())
             try:
                 followups.command(row, payload, day)
-                coach.sync_reviews(db, coach.latest_session(db, auth.user_id), day, True)
+                coach.sync_all_reviews(db, auth.user_id, day, True)
             except ValueError as error:
                 raise APIError(409, "review_changed", str(error)) from error
             return followups.view(row, day)
+
+    def expire_due_coach_attempts(db, owner):
+        timestamp = now()
+        overdue = select(Attempt).where(Attempt.owner_id == owner, Attempt.lesson_id.in_((coach.LESSON, coach.NET_LESSON)),
+                                        Attempt.status == "in_progress", Attempt.deadline_at <= timestamp)
+        for attempt in db.scalars(overdue):
+            expire_if_due(attempt, timestamp)
 
     def require_coach_pack():
         if coach.LESSON not in lesson_by_id or coach.TRANSFER not in exercises:
             raise APIError(404, "coach_unavailable", "This content pack does not include the configuration coach.")
 
     @api.get("/v1/coach", response_model=CoachResponse)
-    def read_coach(request: Request):
+    def read_coach(request: Request, scope: CoachScope = coach.WORKLOADS, session_id: str | None = None):
         with write_session(api.state.engine) as db:
             auth = session_from_request(db, request, required=True)
             require_coach_pack()
             lock_owner(db, auth.user_id)
-            row = coach.latest_session(db, auth.user_id)
+            expire_due_coach_attempts(db, auth.user_id)
+            if session_id:
+                row = db.get(CoachSession, session_id)
+                if row is None or row.owner_id != auth.user_id:
+                    raise APIError(404, "coach_not_found", "This coaching session is unavailable.")
+            else:
+                row = coach.latest_session(db, auth.user_id, scope)
+            if row and row.status == "active":
+                coach.refresh(db, row)
             coach.sync_reviews(db, row, followups.today(now()), followups.TEMPLATE in exercises)
             return coach.view(row)
 
     @api.post("/v1/coach/start", response_model=CoachResponse)
-    def start_coach(_payload: EmptyInput, request: Request):
+    def start_coach(payload: CoachStart, request: Request):
         with write_session(api.state.engine) as db:
             auth = mutation_session(db, request)
             require_coach_pack()
             lock_owner(db, auth.user_id)
-            return coach.view(coach.start(db, auth.user_id, now(), followups.TEMPLATE in exercises))
+            expire_due_coach_attempts(db, auth.user_id)
+            return coach.view(coach.start(db, auth.user_id, now(), followups.TEMPLATE in exercises, payload.scope,
+                                          legacy_progression="scope" not in payload.model_fields_set))
 
     @api.post("/v1/coach/session", response_model=CoachResponse)
     def update_coach(payload: CoachCommand, request: Request):
@@ -692,10 +709,13 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
             auth = mutation_session(db, request)
             require_coach_pack()
             lock_owner(db, auth.user_id)
-            row = coach.latest_session(db, auth.user_id)
-            if row is None or row.id != payload.session_id:
+            expire_due_coach_attempts(db, auth.user_id)
+            row = db.get(CoachSession, payload.session_id)
+            if row is None or row.owner_id != auth.user_id:
                 raise APIError(404, "coach_not_found", "This coaching session is unavailable.")
             day = followups.today(now())
+            if row.status == "active":
+                coach.refresh(db, row)
             coach.sync_reviews(db, row, day, followups.TEMPLATE in exercises)
             if row.revision != payload.revision or row.status != "active":
                 raise APIError(409, "coach_changed", "Your coaching session changed. Reopen the saved decision.")

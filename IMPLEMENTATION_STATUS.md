@@ -1,4 +1,31 @@
-# Implementation status — Due reviews in the 15-minute coach
+# Implementation status — Two-objective 15-minute coach
+
+Verified locally on November 24, 2026. The dashboard coach chooses between application configuration (`workloads-02`) and NetworkPolicy (`networking-02`). Each objective-map entry starts or resumes its own scoped session. Every recommendation names one activity and gives a one-sentence reason based on that account’s saved evidence.
+
+## Dashboard decision order
+
+| Priority | Decision |
+|---|---|
+| 1. A configuration review is due | Open the earliest eligible scheduled date, using the review ID for a date tie. Cite the date and original repair. |
+| 2. A manifest still misses a requirement | Use each exercise’s latest checked result. Open the saved draft and identify one failed requirement, even if the learner passed the quiz. Within an objective use the most recent unresolved check, then the exercise ID. |
+| 3. An objective has no recorded practice or manifest check | Start its five-question diagnostic. With no history on either objective, explain the tie and start with application configuration. |
+| 4. An objective has quiz evidence only | Resume an unfinished diagnostic or use the saved score and lesson activity to choose the next exercise, lesson, or diagnostic. |
+| 5. Both objectives have successful manifest checks | Recommend practice on the objective whose latest successful check is older. Include its date. |
+
+Application configuration wins equal objective ranks, including equal timestamps for the refresher. Returning through an entry retains its unfinished activity and the coach offers an explicit switch when a different activity becomes eligible. Scoped activity links carry the saved session ID. The first compatible dashboard or workloads entry can resume the active configuration session from the previous release.
+
+## NetworkPolicy evidence
+
+The coach reuses the published NetworkPolicy lesson, five practice questions, account draft and local five-requirement grader. A 5/5 quiz next to a 4/5 manifest with an overly broad ingress source leads back to the policy editor. Its hint directs the learner to the ingress rule’s source Pods and namespaces. Hints are recorded against the failed result and follow that repair across entry points. A successful first check without a coach hint, a repair with or without a hint, and a repeated practice pass have distinct outcomes. The learner can reopen the frozen **manifest checked** result. This exercise checks YAML locally and does not measure cluster enforcement.
+
+## Verification
+
+- **Desktop and mobile.** The full 36-test browser suite passed in development and against the optimized production build. Chromium covered a 1440 × 900 desktop and a 390 × 844 touch-emulated mobile viewport. Both sizes exercised cold-start ties, keeping an unfinished dashboard activity, explicitly switching to the saved NetworkPolicy draft, a targeted hint and repair, and a first unassisted pass. The same account received the policy repair while its configuration review was still in the future and the exact configuration review once due. Both entry points reopened their original activities after an API restart. After one configuration quiz answer was saved, a new dashboard session chose untouched NetworkPolicy practice. The original configuration attempt retained its ID, deadline and selected answer. The browser also verified the oldest-successful-check fallback and preserved plan dates, results and practice history. Four production screenshots are under `work/coach-two-objective-{recommendation,first-pass}-{desktop,mobile}.png`.
+- **Upgrade from the merged release.** A disposable owner on `c7283ee` saved a configuration quiz, a dated quiz review, an accepted configuration follow-up, three manifest results, an unfinished worker draft, and an edit to a failed NetworkPolicy draft. The new dashboard retained the old session ID and worker activity. The networking map opened the policy repair in its own session. A second API process reopened both decisions. Starting a new dashboard session selected the exact due review. Comparisons of the captured account data included dates, manifests, grades and result IDs. A separate visible-browser walkthrough opened the old account’s exact dashboard review and policy draft at both screen sizes.
+- **Server and release.** All 244 API tests passed on SQLite and all 244 on isolated PostgreSQL 17. Ten added cases cover scoping, restart, cross-session hint attribution, first and later passes, fallback ordering, unresolved variation repair, legacy session adoption and live versus expired quiz recovery. The existing Starlette test-client deprecation warning appeared. Contract generation, TypeScript, the production build, content validation and the real pack 1 → 2 → 3 upgrade passed. The upgrade check now also compares independent dashboard and NetworkPolicy sessions across restart.
+- **Personal SSD installation.** The app restarted on schema 5. The first restart preserved all 12 table fingerprints. After the final restart, all 11 tables outside authentication sessions still matched, including users, drafts, grades, coach sessions and plan dates. The authentication-session table contained one anonymous browser session and its fingerprint changed. The home page returned 200, the health check passed, and a signed-out dashboard-coach request returned 401. Learner verification used disposable accounts.
+
+## Previous release — Due reviews in the 15-minute coach
 
 Verified locally on November 24, 2026. A new **Coach my next 15 minutes** session for `workloads-02` recommends the owner’s oldest due configuration review before new practice. The recommendation gives its scheduled date and the evidence from the original repair, including the score and whether the learner requested a hint. It opens that review’s own workspace.
 

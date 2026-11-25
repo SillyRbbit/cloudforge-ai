@@ -166,6 +166,54 @@
         "title": "CheckExerciseDraft",
         "type": "object"
       },
+      "CoachActivityCandidate": {
+        "properties": {
+          "action": {
+            "enum": [
+              "diagnostic",
+              "lesson",
+              "original",
+              "repair",
+              "transfer",
+              "complete",
+              "followup"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "objective_id": {
+            "enum": [
+              "workloads-02",
+              "networking-02"
+            ],
+            "title": "Objective Id",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "target_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Id"
+          }
+        },
+        "required": [
+          "objective_id",
+          "action",
+          "target_id",
+          "reason"
+        ],
+        "title": "CoachActivityCandidate",
+        "type": "object"
+      },
       "CoachCommand": {
         "additionalProperties": false,
         "properties": {
@@ -176,7 +224,8 @@
               "redirect",
               "end",
               "switch_review",
-              "defer_review"
+              "defer_review",
+              "switch_activity"
             ],
             "title": "Command",
             "type": "string"
@@ -341,6 +390,16 @@
             "title": "Action",
             "type": "string"
           },
+          "activity_candidate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CoachActivityCandidate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "due_review": {
             "anyOf": [
               {
@@ -380,6 +439,24 @@
               }
             ]
           },
+          "network_outcome": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NetworkOutcome"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "objective_id": {
+            "enum": [
+              "workloads-02",
+              "networking-02"
+            ],
+            "title": "Objective Id",
+            "type": "string"
+          },
           "reason": {
             "title": "Reason",
             "type": "string"
@@ -402,6 +479,15 @@
           "revision": {
             "title": "Revision",
             "type": "integer"
+          },
+          "scope": {
+            "enum": [
+              "dashboard",
+              "workloads-02",
+              "networking-02"
+            ],
+            "title": "Scope",
+            "type": "string"
           },
           "status": {
             "enum": [
@@ -450,6 +536,8 @@
           }
         },
         "required": [
+          "scope",
+          "objective_id",
           "id",
           "revision",
           "status",
@@ -462,6 +550,23 @@
           "transfer_outcome"
         ],
         "title": "CoachSessionView",
+        "type": "object"
+      },
+      "CoachStart": {
+        "additionalProperties": false,
+        "properties": {
+          "scope": {
+            "default": "workloads-02",
+            "enum": [
+              "dashboard",
+              "workloads-02",
+              "networking-02"
+            ],
+            "title": "Scope",
+            "type": "string"
+          }
+        },
+        "title": "CoachStart",
         "type": "object"
       },
       "CompletionInput": {
@@ -1350,6 +1455,30 @@
           "password"
         ],
         "title": "LoginInput",
+        "type": "object"
+      },
+      "NetworkOutcome": {
+        "properties": {
+          "outcome": {
+            "enum": [
+              "first_unassisted",
+              "assisted_repair",
+              "unassisted_repair",
+              "practice_pass"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result_id": {
+            "title": "Result Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result_id",
+          "outcome"
+        ],
+        "title": "NetworkOutcome",
         "type": "object"
       },
       "ObjectiveDomain": {
@@ -2536,6 +2665,39 @@
     "/v1/coach": {
       "get": {
         "operationId": "read_coach_v1_coach_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "scope",
+            "required": false,
+            "schema": {
+              "default": "workloads-02",
+              "enum": [
+                "dashboard",
+                "workloads-02",
+                "networking-02"
+              ],
+              "title": "Scope",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "session_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session Id"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -2546,6 +2708,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "Read Coach"
@@ -2700,7 +2872,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/EmptyInput"
+                "$ref": "#/components/schemas/CoachStart"
               }
             }
           },

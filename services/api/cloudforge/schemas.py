@@ -384,10 +384,18 @@ CoachAction = Literal["diagnostic", "lesson", "original", "repair", "transfer", 
 CoachRedirect = Literal["diagnostic", "lesson", "original"]
 
 
+CoachObjective = Literal["workloads-02", "networking-02"]
+CoachScope = Literal["dashboard", "workloads-02", "networking-02"]
+
+
+class CoachStart(StrictInput):
+    scope: CoachScope = "workloads-02"
+
+
 class CoachCommand(StrictInput):
     session_id: str = Field(min_length=1, max_length=36)
     revision: int = Field(strict=True, ge=1)
-    command: Literal["refresh", "hint", "redirect", "end", "switch_review", "defer_review"]
+    command: Literal["refresh", "hint", "redirect", "end", "switch_review", "defer_review", "switch_activity"]
     review_id: str | None = Field(default=None, min_length=1, max_length=36)
     target: CoachRedirect | None = None
 
@@ -415,7 +423,23 @@ class CoachReviewOutcome(BaseModel):
     outcome: Literal["first_unassisted", "after_repair", "practice_pass"]
 
 
+class CoachActivityCandidate(BaseModel):
+    objective_id: CoachObjective
+    action: CoachAction
+    target_id: str | None
+    reason: str
+
+
+class NetworkOutcome(BaseModel):
+    result_id: str
+    outcome: Literal["first_unassisted", "assisted_repair", "unassisted_repair", "practice_pass"]
+
+
 class CoachSessionView(BaseModel):
+    scope: CoachScope
+    objective_id: CoachObjective
+    activity_candidate: CoachActivityCandidate | None = Field(default=None, exclude_if=lambda value: value is None)
+    network_outcome: NetworkOutcome | None = Field(default=None, exclude_if=lambda value: value is None)
     id: str
     revision: int
     status: Literal["active", "ended"]

@@ -348,18 +348,25 @@ def verify(directory):
     install_shipped_exercise(exercise_dir, "cka-secret-deployment-followup")
     publish(3)
     cli("validate-content")
-    coach = None
+    sessions = {}
     for _ in range(2):
         with running_api(env) as client:
             authenticate(client)
             assert configuration_counts(client, 3) == (1, 5, 2)
+            for scope in ("dashboard", "networking-02"):
+                session = client.post("/v1/coach/start", json={"scope": scope}).raise_for_status().json()["session"]
+                if scope in sessions:
+                    assert session == sessions[scope]
+                else:
+                    assert session["scope"] == scope and session["reason"]
+                    sessions[scope] = session
+            dashboard = sessions["dashboard"]
+            assert dashboard["objective_id"] == "workloads-02" and dashboard["action"] == "repair"
+            assert dashboard["target_id"] in (CONFIGMAP_ID, "cka-secret-deployment")
+            policy = sessions["networking-02"]
+            assert policy["objective_id"] == "networking-02" and policy["id"] != dashboard["id"]
             assert saved_account_work(client, active_path) == before
-            if coach is None:
-                coach = client.post("/v1/coach/start", json={}).raise_for_status().json()["session"]
-                assert coach["action"] == "diagnostic" and coach["reason"]
-            else:
-                assert client.get("/v1/coach").raise_for_status().json()["session"] == coach
-    print("Pack 2 → 3 verified across two API restarts. Prior attempts, review entries, all three drafts and checked results matched.")
+    print("Pack 2 → 3 verified across two API restarts. Both coach scopes, prior attempts, review entries, all three drafts and checked results matched.")
 
 
 if __name__ == "__main__":
