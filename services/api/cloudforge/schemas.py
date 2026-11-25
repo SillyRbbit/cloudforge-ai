@@ -96,7 +96,53 @@ class ExerciseDetail(ExerciseLink):
     source_url: str
 
 
+CaseEvidenceId = Literal["service", "pods", "endpointslice"]
+CaseDiagnosis = Literal["selector", "readiness", "port"]
+
+
+class CaseEvidence(BaseModel):
+    id: CaseEvidenceId
+    title: str
+    content: str
+
+
+class CaseHint(BaseModel):
+    result_id: str
+    text: str
+
+
+class DiagnosisChoice(BaseModel):
+    id: CaseDiagnosis
+    label: str
+
+
+class ServiceCaseView(BaseModel):
+    fixture_revision: int
+    ticket: str
+    starter_manifest: str
+    evidence: list[CaseEvidence]
+    inspected: list[CaseEvidenceId]
+    hints: list[CaseHint]
+    diagnoses: list[DiagnosisChoice]
+
+
+class ServiceCaseResult(ServiceCaseView):
+    diagnosis: CaseDiagnosis | None
+    outcome: Literal["miss", "first_unassisted", "unassisted_repair", "hinted_repair", "practice_pass"]
+
+
+class InspectCase(StrictInput):
+    exercise_revision: int = Field(strict=True, ge=1)
+    evidence_id: CaseEvidenceId
+
+
+class RequestCaseHint(StrictInput):
+    exercise_revision: int = Field(strict=True, ge=1)
+    result_id: str = Field(min_length=1, max_length=36)
+
+
 class ExerciseDraftView(BaseModel):
+    diagnosis: CaseDiagnosis | None = Field(default=None, exclude_if=lambda value: value is None)
     manifest: str
     revision: int
     exercise_revision: int
@@ -104,6 +150,7 @@ class ExerciseDraftView(BaseModel):
 
 
 class SaveExerciseDraft(StrictInput):
+    diagnosis: CaseDiagnosis | None = None
     manifest: str = Field(max_length=16384)
     revision: int = Field(strict=True, ge=0)
     exercise_revision: int = Field(strict=True, ge=1)
@@ -143,6 +190,7 @@ class ExerciseFeedback(ExerciseRequirement):
 
 
 class ExerciseResultView(ExerciseSummary):
+    case: ServiceCaseResult | None = Field(default=None, exclude_if=lambda value: value is None)
     manifest: str
     instructions: str
     feedback: list[ExerciseFeedback]
@@ -150,6 +198,7 @@ class ExerciseResultView(ExerciseSummary):
 
 
 class ExerciseWorkspaceResponse(BaseModel):
+    case: ServiceCaseView | None = Field(default=None, exclude_if=lambda value: value is None)
     exercise: ExerciseDetail
     draft: ExerciseDraftView | None
     results: list[ExerciseSummary]

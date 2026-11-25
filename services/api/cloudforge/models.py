@@ -1,4 +1,4 @@
-"""Schema version 5. Private assessment snapshots never cross the API boundary."""
+"""Schema version 6. Private assessment snapshots never cross the API boundary."""
 
 from sqlalchemy import JSON, Float, ForeignKey, Integer, String, Text, UniqueConstraint, select
 from sqlalchemy.orm import DeclarativeBase, Mapped, column_property, mapped_column
@@ -88,6 +88,16 @@ class ExerciseDraft(Base):
     revision: Mapped[int] = mapped_column(Integer)
     manifest: Mapped[str] = mapped_column(Text)
     updated_at: Mapped[float] = mapped_column(Float)
+
+
+class ServiceCaseProgress(Base):
+    __tablename__ = "service_case_progress"
+    owner_id: Mapped[str] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    exercise_id: Mapped[str] = mapped_column(String(80), primary_key=True)
+    fixture_revision: Mapped[int] = mapped_column(Integer, primary_key=True)
+    inspected: Mapped[list] = mapped_column(JSON, default=list)
+    hints: Mapped[list] = mapped_column(JSON, default=list)
+    diagnosis: Mapped[str | None] = mapped_column(String(16), nullable=True)
 
 
 class ExerciseResult(Base):

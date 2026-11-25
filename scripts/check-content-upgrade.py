@@ -20,6 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "services/api/cloudforge"
 EXERCISE_ID = "cka-network-policy-ingress"
 CONFIGMAP_ID = "cka-configmap-deployment"
+SERVICE_CASE_ID = "cka-service-selector-repair"
 IDENTITY = {"email": "upgrade@cloudforge.test", "password": "local-fixture-password"}
 
 
@@ -278,6 +279,36 @@ def configuration_counts(client, revision):
     return objective["lesson_count"], objective["question_count"], objective["exercise_count"]
 
 
+def verify_service_case_install(exercise_dir, env, sessions):
+    """An existing pack-3 account gains the case without changing either coach decision."""
+    install_shipped_exercise(exercise_dir, SERVICE_CASE_ID)
+    path = "/v1/exercises/" + SERVICE_CASE_ID
+    with running_api(env) as client:
+        authenticate(client)
+        workspace = client.get(path).raise_for_status().json()
+        assert workspace["exercise"]["objective_id"] == "troubleshooting-05"
+        case = workspace["case"]
+        assert case["fixture_revision"] == 1 and not case["inspected"] and not case["hints"]
+        revision = workspace["exercise"]["revision"]
+        client.post(path + "/inspect", json={"exercise_revision": revision, "evidence_id": "pods"}).raise_for_status()
+        draft = client.put(path + "/draft", json={"exercise_revision": revision, "revision": 0,
+                           "manifest": case["starter_manifest"], "diagnosis": "selector"}).raise_for_status().json()
+        miss = client.post(path + "/check", json={"exercise_revision": revision,
+                           "draft_revision": draft["revision"]}).raise_for_status().json()
+        assert miss["case"]["outcome"] == "miss" and miss["label"] == "manifest checked"
+        client.post(path + "/hint", json={"exercise_revision": revision, "result_id": miss["id"]}).raise_for_status()
+        saved = client.get(path).raise_for_status().json()
+        assert saved["case"]["hints"][0]["result_id"] == miss["id"]
+    with running_api(env) as client:
+        authenticate(client)
+        assert client.get(path).raise_for_status().json() == saved
+        assert client.get("/v1/exercise-results/" + miss["id"]).raise_for_status().json() == miss
+        for scope, prior in sessions.items():
+            current = client.post("/v1/coach/start", json={"scope": scope}).raise_for_status().json()["session"]
+            assert current == prior
+    print("Installed the Service case on pack 3. Its snapshots, draft, checked result, hint and both original coach sessions reopened after restart.")
+
+
 def verify(directory):
     # Each invocation owns a fresh package registry and a fresh database.
     shutil.copytree(SOURCE, directory / "cloudforge", ignore=shutil.ignore_patterns("content_packs", "exercises", "__pycache__"))
@@ -373,6 +404,7 @@ def verify(directory):
             assert policy["objective_id"] == "networking-02" and policy["id"] != dashboard["id"]
             assert saved_account_work(client, active_path) == before
     print("Pack 2 → 3 verified across two API restarts. Both coach scopes, prior attempts, review entries, all three drafts and checked results matched.")
+    verify_service_case_install(exercise_dir, env, sessions)
 
 
 if __name__ == "__main__":

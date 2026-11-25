@@ -132,9 +132,9 @@ def test_discovery_private_draft_results_and_retries(app, client):
     link = {"id": ID, "title": exercise["title"]}
     assert workspace["draft"] is None and workspace["results"] == []
     assert client.get("/v1/lessons/cka-network-policy").json()["exercises"] == [link]
-    assert client.get("/v1/lesson").json()["exercises"] == []
+    assert [row["id"] for row in client.get("/v1/lesson").json()["exercises"]] == ["cka-service-selector-repair"]
     rows = [row for domain in client.get("/v1/objectives").json()["domains"] for row in domain["objectives"]]
-    assert sum(row["exercise_count"] for row in rows) == 3
+    assert sum(row["exercise_count"] for row in rows) == 4
     network = next(row for row in rows if row["id"] == "networking-02")
     assert (network["exercises"], network["lesson_count"], network["question_count"]) == ([link], 1, 5)
 

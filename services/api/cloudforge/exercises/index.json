@@ -23,6 +23,10 @@
     {
       "file": "cka-network-policy-followup-v1.json",
       "sha256": "f44f72dc7d8a25de42a5cc2bdf2d43a3727e2ba87cf9ecc14c58cdcb291c6f43"
+    },
+    {
+      "file": "cka-service-selector-repair-v1.json",
+      "sha256": "803b51d409c23fdaa18c7af5ee2e432a52b9060141972b30c5ccaa8dfb58e02e"
     }
   ]
 }

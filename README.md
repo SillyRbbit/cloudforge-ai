@@ -20,7 +20,7 @@ npm run dev
 
 Open [CloudForge AI](http://127.0.0.1:3000). On the first visit, choose your owner display name, email and password. There is no default account or password, no email is sent, and setup closes after the first owner is created. Later visits use Sign in. Keep your password safely; account recovery is not included yet.
 
-The launcher initializes schema version 5 or transactionally upgrades versions 1–4 without deleting existing data, then starts the API on port 8000 and web app on port 3000. Both bind to `127.0.0.1`. Stop both with Ctrl+C. If a port is already occupied, set `CLOUDFORGE_WEB_PORT` / `CLOUDFORGE_API_PORT` before starting. Use the same hostname consistently so your browser uses the same session cookie.
+The launcher initializes schema version 6 or transactionally upgrades versions 1–5 without deleting existing data, then starts the API on port 8000 and web app on port 3000. Both bind to `127.0.0.1`. Stop both with Ctrl+C. If a port is already occupied, set `CLOUDFORGE_WEB_PORT` / `CLOUDFORGE_API_PORT` before starting. Use the same hostname consistently so your browser uses the same session cookie.
 
 ## What works
 
@@ -66,6 +66,12 @@ Open **Configure a Deployment from a ConfigMap** from the application configurat
 Open **Configure a Deployment from a Secret** from the application configuration lesson, the Deployments lesson, or objective `workloads-02`. **Use only the supplied synthetic value `cloudforge-demo-only`. Your drafts and submitted YAML are saved to your account.** Define the exercise value in `stringData` or its standard base64 representation in `data`. The checker follows the target container’s `secretKeyRef` to the submitted Secret. You can submit the Deployment first or second. The objective map lists one directly mapped lesson, five practice questions and two exercises.
 
 Each **manifest checked** result keeps the submitted text, score, feedback and the exercise and grader revisions. Reopen a previous check from the exercise to compare it with your current draft. Each check runs locally against the task’s requirements. No manifest is applied, image fetched, or rollout executed.
+
+## Service troubleshooting case
+
+Open **Restore endpoints for the inventory Service** from **Trace a Kubernetes Service to its Pods** or from `troubleshooting-05` on the objective map. The ticket supplies an empty EndpointSlice, ready API and worker Pods, and the Service manifest. Inspect any snapshots, select a diagnosis and edit the Service selector. The checker compares the selected Pods with the targets in the ticket and checks the Service identity and TCP forwarding.
+
+Each **manifest checked** result records the evidence you inspected and any hints you requested before submission. Inspecting a snapshot is independent work. After a miss, you can request one hint for that check, edit your saved draft and try again. Earlier results reopen with their original snapshot and feedback. All observations and checks run locally.
 
 ## Curriculum and content revisions
 

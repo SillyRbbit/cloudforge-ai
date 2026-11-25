@@ -311,6 +311,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/exercises/{exercise_id}/hint": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Hint For Case */
+        post: operations["hint_for_case_v1_exercises__exercise_id__hint_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/exercises/{exercise_id}/inspect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Inspect Case */
+        post: operations["inspect_case_v1_exercises__exercise_id__inspect_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/lesson": {
         parameters: {
             query?: never;
@@ -546,6 +580,25 @@ export interface components {
              */
             total: 5;
         };
+        /** CaseEvidence */
+        CaseEvidence: {
+            /** Content */
+            content: string;
+            /**
+             * Id
+             * @enum {string}
+             */
+            id: "service" | "pods" | "endpointslice";
+            /** Title */
+            title: string;
+        };
+        /** CaseHint */
+        CaseHint: {
+            /** Result Id */
+            result_id: string;
+            /** Text */
+            text: string;
+        };
         /** CheckExerciseDraft */
         CheckExerciseDraft: {
             /** Draft Revision */
@@ -737,6 +790,16 @@ export interface components {
              */
             lesson_id: string;
         };
+        /** DiagnosisChoice */
+        DiagnosisChoice: {
+            /**
+             * Id
+             * @enum {string}
+             */
+            id: "selector" | "readiness" | "port";
+            /** Label */
+            label: string;
+        };
         /** EmptyInput */
         EmptyInput: Record<string, never>;
         /** ExerciseDetail */
@@ -764,6 +827,8 @@ export interface components {
         };
         /** ExerciseDraftView */
         ExerciseDraftView: {
+            /** Diagnosis */
+            diagnosis?: ("selector" | "readiness" | "port") | null;
             /** Exercise Revision */
             exercise_revision: number;
             /** Manifest */
@@ -800,6 +865,7 @@ export interface components {
         };
         /** ExerciseResultView */
         ExerciseResultView: {
+            case?: components["schemas"]["ServiceCaseResult"] | null;
             /** Checked At */
             checked_at: string;
             /** Diagnostic */
@@ -856,6 +922,7 @@ export interface components {
         };
         /** ExerciseWorkspaceResponse */
         ExerciseWorkspaceResponse: {
+            case?: components["schemas"]["ServiceCaseView"] | null;
             draft: components["schemas"]["ExerciseDraftView"] | null;
             exercise: components["schemas"]["ExerciseDetail"];
             /** Results */
@@ -925,6 +992,16 @@ export interface components {
              * @constant
              */
             status: "ok";
+        };
+        /** InspectCase */
+        InspectCase: {
+            /**
+             * Evidence Id
+             * @enum {string}
+             */
+            evidence_id: "service" | "pods" | "endpointslice";
+            /** Exercise Revision */
+            exercise_revision: number;
         };
         /** LessonCatalogResponse */
         LessonCatalogResponse: {
@@ -1228,6 +1305,13 @@ export interface components {
             /** Selected Option Id */
             selected_option_id: string | null;
         };
+        /** RequestCaseHint */
+        RequestCaseHint: {
+            /** Exercise Revision */
+            exercise_revision: number;
+            /** Result Id */
+            result_id: string;
+        };
         /** ResponseInput */
         ResponseInput: {
             /** Option Id */
@@ -1248,6 +1332,8 @@ export interface components {
         };
         /** SaveExerciseDraft */
         SaveExerciseDraft: {
+            /** Diagnosis */
+            diagnosis?: ("selector" | "readiness" | "port") | null;
             /** Exercise Revision */
             exercise_revision: number;
             /** Manifest */
@@ -1263,6 +1349,47 @@ export interface components {
             revision: number;
             /** Scheduled Date */
             scheduled_date: string;
+        };
+        /** ServiceCaseResult */
+        ServiceCaseResult: {
+            /** Diagnoses */
+            diagnoses: components["schemas"]["DiagnosisChoice"][];
+            /** Diagnosis */
+            diagnosis: ("selector" | "readiness" | "port") | null;
+            /** Evidence */
+            evidence: components["schemas"]["CaseEvidence"][];
+            /** Fixture Revision */
+            fixture_revision: number;
+            /** Hints */
+            hints: components["schemas"]["CaseHint"][];
+            /** Inspected */
+            inspected: ("service" | "pods" | "endpointslice")[];
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "miss" | "first_unassisted" | "unassisted_repair" | "hinted_repair" | "practice_pass";
+            /** Starter Manifest */
+            starter_manifest: string;
+            /** Ticket */
+            ticket: string;
+        };
+        /** ServiceCaseView */
+        ServiceCaseView: {
+            /** Diagnoses */
+            diagnoses: components["schemas"]["DiagnosisChoice"][];
+            /** Evidence */
+            evidence: components["schemas"]["CaseEvidence"][];
+            /** Fixture Revision */
+            fixture_revision: number;
+            /** Hints */
+            hints: components["schemas"]["CaseHint"][];
+            /** Inspected */
+            inspected: ("service" | "pods" | "endpointslice")[];
+            /** Starter Manifest */
+            starter_manifest: string;
+            /** Ticket */
+            ticket: string;
         };
         /** SessionResponse */
         SessionResponse: {
@@ -1902,6 +2029,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExerciseDraftView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    hint_for_case_v1_exercises__exercise_id__hint_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exercise_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestCaseHint"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceCaseView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    inspect_case_v1_exercises__exercise_id__inspect_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exercise_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InspectCase"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceCaseView"];
                 };
             };
             /** @description Validation Error */
