@@ -1439,6 +1439,10 @@ for (const device of ['desktop', 'mobile'] as const) {
       const { save } = account(page, coachApp.url);
       const comparison = await save('post', '/exercise-results/' + miss.id + '/connection-comparison', {});
       expect(comparison.status).toBe('demonstrated');
+      const current = await read('/exercises/' + networkExercise);
+      const preview = await read('/exercise-results/' + miss.id + '/connection-comparison/draft-preview?draft_revision=' + current.draft.revision);
+      expect(preview).toMatchObject({ status: 'evaluated', draft_decision: 'allow', connection: comparison.connection });
+      expect(await read('/exercises/' + networkExercise)).toEqual(current);
       expect((await read(dashboardSession)).session).toEqual(dashboard);
       expect((await read(networkSession)).session).toEqual(scoped);
       expect((await read('/coach/followups/' + review.id)).scheduled_date).toBe(review.scheduled_date);
@@ -1556,6 +1560,144 @@ for (const device of ['desktop', 'mobile'] as const) {
       expect(await read(workspace)).toEqual(savedWorkspace);
       expect(await read('/exercise-results/' + worker.result.id)).toEqual(worker.result);
       expect(requestUrls).toHaveLength(requestCount);
+    });
+
+    test('previews one frozen worker connection against the saved draft revision before a full check',
+      { tag: '@restart-web' }, async ({ page, coachApp }) => {
+      const { url } = coachApp;
+      await setupOwner(page, url);
+      const { read } = account(page, url);
+      const { miss, edited } = await saveNetworkMiss(page, url);
+      const workspace = '/exercises/' + networkExercise;
+      const resultPath = '/exercise-results/' + miss.id;
+      const comparisonPath = resultPath + '/connection-comparison';
+      const resultUrl = url + '/#exercise/' + networkExercise + '/' + miss.id;
+      const draftUrl = resultUrl + '/connection-draft';
+      const editor = page.getByRole('textbox', { name: 'YAML manifest', exact: true });
+      const previewButton = page.getByRole('button', { name: 'Does my draft fix this connection?', exact: true });
+      const fullCheck = page.getByRole('button', { name: 'Check full manifest', exact: true });
+      const panel = page.getByRole('region', { name: 'Draft connection preview', exact: true });
+      const previewEndpoint = url + '/api/v1' + comparisonPath + '/draft-preview';
+      const fullEndpoint = url + '/api/v1' + workspace + '/check';
+      let previews = 0;
+      let checks = 0;
+      page.on('request', req => {
+        if (req.url().startsWith(previewEndpoint + '?')) previews++;
+        if (req.url() === fullEndpoint && req.method() === 'POST') checks++;
+      });
+
+      await page.goto(resultUrl);
+      await page.getByRole('button', { name: 'Show me one connection my policy gets wrong', exact: true }).click();
+      await page.getByRole('button', { name: 'Open current NetworkPolicy draft', exact: true }).click();
+      await expect(page).toHaveURL(draftUrl);
+      await expect(editor).toHaveValue(edited);
+      const comparison = await read(comparisonPath);
+      expect(comparison.connection).toMatchObject({
+        source: { name: 'batch-worker', namespace: 'study' }, destination: { name: 'api-primary', namespace: 'study' },
+        protocol: 'TCP', port: 8080, expected: 'deny', submitted: 'allow',
+      });
+      const initial = await read(workspace);
+      expect(previews).toBe(0);
+
+      async function saveEdit(yaml: string) {
+        await editor.fill(yaml);
+        await expect(previewButton).toBeDisabled();
+        await page.getByRole('button', { name: 'Save draft', exact: true }).click();
+        await expect(page.locator('#draft-status')).toHaveText('Draft saved to your account.');
+        return (await read(workspace)).draft.revision as number;
+      }
+
+      async function preview(revision: number, status: string, decision: 'allow' | 'deny' | null) {
+        const responsePending = page.waitForResponse(r => r.url() === previewEndpoint + '?draft_revision=' + revision);
+        await previewButton.click();
+        const response = await responsePending;
+        expect(response.request().method()).toBe('GET');
+        expect(response.ok(), await response.text()).toBe(true);
+        const answer = await response.json();
+        expect(answer).toMatchObject({ result_id: miss.id, snapshot_id: comparison.snapshot_id,
+          snapshot_revision: comparison.snapshot_revision, connection: comparison.connection,
+          draft_revision: revision, status, draft_decision: decision });
+        await expect(panel.getByTestId('preview-revision')).toContainText('Draft revision ' + revision);
+        await expect(panel.getByTestId('preview-expected')).toHaveText(/^deny$/i);
+        await expect(panel.getByTestId('preview-submitted')).toHaveText(/^allow$/i);
+        const decisionText = decision ?? (status === 'invalid_manifest' ? 'Invalid manifest' : 'Destination not selected');
+        await expect(panel.getByTestId('preview-decision')).toHaveText(new RegExp('^' + decisionText + '$', 'i'));
+        await expect(panel).toContainText('study/batch-worker');
+        await expect(panel).toContainText('study/api-primary');
+        await expect(panel).toContainText('TCP 8080');
+        await expect(panel).toContainText('Snapshot revision ' + comparison.snapshot_revision);
+        await expect(panel.getByTestId('preview-explanation')).toHaveText(answer.explanation);
+        await expect(panel.getByTestId('preview-stale')).toHaveCount(0);
+        return answer;
+      }
+
+      async function submitFull(yaml: string, score: number) {
+        const responsePending = page.waitForResponse(r => r.url() === fullEndpoint && r.request().method() === 'POST');
+        await fullCheck.click();
+        const result = await (await responsePending).json();
+        expect(result).toMatchObject({ score, total: 5, label: 'manifest checked', manifest: yaml });
+        await expect(page.getByTestId('exercise-result')).toContainText(score + ' / 5');
+        return result;
+      }
+
+      await preview(initial.draft.revision, 'evaluated', 'allow');
+      await editor.fill('spec: [');
+      await expect(panel.getByTestId('preview-stale')).toContainText(/out of date/i);
+      const malformed = await saveEdit('spec: [');
+      await expect(panel.getByTestId('preview-stale')).toContainText(/out of date/i);
+      await preview(malformed, 'invalid_manifest', null);
+      const wrongTarget = await saveEdit(validPolicy.replace('app: api', 'app: jobs'));
+      await preview(wrongTarget, 'destination_not_selected', null);
+
+      // A draft with an absent source label excludes the worker and intended clients alike.
+      const excludesClients = validPolicy.replace('role: client', 'role: unknown');
+      const excludesClientsRevision = await saveEdit(excludesClients);
+      await preview(excludesClientsRevision, 'evaluated', 'deny');
+      expect((await read(workspace)).results).toEqual(initial.results);
+      expect(await read(resultPath)).toEqual(miss);
+      expect(checks).toBe(0);
+      await panel.scrollIntoViewIfNeeded();
+      await capture(page, 'draft-connection-preview-' + device);
+      const partial = await submitFull(excludesClients, 4);
+      expect(partial.feedback.filter((f: { passed: boolean }) => !f.passed)).toMatchObject([{ id: 'sources' }]);
+
+      await page.goto(draftUrl);
+      await expect(editor).toHaveValue(excludesClients);
+      await preview(excludesClientsRevision, 'evaluated', 'deny');
+      const corrected = validPolicy + '# Ready for a full check.\n';
+      const secondEditor = await page.context().newPage();
+      await secondEditor.goto(draftUrl);
+      await secondEditor.getByRole('textbox', { name: 'YAML manifest', exact: true }).fill(corrected);
+      await secondEditor.getByRole('button', { name: 'Save draft', exact: true }).click();
+      await expect(secondEditor.locator('#draft-status')).toHaveText('Draft saved to your account.');
+      const latest = (await read(workspace)).draft;
+      await page.bringToFront();
+      // Headless Chromium can mark both pages visible; deliver the resume event explicitly.
+      await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+      await expect(panel.getByTestId('preview-stale')).toContainText(/out of date/i);
+      await expect(editor).toHaveValue(excludesClients);
+      await page.getByRole('button', { name: 'Compare saved draft', exact: true }).click();
+      await page.getByRole('button', { name: 'Use saved draft', exact: true }).click();
+      await expect(editor).toHaveValue(corrected);
+      await secondEditor.close();
+      const savedPreview = await preview(latest.revision, 'evaluated', 'deny');
+
+      await coachApp.restartApp();
+      await page.goto(resultUrl);
+      await expect(page.getByRole('region', { name: 'Static policy comparison', exact: true })).toContainText('batch-worker');
+      expect(await read(comparisonPath)).toEqual(comparison);
+      const beforeOpen = previews;
+      await page.getByRole('button', { name: 'Open current NetworkPolicy draft', exact: true }).click();
+      await expect(page).toHaveURL(draftUrl);
+      await expect(editor).toHaveValue(corrected);
+      await expect(page.getByRole('region', { name: 'Original manifest result', exact: true })).toContainText('4 / 5');
+      expect(previews).toBe(beforeOpen);
+      expect(await preview(latest.revision, 'evaluated', 'deny')).toEqual(savedPreview);
+      expect((await read(workspace)).results).toHaveLength(2);
+      await submitFull(corrected, 5);
+      expect(checks).toBe(2);
+      expect(await read(resultPath)).toEqual(miss);
+      expect(await read(comparisonPath)).toEqual(comparison);
     });
 
     test('recognizes a first unassisted NetworkPolicy pass from the scoped objective map', async ({ page, coachApp }) => {

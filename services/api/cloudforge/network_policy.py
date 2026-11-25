@@ -104,7 +104,18 @@ def ingress_rules(ingress):
         yield reachable, ranges
 
 
-def evaluate(document, task):
+@dataclass
+class ParsedPolicy:
+    named_network_policy: bool
+    namespace: str | None
+    destination_selector: dict
+    policy_types: list
+    has_egress_rules: bool
+    ingress_rules: list
+
+
+def parse_policy(document):
+    """Validate the supported manifest fields once for grading or a concrete connection."""
     mapping(document, {"apiVersion", "kind", "metadata", "spec"}, "the NetworkPolicy")
     meta = mapping(document.get("metadata", {}), {"name", "namespace", "labels", "annotations"}, "metadata")
     for field_name in ("annotations", "labels"):
@@ -113,12 +124,10 @@ def evaluate(document, task):
             raise ManifestError("Use valid metadata label/annotation keys and text values.")
     if not all(label_value(value) for value in meta.get("labels", {}).values()):
         raise ManifestError("Use valid metadata label values.")
-    resource = (document.get("apiVersion") == "networking.k8s.io/v1"
-                and document.get("kind") == "NetworkPolicy" and dns_name(meta.get("name"))
-                and meta.get("namespace") == "study")
+    named_policy = (document.get("apiVersion") == "networking.k8s.io/v1"
+                    and document.get("kind") == "NetworkPolicy" and dns_name(meta.get("name")))
     spec = mapping(document.get("spec", {}), {"podSelector", "policyTypes", "ingress", "egress"}, "spec")
     selected = parse_selector(spec.get("podSelector", {}))
-    target = set(selected) == {task.target_key} and selected[task.target_key].possibilities() == {task.target_value}
     egress = sequence(spec.get("egress", []), "egress")
     types = sequence(spec.get("policyTypes", []), "policyTypes")
     if not all(t in ("Ingress", "Egress") for t in types) or len(set(types)) != len(types):
@@ -130,9 +139,18 @@ def evaluate(document, task):
             parse_peer(peer)
         for port in sequence(rule.get("ports", []), "egress ports"):
             parse_port(port)
-    direction = types == ["Ingress"] if types else not egress
+    return ParsedPolicy(named_policy, meta.get("namespace"), selected, types, bool(egress),
+                        list(ingress_rules(spec.get("ingress", []))))
+
+
+def evaluate(document, task):
+    policy = parse_policy(document)
+    resource = policy.named_network_policy and policy.namespace == "study"
+    selected = policy.destination_selector
+    target = set(selected) == {task.target_key} and selected[task.target_key].possibilities() == {task.target_value}
+    direction = policy.policy_types == ["Ingress"] if policy.policy_types else not policy.has_egress_rules
     peers, port_checks = [], []
-    for reachable, ports in ingress_rules(spec.get("ingress", [])):
+    for reachable, ports in policy.ingress_rules:
         if reachable:
             peers.extend(reachable)
             port_checks.append(bool(ports) and all(port == ("TCP", task.port, task.port) for port in ports))

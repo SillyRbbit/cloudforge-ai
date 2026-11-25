@@ -7,7 +7,7 @@ import yaml
 
 from . import network_policy, result_explanations
 from .manifest import ManifestError, ManifestLoader, dns_name, label_key, label_value
-from .schemas import NetworkPolicyComparison
+from .schemas import NetworkPolicyComparison, NetworkPolicyDraftPreview
 
 EXERCISE = "cka-network-policy-ingress"
 SNAPSHOT_ID = "study-api-ingress"
@@ -54,6 +54,21 @@ def eligible(result):
             and (checks.get("sources") is False or checks.get("ports") is False))
 
 
+def match_ingress(src, protocol, port, rules):
+    """Return the first admitting rule and whether any rule matched this source."""
+    labels = {("pod", key): value for key, value in src["labels"].items()}
+    labels.update({("namespace", key): value for key, value in src["namespace_labels"].items()})
+    any_source = False
+    for number, (peers, ranges) in enumerate(rules, 1):
+        if not any(network_policy.matches_constraints(peer, labels) for peer in peers):
+            continue
+        any_source = True
+        if not ranges or any(proto == protocol and (start is None or start <= port <= end)
+                             for proto, start, end in ranges):
+            return number, True
+    return None, any_source
+
+
 def model_connection(snapshot, candidate, rules):
     def endpoint(name):
         pod = snapshot["pods"][name]
@@ -64,18 +79,7 @@ def model_connection(snapshot, candidate, rules):
     task = network_policy.ORIGINAL
     expected = (src["namespace"] == "study" and src["labels"].get(task.source_key) == task.source_value
                 and protocol == "TCP" and port == task.port)
-    labels = {("pod", key): value for key, value in src["labels"].items()}
-    labels.update({("namespace", key): value for key, value in src["namespace_labels"].items()})
-    matching_rule = None
-    any_source = False
-    for number, (peers, ranges) in enumerate(rules, 1):
-        if not any(network_policy.matches_constraints(peer, labels) for peer in peers):
-            continue
-        any_source = True
-        if not ranges or any(proto == protocol and (start is None or start <= port <= end)
-                             for proto, start, end in ranges):
-            matching_rule = number
-            break
+    matching_rule, any_source = match_ingress(src, protocol, port, rules)
     allowed = matching_rule is not None
     if allowed == expected:
         return None
@@ -127,3 +131,48 @@ def compare(result):
             return NetworkPolicyComparison(**identity, status="demonstrated", connection=connection,
                                            explanation=reason, citation=citation)
     return insufficient("All candidate connections in this snapshot agree with the task, so none demonstrates the saved miss.")
+
+
+def preview_draft(comparison, draft):
+    """Evaluate only the historical endpoints retained in the learner's saved answer."""
+    connection = comparison.connection
+    source, destination = connection.source, connection.destination
+    target = f"{destination.namespace}/{destination.name}"
+
+    def answer(status, explanation, decision=None):
+        return NetworkPolicyDraftPreview(
+            result_id=comparison.result_id, snapshot_id=comparison.snapshot_id,
+            snapshot_revision=comparison.snapshot_revision, draft_revision=draft.revision,
+            connection=connection, status=status, explanation=explanation, draft_decision=decision,
+        )
+
+    try:
+        if len(draft.manifest) > 16384:
+            raise ManifestError("Use a manifest of at most 16384 characters.")
+        doc = yaml.load(draft.manifest, Loader=ManifestLoader)
+        policy = network_policy.parse_policy(doc)
+        if not policy.named_network_policy:
+            raise ManifestError("The draft must contain a named networking.k8s.io/v1 NetworkPolicy.")
+    except ManifestError as exc:
+        return answer("invalid_manifest", str(exc))
+    except yaml.YAMLError as exc:
+        mark = getattr(exc, "problem_mark", None)
+        location = f" at line {mark.line + 1}, column {mark.column + 1}" if mark else ""
+        return answer("invalid_manifest", f"The draft YAML could not be read as one NetworkPolicy document{location}.")
+    except (ValueError, OverflowError):
+        return answer("invalid_manifest", "The draft YAML contains an invalid scalar value.")
+
+    if policy.namespace != destination.namespace:
+        return answer("destination_not_selected", f"The draft must name the {destination.namespace} namespace to select {target}.")
+    if not network_policy.matches_constraints(policy.destination_selector, destination.labels):
+        return answer("destination_not_selected", f"The draft's destination selector does not match the saved Pod {target}.")
+    if policy.policy_types and "Ingress" not in policy.policy_types:
+        return answer("ingress_not_selected", f"The draft does not apply to ingress on {target}.")
+
+    rule, _ = match_ingress(source.model_dump(), connection.protocol, connection.port, policy.ingress_rules)
+    decision = "allow" if rule is not None else "deny"
+    verb = "allows" if decision == "allow" else "blocks"
+    assessment = "as intended" if decision == connection.expected else "contrary to the expected decision"
+    explanation = (f"The draft {verb} the {connection.protocol} {connection.port} connection "
+                   f"from {source.namespace}/{source.name} to {target}, {assessment}.")
+    return answer("evaluated", explanation, decision)

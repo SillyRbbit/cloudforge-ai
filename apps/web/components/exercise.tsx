@@ -2,10 +2,10 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ApiError, request } from "../lib/api";
-import type { ExerciseDraft, ExerciseResult, ExerciseWorkspace, PolicyComparison } from "../lib/types";
+import type { ExerciseDraft, ExerciseResult, ExerciseWorkspace, PolicyComparison, PolicyDraftPreview } from "../lib/types";
 import { useSavedRecord } from "../lib/use-saved-record";
 import { safeSourceUrl } from "./learning";
-import { canComparePolicy, ConnectionEvidence, networkPolicyId, policyComparisonPath, PolicyComparisonPanel } from "./policy-comparison";
+import { canComparePolicy, ConnectionEvidence, DraftPreviewEvidence, networkPolicyId, policyComparisonPath, PolicyComparisonPanel } from "./policy-comparison";
 import { MatchingNote } from "./notes";
 import { ResultExplanation } from "./result-explanation";
 import { serviceCaseId, CaseHint, CaseResultRecord, requestCaseHint, SnapshotEvidence, type CaseWorkspace } from "./service-case";
@@ -64,7 +64,7 @@ function PolicyDraft({ resultId, initial, ...props }: EditorProps & { initial: E
   if (initial.exercise.id !== networkPolicyId || !canComparePolicy(result) || saved.data.result_id !== result.id) {
     return <p className="notice error" role="alert">This comparison belongs to a different result.</p>;
   }
-  return <DraftEditor {...props} initial={initial} repairEvidence={
+  return <DraftEditor {...props} initial={initial} previewResultId={saved.data.connection ? resultId : undefined} repairEvidence={
     <section className="original-selector-miss" aria-label="Original manifest result">
       <h2>Original manifest result</h2>
       <p>{result.score} / {result.total} requirements met · {result.label}</p>
@@ -91,15 +91,16 @@ function SubmittedDraft({ initial, resultId, ...props }: EditorProps & { initial
   return <DraftEditor {...props} initial={initial} submitted={saved} />;
 }
 
-function DraftEditor({ initial, submitted, repairEvidence, csrf, onResult, onSessionError, onDraftChange, onSavedSubmission }: EditorProps & {
-  initial: ExerciseWorkspace; submitted?: ExerciseResult;
+function DraftEditor({ initial, submitted, repairEvidence, previewResultId, csrf, onResult, onSessionError, onDraftChange, onSavedSubmission }: EditorProps & {
+  initial: ExerciseWorkspace; submitted?: ExerciseResult; previewResultId?: string;
 }) {
   const [workspace, setWorkspace] = useState(initial);
   const [manifest, setManifest] = useState(submitted?.manifest ?? initial.draft?.manifest ?? initial.case?.starter_manifest ?? "");
   const [diagnosis, setDiagnosis] = useState<string>((submitted ? submitted.case?.diagnosis : initial.draft?.diagnosis) ?? "");
-  const [operation, setOperation] = useState<"save" | "check" | "compare" | "inspect" | "hint" | null>(null);
+  const [operation, setOperation] = useState<"save" | "check" | "compare" | "preview" | "inspect" | "hint" | null>(null);
   const [error, setError] = useState("");
   const [conflict, setConflict] = useState(false);
+  const [preview, setPreview] = useState<PolicyDraftPreview | null>(null);
   const [comparison, setComparison] = useState<ExerciseWorkspace | null>(null);
   const active = useRef<AbortController | null>(null);
   const editor = useRef<HTMLTextAreaElement>(null);
@@ -136,6 +137,36 @@ function DraftEditor({ initial, submitted, repairEvidence, csrf, onResult, onSes
     return () => window.removeEventListener("beforeunload", beforeUnload);
   }, [edited]);
 
+  useEffect(() => {
+    if (!preview || conflict || operation) return;
+    const controller = new AbortController();
+    let refreshing = false;
+
+    async function checkSavedRevision() {
+      if (document.hidden || active.current || refreshing) return;
+      refreshing = true;
+      try {
+        const latest = await request<ExerciseWorkspace>(url, { signal: controller.signal });
+        if (!controller.signal.aborted && !active.current && latest.draft?.revision !== draft?.revision) {
+          setConflict(true);
+          setError("A newer version of this draft was saved to your account.");
+        }
+      } catch (reason) {
+        if (!controller.signal.aborted && !await onSessionError(reason)) setError(messageOf(reason));
+      } finally {
+        refreshing = false;
+      }
+    }
+
+    window.addEventListener("focus", checkSavedRevision);
+    document.addEventListener("visibilitychange", checkSavedRevision);
+    return () => {
+      controller.abort();
+      window.removeEventListener("focus", checkSavedRevision);
+      document.removeEventListener("visibilitychange", checkSavedRevision);
+    };
+  }, [preview, conflict, operation, draft?.revision, onSessionError, url]);
+
   function edit(text: string, selected = diagnosis) {
     setManifest(text);
     setDiagnosis(selected);
@@ -169,7 +200,7 @@ function DraftEditor({ initial, submitted, repairEvidence, csrf, onResult, onSes
     }
   }
 
-  async function perform(action: "save" | "check" | "compare") {
+  async function perform(action: "save" | "check" | "compare" | "preview") {
     if (active.current) return;
     const controller = new AbortController();
     active.current = controller;
@@ -180,6 +211,13 @@ function DraftEditor({ initial, submitted, repairEvidence, csrf, onResult, onSes
       if (action === "compare") {
         const latest = await request<ExerciseWorkspace>(url, { signal });
         if (!signal.aborted) setComparison(latest);
+        return;
+      }
+      if (action === "preview") {
+        if (!draft || !previewResultId || dirty || staleTask || conflict) return;
+        const path = policyComparisonPath(previewResultId) + "/draft-preview?draft_revision=" + draft.revision;
+        const result = await request<PolicyDraftPreview>(path, { signal });
+        if (!signal.aborted) setPreview(result);
         return;
       }
       let saved = draft;
@@ -273,8 +311,12 @@ function DraftEditor({ initial, submitted, repairEvidence, csrf, onResult, onSes
         <p className="manifest-save-status" id="draft-status" role="status">{operation === "save" ? "Saving draft…" : operation === "check" ? "Checking manifest…" : draftStatus}</p>
         <div className="button-row">
           <button className="button secondary" disabled={!!operation || overLimit || conflict || (!dirty && !staleTask)} onClick={() => void perform("save")}>{newerDraft ? "Replace saved draft" : "Save draft"}</button>
-          <button className="button primary" disabled={!!operation || overLimit || conflict || (newerDraft && dirty) || staleTask || !manifest.trim()} onClick={() => void perform("check")}>Check manifest</button>
+          {previewResultId && <button className="button secondary" disabled={!!operation || conflict || dirty || staleTask || !draft}
+            onClick={() => void perform("preview")}>{operation === "preview" ? "Testing the saved draft…" : "Does my draft fix this connection?"}</button>}
+          <button className="button primary" disabled={!!operation || overLimit || conflict || (newerDraft && dirty) || staleTask || !manifest.trim()} onClick={() => void perform("check")}>{previewResultId ? "Check full manifest" : "Check manifest"}</button>
         </div>
+        {previewResultId && dirty && <p className="manifest-save-status">Save your edits to test this connection.</p>}
+        {preview && <DraftPreviewEvidence preview={preview} stale={dirty || conflict || staleTask || draft?.revision !== preview.draft_revision} />}
         {workspace.case && latestMiss && (!submitted || latestMiss.id === submitted.id) && <CaseHint investigation={workspace.case} resultId={latestMiss.id}
           busy={!!operation || conflict} onHint={() => void updateInvestigation("hint", latestMiss.id)} />}
         {error && <p className="notice error" role="alert">{error}</p>}

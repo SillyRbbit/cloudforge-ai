@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 
 from argon2 import PasswordHasher, Type
 from argon2.exceptions import InvalidHashError, VerificationError
-from fastapi import FastAPI, Request, Response
+from fastapi import FastAPI, Query, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy import delete, select
@@ -33,7 +33,7 @@ from .schemas import (
     PracticeHistoryResponse, ScheduleReviewInput,
     ExerciseWorkspaceResponse, ExerciseDraftView, SaveExerciseDraft, CheckExerciseDraft, ExerciseResultView,
     ServiceCaseView, InspectCase, RequestCaseHint, SavedResultExplanation, SelectorAnswer, SelectorQuestion,
-    SaveSelectorNote, EditSelectorNote, SelectorNoteView, SelectorNotesList, NoteSuggestionResponse, NotePracticeView, NotePrediction, NoteRepairHandoff, NetworkPolicyComparison,
+    SaveSelectorNote, EditSelectorNote, SelectorNoteView, SelectorNotesList, NoteSuggestionResponse, NotePracticeView, NotePrediction, NoteRepairHandoff, NetworkPolicyComparison, NetworkPolicyDraftPreview,
     OutageStart, OutageWorkspace, OutageHistory, OutageResult, OutageInspection, OutageHintRequest, OutageDraft, OutageCheck,
 )
 
@@ -724,6 +724,22 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
             if saved is None:
                 raise APIError(404, "comparison_not_found", "No connection comparison has been requested for this check.")
             return saved.answer
+
+    @api.get("/v1/exercise-results/{result_id}/connection-comparison/draft-preview", response_model=NetworkPolicyDraftPreview)
+    def preview_draft_connection(result_id: str, request: Request, draft_revision: int = Query(ge=1)):
+        with Session(api.state.engine) as db:
+            auth = session_from_request(db, request, required=True)
+            result = owned_exercise_result(db, auth.user_id, result_id)
+            saved = db.get(PolicyConnectionComparison, result.id)
+            if saved is None:
+                raise APIError(404, "comparison_not_found", "No connection comparison has been requested for this check.")
+            comparison = NetworkPolicyComparison.model_validate(saved.answer)
+            if comparison.status != "demonstrated" or comparison.connection is None:
+                raise APIError(409, "no_connection", "The saved comparison has no concrete connection to preview.")
+            draft = db.get(ExerciseDraft, (auth.user_id, result.exercise_id))
+            if draft is None or draft.revision != draft_revision:
+                raise APIError(409, "draft_conflict", "Reopen the current saved draft to preview its latest revision.")
+            return connection_comparisons.preview_draft(comparison, draft)
 
     @api.post("/v1/exercise-results/{result_id}/connection-comparison", response_model=NetworkPolicyComparison)
     def request_connection_comparison(result_id: str, request: Request):

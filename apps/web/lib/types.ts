@@ -39,3 +39,4 @@ export type NotePractice = components["schemas"]["NotePracticeView"];
 export type NoteRepairHandoff = components["schemas"]["NoteRepairHandoff"];
 
 export type PolicyComparison = components["schemas"]["NetworkPolicyComparison"];
+export type PolicyDraftPreview = components["schemas"]["NetworkPolicyDraftPreview"];
