@@ -24,9 +24,12 @@ def main():
         if cases.keys() & rechecks.keys():
             raise ValueError("Original and recheck case IDs must be distinct")
         from .result_explanations import load_passages
+        from .note_practice import load_fixtures
         passages = load_passages()
+        predictions = load_fixtures()
         print(f"Validated {len(passages)} reviewed source passages, {len(packs)} immutable content packs, {len(exercises)} active exercises, "
-              f"{len(cases)} outage cases and {len(rechecks)} outage recheck variants; active pack revision {active}.")
+              f"{len(cases)} outage cases, {len(rechecks)} outage recheck variants and {len(predictions)} selector prediction fixtures; "
+              f"active pack revision {active}.")
         return
     if args.command == "publish-content":
         if not args.candidate:

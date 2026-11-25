@@ -1,0 +1,47 @@
+[
+  {
+    "finding": "none",
+    "api_pods": ["ledger-a", "ledger-b"],
+    "worker_pod": "settlement-writer",
+    "fixture": {
+      "id": "ledger-routing", "revision": 1, "service_name": "ledger-read", "namespace": "finance",
+      "selector": {"component": "reader", "release": "candidate"},
+      "pods": [
+        {"id": "ledger-a", "name": "ledger-a", "namespace": "finance", "labels": {"component": "reader", "release": "stable"}},
+        {"id": "ledger-b", "name": "ledger-b", "namespace": "finance", "labels": {"component": "reader"}},
+        {"id": "settlement-writer", "name": "settlement-writer", "namespace": "finance", "labels": {"component": "writer", "release": "candidate"}},
+        {"id": "ledger-preview", "name": "ledger-preview", "namespace": "preview", "labels": {"component": "reader", "release": "candidate"}}
+      ]
+    }
+  },
+  {
+    "finding": "subset",
+    "api_pods": ["charts-east", "charts-west"],
+    "worker_pod": "renderer",
+    "fixture": {
+      "id": "charts-routing", "revision": 1, "service_name": "chart-read", "namespace": "analytics",
+      "selector": {"interface": "query", "region": "east"},
+      "pods": [
+        {"id": "charts-east", "name": "charts-east", "namespace": "analytics", "labels": {"interface": "query", "region": "east"}},
+        {"id": "charts-west", "name": "charts-west", "namespace": "analytics", "labels": {"interface": "query", "region": "west"}},
+        {"id": "renderer", "name": "renderer", "namespace": "analytics", "labels": {"interface": "render", "region": "east"}},
+        {"id": "charts-sandbox", "name": "charts-sandbox", "namespace": "sandbox", "labels": {"interface": "query", "region": "east"}}
+      ]
+    }
+  },
+  {
+    "finding": "unintended",
+    "api_pods": ["forecast-v1", "forecast-v2"],
+    "worker_pod": "index-builder",
+    "fixture": {
+      "id": "weather-routing", "revision": 1, "service_name": "forecast-read", "namespace": "weather",
+      "selector": {"suite": "forecast", "cycle": "daily"},
+      "pods": [
+        {"id": "forecast-v1", "name": "forecast-v1", "namespace": "weather", "labels": {"suite": "forecast", "cycle": "daily", "function": "serve"}},
+        {"id": "index-builder", "name": "index-builder", "namespace": "weather", "labels": {"suite": "forecast", "cycle": "daily", "function": "index"}},
+        {"id": "forecast-v2", "name": "forecast-v2", "namespace": "weather", "labels": {"suite": "forecast", "cycle": "daily", "function": "serve"}},
+        {"id": "forecast-stage", "name": "forecast-stage", "namespace": "staging", "labels": {"suite": "forecast", "cycle": "daily", "function": "serve"}}
+      ]
+    }
+  }
+]

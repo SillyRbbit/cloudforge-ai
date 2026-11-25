@@ -224,3 +224,29 @@ class NoteSuggestionDismissal(Base):
     __tablename__ = "note_suggestion_dismissals"
     owner_id: Mapped[str] = mapped_column(ForeignKey("users.id"), primary_key=True)
     result_id: Mapped[str] = mapped_column(ForeignKey("exercise_results.id"), primary_key=True)
+
+
+class NotePractice(Base):
+    __tablename__ = "note_practices"
+    __table_args__ = (UniqueConstraint("owner_id", "note_id"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    owner_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    # Historical source ID survives deletion of the learner's editable note.
+    note_id: Mapped[str] = mapped_column(String(36))
+    source_result_id: Mapped[str] = mapped_column(ForeignKey("exercise_results.id"))
+    fixture_id: Mapped[str] = mapped_column(String(80))
+    fixture_revision: Mapped[int] = mapped_column(Integer)
+    fixture: Mapped[dict] = mapped_column(JSON)
+    revision: Mapped[int] = mapped_column(Integer)
+    selected_pod_ids: Mapped[list] = mapped_column(JSON)
+    no_pods_match: Mapped[bool]
+
+
+class NotePracticeResult(Base):
+    __tablename__ = "note_practice_results"
+    __table_args__ = (UniqueConstraint("practice_id", "submitted_revision"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    practice_id: Mapped[str] = mapped_column(ForeignKey("note_practices.id"), index=True)
+    submitted_revision: Mapped[int] = mapped_column(Integer)
+    checked_at: Mapped[float] = mapped_column(Float)
+    snapshot: Mapped[dict] = mapped_column(JSON)

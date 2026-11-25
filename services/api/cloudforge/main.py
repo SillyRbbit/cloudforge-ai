@@ -18,11 +18,11 @@ from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.orm import Session, defer
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import config, coach, coach_blocks, followups, outage, outage_reviews, service_case, result_explanations, selector_questions, selector_notes
+from . import config, coach, coach_blocks, followups, outage, outage_reviews, service_case, result_explanations, selector_questions, selector_notes, note_practice
 from .exercise_registry import COACH_EXERCISE_IDS, GRADERS, load_exercises
 from .catalog import CURRICULUM, DEFAULT_LESSON_ID, LESSONS, LESSON_BY_ID, get_pack, historical_lesson_title, objective_projection, snapshot_questions
 from .database import SCHEMA_VERSION, lock_owner, make_engine, write_session
-from .models import CoachBlock, CoachSession, FollowupReview, OutageReview, ExerciseDraft, ExerciseResult, Attempt, AuthSession, Completion, IdempotencyRecord, LoginLimit, SchemaVersion, StudyPlan, User, SelectorNote, NoteSuggestionDismissal, ServiceCaseProgress
+from .models import CoachBlock, CoachSession, FollowupReview, OutageReview, ExerciseDraft, ExerciseResult, Attempt, AuthSession, Completion, IdempotencyRecord, LoginLimit, SchemaVersion, StudyPlan, User, SelectorNote, NoteSuggestionDismissal, ServiceCaseProgress, NotePractice, NotePracticeResult
 from .planning import generate_entries, plan_view
 from .schemas import (
     CoachBlockAccept, CoachBlockAttempt, CoachBlockList, CoachBlockProposal, CoachBlockRevision, CoachBlockSwitch, CoachBlockView,
@@ -33,7 +33,7 @@ from .schemas import (
     PracticeHistoryResponse, ScheduleReviewInput,
     ExerciseWorkspaceResponse, ExerciseDraftView, SaveExerciseDraft, CheckExerciseDraft, ExerciseResultView,
     ServiceCaseView, InspectCase, RequestCaseHint, SavedResultExplanation, SelectorAnswer, SelectorQuestion,
-    SaveSelectorNote, EditSelectorNote, SelectorNoteView, SelectorNotesList, NoteSuggestionResponse,
+    SaveSelectorNote, EditSelectorNote, SelectorNoteView, SelectorNotesList, NoteSuggestionResponse, NotePracticeView, NotePrediction,
     OutageStart, OutageWorkspace, OutageHistory, OutageResult, OutageInspection, OutageHintRequest, OutageDraft, OutageCheck,
 )
 
@@ -797,6 +797,73 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
         with Session(api.state.engine) as db:
             auth = session_from_request(db, request, required=True)
             return note_view(owned_note(db, auth.user_id, note_id))
+
+    def owned_note_practice(db, owner_id, practice_id):
+        practice = db.scalar(select(NotePractice).where(NotePractice.id == practice_id, NotePractice.owner_id == owner_id))
+        if practice is None:
+            raise APIError(404, "practice_not_found", "This note practice could not be found.")
+        return practice
+
+    @api.post("/v1/notes/{note_id}/practice", response_model=NotePracticeView)
+    def open_note_practice(note_id: str, request: Request):
+        with write_session(api.state.engine) as db:
+            auth = mutation_session(db, request)
+            lock_owner(db, auth.user_id)
+            note = owned_note(db, auth.user_id, note_id)
+            return note_practice.view(db, note_practice.open_for_note(db, note))
+
+    @api.get("/v1/note-practices/{practice_id}", response_model=NotePracticeView)
+    def get_note_practice(practice_id: str, request: Request):
+        with Session(api.state.engine) as db:
+            auth = session_from_request(db, request, required=True)
+            return note_practice.view(db, owned_note_practice(db, auth.user_id, practice_id))
+
+    def write_note_prediction(practice_id, payload, request, *, check):
+        with write_session(api.state.engine) as db:
+            auth = mutation_session(db, request)
+            lock_owner(db, auth.user_id)
+            practice = owned_note_practice(db, auth.user_id, practice_id)
+            pod_ids = {pod["id"] for pod in practice.fixture["pods"]}
+            selected = sorted(payload.selected_pod_ids)
+            if not pod_ids.issuperset(selected):
+                raise APIError(422, "unknown_pod", "Choose Pods shown in this saved snapshot.")
+            if check and not selected and not payload.no_pods_match:
+                raise APIError(422, "empty_prediction", "Select at least one Pod or choose No Pods match.")
+            same = selected == practice.selected_pod_ids and payload.no_pods_match == practice.no_pods_match
+            if payload.revision != practice.revision:
+                # A retried POST is only a replay if it contains the original
+                # checked prediction. Never let a stale tab submit a new one.
+                if check:
+                    prior = db.scalar(select(NotePracticeResult.snapshot).where(
+                        NotePracticeResult.practice_id == practice_id,
+                        NotePracticeResult.submitted_revision == payload.revision))
+                    if prior and prior["selected_pod_ids"] == selected and prior["no_pods_match"] == payload.no_pods_match:
+                        return note_practice.view(db, practice)
+                if not check and same:
+                    return note_practice.view(db, practice)
+                raise APIError(409, "prediction_changed", "This practice changed. Reopen it before saving or checking.")
+            if check:
+                feedback = note_practice.compare_choices(practice.fixture, selected)
+                timestamp = now()
+                result_id = str(uuid.uuid4())
+                result = {"id": result_id, "checked_at": iso(timestamp), "selected_pod_ids": selected,
+                          "no_pods_match": payload.no_pods_match, "correct": not feedback,
+                          "outcome": note_practice.outcome(db, practice, not feedback), "feedback": feedback}
+                db.add(NotePracticeResult(id=result_id, practice_id=practice_id, submitted_revision=practice.revision,
+                                          checked_at=timestamp, snapshot=result))
+            if check or not same:
+                practice.revision += 1
+                practice.selected_pod_ids = selected
+                practice.no_pods_match = payload.no_pods_match
+            return note_practice.view(db, practice)
+
+    @api.put("/v1/note-practices/{practice_id}/draft", response_model=NotePracticeView)
+    def save_note_prediction(practice_id: str, payload: NotePrediction, request: Request):
+        return write_note_prediction(practice_id, payload, request, check=False)
+
+    @api.post("/v1/note-practices/{practice_id}/checks", response_model=NotePracticeView)
+    def check_note_prediction(practice_id: str, payload: NotePrediction, request: Request):
+        return write_note_prediction(practice_id, payload, request, check=True)
 
     @api.patch("/v1/notes/{note_id}", response_model=SelectorNoteView)
     def edit_selector_note(note_id: str, payload: EditSelectorNote, request: Request):

@@ -1,4 +1,34 @@
-# Implementation status — Save to my notes
+# Implementation status — Practice this note
+
+Implemented locally on November 25, 2026. From **My notes**, a learner can predict which Pods a new Service selects. The note's original inventory Service finding determines the exercise, even after the learner edits the takeaway. The check runs on the local API.
+
+### Reviewed prediction snapshots
+
+| Original selector finding | Revision 1 snapshot | Independently checked selection |
+| --- | --- | --- |
+| Zero Pods matched | Ledger read Service in `finance` | No Pods. The in-namespace candidates have a missing or differing label. The fully matching preview Pod is in another namespace. |
+| Only some intended API Pods matched | Chart read Service in `analytics` | Only `charts-east` has both selector labels in the Service namespace. |
+| An unintended worker matched | Forecast read Service in `weather` | Both forecast API Pods and `index-builder` share the selected labels. The staging lookalike is excluded. |
+
+The three fixtures use new Pod names and label keys. Content validation checks the reviewed file digest, distinct identities, valid snapshots and the actual selector outcome for each finding. Starting an exercise freezes its fixture ID, revision, namespace, labels and Pods on the learner's account. The initial response contains the information a learner needs to predict. The server releases feedback after a check.
+
+### Decisions and saved evidence
+
+- **Drafts and checks.** Each note opens one assignment. Each selection saves with a revision check. An unanswered draft and an explicit **No Pods match** are distinct. A conflicting edit from another tab can be reloaded. Retrying the same check reopens its original result even if a newer prediction has since been submitted.
+- **Feedback.** The local grader compares the entire selected set with the Pods that match every selector label in the Service namespace. Each missed or extra Pod gets its own explanation with the namespace, required labels, and differing or absent values.
+- **Outcomes.** A correct first check earns **Correct first prediction** when the account has had no other assignment of that fixture. A success after a miss on that assignment earns **Correct on retry**. Another success after a pass, or a successful first check on a previously opened fixture, earns **Correct on repeat practice**. Deleting and recreating a note retains prior fixture exposure. Each checked prediction keeps its own result ID.
+- **Account history.** A result reopens its saved prediction and snapshot, its source note and its original Service result. Editing a note preserves its source finding. Practice writes use separate tables from manifest grades, assistance, coaching sessions and scheduled reviews.
+
+### Verification
+
+- At desktop Chromium 1440 × 900 and mobile Chromium touch emulation 390 × 844, all six focused journeys passed. Both layouts exercised all three findings, including an explicit empty match set, a wrong prediction followed by a correct retry, and a repeat after a fresh pass. The partial-match feedback identified a missed Pod, a wrong-label Pod and a Pod in the wrong namespace.
+- The browser journeys restarted FastAPI and Next.js with an unfinished prediction and again with submitted results. They recovered the exact assignment, checked choices, historical result, source note and original manifest grade. Both layouts also denied a second signed-in test account access through a copied result link.
+- A disposable schema-10 database retained a note from the previous release, its original 3/4 result, assistance history and newer Service draft through the schema-11 upgrade. In another process, the same account reopened its saved prediction and result. On the SSD app, both services restarted on loopback. All rows in the 18 prior account tables matched the verified pre-upgrade backup, and both new tables started empty.
+- All 417 SQLite API tests and 105 focused PostgreSQL 17 tests passed. Coverage includes authenticated ownership, stale saves, concurrent checks, fixture integrity, note deletion and cross-note freshness. Both runs reported the existing Starlette test-client deprecation warning. Content validation, the content-upgrade suite, generated contracts, TypeScript and the production web build passed.
+- All 84 production browser scenarios passed. On both layouts a practice miss preserved the earlier of two overdue reviews, its date, the active dashboard session and the scoped repair. Both layouts also replayed an old submission from a second tab after a correct retry and reopened the exact earlier miss with two total results.
+- Browser captures in the local workspace include `work/service-case-practice-prediction-{desktop,mobile}.png` and `work/service-case-practice-feedback-{desktop,mobile}.png`.
+
+## Previous release — Save to my notes
 
 Implemented and verified locally on November 25, 2026. A supported **Ask about my selector** answer in the original inventory Service case now proposes an editable takeaway. The learner chooses **Save to my notes** to keep it. **My notes** opens the learner’s private list, the saved Pod comparison, its pinned Kubernetes passage and the exact original result.
 

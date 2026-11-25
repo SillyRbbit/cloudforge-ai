@@ -771,6 +771,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/note-practices/{practice_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Note Practice */
+        get: operations["get_note_practice_v1_note_practices__practice_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/note-practices/{practice_id}/checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check Note Prediction */
+        post: operations["check_note_prediction_v1_note_practices__practice_id__checks_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/note-practices/{practice_id}/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save Note Prediction */
+        put: operations["save_note_prediction_v1_note_practices__practice_id__draft_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/notes": {
         parameters: {
             query?: never;
@@ -805,6 +856,23 @@ export interface paths {
         head?: never;
         /** Edit Selector Note */
         patch: operations["edit_selector_note_v1_notes__note_id__patch"];
+        trace?: never;
+    };
+    "/v1/notes/{note_id}/practice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Open Note Practice */
+        post: operations["open_note_practice_v1_notes__note_id__practice_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/objectives": {
@@ -1604,6 +1672,100 @@ export interface components {
             outcome: "first_unassisted" | "assisted_repair" | "unassisted_repair" | "practice_pass";
             /** Result Id */
             result_id: string;
+        };
+        /** NotePracticeFeedback */
+        NotePracticeFeedback: {
+            /** Explanation */
+            explanation: string;
+            /** Matched */
+            matched: boolean;
+            /** Name */
+            name: string;
+            /** Namespace */
+            namespace: string;
+            /** Pod Id */
+            pod_id: string;
+            /** Selected */
+            selected: boolean;
+        };
+        /** NotePracticeFixture */
+        NotePracticeFixture: {
+            /** Id */
+            id: string;
+            /** Namespace */
+            namespace: string;
+            /** Pods */
+            pods: components["schemas"]["NotePracticePod"][];
+            /** Revision */
+            revision: number;
+            /** Selector */
+            selector: {
+                [key: string]: string;
+            };
+            /** Service Name */
+            service_name: string;
+        };
+        /** NotePracticePod */
+        NotePracticePod: {
+            /** Id */
+            id: string;
+            /** Labels */
+            labels: {
+                [key: string]: string;
+            };
+            /** Name */
+            name: string;
+            /** Namespace */
+            namespace: string;
+        };
+        /** NotePracticeResultView */
+        NotePracticeResultView: {
+            /** Checked At */
+            checked_at: string;
+            /** Correct */
+            correct: boolean;
+            /** Feedback */
+            feedback: components["schemas"]["NotePracticeFeedback"][];
+            /** Id */
+            id: string;
+            /** No Pods Match */
+            no_pods_match: boolean;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "incorrect" | "fresh_first" | "retry" | "repeat";
+            /** Selected Pod Ids */
+            selected_pod_ids: string[];
+            /** Submitted Revision */
+            submitted_revision: number;
+        };
+        /** NotePracticeView */
+        NotePracticeView: {
+            fixture: components["schemas"]["NotePracticeFixture"];
+            /** Id */
+            id: string;
+            /** No Pods Match */
+            no_pods_match: boolean;
+            /** Note Id */
+            note_id: string;
+            /** Results */
+            results: components["schemas"]["NotePracticeResultView"][];
+            /** Revision */
+            revision: number;
+            /** Selected Pod Ids */
+            selected_pod_ids: string[];
+            /** Source Result Id */
+            source_result_id: string;
+        };
+        /** NotePrediction */
+        NotePrediction: {
+            /** No Pods Match */
+            no_pods_match: boolean;
+            /** Revision */
+            revision: number;
+            /** Selected Pod Ids */
+            selected_pod_ids: string[];
         };
         /** NoteSuggestionResponse */
         NoteSuggestionResponse: {
@@ -3734,6 +3896,107 @@ export interface operations {
             };
         };
     };
+    get_note_practice_v1_note_practices__practice_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                practice_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotePracticeView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_note_prediction_v1_note_practices__practice_id__checks_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                practice_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotePrediction"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotePracticeView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_note_prediction_v1_note_practices__practice_id__draft_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                practice_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotePrediction"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotePracticeView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_selector_notes_v1_notes_get: {
         parameters: {
             query?: never;
@@ -3836,6 +4099,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SelectorNoteView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    open_note_practice_v1_notes__note_id__practice_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                note_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotePracticeView"];
                 };
             };
             /** @description Validation Error */

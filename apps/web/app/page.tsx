@@ -7,6 +7,7 @@ import { LessonLibrary, ObjectiveMapPanel, StudyPlanPanel, safeSourceUrl, calend
 import { PracticeHistoryPanel, SavedResultPanel } from "../components/history";
 
 import { NotesList, NoteDetail, MatchingNote } from "../components/notes";
+import { NotePracticePanel, type NotePracticeRoute } from "../components/note-practice";
 import { ExerciseEditor, CheckedManifest } from "../components/exercise";
 import { CheckpointEntry, CheckpointPanel, type CheckpointRoute } from "../components/checkpoint";
 import { serviceCaseId } from "../components/service-case";
@@ -77,6 +78,7 @@ export default function Home() {
   const [checkpointRoute, setCheckpointRoute] = useState<CheckpointRoute | null>(null);
   const [exerciseRoute, setExerciseRoute] = useState<ExerciseRoute | null>(null);
   const [noteId, setNoteId] = useState<string | null>(null);
+  const [notePractice, setNotePractice] = useState<NotePracticeRoute | null>(null);
   const unsavedManifest = useRef(false);
   const recordDraftChange = useCallback((unsaved: boolean) => { unsavedManifest.current = unsaved; }, []);
   const allowLeavingDraft = useCallback(() =>
@@ -214,7 +216,17 @@ export default function Home() {
       if ((hash === "lesson" || hash === "practice") && lessonId) {
         try { selectedLesson.current = decodeURIComponent(lessonId); } catch { /* Keep the legacy default for an invalid URL. */ }
       }
+      if (hash === "note-practice") {
+        try {
+          if (!lessonId) throw new Error("Missing practice");
+          setNotePractice({ notePracticeId: decodeURIComponent(lessonId),
+            resultId: attemptId === "result" && followupResult ? decodeURIComponent(followupResult) : null });
+        } catch { setNotePractice(null); }
+        setNoteId(null);
+        setView("notes");
+      }
       if (hash === "notes") {
+        setNotePractice(null);
         try { setNoteId(lessonId ? decodeURIComponent(lessonId) : null); }
         catch { setNoteId(null); }
         setView("notes");
@@ -257,7 +269,7 @@ export default function Home() {
       if (event.newURL !== window.location.href) return;
       const route = hash.slice(1).split("/")[0];
       // In-page anchors such as the skip link keep the current workspace.
-      if (!["", "dashboard", "lessons", "lesson", "practice", "history", "objectives", "plan", "coach", "exercise", "coach-review", "checkpoint", "coach-block", "notes"].includes(route)) return;
+      if (!["", "dashboard", "lessons", "lesson", "practice", "history", "objectives", "plan", "coach", "exercise", "coach-review", "checkpoint", "coach-block", "notes", "note-practice"].includes(route)) return;
       if (!allowLeavingDraft()) {
         window.history.replaceState(window.history.state, "", event.oldURL);
         return;
@@ -455,13 +467,17 @@ export default function Home() {
     navigate("exercise", undefined, { id, resultId });
   }
 
-  function navigate(target: View | FollowupRoute | CheckpointRoute | NoteRoute, planEntryId?: string, nextExercise?: ExerciseRoute, fromCoach: CoachSession | null = null, fromBlock: CoachBlock | null = null) {
+  function navigate(target: View | FollowupRoute | CheckpointRoute | NoteRoute | NotePracticeRoute, planEntryId?: string, nextExercise?: ExerciseRoute, fromCoach: CoachSession | null = null, fromBlock: CoachBlock | null = null) {
     if (!allowLeavingDraft()) return false;
     const checkpoint = typeof target !== "string" && "runId" in target ? target : null;
     const followup = typeof target !== "string" && "screen" in target ? target : null;
     const note = typeof target !== "string" && "noteId" in target ? target : null;
-    const next = typeof target === "string" ? target : note ? "notes" : checkpoint ? "checkpoint" : "coach-review";
-    if (next === "notes") setNoteId(note?.noteId ?? null);
+    const practiceNote = typeof target !== "string" && "notePracticeId" in target ? target : null;
+    const next = typeof target === "string" ? target : note || practiceNote ? "notes" : checkpoint ? "checkpoint" : "coach-review";
+    if (next === "notes") {
+      setNoteId(note?.noteId ?? null);
+      setNotePractice(practiceNote);
+    }
     if (checkpoint) setCheckpointRoute(checkpoint);
     if (followup) setFollowupRoute(followup);
     if (nextExercise) setExerciseRoute(nextExercise);
@@ -482,6 +498,10 @@ export default function Home() {
       ? `#exercise/${encodeURIComponent(nextExercise.id)}${nextExercise.resultId ? "/" + encodeURIComponent(nextExercise.resultId) : ""}${nextExercise.submittedDraft ? "/draft" : ""}`
       : route;
     if (note) destination = `#notes/${encodeURIComponent(note.noteId)}`;
+    if (practiceNote) {
+      destination = `#note-practice/${encodeURIComponent(practiceNote.notePracticeId)}`
+        + (practiceNote.resultId ? `/result/${encodeURIComponent(practiceNote.resultId)}` : "");
+    }
     if (followup) {
       const suffix = followup.screen === "result" && followup.resultId ? `/result/${encodeURIComponent(followup.resultId)}`
         : followup.screen === "exercise" ? "/exercise" : "";
@@ -764,6 +784,10 @@ export default function Home() {
   const followupProps = { csrf: session.csrf_token, onOpen: (route: FollowupRoute) => { navigate(route); }, onPlan: () => { navigate("plan"); },
     onSessionError: recoverSession, onDraftChange: recordDraftChange, onScheduleChanged: refreshReservedMinutes };
   const openNote = (id: string) => navigate({ noteId: id }, undefined, undefined, coachActivity || view === "coach" ? coach : null, block);
+  const openNotePractice = (notePracticeId: string, resultId: string | null = null) =>
+    navigate({ notePracticeId, resultId }, undefined, undefined, coachActivity ? coach : null, block);
+  const openNoteSourceResult = (id: string, resultId: string) =>
+    navigate("exercise", undefined, { id, resultId }, coachActivity ? coach : null, block);
   const coachRepair = coach?.status === "active" && coach.action === "repair" && coach.target_id === serviceCaseId
     ? coach.evidence?.find(item => item.kind === "manifest" && item.exercise_id === serviceCaseId && item.outcome === "failed") : null;
   const selectedSummary = catalog.find((item) => item.id === lesson?.id);
@@ -799,10 +823,13 @@ export default function Home() {
               onHint={() => void coachCommand({ command: "hint" })} />}
           {coachRepair && (view === "coach" || (coachActivity && view === "exercise" && exerciseRoute?.id === serviceCaseId && !exerciseRoute?.resultId)) &&
             <MatchingNote key={coachRepair.result_id} resultId={coachRepair.result_id} csrf={session.csrf_token} onOpenNote={openNote} onSessionError={recoverSession} />}
-          {view === "notes" && (noteId
-            ? <NoteDetail key={noteId} noteId={noteId} csrf={session.csrf_token} onSessionError={recoverSession} onList={() => navigate("notes")}
-                onDirty={recordDraftChange} onResult={(id, resultId) => navigate("exercise", undefined, { id, resultId }, coachActivity ? coach : null, block)} />
-            : <NotesList onSessionError={recoverSession} onOpenNote={openNote} />)}
+          {view === "notes" && (notePractice
+            ? <NotePracticePanel key={`${notePractice.notePracticeId}/${notePractice.resultId ?? ""}`} route={notePractice}
+                csrf={session.csrf_token} onSessionError={recoverSession} onOpen={openNotePractice} onNote={openNote}
+                onOriginal={resultId => openNoteSourceResult(serviceCaseId, resultId)} onDirty={recordDraftChange} />
+            : noteId ? <NoteDetail key={noteId} noteId={noteId} csrf={session.csrf_token} onSessionError={recoverSession} onList={() => navigate("notes")}
+                onDirty={recordDraftChange} onPractice={openNotePractice} onResult={openNoteSourceResult} />
+            : <NotesList csrf={session.csrf_token} onSessionError={recoverSession} onOpenNote={openNote} onPractice={openNotePractice} />)}
           {view === "checkpoint" && checkpointRoute && <CheckpointPanel key={`${checkpointRoute.runId}/${checkpointRoute.resultId ?? ""}`}
             route={checkpointRoute} csrf={session.csrf_token} onOpen={navigate} onBack={() => navigate("dashboard")}
             resultFollowup={coachAvailable && checkpointRoute.resultId && <CoachFollowups surface="checkpoint"
