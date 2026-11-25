@@ -644,7 +644,8 @@ export default function Home() {
           {view === "coach-review" && followupRoute && <CoachFollowups surface="detail" route={followupRoute} {...followupProps} onCoach={coachActivity ? returnToCoach : undefined} />}
           {view === "coach" && <CoachPanel key={coach?.id} coach={coach} busy={!!busy} onAction={openCoachAction} onReview={openCoachedReview}
             onNetworkResult={(id) => navigate("exercise", undefined, { id: "cka-network-policy-ingress", resultId: id }, coach)} onCommand={coachCommand} />}
-          {view === "coach" && coachAvailable && coach?.scope !== "networking-02" && <CoachFollowups surface="coach" coachRevision={coach?.revision} {...followupProps} />}
+          {view === "coach" && coachAvailable && <CoachFollowups surface="coach" scope={coach?.scope} coachRevision={coach?.revision} {...followupProps}
+            onScheduleChanged={coach?.status === "active" ? () => void coachCommand({ command: "refresh" }) : undefined} />}
           {coachActivity && coach && (view === "lesson" || view === "practice" || view === "exercise") &&
             <CoachActivity coach={coach} busy={!!busy} checked={!!exerciseRoute?.resultId && view === "exercise"}
               onReturn={returnToCoach}

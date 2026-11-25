@@ -1,5 +1,6 @@
 """Digest-checked exercise revisions. Lesson/question packs keep their own identities."""
 
+from functools import partial
 import hashlib
 import json
 import re
@@ -22,10 +23,13 @@ class Grader(NamedTuple):
 
 TRANSFER_ID = "cka-secret-deployment-transfer"
 FOLLOWUP_ID = "cka-secret-deployment-followup"
-COACH_EXERCISE_IDS = (TRANSFER_ID, FOLLOWUP_ID)
+NETWORK_FOLLOWUP_ID = "cka-network-policy-followup"
+COACH_EXERCISE_IDS = (TRANSFER_ID, FOLLOWUP_ID, NETWORK_FOLLOWUP_ID)
 
 
 GRADERS = {
+    (NETWORK_FOLLOWUP_ID, 1): Grader(partial(network_policy.check_manifest, task=network_policy.FOLLOWUP),
+        network_policy.REQUIREMENTS, "https://kubernetes.io/docs/concepts/services-networking/network-policies/"),
     (FOLLOWUP_ID, 1): Grader(secret_deployment.check_followup, secret_deployment.REQUIREMENTS,
         "https://kubernetes.io/docs/concepts/configuration/secret/"),
     (TRANSFER_ID, 1): Grader(secret_deployment.check_transfer, secret_deployment.REQUIREMENTS,
@@ -68,8 +72,11 @@ def load_exercises(pack, curriculum, directory=DIRECTORY):
                 or tuple(row["id"] for row in exercise["requirements"]) != grader.requirements
                 or not all(row["label"].strip() for row in exercise["requirements"])):
             raise ValueError(f"Invalid exercise content or grading requirements in {name}")
-        if identifier in ("cka-secret-deployment", *COACH_EXERCISE_IDS) and not (exercise.get("input_notice") or "").strip():
+        if identifier in ("cka-secret-deployment", TRANSFER_ID, FOLLOWUP_ID) and not (exercise.get("input_notice") or "").strip():
             raise ValueError(f"Secret exercise requires a synthetic-value and account-storage notice: {name}")
+        if identifier == NETWORK_FOLLOWUP_ID and (exercise["objective_id"], exercise["lesson_id"]) != (
+                "networking-02", "cka-network-policy"):
+            raise ValueError(f"Delayed NetworkPolicy task must map to its NetworkPolicy lesson and objective: {name}")
         if exercise["objective_id"] not in objectives:
             raise ValueError(f"Unknown exercise objective in {name}")
         introduction = candidate["introduced_in_pack"]

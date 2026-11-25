@@ -74,16 +74,19 @@ def view(session):
         return {"session": None}
     state = session.state
     displayed = {}
+    # Ended sessions saved before mixed reviews have configuration-only metadata.
+    review_metadata = {key: {"objective_id": WORKLOADS, **state[key]}
+                       for key in ("due_review", "switch_candidate", "last_review") if key in state}
     if state.get("selected_review"):
         due = state["due_review"]
         displayed = {"action": "followup", "target_id": due["id"], "reason": due["reason"], "hint": None}
     return {"session": {
         "scope": state.get("scope", WORKLOADS),
-        "objective_id": WORKLOADS if displayed else state.get("objective_id", WORKLOADS),
+        "objective_id": review_metadata["due_review"]["objective_id"] if displayed else state.get("objective_id", WORKLOADS),
         "id": session.id, "revision": session.revision, "status": session.status,
         **{key: state[key] for key in ("action", "target_id", "reason", "repair_outcome", "transfer_outcome")},
         "hint": state.get("hint"), "hints_shown": len(state["hints"]),
-        **{key: state[key] for key in ("due_review", "switch_candidate", "last_review", "network_outcome") if key in state},
+        **review_metadata, **({"network_outcome": state["network_outcome"]} if state.get("network_outcome") else {}),
         **({"activity_candidate": state["activity_candidate"]} if state.get("activity_candidate") and not state.get("due_review") else {}),
         **displayed,
     }}
@@ -107,8 +110,8 @@ def graded(result):
     return result.score == result.total
 
 
-def requirement(result):
-    if result.exercise_id == NETWORK:
+def requirement(result, *, exercise_id=None):
+    if (exercise_id or result.exercise_id) == NETWORK:
         if not result.snapshot.get("diagnostic"):
             for row in result.snapshot["feedback"]:
                 if not row["passed"] and row["id"] in NETWORK_HINTS:
@@ -383,26 +386,30 @@ def persist(session, state):
 
 def due_summary(row):
     reason = f"For the review scheduled for {row.scheduled_date}, {row.reason[0].lower()}{row.reason[1:]}"
-    return {"id": row.id, "scheduled_date": row.scheduled_date, "status": row.status, "revision": row.revision,
+    return {"id": row.id, "objective_id": followups.SOURCE_OBJECTIVES[row.source_exercise_id], "scheduled_date": row.scheduled_date, "status": row.status, "revision": row.revision,
             "reason": reason, "recommendation": row.recommendation}
 
 
-def choose_review(db, owner, state, day, enabled, *, prioritize=False):
+def choose_review(db, owner, state, day, review_sources, *, prioritize=False):
     """Overlay a due review on the regular activity, retaining its hint, redirect and draft target."""
-    enabled = enabled and state.get("scope") != NETWORKING
+    scope = state.get("scope", WORKLOADS)
+    eligible_sources = {source for source in review_sources
+                        if scope == DASHBOARD or followups.SOURCE_OBJECTIVES[source] == scope}
     selected_id = state.get("selected_review")
     deferred = state.get("deferred_reviews", [])
-    selected = db.get(FollowupReview, selected_id) if enabled and selected_id else None
-    if selected and selected.owner_id != owner:
+    selected = db.get(FollowupReview, selected_id) if eligible_sources and selected_id else None
+    if selected and (selected.owner_id != owner or selected.source_exercise_id not in eligible_sources):
         selected = None
     if selected and selected.status == "completed":
-        state["last_review"] = {"id": selected.id, "result_id": selected.last_result_id, "outcome": selected.outcome}
+        state["last_review"] = {"id": selected.id, "objective_id": followups.SOURCE_OBJECTIVES[selected.source_exercise_id],
+                                "result_id": selected.last_result_id, "outcome": selected.outcome}
     if selected and (not followups.available(selected, day) or selected.id in deferred):
         selected = None
 
     oldest = None
-    if enabled:
+    if eligible_sources:
         candidates = select(FollowupReview).where(FollowupReview.owner_id == owner,
+                    FollowupReview.source_exercise_id.in_(eligible_sources),
                     FollowupReview.status.in_(("scheduled", "needs_repair")), FollowupReview.scheduled_date <= day)
         if deferred:
             candidates = candidates.where(FollowupReview.id.not_in(deferred))
@@ -421,16 +428,16 @@ def choose_review(db, owner, state, day, enabled, *, prioritize=False):
         state["due_review"] = due_summary(oldest)
 
 
-def sync_reviews(db, session, day, enabled):
+def sync_reviews(db, session, day, review_sources):
     if session and session.status == "active":
         state = deepcopy(session.state)
-        choose_review(db, session.owner_id, state, day, enabled)
+        choose_review(db, session.owner_id, state, day, review_sources)
         persist(session, state)
 
 
-def sync_all_reviews(db, owner, day, enabled):
+def sync_all_reviews(db, owner, day, review_sources):
     for session in active_sessions(db, owner):
-        sync_reviews(db, session, day, enabled)
+        sync_reviews(db, session, day, review_sources)
 
 
 def refresh(db, session):
@@ -439,11 +446,11 @@ def refresh(db, session):
     persist(session, state)
 
 
-def start(db, owner, timestamp, reviews_enabled, scope, *, legacy_progression=False):
+def start(db, owner, timestamp, review_sources, scope, *, legacy_progression=False):
     previous = latest_session(db, owner, scope)
     if previous and previous.status == "active":
         refresh(db, previous)
-        sync_reviews(db, previous, followups.today(timestamp), reviews_enabled)
+        sync_reviews(db, previous, followups.today(timestamp), review_sources)
         return previous
     state = {"scope": scope, "objective_id": NETWORKING if scope == NETWORKING else WORKLOADS,
              "hints": [], "repair_outcome": None, "transfer_outcome": None}
@@ -455,7 +462,7 @@ def start(db, owner, timestamp, reviews_enabled, scope, *, legacy_progression=Fa
                 state[key] = deepcopy(previous.state[key])
     update_repair(db, owner, state)
     select_regular(db, owner, state)
-    choose_review(db, owner, state, followups.today(timestamp), reviews_enabled, prioritize=True)
+    choose_review(db, owner, state, followups.today(timestamp), review_sources, prioritize=True)
     started_at = max(timestamp, nextafter(previous.started_at, inf)) if previous else timestamp
     row = CoachSession(id=str(uuid4()), owner_id=owner, revision=1, started_at=started_at, status="active", state=state)
     db.add(row)
@@ -510,7 +517,7 @@ def command(db, session, payload, timestamp):
             state.setdefault("deferred_reviews", []).append(selected)
         action = payload.target
         if selected:
-            objective = WORKLOADS
+            objective = state["due_review"].get("objective_id", WORKLOADS)
             state["objective_id"] = objective
         state["redirect"] = {"action": action, "marker": redirect_marker(db, session.owner_id, action, objective)}
         if objective == NETWORKING:
@@ -524,11 +531,23 @@ def command(db, session, payload, timestamp):
     persist(session, state)
 
 
-def activity_saved(db, owner, target_id, result=None, *, activity="manifest"):
+def activity_saved(db, owner, target_id, result=None, *, activity="manifest", review_sources=()):
     """Persist the next decision in the transaction that produced its evidence."""
     if target_id not in (LESSON, *ORIGINALS, TRANSFER, NET_LESSON, NETWORK):
         return
-    for session in active_sessions(db, owner):
+    sessions = active_sessions(db, owner)
+    if target_id == NETWORK and NETWORK in review_sources and result and graded(result):
+        previous = db.scalar(checks(owner, NETWORK).where(ExerciseResult.draft_revision < result.draft_revision)
+                             .order_by(ExerciseResult.draft_revision.desc()).limit(1))
+        if previous and not graded(previous):
+            hinted = repair_was_hinted(db, owner, result)
+            coached = any(session.state["action"] == "repair" and session.state["target_id"] == NETWORK
+                          and not session.state.get("selected_review")
+                          and session.state.get("network_focus", {}).get("result_id") == previous.id for session in sessions)
+            if hinted or coached:
+                finding, _ = requirement(previous)
+                followups.offer(db, result, hinted, finding)
+    for session in sessions:
         state = deepcopy(session.state)
         network = target_id in (NET_LESSON, NETWORK)
         relevant = network == (state.get("objective_id", WORKLOADS) == NETWORKING)

@@ -1,4 +1,30 @@
-# Implementation status — Two-objective 15-minute coach
+# Implementation status — Delayed NetworkPolicy reviews
+
+Verified locally on November 24, 2026. After a coached repair of the original NetworkPolicy, CloudForge offers a review three calendar days later. The offer identifies one failed requirement and records whether the learner requested a coach hint. Each accepted invitation belongs to the account and uses the original repair result ID. Accepting twice creates one review. Learners can choose a date, reschedule, skip, or defer a due review for the current session.
+
+## Selection and evidence
+
+| Situation | Verified behavior |
+|---|---|
+| Configuration and NetworkPolicy reviews are due | The dashboard chooses the oldest scheduled date across both objectives, then the lowest stable review ID when dates tie. Each objective-map coach offers and selects only its own objective’s reviews. |
+| A learner has unfinished work | The existing activity stays selected. Switching opens the exact review. Deferral restores the underlying activity, survives restart within the session, and retains the scheduled date. |
+| The delayed policy is new to the learner | A successful first check can earn a first unassisted delayed pass. Prior exposure to the reporting Deployment still allows a fresh first policy check. Opening the same delayed policy through another invitation makes a later first-check success a practice pass. |
+| A check misses a port | The learner reopens the saved draft with one action about ingress protocol and port. After repair, the first 4/5 result and later 5/5 result both reopen independently of the original coached repair. All three keep the **manifest checked** label. |
+
+## Independent assessment review
+
+The revision-1 task **Restrict ingress to the metrics Pods** uses destination `component=metrics`, source `caller=collector` within `study`, and TCP port `9090`. Five requirements cover resource identity, destination selection, ingress-only isolation, allowed sources and allowed ports. An independent review checked the task against the Kubernetes descriptions of policy isolation, additive ingress rules, peer namespaces and selector equivalence. The grader evaluates the submitted policy locally. Live-cluster enforcement is outside the assessment. [Network Policies](https://kubernetes.io/docs/concepts/services-networking/network-policies/) · [Labels and Selectors](https://kubernetes.io/docs/concepts/overview/working-with-objects/labels/)
+
+All 33 independent grading cases passed. They covered equivalent selectors and split peer sets, explicit or implicit TCP, broader and narrower permissions, old labels and ports, malformed documents, and rejection of each task’s correct manifest by the other task’s grader. The published definition SHA-256 is `f44f72dc7d8a25de42a5cc2bdf2d43a3727e2ba87cf9ecc14c58cdcb291c6f43`. The template is available through the scheduled review workspace. The objective map continues to count one directly mapped NetworkPolicy exercise.
+
+## Account continuity and release verification
+
+- **Previous-release account.** The merged executable at `00b0bff` saved a completed configuration review with two checked results, a second failed configuration review with a later draft edit, a future accepted configuration review, a dated quiz review and a hinted original policy draft. Two updated API processes reopened the captured configuration review IDs, dates, draft text, grades, result snapshots, plan and practice history. Completing the prior policy repair on the updated app created one NetworkPolicy offer. Its acceptance and checked source result survived restart.
+- **Desktop and mobile.** All 42 browser tests passed on the development app and the optimized production build. Chromium covered 1440 × 900 desktop and 390 × 844 mobile touch emulation. The new journeys exercised scoped offers, mixed date and ID ordering, explicit switching, duplicate acceptance, rescheduling, skipping and session-only deferral. A delayed check used an unseen task after completing a configuration review. A separate learner missed the port, reloaded the exact draft after an API restart and passed after repair. A subsequent invitation for an already seen policy earned practice credit. Six production screenshots are under `work/coach-network-review-{offer,repair,pass}-{desktop,mobile}.png`.
+- **Server and content.** All 251 API tests passed on SQLite and all 251 passed on isolated PostgreSQL 17. Both runs emitted the existing Starlette test-client deprecation warning. Public contract generation, TypeScript, the production build and content validation passed. The repeatable content-upgrade test installed the sixth exercise into an existing pack-3 installation and reopened both saved coach scopes. The three immutable packs passed validation.
+- **Personal SSD app.** The updated app restarted on schema 5. Read-only fingerprints of all 12 database tables matched across activation. The local home page and health check returned success, and a signed-out request for saved reviews returned 401. All learner verification submissions used disposable accounts.
+
+## Previous release — Two-objective 15-minute coach
 
 Verified locally on November 24, 2026. The dashboard coach chooses between application configuration (`workloads-02`) and NetworkPolicy (`networking-02`). Each objective-map entry starts or resumes its own scoped session. Every recommendation names one activity and gives a one-sentence reason based on that account’s saved evidence.
 

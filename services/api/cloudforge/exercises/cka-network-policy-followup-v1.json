@@ -1,0 +1,39 @@
+{
+  "id": "cka-network-policy-followup",
+  "revision": 1,
+  "grader_revision": 1,
+  "lesson_id": "cka-network-policy",
+  "objective_id": "networking-02",
+  "introduced_in_pack": 3,
+  "title": "Restrict ingress to the metrics Pods",
+  "instructions": "Write one named networking.k8s.io/v1 NetworkPolicy in the study namespace. Select exactly the Pods labeled component=metrics. For ordinary Pod-to-Pod connections, this policy should allow ingress only from Pods labeled caller=collector in study, on TCP port 9090. Leave egress isolation unchanged. Evaluate what this policy allows on its own. Assume there are no other policies. Cluster enforcement is outside this manifest check. Use label selectors and numeric ports. The checker supports matchLabels, In, NotIn, Exists and DoesNotExist. Rules and peers may cover the required group in combination. If a combination exceeds the local checker's complexity limit, simplify the selectors. Use one YAML document without anchors or explicit tags.",
+  "requirements": [
+    {
+      "id": "resource",
+      "label": "Define a named NetworkPolicy in study."
+    },
+    {
+      "id": "target",
+      "label": "Select exactly the destination Pods labeled component=metrics."
+    },
+    {
+      "id": "direction",
+      "label": "Isolate ingress and leave egress unchanged."
+    },
+    {
+      "id": "sources",
+      "label": "Allow exactly the study Pods labeled caller=collector as ingress sources."
+    },
+    {
+      "id": "ports",
+      "label": "Restrict every effective ingress rule to TCP port 9090."
+    }
+  ],
+  "source_url": "https://kubernetes.io/docs/concepts/services-networking/network-policies/",
+  "review": {
+    "status": "approved",
+    "reviewed_by": "Codex independent assessment review",
+    "reviewed_on": "2026-11-24",
+    "evidence": "Checked instructions and five criteria against official Kubernetes Network Policies and Labels and Selectors. Ran 33 independent cases covering equivalent selectors, split peer unions, explicit namespaces, TCP defaults, broad and narrow peers, incorrect destinations, extra rules and ports, egress isolation, malformed input, and reciprocal rejection by the original and delayed graders."
+  }
+}

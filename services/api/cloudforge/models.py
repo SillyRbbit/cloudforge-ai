@@ -1,7 +1,7 @@
 """Schema version 5. Private assessment snapshots never cross the API boundary."""
 
-from sqlalchemy import JSON, Float, ForeignKey, Integer, String, Text, UniqueConstraint
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy import JSON, Float, ForeignKey, Integer, String, Text, UniqueConstraint, select
+from sqlalchemy.orm import DeclarativeBase, Mapped, column_property, mapped_column
 
 
 class Base(DeclarativeBase):
@@ -120,6 +120,9 @@ class FollowupReview(Base):
     # One offer per repaired result, even when a later coach session inherits it.
     id: Mapped[str] = mapped_column(ForeignKey("exercise_results.id"), primary_key=True)
     owner_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    # Route both old and new invitations using the immutable original checked result.
+    source_exercise_id = column_property(select(ExerciseResult.exercise_id).where(ExerciseResult.id == id)
+                                         .correlate_except(ExerciseResult).scalar_subquery())
     repaired_on: Mapped[str] = mapped_column(String(10))
     reason: Mapped[str] = mapped_column(Text)
     status: Mapped[str] = mapped_column(String(16))
