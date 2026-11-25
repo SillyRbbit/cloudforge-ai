@@ -311,3 +311,23 @@ select{font:inherit;color:var(--text);background:var(--side);border:1px solid va
 .overlay-history ol { padding-inline-start: 1.4rem; }
 .overlay-history li { padding: 6px 0; }
 .overlay-history li > :last-child { margin-inline-start: 12px; }
+
+.live-lab { max-width: 850px; }
+.live-lab-card { margin: 18px 0; padding: clamp(14px, 3vw, 24px); border: 1px solid var(--line); border-radius: 8px; overflow-wrap: anywhere; }
+.live-lab-card h2 { margin: 4px 0 10px; }
+.live-lab-card p { line-height: 1.55; }
+.live-lab-card pre { max-width: 100%; padding: 12px; background: var(--side); white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; }
+.live-lab-card summary { cursor: pointer; font-weight: 600; }
+.live-lab-card li { margin: 7px 0; }
+.live-lab-card fieldset { display: grid; gap: 9px; border: 0; padding: 0 0 14px; }
+.live-lab-card legend { margin-bottom: 8px; font-weight: 600; }
+.live-lab-card label { display: flex; align-items: center; gap: 9px; min-height: 42px; cursor: pointer; }
+.live-lab-card label input { width: 18px; height: 18px; accent-color: var(--teal); }
+.live-lab-card dl > div { display: grid; grid-template-columns: minmax(9rem, 1fr) minmax(0, 2fr); gap: 8px; padding: 6px 0; }
+.live-lab-card dd { margin: 0; }
+.live-lab-meta, .live-lab-events li, .live-lab-runs li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
+.live-lab-meta { overflow-wrap: anywhere; font-size: 13px; }
+.live-lab-runs, .live-lab-events { list-style: none; padding: 0; }
+.live-lab-runs li, .live-lab-events li { justify-content: space-between; border-top: 1px solid var(--line); padding: 9px 0; }
+.live-lab-runs li p { margin: 3px 0; }
+.live-lab-blocked, .live-lab-complete { margin: 12px 0; padding-inline-start: 14px; border-inline-start: 3px solid var(--teal); }

@@ -2851,6 +2851,551 @@
         "title": "LessonSummary",
         "type": "object"
       },
+      "LiveLabDiagnosis": {
+        "additionalProperties": false,
+        "properties": {
+          "choice": {
+            "enum": [
+              "selector_mismatch",
+              "port_mismatch",
+              "policy_exclusion"
+            ],
+            "title": "Choice",
+            "type": "string"
+          },
+          "revision": {
+            "minimum": 0.0,
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revision",
+          "choice"
+        ],
+        "title": "LiveLabDiagnosis",
+        "type": "object"
+      },
+      "LiveLabEventView": {
+        "properties": {
+          "at": {
+            "title": "At",
+            "type": "string"
+          },
+          "fields": {
+            "$ref": "#/components/schemas/LiveLabFields"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "prerequisites",
+                  "identity",
+                  "unavailable",
+                  "observation",
+                  "ownership"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "stage": {
+            "enum": [
+              "preflight",
+              "deploy",
+              "baseline",
+              "fault",
+              "diagnose",
+              "repair",
+              "recovery",
+              "cleanup"
+            ],
+            "title": "Stage",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "verified",
+              "blocked",
+              "answered"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "stage",
+          "status",
+          "fields",
+          "reason",
+          "at"
+        ],
+        "title": "LiveLabEventView",
+        "type": "object"
+      },
+      "LiveLabFields": {
+        "additionalProperties": false,
+        "description": "Only these normalized fields can be stored or displayed. Each stage further restricts the subset.",
+        "properties": {
+          "api_endpoint": {
+            "anyOf": [
+              {
+                "maxLength": 260,
+                "minLength": 9,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Api Endpoint"
+          },
+          "api_ready": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Api Ready"
+          },
+          "api_targets_only": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Api Targets Only"
+          },
+          "choice": {
+            "anyOf": [
+              {
+                "enum": [
+                  "selector_mismatch",
+                  "port_mismatch",
+                  "policy_exclusion"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Choice"
+          },
+          "client_blocked": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Blocked"
+          },
+          "client_ready": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Ready"
+          },
+          "client_response": {
+            "anyOf": [
+              {
+                "enum": [
+                  "summary",
+                  "unexpected",
+                  "unreachable"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Response"
+          },
+          "cluster_uid": {
+            "anyOf": [
+              {
+                "maxLength": 36,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cluster Uid"
+          },
+          "context": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9._:@-]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Context"
+          },
+          "correct": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Correct"
+          },
+          "dns_ready": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dns Ready"
+          },
+          "endpoint_port": {
+            "anyOf": [
+              {
+                "maximum": 65535.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Endpoint Port"
+          },
+          "image_preloaded": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Preloaded"
+          },
+          "namespace_empty": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Namespace Empty"
+          },
+          "namespace_retained": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Namespace Retained"
+          },
+          "namespace_uid": {
+            "anyOf": [
+              {
+                "maxLength": 36,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Namespace Uid"
+          },
+          "nodes_ready": {
+            "anyOf": [
+              {
+                "maximum": 1000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nodes Ready"
+          },
+          "owned_objects_remaining": {
+            "anyOf": [
+              {
+                "maximum": 6.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owned Objects Remaining"
+          },
+          "policy_enforcing": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policy Enforcing"
+          },
+          "ready_endpoints": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ready Endpoints"
+          },
+          "ready_targets": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 100,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ready Targets"
+          },
+          "resource_count": {
+            "anyOf": [
+              {
+                "maximum": 6.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resource Count"
+          },
+          "selector": {
+            "anyOf": [
+              {
+                "enum": [
+                  "app=report-api",
+                  "app=report-old",
+                  "unexpected"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selector"
+          },
+          "server_version": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "pattern": "^v?[0-9]+\\.[0-9]+\\.[0-9]+[A-Za-z0-9.+-]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Server Version"
+          },
+          "worker_dns_ok": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Worker Dns Ok"
+          },
+          "worker_ready": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Worker Ready"
+          },
+          "worker_transport_denied": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Worker Transport Denied"
+          }
+        },
+        "title": "LiveLabFields",
+        "type": "object"
+      },
+      "LiveLabList": {
+        "properties": {
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/LiveLabView"
+            },
+            "title": "Runs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "runs"
+        ],
+        "title": "LiveLabList",
+        "type": "object"
+      },
+      "LiveLabStart": {
+        "additionalProperties": false,
+        "properties": {
+          "previous_run_id": {
+            "anyOf": [
+              {
+                "maxLength": 36,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Run Id"
+          }
+        },
+        "title": "LiveLabStart",
+        "type": "object"
+      },
+      "LiveLabView": {
+        "properties": {
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/LiveLabEventView"
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "fixture_revision": {
+            "title": "Fixture Revision",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "namespace": {
+            "const": "cloudforge-cka-demo",
+            "title": "Namespace",
+            "type": "string"
+          },
+          "next_stage": {
+            "anyOf": [
+              {
+                "enum": [
+                  "preflight",
+                  "deploy",
+                  "baseline",
+                  "fault",
+                  "diagnose",
+                  "repair",
+                  "recovery",
+                  "cleanup"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Stage"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "passed",
+              "abandoned"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "revision",
+          "fixture_revision",
+          "namespace",
+          "status",
+          "next_stage",
+          "events",
+          "created_at"
+        ],
+        "title": "LiveLabView",
+        "type": "object"
+      },
       "LoginInput": {
         "additionalProperties": false,
         "properties": {
@@ -8048,6 +8593,148 @@
           }
         },
         "summary": "Lesson Completion"
+      }
+    },
+    "/v1/live-lab/runs": {
+      "get": {
+        "operationId": "list_live_labs_v1_live_lab_runs_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveLabList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Live Labs"
+      },
+      "post": {
+        "operationId": "start_live_lab_v1_live_lab_runs_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LiveLabStart"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveLabView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Live Lab"
+      }
+    },
+    "/v1/live-lab/runs/{run_id}": {
+      "get": {
+        "operationId": "get_live_lab_v1_live_lab_runs__run_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveLabView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Live Lab"
+      }
+    },
+    "/v1/live-lab/runs/{run_id}/diagnosis": {
+      "post": {
+        "operationId": "diagnose_live_lab_v1_live_lab_runs__run_id__diagnosis_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LiveLabDiagnosis"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveLabView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Diagnose Live Lab"
       }
     },
     "/v1/note-practices/{practice_id}": {

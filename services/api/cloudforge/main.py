@@ -18,13 +18,14 @@ from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.orm import Session, defer
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import overlay, course, course_final, config, coach, coach_blocks, followups, outage, outage_reviews, service_case, result_explanations, selector_questions, selector_notes, note_practice, connection_comparisons
+from . import live_lab, overlay, course, course_final, config, coach, coach_blocks, followups, outage, outage_reviews, service_case, result_explanations, selector_questions, selector_notes, note_practice, connection_comparisons
 from .exercise_registry import COACH_EXERCISE_IDS, GRADERS, load_exercises
 from .catalog import CURRICULUM, DEFAULT_LESSON_ID, LESSONS, LESSON_BY_ID, get_pack, historical_lesson_title, objective_projection, snapshot_questions
 from .database import SCHEMA_VERSION, lock_owner, make_engine, write_session
 from .models import CourseFinal, PolicyConnectionComparison, CoachBlock, CoachSession, FollowupReview, OutageReview, ExerciseDraft, ExerciseResult, Attempt, AuthSession, Completion, IdempotencyRecord, LoginLimit, SchemaVersion, StudyPlan, User, SelectorNote, NoteSuggestionDismissal, ServiceCaseProgress, NotePractice, NotePracticeResult
 from .planning import generate_entries, plan_view
 from .schemas import (
+    LiveLabStart, LiveLabDiagnosis, LiveLabView, LiveLabList,
     OverlayStart, OverlayView, OverlayDraft, OverlayCheck, OverlayHint,
     CourseView, CourseResumeInput, CourseFinalView, FinalStart, FinalDraft, FinalSubmit,
     CoachBlockAccept, CoachBlockAttempt, CoachBlockList, CoachBlockProposal, CoachBlockRevision, CoachBlockSwitch, CoachBlockView,
@@ -242,6 +243,7 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
         response.headers["Referrer-Policy"] = "no-referrer"
         return response
 
+    @api.exception_handler(live_lab.LiveLabError)
     @api.exception_handler(overlay.OverlayError)
     @api.exception_handler(APIError)
     async def api_error(_request, exc):
@@ -485,6 +487,30 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
             finalize(attempt, "submitted", timestamp)
             coach.activity_saved(db, auth.user_id, attempt.lesson_id, activity="diagnostic")
             return attempt_view(attempt, timestamp)
+
+    @api.get("/v1/live-lab/runs", response_model=LiveLabList, response_model_exclude_unset=True)
+    def list_live_labs(request: Request):
+        with Session(api.state.engine) as db:
+            auth = session_from_request(db, request, required=True)
+            return {"runs": [live_lab.view(db, row) for row in live_lab.runs(db, auth.user_id)]}
+
+    @api.post("/v1/live-lab/runs", response_model=LiveLabView, response_model_exclude_unset=True)
+    def start_live_lab(payload: LiveLabStart, request: Request):
+        with write_session(api.state.engine) as db:
+            auth = mutation_session(db, request)
+            return live_lab.view(db, live_lab.start(db, auth.user_id, payload.previous_run_id))
+
+    @api.get("/v1/live-lab/runs/{run_id}", response_model=LiveLabView, response_model_exclude_unset=True)
+    def get_live_lab(run_id: str, request: Request):
+        with Session(api.state.engine) as db:
+            auth = session_from_request(db, request, required=True)
+            return live_lab.view(db, live_lab.owned(db, auth.user_id, run_id))
+
+    @api.post("/v1/live-lab/runs/{run_id}/diagnosis", response_model=LiveLabView, response_model_exclude_unset=True)
+    def diagnose_live_lab(run_id: str, payload: LiveLabDiagnosis, request: Request):
+        with write_session(api.state.engine) as db:
+            auth = mutation_session(db, request)
+            return live_lab.view(db, live_lab.diagnose(db, auth.user_id, run_id, payload))
 
     @api.post("/v1/overlay/runs", response_model=OverlayView)
     def start_overlay(payload: OverlayStart, request: Request):

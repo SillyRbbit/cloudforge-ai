@@ -43,3 +43,4 @@ export type PolicyDraftPreview = components["schemas"]["NetworkPolicyDraftPrevie
 export type Course = components["schemas"]["CourseView"];
 export type CourseFinal = components["schemas"]["CourseFinalView"];
 export type OverlayView = components["schemas"]["OverlayView"];
+export type LiveLabRun = components["schemas"]["LiveLabView"];

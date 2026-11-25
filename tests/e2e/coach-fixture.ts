@@ -11,6 +11,7 @@ import { expect, test as base } from '@playwright/test';
 
 type LocalCoachApp = {
   url: string;
+  databasePath: string;
   restart: (daysLater?: number) => Promise<void>;
   restartApp: () => Promise<void>;
   seedSecondOwner: () => { email: string; password: string };
@@ -132,6 +133,7 @@ export const test = base.extend<{ coachApp: LocalCoachApp }>({
       if (testInfo.tags.includes('@restart-web')) await startWeb();
       await use({
         url,
+        databasePath: join(directory, 'account.sqlite3'),
         // Setup intentionally permits a single owner. Seed a second identity only
         // inside this test's temporary database to exercise signed-in isolation.
         seedSecondOwner: () => {

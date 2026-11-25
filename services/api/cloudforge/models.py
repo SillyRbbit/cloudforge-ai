@@ -300,3 +300,32 @@ class OverlayResult(Base):
     draft_revision: Mapped[int] = mapped_column(Integer)
     snapshot: Mapped[dict] = mapped_column(JSON)
     hint: Mapped[str | None] = mapped_column(String(500))
+
+
+class LiveLabRun(Base):
+    __tablename__ = "live_lab_runs"
+    __table_args__ = (UniqueConstraint("owner_id", "number"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    owner_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    number: Mapped[int] = mapped_column(Integer)
+    revision: Mapped[int] = mapped_column(Integer)
+    fixture_revision: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(12))
+    next_stage: Mapped[str | None] = mapped_column(String(12))
+    created_at: Mapped[float] = mapped_column(Float)
+    namespace_uid: Mapped[str | None] = mapped_column(String(36))
+    resource_uids: Mapped[dict] = mapped_column(JSON)
+    create_tokens: Mapped[dict] = mapped_column(JSON)
+
+
+class LiveLabEvent(Base):
+    __tablename__ = "live_lab_events"
+    __table_args__ = (UniqueConstraint("run_id", "ordinal"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    run_id: Mapped[str] = mapped_column(ForeignKey("live_lab_runs.id"), index=True)
+    ordinal: Mapped[int] = mapped_column(Integer)
+    stage: Mapped[str] = mapped_column(String(12))
+    status: Mapped[str] = mapped_column(String(12))
+    reason: Mapped[str | None] = mapped_column(String(20))
+    fields: Mapped[dict] = mapped_column(JSON)
+    created_at: Mapped[float] = mapped_column(Float)

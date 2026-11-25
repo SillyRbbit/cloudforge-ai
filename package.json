@@ -10,6 +10,7 @@
     "typecheck": "npm run typecheck --workspace apps/web",
     "content:validate": "PYTHONPATH=services/api .venv/bin/python -m cloudforge validate-content",
     "test:api": "PYTHONPATH=services/api .venv/bin/python -m pytest services/api/tests -q",
+    "test:live-lab": ".venv/bin/python -m unittest discover -s tests/live_lab",
     "test:content-upgrade": ".venv/bin/python scripts/check-content-upgrade.py",
     "test:e2e": "node scripts/test-e2e.mjs",
     "contracts": "node scripts/contracts.mjs"
