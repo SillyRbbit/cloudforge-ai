@@ -69,6 +69,39 @@ def controller(obj, kind, ids):
                for ref in obj["metadata"].get("ownerReferences", []))
 
 
+def service_fqdn(ns, resolv_conf):
+    # The Pod's namespace search suffix carries its cluster domain, including custom domains.
+    require(len(resolv_conf) <= 8192)
+    names = set()
+    for line in resolv_conf.splitlines():
+        words = line.partition("#")[0].partition(";")[0].split()
+        if words[:1] != ["search"]:
+            continue
+        for suffix in words[1:]:
+            labels = suffix.removesuffix(".").lower().split(".")
+            if labels[:2] != [ns, "svc"] or len(labels) < 3:
+                continue
+            name = "report-api." + ".".join(labels)
+            require(len(name) <= 253 and all(re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", label)
+                                            for label in labels))
+            names.add(name + ".")
+    require(len(names) == 1)
+    return names.pop()
+
+
+def matches_dns_answer(output, fqdn, address):
+    # BusyBox prints the resolver's own Address before any Name/Address answer pairs.
+    for name, value in re.findall(r"^Name:[ \t]*(\S+)[ \t]*\r?\nAddress:[ \t]*(\S+)[ \t]*$", output, re.M):
+        if name.lower().removesuffix(".") != fqdn[:-1]:
+            continue
+        try:
+            if ipaddress.ip_address(value) == address:
+                return True
+        except ValueError:
+            continue
+    return False
+
+
 class Target:
     def __init__(self, run_id):
         self.context = os.getenv("LAB_CONTEXT", "")
@@ -195,8 +228,12 @@ class Target:
     def request(self, ns, pod, addr, allowed):
         item = self.get("pod", pod, ns=ns)
         require(item and ready(item) and item["metadata"]["labels"].get("role") == pod)
-        dns = self.cli("exec", pod, "-c", "shell", "--", "nslookup", "report-api", ns=ns)
-        require(re.search(r"(?<![a-fA-F0-9.:])"+re.escape(addr)+r"(?![a-fA-F0-9.:])", dns.stdout))
+        config = self.cli("exec", pod, "-c", "shell", "--", "cat", "/etc/resolv.conf", ns=ns)
+        fqdn = service_fqdn(ns, config.stdout)
+        address = ipaddress.ip_address(addr)
+        kind = "-type=A" if address.version == 4 else "-type=AAAA"
+        dns = self.cli("exec", pod, "-c", "shell", "--", "nslookup", kind, fqdn, ns=ns)
+        require(matches_dns_answer(dns.stdout, fqdn, address))
         fetch = self.cli("exec", pod, "-c", "shell", "--", "wget", "-T", "3", "-t", "1", "-O", "-", "http://report-api/", ns=ns, check=False)
         if allowed:
             if fetch.returncode == 0 and fetch.stdout.strip() != "summary":

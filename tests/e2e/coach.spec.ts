@@ -1222,10 +1222,12 @@ for (const device of ['desktop', 'mobile'] as const) {
       await setupOwner(page, url);
       const { read, save } = account(page, url);
       await page.getByTestId('dashboard-coach').click();
-      const initial = (await read(dashboardSession)).session;
       const action = page.getByTestId('coach-action');
+      await expect(action).toHaveAttribute('data-action', 'diagnostic');
+      const initial = (await read(dashboardSession)).session;
       await page.getByTestId('coach-redirect').selectOption('original');
       await page.getByTestId('coach-redirect-submit').click();
+      await expect(action).toHaveAttribute('data-action', 'original');
       await action.click();
       const editor = page.getByRole('textbox', { name: 'YAML manifest' });
       const working = '# My unfinished Secret manifest.\n';

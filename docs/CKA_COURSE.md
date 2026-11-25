@@ -19,9 +19,9 @@ Use the **Objective map** to find lessons and exercises by skill. Use the **Stud
 
 Marking all lessons studied and passing a final completes this local course. You can take the final before finishing the readings, reopen a submitted result after restart, and retry without replacing that result. The course is a private study aid for the [pinned CNCF CKA v1.37 curriculum](https://github.com/cncf/curriculum/blob/f5ab45e0ed85cb38a23252a71eb05891e513da66/CKA_Curriculum_v1.37.pdf).
 
-## Practical checks that still need a disposable cluster
+## Practical checks on a disposable cluster
 
-The [workload and network repair lab](../labs/cka-local/runtime/README.md) provides manifests, observation steps, expected results and cleanup for a disposable cluster.
+The [workload and network repair lab](../labs/cka-local/runtime/README.md) has been verified on a real disposable cluster. Its saved run covers the ConfigMap-backed response, intended and denied traffic, and Service selector fault and recovery. See the [verification record](../IMPLEMENTATION_STATUS.md#first-real-cluster-cka-service-repair-verification) for the observed results and the repeat-run entry on this Mac.
 
 The following are runtime observations to collect when the listed resources are available. The supplied examples, local client rendering, snapshots and semantic grading can be used now. For any later run use a separately designated disposable environment, record the starting state, and use the cleanup in the relevant lesson. Changes to node and cluster infrastructure require a restorable lab; deleting a namespace cannot undo those changes.
 

@@ -98,3 +98,23 @@ class TerminalTests(unittest.TestCase):
             finally:
                 receiver.shutdown()
                 thread.join()
+
+    def test_dns_uses_pod_namespace_search_suffix_and_absolute_name(self):
+        config = "nameserver 10.43.0.10\nsearch lab.svc.example.internal. svc.example.internal example.internal # ignored\n"
+        self.assertEqual(lab.service_fqdn("lab", config), "report-api.lab.svc.example.internal.")
+        for suffix in ["other.svc.example", "lab.svc.", "lab.svc.example..internal",
+                       "lab.svc.-invalid", "lab.svc." + "x"*64, "lab.svc.a lab.svc.b",
+                       "lab.svc." + ".".join(["x"*63]*4)]:
+            with self.subTest(suffix=suffix), self.assertRaises(lab.Blocked):
+                lab.service_fqdn("lab", "search " + suffix)
+
+    def test_dns_matches_only_exact_service_answer_and_address_family(self):
+        fqdn = "report-api.lab.svc.example."
+        expected = lab.ipaddress.ip_address("10.43.0.7")
+        header = "Server: 10.43.0.7\nAddress: 10.43.0.7:53\n\n"
+        self.assertFalse(lab.matches_dns_answer(header, fqdn, expected))
+        self.assertFalse(lab.matches_dns_answer(header + "Name: wrong\nAddress: 10.43.0.7\n", fqdn, expected))
+        self.assertFalse(lab.matches_dns_answer(header + "Name: report-api.lab.svc.example\nAddress: 10.43.0.70\n", fqdn, expected))
+        self.assertTrue(lab.matches_dns_answer(header + "Name:\treport-api.lab.svc.example\nAddress: 10.43.0.7\n", fqdn, expected))
+        ipv6 = "Name: REPORT-API.LAB.SVC.EXAMPLE.\nAddress: 2001:db8::a\n"
+        self.assertTrue(lab.matches_dns_answer(ipv6, fqdn, lab.ipaddress.ip_address("2001:0db8::a")))
