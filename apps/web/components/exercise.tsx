@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ApiError, request } from "../lib/api";
 import type { ExerciseDraft, ExerciseResult, ExerciseWorkspace } from "../lib/types";
+import { useSavedRecord } from "../lib/use-saved-record";
 import { safeSourceUrl } from "./learning";
 import { CaseHint, CaseResultRecord, requestCaseHint, SnapshotEvidence, type CaseWorkspace } from "./service-case";
 
@@ -18,24 +19,6 @@ function whenChecked(value: string) {
   return new Intl.DateTimeFormat(undefined, {
     year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit",
   }).format(new Date(value));
-}
-
-function useExerciseRead<T>(path: string, onSessionError: SessionErrorHandler) {
-  const [data, setData] = useState<T | null>(null);
-  const [error, setError] = useState("");
-  const [reload, setReload] = useState(0);
-  useEffect(() => {
-    const controller = new AbortController();
-    setData(null);
-    setError("");
-    request<T>(path, { signal: controller.signal }).then((record) => {
-      if (!controller.signal.aborted) setData(record);
-    }).catch(async (reason: unknown) => {
-      if (!controller.signal.aborted && !await onSessionError(reason)) setError(messageOf(reason));
-    });
-    return () => controller.abort();
-  }, [path, reload, onSessionError]);
-  return { data, error, retry: () => setReload((n) => n + 1) };
 }
 
 function ReadStatus({ error, retry }: { error: string; retry: () => void }) {
@@ -55,7 +38,7 @@ type EditorProps = {
 };
 
 export function ExerciseEditor(props: EditorProps) {
-  const { data, error, retry } = useExerciseRead<ExerciseWorkspace>(`/exercises/${encodeURIComponent(props.exerciseId)}`, props.onSessionError);
+  const { data, error, retry } = useSavedRecord<ExerciseWorkspace>(`/exercises/${encodeURIComponent(props.exerciseId)}`, props.onSessionError);
   return <>
     <button className="text-button back-link" data-testid={props.backTestId} onClick={props.onMap}>← {props.backLabel ?? "Objective map"}</button>
     {data ? <DraftEditor {...props} initial={data} /> : <ReadStatus error={error} retry={retry} />}
@@ -252,7 +235,7 @@ function LatestMissHint({ result, csrf, onSessionError }: {
   result: ExerciseResult; csrf: string; onSessionError: SessionErrorHandler;
 }) {
   const url = `/exercises/${encodeURIComponent(result.exercise_id)}`;
-  const workspace = useExerciseRead<ExerciseWorkspace>(url, onSessionError);
+  const workspace = useSavedRecord<ExerciseWorkspace>(url, onSessionError);
   const [updated, setUpdated] = useState<CaseWorkspace | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -289,7 +272,7 @@ function LatestMissHint({ result, csrf, onSessionError }: {
 export function CheckedManifest({ exerciseId, resultId, csrf, onBack, onSessionError, hideBack = false, allowCaseActions = true }: {
   exerciseId: string; resultId: string; csrf: string; onBack: () => void; onSessionError: SessionErrorHandler; hideBack?: boolean; allowCaseActions?: boolean;
 }) {
-  const { data, error, retry } = useExerciseRead<ExerciseResult>(`/exercise-results/${encodeURIComponent(resultId)}`, onSessionError);
+  const { data, error, retry } = useSavedRecord<ExerciseResult>(`/exercise-results/${encodeURIComponent(resultId)}`, onSessionError);
   return <>
     {!hideBack && <button className="text-button back-link" onClick={onBack}>← Back to exercise</button>}
     {!data ? <ReadStatus error={error} retry={retry} /> : data.exercise_id !== exerciseId

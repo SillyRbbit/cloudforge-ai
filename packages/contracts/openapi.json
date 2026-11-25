@@ -1950,6 +1950,573 @@
         "title": "OptionView",
         "type": "object"
       },
+      "OutageCheck": {
+        "additionalProperties": false,
+        "properties": {
+          "draft_revision": {
+            "minimum": 0.0,
+            "title": "Draft Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "draft_revision"
+        ],
+        "title": "OutageCheck",
+        "type": "object"
+      },
+      "OutageDraft": {
+        "additionalProperties": false,
+        "properties": {
+          "diagnosis": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diagnosis"
+          },
+          "manifest": {
+            "maxLength": 16384,
+            "title": "Manifest",
+            "type": "string"
+          },
+          "observation": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observation"
+          },
+          "resource": {
+            "anyOf": [
+              {
+                "enum": [
+                  "service",
+                  "policy"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resource"
+          },
+          "revision": {
+            "minimum": 0.0,
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revision",
+          "diagnosis",
+          "observation",
+          "resource",
+          "manifest"
+        ],
+        "title": "OutageDraft",
+        "type": "object"
+      },
+      "OutageFinding": {
+        "properties": {
+          "id": {
+            "enum": [
+              "diagnosis",
+              "evidence",
+              "repair"
+            ],
+            "title": "Id",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "passed": {
+            "title": "Passed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "passed",
+          "message"
+        ],
+        "title": "OutageFinding",
+        "type": "object"
+      },
+      "OutageHint": {
+        "properties": {
+          "result_id": {
+            "title": "Result Id",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result_id",
+          "text"
+        ],
+        "title": "OutageHint",
+        "type": "object"
+      },
+      "OutageHintRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "result_id": {
+            "maxLength": 36,
+            "title": "Result Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result_id"
+        ],
+        "title": "OutageHintRequest",
+        "type": "object"
+      },
+      "OutageHistory": {
+        "properties": {
+          "can_assign": {
+            "title": "Can Assign",
+            "type": "boolean"
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/OutageSummary"
+            },
+            "title": "Runs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "can_assign",
+          "runs"
+        ],
+        "title": "OutageHistory",
+        "type": "object"
+      },
+      "OutageInspection": {
+        "additionalProperties": false,
+        "properties": {
+          "snapshot_id": {
+            "maxLength": 40,
+            "title": "Snapshot Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "snapshot_id"
+        ],
+        "title": "OutageInspection",
+        "type": "object"
+      },
+      "OutageOption": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label"
+        ],
+        "title": "OutageOption",
+        "type": "object"
+      },
+      "OutageResult": {
+        "properties": {
+          "case_id": {
+            "title": "Case Id",
+            "type": "string"
+          },
+          "case_revision": {
+            "title": "Case Revision",
+            "type": "integer"
+          },
+          "diagnoses": {
+            "items": {
+              "$ref": "#/components/schemas/OutageOption"
+            },
+            "title": "Diagnoses",
+            "type": "array"
+          },
+          "draft": {
+            "$ref": "#/components/schemas/OutageDraft"
+          },
+          "feedback": {
+            "items": {
+              "$ref": "#/components/schemas/OutageFinding"
+            },
+            "title": "Feedback",
+            "type": "array"
+          },
+          "grader_revision": {
+            "title": "Grader Revision",
+            "type": "integer"
+          },
+          "hints": {
+            "items": {
+              "$ref": "#/components/schemas/OutageHint"
+            },
+            "title": "Hints",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "inspected": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Inspected",
+            "type": "array"
+          },
+          "label": {
+            "const": "manifest checked",
+            "title": "Label",
+            "type": "string"
+          },
+          "observations": {
+            "items": {
+              "$ref": "#/components/schemas/OutageOption"
+            },
+            "title": "Observations",
+            "type": "array"
+          },
+          "outcome": {
+            "enum": [
+              "miss",
+              "first_unassisted",
+              "unassisted_repair",
+              "hinted_repair",
+              "practice_pass"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "recommendation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recommendation"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "score": {
+            "title": "Score",
+            "type": "integer"
+          },
+          "snapshots": {
+            "items": {
+              "$ref": "#/components/schemas/OutageSnapshot"
+            },
+            "title": "Snapshots",
+            "type": "array"
+          },
+          "ticket": {
+            "title": "Ticket",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "score",
+          "total",
+          "outcome",
+          "case_id",
+          "case_revision",
+          "grader_revision",
+          "title",
+          "ticket",
+          "snapshots",
+          "diagnoses",
+          "observations",
+          "inspected",
+          "hints",
+          "draft",
+          "run_id",
+          "label",
+          "feedback",
+          "recommendation"
+        ],
+        "title": "OutageResult",
+        "type": "object"
+      },
+      "OutageScore": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "outcome": {
+            "enum": [
+              "miss",
+              "first_unassisted",
+              "unassisted_repair",
+              "hinted_repair",
+              "practice_pass"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "score": {
+            "title": "Score",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "score",
+          "total",
+          "outcome"
+        ],
+        "title": "OutageScore",
+        "type": "object"
+      },
+      "OutageSnapshot": {
+        "properties": {
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "content"
+        ],
+        "title": "OutageSnapshot",
+        "type": "object"
+      },
+      "OutageStart": {
+        "additionalProperties": false,
+        "properties": {
+          "after_run_id": {
+            "anyOf": [
+              {
+                "maxLength": 36,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After Run Id"
+          }
+        },
+        "title": "OutageStart",
+        "type": "object"
+      },
+      "OutageSummary": {
+        "properties": {
+          "case_id": {
+            "title": "Case Id",
+            "type": "string"
+          },
+          "case_revision": {
+            "title": "Case Revision",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "latest_result_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Result Id"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "completed"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "case_id",
+          "case_revision",
+          "status",
+          "latest_result_id"
+        ],
+        "title": "OutageSummary",
+        "type": "object"
+      },
+      "OutageWorkspace": {
+        "properties": {
+          "case_id": {
+            "title": "Case Id",
+            "type": "string"
+          },
+          "case_revision": {
+            "title": "Case Revision",
+            "type": "integer"
+          },
+          "diagnoses": {
+            "items": {
+              "$ref": "#/components/schemas/OutageOption"
+            },
+            "title": "Diagnoses",
+            "type": "array"
+          },
+          "draft": {
+            "$ref": "#/components/schemas/OutageDraft"
+          },
+          "grader_revision": {
+            "title": "Grader Revision",
+            "type": "integer"
+          },
+          "hints": {
+            "items": {
+              "$ref": "#/components/schemas/OutageHint"
+            },
+            "title": "Hints",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "inspected": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Inspected",
+            "type": "array"
+          },
+          "instructions": {
+            "title": "Instructions",
+            "type": "string"
+          },
+          "observations": {
+            "items": {
+              "$ref": "#/components/schemas/OutageOption"
+            },
+            "title": "Observations",
+            "type": "array"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/OutageScore"
+            },
+            "title": "Results",
+            "type": "array"
+          },
+          "snapshots": {
+            "items": {
+              "$ref": "#/components/schemas/OutageSnapshot"
+            },
+            "title": "Snapshots",
+            "type": "array"
+          },
+          "starters": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "enum": [
+                "service",
+                "policy"
+              ]
+            },
+            "title": "Starters",
+            "type": "object"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "completed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "ticket": {
+            "title": "Ticket",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "case_id",
+          "case_revision",
+          "grader_revision",
+          "title",
+          "ticket",
+          "snapshots",
+          "diagnoses",
+          "observations",
+          "inspected",
+          "hints",
+          "draft",
+          "id",
+          "status",
+          "instructions",
+          "starters",
+          "results"
+        ],
+        "title": "OutageWorkspace",
+        "type": "object"
+      },
       "PlanEntry": {
         "properties": {
           "completed": {
@@ -3119,6 +3686,345 @@
           }
         },
         "summary": "Setup"
+      }
+    },
+    "/v1/checkpoints/outage": {
+      "get": {
+        "operationId": "checkpoint_history_v1_checkpoints_outage_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OutageHistory"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Checkpoint History"
+      }
+    },
+    "/v1/checkpoints/outage/start": {
+      "post": {
+        "operationId": "start_checkpoint_v1_checkpoints_outage_start_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OutageStart"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OutageWorkspace"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Checkpoint"
+      }
+    },
+    "/v1/checkpoints/outage/{run_id}": {
+      "get": {
+        "operationId": "read_checkpoint_v1_checkpoints_outage__run_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OutageWorkspace"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Checkpoint"
+      }
+    },
+    "/v1/checkpoints/outage/{run_id}/check": {
+      "post": {
+        "operationId": "check_checkpoint_v1_checkpoints_outage__run_id__check_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OutageCheck"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OutageResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check Checkpoint"
+      }
+    },
+    "/v1/checkpoints/outage/{run_id}/draft": {
+      "put": {
+        "operationId": "save_checkpoint_v1_checkpoints_outage__run_id__draft_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OutageDraft"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OutageWorkspace"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Checkpoint"
+      }
+    },
+    "/v1/checkpoints/outage/{run_id}/hint": {
+      "post": {
+        "operationId": "hint_checkpoint_v1_checkpoints_outage__run_id__hint_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OutageHintRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OutageWorkspace"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Hint Checkpoint"
+      }
+    },
+    "/v1/checkpoints/outage/{run_id}/inspect": {
+      "post": {
+        "operationId": "inspect_checkpoint_v1_checkpoints_outage__run_id__inspect_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OutageInspection"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OutageWorkspace"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Inspect Checkpoint"
+      }
+    },
+    "/v1/checkpoints/outage/{run_id}/results/{result_id}": {
+      "get": {
+        "operationId": "checkpoint_result_v1_checkpoints_outage__run_id__results__result_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "result_id",
+            "required": true,
+            "schema": {
+              "title": "Result Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OutageResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Checkpoint Result"
       }
     },
     "/v1/coach": {

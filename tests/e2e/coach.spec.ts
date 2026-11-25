@@ -272,11 +272,162 @@ async function capture(page: Page, name: string) {
   await page.screenshot({ path: `work/coach-${name}.png`, animations: 'disabled' });
 }
 
+const checkpointPath = '/checkpoints/outage';
+
+async function checkOutage(page: Page, runUrl: string, outcome: string, dimensions: boolean[]) {
+  const checking = page.waitForResponse(r => r.url() === runUrl + '/check' && r.request().method() === 'POST');
+  await page.getByTestId('checkpoint-check').click();
+  const response = await checking;
+  expect(response.ok(), await response.text()).toBe(true);
+  const result = await response.json();
+  expect(result).toMatchObject({ outcome, label: 'manifest checked', total: 3,
+    score: dimensions.filter(Boolean).length, case_revision: 1, grader_revision: 1 });
+  for (const [index, id] of ['diagnosis', 'evidence', 'repair'].entries()) {
+    expect(result.feedback.find((f: {id: string}) => f.id === id)?.passed, id).toBe(dimensions[index]);
+    await expect(page.getByTestId('checkpoint-feedback-' + id)).toBeVisible();
+  }
+  await expect(page.getByTestId('checkpoint-outcome')).toHaveAttribute('data-outcome', outcome);
+  await expect(page).toHaveURL(new RegExp('#checkpoint/' + result.run_id + '/result/' + result.id + '$'));
+  return result;
+}
+
+async function chooseOutage(page: Page, resource: 'service' | 'policy', wrongDiagnosis = false) {
+  const id = resource === 'service' ? 'endpointslice' : 'policy';
+  await page.getByTestId('checkpoint-inspect-' + id).click();
+  await expect(page.getByTestId('checkpoint-snapshot-' + id)).toBeVisible();
+  await page.getByTestId('checkpoint-diagnosis').selectOption(wrongDiagnosis ? 'service' : resource);
+  await page.getByTestId('checkpoint-observation').selectOption(resource === 'policy' && !wrongDiagnosis ? 'ingress' : 'endpoints');
+  await page.getByTestId('checkpoint-resource').selectOption(resource);
+}
+
+function checkpointRepair(starter: string, resource: 'service' | 'policy', alternate: boolean) {
+  const repaired = resource === 'service'
+    ? starter.replace('app: worker', alternate ? 'unit: http' : 'app: api')
+    : starter.replace(/matchLabels:\n( +)role: collector/, alternate
+      ? 'matchExpressions:\n$1- {key: role, operator: In, values: [reporter]}' : 'matchLabels:\n$1role: reporter');
+  expect(repaired).not.toEqual(starter);
+  return repaired;
+}
+
 for (const device of ['desktop', 'mobile'] as const) {
   test.describe(`${device} coaching`, () => {
     test.use(device === 'mobile'
       ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, userAgent: devices['Pixel 7'].userAgent }
       : { viewport: { width: 1440, height: 900 } });
+
+    test('checkpoint assigns both unseen incidents then records independent and repeat solutions', async ({ page, coachApp }) => {
+      test.setTimeout(90_000);
+      await setupOwner(page, coachApp.url);
+      const { read } = account(page, coachApp.url);
+      await page.getByTestId('dashboard-checkpoint').click();
+      const runIds = new Set<string>();
+      let ticket;
+      for (const [index, resource] of (['service', 'policy', 'service'] as const).entries()) {
+        const editor = page.getByTestId('checkpoint-yaml');
+        await expect(page.getByTestId('checkpoint-resource')).toBeVisible();
+        const runId = page.url().split('#checkpoint/')[1];
+        expect(runId).toMatch(/^[a-z0-9-]+$/);
+        expect(runIds.has(runId)).toBe(false);
+        runIds.add(runId);
+        const path = checkpointPath + '/' + runId;
+        const workspace = await read(path);
+        expect(workspace).toMatchObject({ case_id: resource === 'service' ? 'outage-01' : 'outage-02',
+          title: 'Diagnose the outage', inspected: [], hints: [], results: [],
+          draft: { resource: null, diagnosis: null, observation: null } });
+        expect(workspace).not.toHaveProperty('answer');
+        const publicContent = [workspace.ticket, workspace.instructions, workspace.diagnoses, workspace.observations];
+        if (ticket) expect(publicContent).toEqual(ticket);
+        else ticket = publicContent;
+        await chooseOutage(page, resource);
+        await editor.fill(checkpointRepair(workspace.starters[resource], resource, device === 'mobile'));
+        const result = await checkOutage(page, coachApp.url + '/api/v1' + path,
+          index < 2 ? 'first_unassisted' : 'practice_pass', [true, true, true]);
+        expect(result.hints).toEqual([]);
+        if (index === 1) {
+          await coachApp.restart(); await page.reload();
+          await expect(page.getByTestId('checkpoint-outcome')).toHaveAttribute('data-outcome', 'first_unassisted');
+          expect(await read(path + '/results/' + result.id)).toEqual(result);
+          await capture(page, 'outage-independent-' + device);
+        }
+        if (index < 2) await page.getByTestId('checkpoint-next').click();
+      }
+    });
+
+    test('checkpoint saves the exact Service and policy repair paths without interrupting the coach', async ({ page, coachApp }) => {
+      test.setTimeout(120_000);
+      await setupOwner(page, coachApp.url);
+      const { read, save } = account(page, coachApp.url);
+      const { offer } = await seedPolicyRepair(page, coachApp.url, false);
+      const { session: initial } = await save('post', '/coach/start', { scope: 'dashboard' });
+      await save('post', '/coach/session', { session_id: initial.id, revision: initial.revision, command: 'redirect', target: 'lesson' });
+      const scheduled = await save('post', '/coach/followups/' + offer.id, { command: 'accept', revision: offer.revision,
+        scheduled_date: daysAfter(offer.suggested_date, -3) });
+      const { session: held } = await save('post', '/coach/start', { scope: 'dashboard' });
+      expect(held.action).toBe('lesson');
+      expect(held.due_review.id).toBe(offer.id);
+      await page.reload();
+      await page.getByTestId('dashboard-checkpoint').click();
+      for (const resource of ['service', 'policy'] as const) {
+        const policy = resource === 'policy';
+        const editor = page.getByTestId('checkpoint-yaml');
+        await expect(page.getByTestId('checkpoint-resource')).toBeVisible();
+        const bookmark = page.url(), runId = bookmark.split('#checkpoint/')[1];
+        const path = checkpointPath + '/' + runId, runUrl = coachApp.url + '/api/v1' + path;
+        const workspace = await read(path);
+        const repaired = checkpointRepair(workspace.starters[resource], resource, device === 'mobile');
+        await chooseOutage(page, resource, policy);
+        await editor.fill(policy ? repaired : workspace.starters.service);
+        const miss = await checkOutage(page, runUrl, 'miss', policy ? [false, false, true] : [true, true, false]);
+        expect(miss.hints).toEqual([]);
+        await expect(page.getByTestId('checkpoint-next-action')).toContainText(miss.recommendation);
+        expect(miss.recommendation).toMatch(policy ? /endpoint.*(?:Pod|target)/i : /selector/i);
+        const missUrl = page.url();
+        await page.getByTestId('checkpoint-reopen').click();
+        if (policy) {
+          await page.getByTestId('checkpoint-hint').click();
+          await expect(page.getByTestId('checkpoint-shown-hint')).toBeVisible();
+          await page.getByTestId('checkpoint-diagnosis').selectOption('policy');
+          await page.getByTestId('checkpoint-observation').selectOption('ingress');
+        }
+        const yaml = repaired + '# Ready to check after restart.\n';
+        await editor.fill(yaml);
+        const saving = page.waitForResponse(r => r.url() === runUrl + '/draft' && r.request().method() === 'PUT');
+        await page.getByTestId('checkpoint-save').click();
+        expect((await saving).ok()).toBe(true);
+        const paused = await read(path);
+        expect(paused.draft).toMatchObject({ manifest: yaml, resource, diagnosis: resource,
+          observation: policy ? 'ingress' : 'endpoints' });
+        expect(paused.hints.map((hint: {result_id: string}) => hint.result_id)).toEqual(policy ? [miss.id] : []);
+        await page.getByRole('button', { name: 'Dashboard', exact: true }).click();
+        await page.getByTestId('dashboard-checkpoint').click();
+        await expect(page).toHaveURL(bookmark);
+        await coachApp.restart(); await page.reload();
+        await expect(page).toHaveURL(bookmark);
+        await expect(editor).toHaveValue(yaml);
+        await expect(page.getByTestId('checkpoint-diagnosis')).toHaveValue(resource);
+        await expect(page.getByTestId('checkpoint-observation')).toHaveValue(policy ? 'ingress' : 'endpoints');
+        await expect(page.getByTestId('checkpoint-resource')).toHaveValue(resource);
+        if (policy) await expect(page.getByTestId('checkpoint-shown-hint')).toContainText(paused.hints[0].text);
+        expect(await read(path)).toEqual(paused);
+        const pass = await checkOutage(page, runUrl, policy ? 'hinted_repair' : 'unassisted_repair', [true, true, true]);
+        expect(pass.draft).toEqual(paused.draft);
+        expect(pass.hints).toEqual(paused.hints);
+        const passUrl = page.url();
+        await coachApp.restart(); await page.reload();
+        await expect(page).toHaveURL(passUrl);
+        await expect(page.getByTestId('checkpoint-outcome')).toHaveAttribute('data-outcome', pass.outcome);
+        expect(await read(path + '/results/' + pass.id)).toEqual(pass);
+        const old = await page.context().newPage();
+        await old.goto(missUrl);
+        await expect(old.getByTestId('checkpoint-outcome')).toHaveAttribute('data-outcome', 'miss');
+        expect(await read(path + '/results/' + miss.id)).toEqual(miss);
+        await old.close();
+        if (policy) await capture(page, 'outage-hinted-' + device);
+        else await page.getByTestId('checkpoint-next').click();
+      }
+      expect((await read(dashboardSession)).session).toEqual(held);
+      expect((await read('/coach/followups/' + offer.id)).scheduled_date).toBe(scheduled.scheduled_date);
+    });
 
     test('a new owner gets a diagnostic and can redirect or end the session', async ({ page, coachApp }) => {
       await setupOwner(page, coachApp.url);

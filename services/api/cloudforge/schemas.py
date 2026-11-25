@@ -560,3 +560,102 @@ class FollowupCommand(StrictInput):
         if self.command == "reschedule" and self.scheduled_date is None:
             raise ValueError("Choose a new date")
         return self
+
+
+# Cross-objective checkpoint. Response types explicitly project learner-visible data.
+OutageResource = Literal["service", "policy"]
+OutageStatus = Literal["active", "completed"]
+OutageOutcome = Literal["miss", "first_unassisted", "unassisted_repair", "hinted_repair", "practice_pass"]
+
+
+class OutageStart(StrictInput):
+    after_run_id: str | None = Field(default=None, max_length=36)
+
+
+class OutageInspection(StrictInput):
+    snapshot_id: str = Field(max_length=40)
+
+
+class OutageHintRequest(StrictInput):
+    result_id: str = Field(max_length=36)
+
+
+class OutageDraft(StrictInput):
+    revision: int = Field(strict=True, ge=0)
+    diagnosis: str | None = Field(max_length=64)
+    observation: str | None = Field(max_length=64)
+    resource: OutageResource | None
+    manifest: str = Field(max_length=16384)
+
+
+class OutageCheck(StrictInput):
+    draft_revision: int = Field(strict=True, ge=0)
+
+
+class OutageOption(BaseModel):
+    id: str
+    label: str
+
+
+class OutageSnapshot(OutageOption):
+    content: str
+
+
+class OutageHint(BaseModel):
+    result_id: str
+    text: str
+
+
+class OutageSummary(BaseModel):
+    id: str
+    case_id: str
+    case_revision: int
+    status: OutageStatus
+    latest_result_id: str | None
+
+
+class OutageHistory(BaseModel):
+    can_assign: bool
+    runs: list[OutageSummary]
+
+
+class OutageFinding(BaseModel):
+    id: Literal["diagnosis", "evidence", "repair"]
+    passed: bool
+    message: str
+
+
+class OutageScore(BaseModel):
+    id: str
+    score: int
+    total: int
+    outcome: OutageOutcome
+
+
+class OutageRecord(BaseModel):
+    case_id: str
+    case_revision: int
+    grader_revision: int
+    title: str
+    ticket: str
+    snapshots: list[OutageSnapshot]
+    diagnoses: list[OutageOption]
+    observations: list[OutageOption]
+    inspected: list[str]
+    hints: list[OutageHint]
+    draft: OutageDraft
+
+
+class OutageWorkspace(OutageRecord):
+    id: str
+    status: OutageStatus
+    instructions: str
+    starters: dict[OutageResource, str]
+    results: list[OutageScore]
+
+
+class OutageResult(OutageRecord, OutageScore):
+    run_id: str
+    label: Literal["manifest checked"]
+    feedback: list[OutageFinding]
+    recommendation: str | None

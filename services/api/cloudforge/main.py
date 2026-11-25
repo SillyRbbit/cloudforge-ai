@@ -5,6 +5,7 @@ import os
 import secrets
 import time
 import uuid
+from contextlib import contextmanager
 from datetime import datetime, timezone
 
 from argon2 import PasswordHasher, Type
@@ -17,7 +18,7 @@ from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.orm import Session, defer
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import config, coach, followups, service_case
+from . import config, coach, followups, outage, service_case
 from .exercise_registry import COACH_EXERCISE_IDS, GRADERS, load_exercises
 from .catalog import CURRICULUM, DEFAULT_LESSON_ID, LESSONS, LESSON_BY_ID, get_pack, historical_lesson_title, objective_projection, snapshot_questions
 from .database import SCHEMA_VERSION, lock_owner, make_engine, write_session
@@ -31,6 +32,7 @@ from .schemas import (
     PracticeHistoryResponse, ScheduleReviewInput,
     ExerciseWorkspaceResponse, ExerciseDraftView, SaveExerciseDraft, CheckExerciseDraft, ExerciseResultView,
     ServiceCaseView, InspectCase, RequestCaseHint,
+    OutageStart, OutageWorkspace, OutageHistory, OutageResult, OutageInspection, OutageHintRequest, OutageDraft, OutageCheck,
 )
 
 COOKIE = "cf_session"
@@ -198,6 +200,7 @@ def exercise_summary(row):
 def create_app(url: str | None = None, origins: set[str] | None = None, pack_revision: int | None = None) -> FastAPI:
     selected_pack = get_pack(pack_revision)
     exercises = load_exercises(selected_pack, CURRICULUM)
+    checkpoint_cases = outage.load_cases() if selected_pack["revision"] >= 3 else {}
     # Keep the independent check out of the lesson practice catalog.
     review_sources = {source for source, objective in followups.SOURCE_OBJECTIVES.items()
                       if source in exercises and followups.TEMPLATES[objective] in exercises}
@@ -865,6 +868,68 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
             plan.entries = [{**entry, **changes} if entry["id"] == entry_id else dict(entry) for entry in plan.entries]
             plan.revision += 1
             return {"plan": render_study_plan(db, plan, completed_activity_ids(db, auth.user_id))}
+
+    @contextmanager
+    def checkpoint_session(request, *, mutate=False):
+        with (write_session(api.state.engine) if mutate else Session(api.state.engine)) as db:
+            auth = mutation_session(db, request) if mutate else session_from_request(db, request, required=True)
+            if mutate:
+                lock_owner(db, auth.user_id)
+            yield db, auth.user_id
+
+    @api.get("/v1/checkpoints/outage", response_model=OutageHistory)
+    def checkpoint_history(request: Request):
+        with checkpoint_session(request) as (db, owner):
+            records = outage.history(db, owner)
+            if not checkpoint_cases and not records["runs"]:
+                raise APIError(404, "checkpoint_unavailable", "The checkpoint is unavailable in this installation.")
+            return {**records, "can_assign": bool(checkpoint_cases)}
+
+    @api.post("/v1/checkpoints/outage/start", response_model=OutageWorkspace)
+    def start_checkpoint(payload: OutageStart, request: Request):
+        with checkpoint_session(request, mutate=True) as (db, owner):
+            run = outage.start(db, owner, checkpoint_cases, payload.after_run_id)
+            return outage.workspace(db, run)
+
+    @api.get("/v1/checkpoints/outage/{run_id}", response_model=OutageWorkspace)
+    def read_checkpoint(run_id: str, request: Request):
+        with checkpoint_session(request) as (db, owner):
+            return outage.workspace(db, outage.owned_run(db, owner, run_id))
+
+    @api.post("/v1/checkpoints/outage/{run_id}/inspect", response_model=OutageWorkspace)
+    def inspect_checkpoint(run_id: str, payload: OutageInspection, request: Request):
+        with checkpoint_session(request, mutate=True) as (db, owner):
+            run = outage.owned_run(db, owner, run_id)
+            outage.inspect_snapshot(run, payload.snapshot_id)
+            return outage.workspace(db, run)
+
+    @api.put("/v1/checkpoints/outage/{run_id}/draft", response_model=OutageWorkspace)
+    def save_checkpoint(run_id: str, payload: OutageDraft, request: Request):
+        with checkpoint_session(request, mutate=True) as (db, owner):
+            run = outage.owned_run(db, owner, run_id)
+            outage.save(run, payload)
+            return outage.workspace(db, run)
+
+    @api.post("/v1/checkpoints/outage/{run_id}/check", response_model=OutageResult)
+    def check_checkpoint(run_id: str, payload: OutageCheck, request: Request):
+        with checkpoint_session(request, mutate=True) as (db, owner):
+            return outage.check(db, outage.owned_run(db, owner, run_id), payload.draft_revision)
+
+    @api.post("/v1/checkpoints/outage/{run_id}/hint", response_model=OutageWorkspace)
+    def hint_checkpoint(run_id: str, payload: OutageHintRequest, request: Request):
+        with checkpoint_session(request, mutate=True) as (db, owner):
+            run = outage.owned_run(db, owner, run_id)
+            outage.hint(db, run, payload.result_id)
+            return outage.workspace(db, run)
+
+    @api.get("/v1/checkpoints/outage/{run_id}/results/{result_id}", response_model=OutageResult)
+    def checkpoint_result(run_id: str, result_id: str, request: Request):
+        with checkpoint_session(request) as (db, owner):
+            run = outage.owned_run(db, owner, run_id)
+            result = db.scalar(outage.result_query(run).where(outage.OutageCheckedResult.id == result_id))
+            if result is None:
+                raise APIError(404, "result_not_found", "Checkpoint result not found.")
+            return result.snapshot
 
     return api
 

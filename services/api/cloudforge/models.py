@@ -1,4 +1,4 @@
-"""Schema version 6. Private assessment snapshots never cross the API boundary."""
+"""Schema version 7. Private assessment snapshots never cross the API boundary."""
 
 from sqlalchemy import JSON, Float, ForeignKey, Integer, String, Text, UniqueConstraint, select
 from sqlalchemy.orm import DeclarativeBase, Mapped, column_property, mapped_column
@@ -143,3 +143,30 @@ class FollowupReview(Base):
     last_result_id: Mapped[str | None] = mapped_column(ForeignKey("exercise_results.id"))
     outcome: Mapped[str | None] = mapped_column(String(24))
     recommendation: Mapped[str | None] = mapped_column(Text)
+
+
+class OutageRun(Base):
+    __tablename__ = "outage_runs"
+    __table_args__ = (UniqueConstraint("owner_id", "sequence"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    owner_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    sequence: Mapped[int] = mapped_column(Integer)
+    case_id: Mapped[str] = mapped_column(String(80))
+    case_revision: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(16))
+    # Pin both public evidence and private rubric when assigning the run.
+    content: Mapped[dict] = mapped_column(JSON)
+    draft: Mapped[dict] = mapped_column(JSON)
+    inspected: Mapped[list] = mapped_column(JSON)
+    hints: Mapped[list] = mapped_column(JSON)
+
+
+class OutageCheckedResult(Base):
+    __tablename__ = "outage_results"
+    __table_args__ = (UniqueConstraint("run_id", "draft_revision"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    run_id: Mapped[str] = mapped_column(ForeignKey("outage_runs.id"), index=True)
+    draft_revision: Mapped[int] = mapped_column(Integer)
+    score: Mapped[int] = mapped_column(Integer)
+    outcome: Mapped[str] = mapped_column(String(24))
+    snapshot: Mapped[dict] = mapped_column(JSON)
