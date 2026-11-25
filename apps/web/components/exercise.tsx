@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ApiError, request } from "../lib/api";
 import type { ExerciseDraft, ExerciseResult, ExerciseWorkspace } from "../lib/types";
 import { useSavedRecord } from "../lib/use-saved-record";
@@ -31,6 +31,7 @@ function ReadStatus({ error, retry }: { error: string; retry: () => void }) {
 type EditorProps = {
   exerciseId: string;
   submittedResultId?: string;
+  repairEvidence?: ReactNode;
   onSavedSubmission?: () => void;
   csrf: string;
   onResult: (id: string) => void;
@@ -66,7 +67,7 @@ function SubmittedDraft({ initial, resultId, ...props }: EditorProps & { initial
   return <DraftEditor {...props} initial={initial} submitted={saved} />;
 }
 
-function DraftEditor({ initial, submitted, csrf, onResult, onSessionError, onDraftChange, onSavedSubmission }: EditorProps & {
+function DraftEditor({ initial, submitted, repairEvidence, csrf, onResult, onSessionError, onDraftChange, onSavedSubmission }: EditorProps & {
   initial: ExerciseWorkspace; submitted?: ExerciseResult;
 }) {
   const [workspace, setWorkspace] = useState(initial);
@@ -221,6 +222,7 @@ function DraftEditor({ initial, submitted, csrf, onResult, onSessionError, onDra
     </div>}
     <div className="exercise-layout">
       <section className="exercise-brief" aria-labelledby="exercise-task">
+        {repairEvidence}
         <h2 id="exercise-task">{workspace.case ? "Support ticket" : "Your task"}</h2>
         {workspace.case && <p className="case-ticket">{workspace.case.ticket}</p>}
         <p className="exercise-instructions">{exercise.instructions}</p>

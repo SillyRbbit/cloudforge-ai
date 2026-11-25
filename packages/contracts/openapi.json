@@ -2429,6 +2429,84 @@
         "title": "NotePrediction",
         "type": "object"
       },
+      "NoteRepairHandoff": {
+        "properties": {
+          "action": {
+            "enum": [
+              "retry_prediction",
+              "repair_selector",
+              "view_resolution"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "draft_revision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Draft Revision"
+          },
+          "exercise_id": {
+            "title": "Exercise Id",
+            "type": "string"
+          },
+          "focus": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NotePracticeFeedback"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "practice_id": {
+            "title": "Practice Id",
+            "type": "string"
+          },
+          "prediction_id": {
+            "title": "Prediction Id",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "service_result_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Service Result Id"
+          },
+          "source_result_id": {
+            "title": "Source Result Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "practice_id",
+          "prediction_id",
+          "source_result_id",
+          "exercise_id",
+          "action",
+          "reason",
+          "focus",
+          "draft_revision",
+          "service_result_id"
+        ],
+        "title": "NoteRepairHandoff",
+        "type": "object"
+      },
       "NoteSuggestionResponse": {
         "properties": {
           "suggestion": {
@@ -6492,6 +6570,54 @@
           }
         },
         "summary": "Save Note Prediction"
+      }
+    },
+    "/v1/note-practices/{practice_id}/results/{prediction_id}/handoff": {
+      "get": {
+        "operationId": "prediction_repair_handoff_v1_note_practices__practice_id__results__prediction_id__handoff_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "practice_id",
+            "required": true,
+            "schema": {
+              "title": "Practice Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "prediction_id",
+            "required": true,
+            "schema": {
+              "title": "Prediction Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoteRepairHandoff"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Prediction Repair Handoff"
       }
     },
     "/v1/notes": {

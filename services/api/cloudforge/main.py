@@ -33,7 +33,7 @@ from .schemas import (
     PracticeHistoryResponse, ScheduleReviewInput,
     ExerciseWorkspaceResponse, ExerciseDraftView, SaveExerciseDraft, CheckExerciseDraft, ExerciseResultView,
     ServiceCaseView, InspectCase, RequestCaseHint, SavedResultExplanation, SelectorAnswer, SelectorQuestion,
-    SaveSelectorNote, EditSelectorNote, SelectorNoteView, SelectorNotesList, NoteSuggestionResponse, NotePracticeView, NotePrediction,
+    SaveSelectorNote, EditSelectorNote, SelectorNoteView, SelectorNotesList, NoteSuggestionResponse, NotePracticeView, NotePrediction, NoteRepairHandoff,
     OutageStart, OutageWorkspace, OutageHistory, OutageResult, OutageInspection, OutageHintRequest, OutageDraft, OutageCheck,
 )
 
@@ -817,6 +817,17 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
         with Session(api.state.engine) as db:
             auth = session_from_request(db, request, required=True)
             return note_practice.view(db, owned_note_practice(db, auth.user_id, practice_id))
+
+    @api.get("/v1/note-practices/{practice_id}/results/{prediction_id}/handoff", response_model=NoteRepairHandoff)
+    def prediction_repair_handoff(practice_id: str, prediction_id: str, request: Request):
+        with Session(api.state.engine) as db:
+            auth = session_from_request(db, request, required=True)
+            practice = owned_note_practice(db, auth.user_id, practice_id)
+            prediction = db.scalar(select(NotePracticeResult).where(
+                NotePracticeResult.id == prediction_id, NotePracticeResult.practice_id == practice.id))
+            if prediction is None:
+                raise APIError(404, "prediction_not_found", "This checked prediction could not be found.")
+            return note_practice.repair_handoff(db, practice, prediction)
 
     def write_note_prediction(practice_id, payload, request, *, check):
         with write_session(api.state.engine) as db:

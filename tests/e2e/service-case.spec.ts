@@ -530,6 +530,135 @@ for (const device of ['desktop', 'mobile'] as const) {
       });
     }
 
+    test('applies a checked prediction to its Service repair and reopens the resolving check', { tag: '@restart-web' }, async ({ page, coachApp }) => {
+      const { url } = coachApp;
+      await createAccount(page, url);
+      await openCase(page, false);
+      await page.getByTestId('case-diagnosis').selectOption('selector');
+      const original = await check(page, service({ tier: 'api', track: 'blue' }), 'miss');
+      const originalUrl = page.url();
+      const serviceUrl = url + exercisePath;
+      const api = url + '/api/v1';
+      const session = await read(page, api + '/auth/session');
+      const headers = { Origin: url, 'X-CSRF-Token': session.csrf_token };
+      async function seed(path: string, data: object) {
+        const response = await page.request.post(api + path, { headers, data });
+        expect(response.ok(), path).toBe(true);
+        return response.json();
+      }
+      const question = '/exercise-results/' + original.id + '/selector-questions/missed';
+      const answer = await seed(question, {});
+      const note = await seed(question + '/note', { text: answer.suggested_takeaway });
+      const practice = await seed('/notes/' + note.id + '/practice', {});
+      const practicePath = '/note-practices/' + practice.id;
+      // More than one discrepancy tests which Pod the optional action actually chooses.
+      const wrong = await seed(practicePath + '/checks', {
+        revision: practice.revision, selected_pod_ids: ['charts-west', 'charts-sandbox'], no_pods_match: false,
+      });
+      const wrongUrl = url + '/#note-practice/' + practice.id + '/result/' + wrong.results[0].id;
+      const nextAction = page.getByTestId('prediction-next-action');
+      const editor = page.getByRole('textbox', { name: 'YAML manifest' });
+
+      // This unsubmitted YAML fixes the selector. It must still open as a draft.
+      const newer = service({ tier: 'api' }) + '# My saved edit after the source check.\n';
+      await page.getByRole('button', { name: /Back to exercise/ }).click();
+      await editor.fill(newer);
+      await page.getByRole('button', { name: 'Save draft', exact: true }).click();
+      await expect(page.locator('#draft-status')).toHaveText('Draft saved to your account.');
+      const before = await read(page, serviceUrl);
+      expect(before.results).toHaveLength(1);
+      await page.goto(wrongUrl);
+      await expect(page.getByRole('heading', { name: 'Incorrect prediction' })).toBeVisible();
+      const handoff = page.getByRole('region', { name: 'Apply this prediction to my repair' });
+      await expect(handoff).toContainText('charts-sandbox');
+      await expect(handoff).toContainText('analytics');
+      await expect(handoff.getByRole('button')).toHaveCount(1);
+      await nextAction.click();
+      const focusedUrl = wrongUrl + '/pod/charts-sandbox';
+      const pod = page.getByTestId('note-practice-feedback-charts-sandbox');
+      await expect(page).toHaveURL(focusedUrl);
+      await expect(pod).toBeFocused();
+      await coachApp.restartApp();
+      await page.reload();
+      await expect(page).toHaveURL(focusedUrl);
+      await expect(pod).toBeFocused();
+      await expect(pod).toContainText('sandbox');
+      await expect(pod).toContainText('analytics');
+      await capture(page, 'handoff-comparison-' + device);
+      await page.getByRole('button', { name: 'Retry prediction', exact: true }).click();
+      const checkbox = (name: string) => page.getByRole('checkbox', { name, exact: true });
+      for (const name of ['charts-west', 'charts-sandbox', 'charts-east']) {
+        const saved = page.waitForResponse(r => r.url() === api + practicePath + '/draft' && r.request().method() === 'PUT');
+        await checkbox(name).setChecked(name === 'charts-east');
+        expect((await saved).ok()).toBe(true);
+      }
+      await page.getByRole('button', { name: 'Check prediction', exact: true }).click();
+      await expect(page.getByRole('heading', { name: 'Correct on retry' })).toBeVisible();
+      const retryUrl = page.url();
+      const checked = await read(page, api + practicePath);
+      expect(checked.results.map((item: { outcome: string }) => item.outcome)).toEqual(['retry', 'incorrect']);
+      await nextAction.click();
+      const repairUrl = retryUrl + '/repair';
+      await expect(page).toHaveURL(repairUrl);
+      await expect(editor).toHaveValue(newer);
+      const miss = page.getByRole('region', { name: 'Original selector miss' });
+      const finding = original.feedback.find((item: { id: string }) => item.id === 'selector');
+      await expect(miss).toContainText(finding.message);
+      await miss.getByRole('button', { name: 'Open original result', exact: true }).click();
+      await expect(page).toHaveURL(originalUrl);
+      await expect(page.getByTestId('case-outcome')).toHaveAttribute('data-outcome', 'miss');
+      await page.goto(repairUrl);
+      await expect(miss).toContainText(finding.message);
+      await expect(editor).toHaveValue(newer);
+      await coachApp.restartApp();
+      await page.reload();
+      await expect(page).toHaveURL(repairUrl);
+      await expect(editor).toHaveValue(newer);
+      await expect(miss).toContainText(finding.message);
+      expect(await read(page, serviceUrl)).toEqual(before);
+      await capture(page, 'handoff-draft-' + device);
+
+      // Hold a second tab's click-time read while the first tab submits the repair.
+      // The delayed request still receives a real response from the local API.
+      const earlierTab = await page.context().newPage();
+      await earlierTab.goto(retryUrl);
+      const earlierAction = earlierTab.getByTestId('prediction-next-action');
+      await expect(earlierAction).toHaveText('Open current Service draft');
+      const decisionUrl = api + practicePath + '/results/' + checked.results[0].id + '/handoff';
+      let releaseRead!: () => void;
+      const afterRepair = new Promise<void>(resolve => { releaseRead = resolve; });
+      await earlierTab.route(decisionUrl, async route => {
+        await afterRepair;
+        await route.continue();
+      }, { times: 1 });
+      await Promise.all([earlierTab.waitForRequest(decisionUrl), earlierAction.click()]);
+      const repaired = await check(page, newer, 'hinted_repair').finally(releaseRead);
+      const resolvedUrl = page.url();
+      expect(resolvedUrl).toBe(url + '/#exercise/' + exerciseId + '/' + repaired.id);
+      await expect(earlierTab.getByText('Your saved Service evidence changed.', { exact: true })).toBeVisible();
+      await expect(earlierTab).toHaveURL(retryUrl);
+      await expect(earlierAction).toHaveText('Open resolving result');
+      await earlierAction.click();
+      await expect(earlierTab).toHaveURL(resolvedUrl);
+      await earlierTab.close();
+      // A later confirming pass cannot replace the exact check that first repaired the selector.
+      await page.getByRole('button', { name: /Back to exercise/ }).click();
+      const confirmation = await check(page, newer + '# Confirmed the selector.\n', 'practice_pass');
+      expect(confirmation.id).not.toBe(repaired.id);
+      await page.goto(retryUrl);
+      await expect(nextAction).toHaveText('Open resolving result');
+      await coachApp.restartApp();
+      await page.reload();
+      await expect(page.getByRole('heading', { name: 'Correct on retry' })).toBeVisible();
+      await expect(handoff.getByRole('button')).toHaveCount(1);
+      await nextAction.click();
+      await expect(page).toHaveURL(resolvedUrl);
+      await expect(page.getByTestId('case-outcome')).toHaveAttribute('data-outcome', 'hinted_repair');
+      expect(await read(page, api + '/exercise-results/' + repaired.id)).toEqual(repaired);
+      expect(await read(page, api + '/exercise-results/' + original.id)).toEqual(original);
+      expect(await read(page, api + practicePath)).toEqual(checked);
+    });
+
     test('save to my notes reopens private evidence and recalls a matching miss', { tag: '@restart-web' }, async ({ page, browser, coachApp }) => {
       await createAccount(page, coachApp.url);
       await openCase(page, false);

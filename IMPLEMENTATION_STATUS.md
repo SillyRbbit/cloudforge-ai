@@ -1,4 +1,28 @@
-# Implementation status — Practice this note
+# Implementation status — Apply this prediction to my repair
+
+Implemented locally on November 25, 2026. Each checked Pod prediction from an original inventory Service note offers one optional next action with a one-sentence reason. The handoff reads the learner's saved prediction and manifest results. The existing local Service grader still owns the manifest grade.
+
+### How the handoff chooses
+
+| Saved evidence | Action |
+| --- | --- |
+| The prediction missed or added a Pod | Open the exact checked prediction and focus one Pod in its frozen comparison. Prefer an extra Pod in a different namespace, then choose the lowest Pod ID in lexical order. For same-namespace Pods, explain the first differing or absent selector key in lexical order, or the first matching key for an omitted Pod that satisfied the whole selector. |
+| The prediction was correct and the latest submitted inventory check still fails the selector requirement | Show the current saved YAML and diagnosis in the regular Service editor, with the original miss, feedback and submitted YAML alongside. The reason cites the latest checked score and selector finding. A correct edit saved only as a draft still takes this path. |
+| The prediction was correct and the latest submitted inventory check passes the selector requirement | Link to the **first selector pass after the most recent miss**. Later confirmations keep that link. A newer miss reopens the draft path. A selector pass on a 3/4 check establishes the selector fix while the full result still shows its other missed requirement. |
+
+The result retains its first-prediction, retry or repeat label. Opening the recommendation uses an account-scoped read. The prediction page rechecks the recommendation when it regains focus and when the learner follows the action. If the target changed between display and click, the learner sees the new recommendation before navigating.
+
+### Verification
+
+- All 86 production browser scenarios passed in 2.8 minutes. Both layouts preserved the oldest due review, its scheduled date and the unfinished coach session after opening a prediction handoff.
+- The two-tab handoff test passed twice on each layout. When one tab submitted the repair while the other was opening a recommendation, the older prediction stayed open and showed the updated action. A second click opened the exact resolving check.
+- On desktop Chromium (1440 × 900) and mobile Chromium touch emulation (390 × 844), the prediction selected an extra Pod in `sandbox` for a Service in `analytics`. Among three discrepancies, the handoff focused that exact Pod and recovered keyboard focus after restarting Next.js and FastAPI.
+- Both layouts earned a correct retry and reopened a newer saved Service draft, including its YAML comment, beside the exact original miss. Merely opening the editor preserved the draft, grade and assistance. Submitting the manifest earned a checked repair. After a later confirming check and another restart, the old prediction still linked to the check that established the repair. The focused journeys each passed twice.
+- A disposable account carried existing note-practice history from merged commit `addb54f` into two new API processes. The handoff recovered its saved prediction, newer draft, original miss and resolving check. All 21 database tables were identical before and after the read-only handoff requests. The local SSD app restarted on schema 11 and required sign-in for the handoff.
+- All 424 SQLite API tests and 52 focused PostgreSQL 17 tests passed, including account isolation, tied Pod choices, missing labels, partial selector resolution, a relapse, a malformed manifest and preservation of due reviews, coach sessions, grades and assistance. Both suites reported the existing Starlette test-client deprecation warning. Content validation, content-upgrade checks, generated contracts, TypeScript and the production build passed.
+- Desktop and mobile captures are under `work/service-case-handoff-comparison-{desktop,mobile}.png` and `work/service-case-handoff-draft-{desktop,mobile}.png`.
+
+## Previous release — Practice this note
 
 Implemented locally on November 25, 2026. From **My notes**, a learner can predict which Pods a new Service selects. The note's original inventory Service finding determines the exercise, even after the learner edits the takeaway. The check runs on the local API.
 

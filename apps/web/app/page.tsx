@@ -208,7 +208,7 @@ export default function Home() {
   useEffect(() => {
     let controller = new AbortController();
     function restoreLocation() {
-      const [hash, lessonId, attemptId, followupResult] = window.location.hash.slice(1).split("/");
+      const [hash, lessonId, attemptId, followupResult, handoff, focusPod] = window.location.hash.slice(1).split("/");
       if (!hash || hash === "dashboard") setView("dashboard");
       requestedAttempt.current = null;
       requestedArchive.current = null;
@@ -219,8 +219,10 @@ export default function Home() {
       if (hash === "note-practice") {
         try {
           if (!lessonId) throw new Error("Missing practice");
-          setNotePractice({ notePracticeId: decodeURIComponent(lessonId),
-            resultId: attemptId === "result" && followupResult ? decodeURIComponent(followupResult) : null });
+          const resultId = attemptId === "result" && followupResult ? decodeURIComponent(followupResult) : null;
+          setNotePractice({ notePracticeId: decodeURIComponent(lessonId), resultId,
+            destination: resultId && handoff === "repair" ? { repair: true }
+              : resultId && handoff === "pod" && focusPod ? { podId: decodeURIComponent(focusPod) } : undefined });
         } catch { setNotePractice(null); }
         setNoteId(null);
         setView("notes");
@@ -501,6 +503,9 @@ export default function Home() {
     if (practiceNote) {
       destination = `#note-practice/${encodeURIComponent(practiceNote.notePracticeId)}`
         + (practiceNote.resultId ? `/result/${encodeURIComponent(practiceNote.resultId)}` : "");
+      if (practiceNote.destination) {
+        destination += "podId" in practiceNote.destination ? `/pod/${encodeURIComponent(practiceNote.destination.podId)}` : "/repair";
+      }
     }
     if (followup) {
       const suffix = followup.screen === "result" && followup.resultId ? `/result/${encodeURIComponent(followup.resultId)}`
@@ -529,7 +534,7 @@ export default function Home() {
     url.hash = next === "coach-block" && planned ? `#coach-block/${encodeURIComponent(planned.id)}` : destination;
     window.history.replaceState(null, "", url);
     setNotice(null);
-    if (!targetPlanEntry) {
+    if (!targetPlanEntry && !(practiceNote?.destination && "podId" in practiceNote.destination)) {
       navigationFocusFrame.current = window.requestAnimationFrame(() => {
         mainRef.current?.focus({ preventScroll: true });
         navigationFocusFrame.current = null;
@@ -784,8 +789,8 @@ export default function Home() {
   const followupProps = { csrf: session.csrf_token, onOpen: (route: FollowupRoute) => { navigate(route); }, onPlan: () => { navigate("plan"); },
     onSessionError: recoverSession, onDraftChange: recordDraftChange, onScheduleChanged: refreshReservedMinutes };
   const openNote = (id: string) => navigate({ noteId: id }, undefined, undefined, coachActivity || view === "coach" ? coach : null, block);
-  const openNotePractice = (notePracticeId: string, resultId: string | null = null) =>
-    navigate({ notePracticeId, resultId }, undefined, undefined, coachActivity ? coach : null, block);
+  const openNotePractice = (notePracticeId: string, resultId: string | null = null, destination?: NotePracticeRoute["destination"]) =>
+    navigate({ notePracticeId, resultId, destination }, undefined, undefined, coachActivity ? coach : null, block);
   const openNoteSourceResult = (id: string, resultId: string) =>
     navigate("exercise", undefined, { id, resultId }, coachActivity ? coach : null, block);
   const coachRepair = coach?.status === "active" && coach.action === "repair" && coach.target_id === serviceCaseId
