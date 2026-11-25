@@ -47,6 +47,10 @@ After a coached repair, a follow-up card explains what you repaired and offers a
 
 On the scheduled date, the review opens a separate reporting Deployment task. Use only `cloudforge-demo-only` in the saved YAML. A first unassisted delayed pass requires an unseen task and a first check that meets every requirement on a later calendar day than the repair. A same-day or previously seen task can earn a practice pass. After a miss, the review identifies one failed requirement and reopens its draft. The failed result and a later successful repair remain available separately.
 
+When a new session starts, the coach first looks for a due or overdue configuration review. It chooses the earliest scheduled date and uses the review ID to break a tie. The recommendation names the date and the original repair evidence. Open it to work on that exact review. A failed check takes you back to its saved draft with one action based on the missed requirement.
+
+If you return to unfinished work, you can keep going or switch to the suggested review. To leave a review for another session, defer it for this session. To change when it is due, reschedule it. After a successful check, the coach shows the recorded outcome and recommends the next eligible activity.
+
 ## Configuration exercises
 
 Open **Restrict ingress to the API Pods** from the NetworkPolicy lesson or its objective in the map. Write one NetworkPolicy for the study namespace and save your YAML to your account. Choose **Check manifest** for five requirement-level findings covering resource identity, destination Pods, traffic direction, source Pods and allowed ports.

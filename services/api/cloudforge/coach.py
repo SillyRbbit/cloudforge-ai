@@ -1,12 +1,13 @@
 """Local coaching for the application-configuration objective. All evidence is owner-scoped."""
 
 from copy import deepcopy
+from math import inf, nextafter
 from uuid import uuid4
 
 from sqlalchemy import select
 
 from . import followups
-from .models import Attempt, CoachSession, Completion, ExerciseDraft, ExerciseResult
+from .models import Attempt, CoachSession, Completion, ExerciseDraft, ExerciseResult, FollowupReview
 
 
 LESSON = "cka-application-configuration"
@@ -39,10 +40,16 @@ def view(session):
     if session is None:
         return {"session": None}
     state = session.state
+    displayed = {}
+    if state.get("selected_review"):
+        due = state["due_review"]
+        displayed = {"action": "followup", "target_id": due["id"], "reason": due["reason"], "hint": None}
     return {"session": {
         "id": session.id, "revision": session.revision, "status": session.status,
         **{key: state[key] for key in ("action", "target_id", "reason", "repair_outcome", "transfer_outcome")},
         "hint": state.get("hint"), "hints_shown": len(state["hints"]),
+        **{key: state[key] for key in ("due_review", "switch_candidate", "last_review") if key in state},
+        **displayed,
     }}
 
 
@@ -193,16 +200,63 @@ def persist(session, state):
         session.revision += 1
 
 
+def due_summary(row):
+    reason = f"For the review scheduled for {row.scheduled_date}, {row.reason[0].lower()}{row.reason[1:]}"
+    return {"id": row.id, "scheduled_date": row.scheduled_date, "status": row.status, "revision": row.revision,
+            "reason": reason, "recommendation": row.recommendation}
+
+
+def choose_review(db, owner, state, day, enabled, *, prioritize=False):
+    """Overlay a due review on the regular activity, retaining its hint, redirect and draft target."""
+    selected_id = state.get("selected_review")
+    deferred = state.get("deferred_reviews", [])
+    selected = db.get(FollowupReview, selected_id) if enabled and selected_id else None
+    if selected and selected.owner_id != owner:
+        selected = None
+    if selected and selected.status == "completed":
+        state["last_review"] = {"id": selected.id, "result_id": selected.last_result_id, "outcome": selected.outcome}
+    if selected and (not followups.available(selected, day) or selected.id in deferred):
+        selected = None
+
+    oldest = None
+    if enabled:
+        candidates = select(FollowupReview).where(FollowupReview.owner_id == owner,
+                    FollowupReview.status.in_(("scheduled", "needs_repair")), FollowupReview.scheduled_date <= day)
+        if deferred:
+            candidates = candidates.where(FollowupReview.id.not_in(deferred))
+        oldest = db.scalar(candidates.order_by(FollowupReview.scheduled_date, FollowupReview.id).limit(1))
+
+    if not selected and (prioritize or selected_id or state["action"] == "complete"):
+        selected = oldest
+    for key in ("selected_review", "due_review", "switch_candidate"):
+        state.pop(key, None)
+    if selected:
+        state["selected_review"] = selected.id
+        state["due_review"] = due_summary(selected)
+        if oldest and oldest.id != selected.id:
+            state["switch_candidate"] = due_summary(oldest)
+    elif oldest:
+        state["due_review"] = due_summary(oldest)
+
+
+def sync_reviews(db, session, day, enabled):
+    if session and session.status == "active":
+        state = deepcopy(session.state)
+        choose_review(db, session.owner_id, state, day, enabled)
+        persist(session, state)
+
+
 def refresh(db, session):
     state = deepcopy(session.state)
     decide(db, session.owner_id, state)
     persist(session, state)
 
 
-def start(db, owner, timestamp):
+def start(db, owner, timestamp, reviews_enabled):
     previous = latest_session(db, owner)
     if previous and previous.status == "active":
         refresh(db, previous)
+        sync_reviews(db, previous, followups.today(timestamp), reviews_enabled)
         return previous
     state = {"hints": [], "repair_outcome": None, "transfer_outcome": None}
     if previous:
@@ -210,7 +264,10 @@ def start(db, owner, timestamp):
             if key in previous.state:
                 state[key] = deepcopy(previous.state[key])
     decide(db, owner, state)
-    row = CoachSession(id=str(uuid4()), owner_id=owner, revision=1, started_at=timestamp, status="active", state=state)
+    choose_review(db, owner, state, followups.today(timestamp), reviews_enabled, prioritize=True)
+    # The latest saved session must remain deterministic even when two starts share one clock tick.
+    started_at = max(timestamp, nextafter(previous.started_at, inf)) if previous else timestamp
+    row = CoachSession(id=str(uuid4()), owner_id=owner, revision=1, started_at=started_at, status="active", state=state)
     db.add(row)
     return row
 
@@ -225,8 +282,22 @@ def command(db, session, payload, timestamp):
         refresh(db, session)
         return
     state = deepcopy(session.state)
-    if payload.command == "hint":
-        if state["action"] != "repair":
+    if payload.command == "switch_review":
+        candidate = state.get("switch_candidate") if state.get("selected_review") else state.get("due_review")
+        if not candidate or candidate["id"] != payload.review_id:
+            raise ValueError("Reopen the coach to switch to the current due review.")
+        state["selected_review"] = payload.review_id
+    elif payload.command == "defer_review":
+        due = state.get("due_review")
+        if not due or due["id"] != payload.review_id:
+            raise ValueError("Reopen the coach before deferring this review.")
+        state.setdefault("deferred_reviews", []).append(due["id"])
+        state.pop("selected_review", None)
+        if state["action"] == "complete":
+            state["redirect"] = {"action": "diagnostic", "marker": redirect_marker(db, session.owner_id, "diagnostic")}
+            set_decision(state, "diagnostic", LESSON, "You chose to leave the due review for another session and revisit the configuration questions.")
+    elif payload.command == "hint":
+        if state.get("selected_review") or state["action"] != "repair":
             raise ValueError("A repair hint is available only while repairing the original draft.")
         if state.get("hint"):
             return
@@ -237,6 +308,9 @@ def command(db, session, payload, timestamp):
         state["hint"] = hint
         focus["hinted"] = True
     else:
+        selected = state.pop("selected_review", None)
+        if selected:
+            state.setdefault("deferred_reviews", []).append(selected)
         action = payload.target
         state["redirect"] = {"action": action, "marker": redirect_marker(db, session.owner_id, action)}
         target = SECRET if action == "original" else LESSON
@@ -252,7 +326,7 @@ def activity_saved(db, owner, target_id, result=None):
     if session is None or session.status != "active":
         return
     state = deepcopy(session.state)
-    if (result and target_id == TRANSFER and state["action"] == "transfer" and graded(result)
+    if (result and target_id == TRANSFER and state["action"] == "transfer" and not state.get("selected_review") and graded(result)
             and not state.get("transfer_result_id")):
         first = db.scalar(checks(owner, TRANSFER).order_by(ExerciseResult.draft_revision).limit(1))
         if first.id != result.id:

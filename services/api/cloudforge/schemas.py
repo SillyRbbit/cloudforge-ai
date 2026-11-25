@@ -380,21 +380,39 @@ class ScheduleReviewInput(StrictInput):
     _valid_date = field_validator("scheduled_date")(calendar_date)
 
 
-CoachAction = Literal["diagnostic", "lesson", "original", "repair", "transfer", "complete"]
+CoachAction = Literal["diagnostic", "lesson", "original", "repair", "transfer", "complete", "followup"]
 CoachRedirect = Literal["diagnostic", "lesson", "original"]
 
 
 class CoachCommand(StrictInput):
     session_id: str = Field(min_length=1, max_length=36)
     revision: int = Field(strict=True, ge=1)
-    command: Literal["refresh", "hint", "redirect", "end"]
+    command: Literal["refresh", "hint", "redirect", "end", "switch_review", "defer_review"]
+    review_id: str | None = Field(default=None, min_length=1, max_length=36)
     target: CoachRedirect | None = None
 
     @model_validator(mode="after")
     def validate_target(self):
         if (self.command == "redirect") != (self.target is not None):
             raise ValueError("Supply a target only when redirecting the session")
+        if (self.command in ("switch_review", "defer_review")) != (self.review_id is not None):
+            raise ValueError("Supply the displayed review ID when switching or deferring a review")
         return self
+
+
+class CoachDueReview(BaseModel):
+    id: str
+    revision: int
+    status: Literal["scheduled", "needs_repair"]
+    scheduled_date: str
+    reason: str
+    recommendation: str | None
+
+
+class CoachReviewOutcome(BaseModel):
+    id: str
+    result_id: str
+    outcome: Literal["first_unassisted", "after_repair", "practice_pass"]
 
 
 class CoachSessionView(BaseModel):
@@ -402,6 +420,9 @@ class CoachSessionView(BaseModel):
     revision: int
     status: Literal["active", "ended"]
     action: CoachAction
+    due_review: CoachDueReview | None = Field(default=None, exclude_if=lambda value: value is None)
+    switch_candidate: CoachDueReview | None = Field(default=None, exclude_if=lambda value: value is None)
+    last_review: CoachReviewOutcome | None = Field(default=None, exclude_if=lambda value: value is None)
     target_id: str | None
     reason: str
     hint: str | None

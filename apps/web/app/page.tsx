@@ -400,6 +400,7 @@ export default function Home() {
     }
     const continueActivity = coachActivity && (
       (next === "exercise" && view === "exercise" && nextExercise?.id === exerciseRoute?.id)
+      || (typeof target !== "string" && view === "coach-review" && target.id === followupRoute?.id)
       || (next === "practice" && view === "practice" && selectedLesson.current === coach?.target_id)
     );
     const linked = !!coach && (fromCoach || continueActivity);
@@ -420,14 +421,14 @@ export default function Home() {
     return true;
   }
 
-  async function coachCommand(command: CoachCommand, target?: RedirectTarget) {
+  async function coachCommand(command: CoachCommand, target?: RedirectTarget, reviewId?: string) {
     if (busyRef.current || (command !== "start" && !coach)) return;
     busyRef.current = true; setBusy("coach"); setNotice(null);
     try {
       const starting = command === "start";
       const next = await request<CoachResponse>(starting ? "/coach/start" : "/coach/session", {
         method: "POST", csrf: sessionRef.current?.csrf_token,
-        body: starting ? {} : { session_id: coach!.id, revision: coach!.revision, command, ...(target ? { target } : {}) },
+        body: starting ? {} : { session_id: coach!.id, revision: coach!.revision, command, ...(target ? { target } : {}), ...(reviewId ? { review_id: reviewId } : {}) },
       });
       setCoach(next.session);
       if (starting) navigate("coach");
@@ -446,9 +447,19 @@ export default function Home() {
     } finally { busyRef.current = false; setBusy(null); }
   }
 
+  function openCoachedReview(route: FollowupRoute) {
+    navigate(route, undefined, undefined, true);
+  }
+
+  function returnToCoach() {
+    if (navigate("coach") && coach?.status === "active") void coachCommand("refresh");
+  }
+
   function openCoachAction() {
     if (!coach?.target_id) return;
-    if (coach.action === "diagnostic" || coach.action === "lesson") {
+    if (coach.action === "followup") {
+      openCoachedReview({ id: coach.target_id, screen: "exercise" });
+    } else if (coach.action === "diagnostic" || coach.action === "lesson") {
       void openLesson(coach.target_id, coach.action === "diagnostic", true);
     } else {
       navigate("exercise", undefined, { id: coach.target_id, resultId: null }, true);
@@ -618,12 +629,12 @@ export default function Home() {
       <main id="main-content" ref={mainRef} tabIndex={-1} className="main-content">
         {noticeElement}
         {!lesson || !progress ? <section className="empty-state"><h1>Your progress is unavailable</h1><p>We could not load the learning service. Your saved work has not been replaced.</p><button className="button primary" disabled={!!busy} onClick={() => void bootstrap()}>Retry connection</button></section> : <>
-          {view === "coach-review" && followupRoute && <CoachFollowups surface="detail" route={followupRoute} {...followupProps} />}
-          {view === "coach" && <CoachPanel coach={coach} busy={!!busy} onAction={openCoachAction} onCommand={(command, target) => void coachCommand(command, target)} />}
+          {view === "coach-review" && followupRoute && <CoachFollowups surface="detail" route={followupRoute} {...followupProps} onCoach={coachActivity ? returnToCoach : undefined} />}
+          {view === "coach" && <CoachPanel coach={coach} busy={!!busy} onAction={openCoachAction} onReview={openCoachedReview} onCommand={coachCommand} />}
           {view === "coach" && coachAvailable && <CoachFollowups surface="coach" coachRevision={coach?.revision} {...followupProps} />}
           {coachActivity && coach && (view === "lesson" || view === "practice" || view === "exercise") &&
             <CoachActivity coach={coach} busy={!!busy} checked={!!exerciseRoute?.resultId && view === "exercise"}
-              onReturn={() => { if (navigate("coach") && coach.status === "active") void coachCommand("refresh"); }}
+              onReturn={returnToCoach}
               onHint={() => void coachCommand("hint")} />}
           {view === "dashboard" && <>
             <div className="page-heading"><div><p className="eyebrow">YOUR LEARNING WORKSPACE</p><h1>Keep building, {firstName}.</h1><p className="lead">Small steps. Clear understanding. A plan you can return to.</p></div><span className="badge">CKA · Starter curriculum</span></div>

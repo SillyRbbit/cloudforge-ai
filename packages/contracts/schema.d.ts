@@ -559,7 +559,9 @@ export interface components {
              * Command
              * @enum {string}
              */
-            command: "refresh" | "hint" | "redirect" | "end";
+            command: "refresh" | "hint" | "redirect" | "end" | "switch_review" | "defer_review";
+            /** Review Id */
+            review_id?: string | null;
             /** Revision */
             revision: number;
             /** Session Id */
@@ -567,9 +569,39 @@ export interface components {
             /** Target */
             target?: ("diagnostic" | "lesson" | "original") | null;
         };
+        /** CoachDueReview */
+        CoachDueReview: {
+            /** Id */
+            id: string;
+            /** Reason */
+            reason: string;
+            /** Recommendation */
+            recommendation: string | null;
+            /** Revision */
+            revision: number;
+            /** Scheduled Date */
+            scheduled_date: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "scheduled" | "needs_repair";
+        };
         /** CoachResponse */
         CoachResponse: {
             session: components["schemas"]["CoachSessionView"] | null;
+        };
+        /** CoachReviewOutcome */
+        CoachReviewOutcome: {
+            /** Id */
+            id: string;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "first_unassisted" | "after_repair" | "practice_pass";
+            /** Result Id */
+            result_id: string;
         };
         /** CoachSessionView */
         CoachSessionView: {
@@ -577,13 +609,15 @@ export interface components {
              * Action
              * @enum {string}
              */
-            action: "diagnostic" | "lesson" | "original" | "repair" | "transfer" | "complete";
+            action: "diagnostic" | "lesson" | "original" | "repair" | "transfer" | "complete" | "followup";
+            due_review?: components["schemas"]["CoachDueReview"] | null;
             /** Hint */
             hint: string | null;
             /** Hints Shown */
             hints_shown: number;
             /** Id */
             id: string;
+            last_review?: components["schemas"]["CoachReviewOutcome"] | null;
             /** Reason */
             reason: string;
             /** Repair Outcome */
@@ -595,6 +629,7 @@ export interface components {
              * @enum {string}
              */
             status: "active" | "ended";
+            switch_candidate?: components["schemas"]["CoachDueReview"] | null;
             /** Target Id */
             target_id: string | null;
             /** Transfer Outcome */

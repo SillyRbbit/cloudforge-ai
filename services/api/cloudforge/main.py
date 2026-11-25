@@ -617,6 +617,7 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
                 db.flush()
                 row = owned_followup(db, auth.user_id, exercise_id[len(followups.PREFIX):])
                 followups.record_check(db, row, result)
+                coach.sync_reviews(db, coach.latest_session(db, auth.user_id), followups.today(result.checked_at), True)
             else:
                 coach.activity_saved(db, auth.user_id, exercise_id, result)
             return {**exercise_summary(result), **result.snapshot}
@@ -658,6 +659,7 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
             day = followups.today(now())
             try:
                 followups.command(row, payload, day)
+                coach.sync_reviews(db, coach.latest_session(db, auth.user_id), day, True)
             except ValueError as error:
                 raise APIError(409, "review_changed", str(error)) from error
             return followups.view(row, day)
@@ -668,10 +670,13 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
 
     @api.get("/v1/coach", response_model=CoachResponse)
     def read_coach(request: Request):
-        with Session(api.state.engine) as db:
+        with write_session(api.state.engine) as db:
             auth = session_from_request(db, request, required=True)
             require_coach_pack()
-            return coach.view(coach.latest_session(db, auth.user_id))
+            lock_owner(db, auth.user_id)
+            row = coach.latest_session(db, auth.user_id)
+            coach.sync_reviews(db, row, followups.today(now()), followups.TEMPLATE in exercises)
+            return coach.view(row)
 
     @api.post("/v1/coach/start", response_model=CoachResponse)
     def start_coach(_payload: EmptyInput, request: Request):
@@ -679,7 +684,7 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
             auth = mutation_session(db, request)
             require_coach_pack()
             lock_owner(db, auth.user_id)
-            return coach.view(coach.start(db, auth.user_id, now()))
+            return coach.view(coach.start(db, auth.user_id, now(), followups.TEMPLATE in exercises))
 
     @api.post("/v1/coach/session", response_model=CoachResponse)
     def update_coach(payload: CoachCommand, request: Request):
@@ -690,10 +695,13 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
             row = coach.latest_session(db, auth.user_id)
             if row is None or row.id != payload.session_id:
                 raise APIError(404, "coach_not_found", "This coaching session is unavailable.")
+            day = followups.today(now())
+            coach.sync_reviews(db, row, day, followups.TEMPLATE in exercises)
             if row.revision != payload.revision or row.status != "active":
                 raise APIError(409, "coach_changed", "Your coaching session changed. Reopen the saved decision.")
             try:
                 coach.command(db, row, payload, now())
+                coach.sync_reviews(db, row, day, followups.TEMPLATE in exercises)
             except ValueError as exc:
                 raise APIError(409, "coach_action_unavailable", str(exc)) from exc
             return coach.view(row)

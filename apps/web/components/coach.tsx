@@ -1,8 +1,9 @@
 import { useState } from "react";
 import type { CoachSession } from "../lib/types";
+import { followupOutcomes, type FollowupRoute } from "./coach-followups";
 
 export type RedirectTarget = "diagnostic" | "lesson" | "original";
-export type CoachCommand = "start" | "refresh" | "hint" | "redirect" | "end";
+export type CoachCommand = "start" | "refresh" | "hint" | "redirect" | "end" | "switch_review" | "defer_review";
 
 const nextSteps: Record<CoachSession["action"], { title: string; button: string; time: string }> = {
   diagnostic: { title: "Check your understanding", button: "Open diagnostic practice", time: "10-minute practice timer" },
@@ -10,6 +11,7 @@ const nextSteps: Record<CoachSession["action"], { title: string; button: string;
   original: { title: "Configure a Deployment", button: "Open the configuration exercise", time: "About 10 minutes" },
   repair: { title: "Repair your saved manifest", button: "Reopen my draft", time: "About 5 minutes" },
   transfer: { title: "Try a different Secret reference", button: "Open the variation", time: "About 10 minutes" },
+  followup: { title: "Your due review", button: "Open due review", time: "About 10 minutes" },
   complete: { title: "Session outcome", button: "", time: "" },
 };
 
@@ -30,22 +32,31 @@ export function CoachActivity({ coach, busy, onReturn, onHint, checked }: {
   </aside>;
 }
 
-export function CoachPanel({ coach, busy, onAction, onCommand }: {
+export function CoachPanel({ coach, busy, onAction, onCommand, onReview }: {
   coach: CoachSession | null; busy: boolean; onAction: () => void;
-  onCommand: (command: CoachCommand, target?: RedirectTarget) => void;
+  onCommand: (command: CoachCommand, target?: RedirectTarget, reviewId?: string) => void;
+  onReview: (route: FollowupRoute) => void;
 }) {
   const [redirect, setRedirect] = useState<RedirectTarget | "">("");
   const ended = coach?.status === "ended";
+  const due = coach?.action === "followup" ? coach.due_review : null;
+  const alternative = due ? coach?.switch_candidate : coach?.due_review;
+  const repairing = due?.status === "needs_repair";
   return <div data-testid="coach-session">
     <div className="page-heading"><div><p className="eyebrow">CKA · WORKLOADS-02</p><h1>Coach my next 15 minutes</h1>
       <p className="lead">Supply application configuration using ConfigMaps and Secrets.</p></div></div>
     {coach && <section className="coach-step" aria-labelledby="coach-step-title" aria-live="polite">
-      <div className="coach-activity-row"><h2 id="coach-step-title">{ended ? "Session ended" : nextSteps[coach.action].title}</h2>
+      <div className="coach-activity-row"><h2 id="coach-step-title">{ended ? "Session ended" : repairing ? "Repair your delayed review" : nextSteps[coach.action].title}</h2>
         {!ended && nextSteps[coach.action].time && <span>{nextSteps[coach.action].time}</span>}</div>
       <p className="coach-reason" data-testid="coach-reason">{coach.reason}</p>
+      {!ended && due?.recommendation && <p data-testid="coach-review-recommendation">{due.recommendation}</p>}
       {!ended && coach.action !== "complete" && <div className="button-row">
-        <button className="button primary" data-testid="coach-action" data-action={coach.action} disabled={busy} onClick={onAction}>{nextSteps[coach.action].button} →</button>
+        <button className="button primary" data-testid="coach-action" data-action={coach.action} disabled={busy} onClick={onAction}>{repairing ? "Reopen review draft" : nextSteps[coach.action].button} →</button>
+        {due && <button className="button secondary" data-testid="coach-reschedule" disabled={busy}
+          onClick={() => onReview({ id: due.id, screen: "detail" })}>Change review date</button>}
       </div>}
+      {!ended && due && <button className="text-button" data-testid="coach-defer-review" disabled={busy}
+        onClick={() => onCommand("defer_review", undefined, due.id)}>Leave this review for another session</button>}
       {!ended && <CoachHint coach={coach} busy={busy} onHint={() => onCommand("hint")} />}
       {(coach.repair_outcome || coach.transfer_outcome || coach.hints_shown > 0) && <dl className="coach-evidence">
         {coach.repair_outcome && <div><dt>Original manifest</dt><dd data-testid="coach-repair-outcome">{coach.repair_outcome === "assisted" ? "Repaired with a coach hint" : "Repaired without a coach hint"}</dd></div>}
@@ -53,6 +64,22 @@ export function CoachPanel({ coach, busy, onAction, onCommand }: {
         {coach.hints_shown > 0 && <div><dt>Hints shown</dt><dd>{coach.hints_shown}</dd></div>}
       </dl>}
     </section>}
+    {!ended && alternative && <aside className="coach-activity" aria-label="Optional due review">
+      <h3>A review is also due</h3>
+      <p data-testid="coach-review-reason">{alternative.reason}</p>
+      <div className="button-row">
+        <button className="button secondary" data-testid="coach-switch-review" disabled={busy}
+          onClick={() => onCommand("switch_review", undefined, alternative.id)}>Switch to this review</button>
+        {!due && <button className="text-button" data-testid="coach-defer-review" disabled={busy}
+          onClick={() => onCommand("defer_review", undefined, alternative.id)}>Keep my activity for this session</button>}
+      </div>
+    </aside>}
+    {coach?.last_review && <div className="coach-activity" aria-label="Last delayed review">
+      <p className="delayed-outcome" data-testid="coach-last-review-outcome">{followupOutcomes[coach.last_review.outcome]}</p>
+      <button className="text-button" disabled={busy} onClick={() => onReview({
+        id: coach.last_review!.id, screen: "result", resultId: coach.last_review!.result_id,
+      })}>Open checked result →</button>
+    </div>}
     {(!coach || ended) ? <button className="button primary" data-testid="coach-start" disabled={busy} onClick={() => onCommand("start")}>{coach ? "Start another session" : "Start session"}</button> :
       <div className="coach-controls">
         <form onSubmit={(event) => { event.preventDefault(); if (redirect) onCommand("redirect", redirect); }}>
