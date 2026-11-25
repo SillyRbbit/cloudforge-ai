@@ -5,7 +5,7 @@ from sqlalchemy import select
 
 from . import service_case
 from .exercise_registry import FOLLOWUP_ID, NETWORK_FOLLOWUP_ID
-from .models import CoachSession, ExerciseResult, FollowupReview, ServiceCaseProgress
+from .models import CoachSession, ExerciseResult, FollowupReview, OutageReview, ServiceCaseProgress
 
 TEMPLATE = FOLLOWUP_ID
 TEMPLATES = {"workloads-02": FOLLOWUP_ID, "networking-02": NETWORK_FOLLOWUP_ID,
@@ -70,9 +70,14 @@ def available(row, day):
 
 
 def view(row, day):
-    return {"id": row.id, "objective_id": SOURCE_OBJECTIVES[row.source_exercise_id], "revision": row.revision, "status": row.status, "reason": row.reason,
+    if isinstance(row, OutageReview):
+        location = {"kind": "outage", "objective_id": row.objective_id, "exercise_id": None, "run_id": row.run_id,
+                    "source_run_id": row.source_run_id, "source_miss_id": row.source_miss_id}
+    else:
+        location = {"objective_id": SOURCE_OBJECTIVES[row.source_exercise_id], "exercise_id": PREFIX + row.id}
+    return {**location, "id": row.id, "revision": row.revision, "status": row.status, "reason": row.reason,
             "suggested_date": suggested(row, day), "scheduled_date": row.scheduled_date,
-            "available": available(row, day), "exercise_id": PREFIX + row.id,
+            "available": available(row, day),
             "first_result_id": row.first_result_id, "last_result_id": row.last_result_id,
             "outcome": row.outcome, "recommendation": row.recommendation}
 

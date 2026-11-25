@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { CoachEvidence, CoachObjective, CoachScope, CoachSession } from "../lib/types";
-import { followupOutcomes, reviewTitles, type FollowupRoute } from "./coach-followups";
+import { followupOutcomes, reviewTitle, type FollowupRoute } from "./coach-followups";
 
 type RedirectTarget = "diagnostic" | "lesson" | "original";
 export type CoachRequest =
@@ -63,7 +63,7 @@ export function CoachActivity({ coach, busy, onReturn, onHint, showHint }: {
   coach: CoachSession; busy: boolean; onReturn: () => void; onHint: () => void; showHint: boolean;
 }) {
   return <aside className="coach-activity" aria-label="Coached activity">
-    <div className="coach-activity-row"><span>15-minute coach · {objectives[coach.objective_id].name}</span>
+    <div className="coach-activity-row"><span>15-minute coach · {coach.action === "followup" && coach.due_review?.kind === "outage" ? reviewTitle(coach.due_review) : objectives[coach.objective_id].name}</span>
       <button className="text-button" data-testid="coach-return" disabled={busy} onClick={onReturn}>Return to coach →</button></div>
     {showHint && <CoachHint coach={coach} busy={busy} onHint={onHint} />}
   </aside>;
@@ -87,6 +87,12 @@ const evidenceOutcomes: Record<CoachEvidence["outcome"], string> = {
   expired: "time expired",
 };
 
+function evidenceLabel(item: CoachEvidence) {
+  if (item.kind === "checkpoint" && item.review_id) return "original outage checkpoint";
+  if (item.kind === "delayed_review" && item.run_id) return "outage recheck";
+  return `${objectives[item.objective_id].name} ${evidenceKinds[item.kind]}`;
+}
+
 function EvidenceResults({ items, prefix, busy, onOpen }: {
   items?: CoachEvidence[]; prefix: string; busy: boolean; onOpen: (item: CoachEvidence) => void;
 }) {
@@ -95,7 +101,7 @@ function EvidenceResults({ items, prefix, busy, onOpen }: {
     {items.map((item) => <li key={item.result_id}>
       <button className="text-button" disabled={busy} data-testid={`${prefix}-evidence-result-${item.result_id}`}
         onClick={() => onOpen(item)}>
-        Open {objectives[item.objective_id].name} {evidenceKinds[item.kind]} · {item.kind === "delayed_review" && item.outcome === "practice_pass" ? "practice pass" : evidenceOutcomes[item.outcome]} ({item.score}/{item.total})
+        Open {evidenceLabel(item)} · {item.kind === "delayed_review" && item.outcome === "practice_pass" ? "practice pass" : evidenceOutcomes[item.outcome]} ({item.score}/{item.total})
       </button>
     </li>)}
   </ul>;
@@ -117,11 +123,11 @@ export function CoachPanel({ coach, busy, onAction, onCommand, onReview, onNetwo
   const alternative = due ? coach?.switch_candidate : coach?.due_review;
   const repairing = due?.status === "needs_repair";
   return <div data-testid="coach-session">
-    <div className="page-heading"><div><p className="eyebrow">CKA · {coach && coach.scope !== "dashboard" ? "Objective coach" : "Dashboard coach"}{coach && <> · <span data-testid="coach-objective" data-objective={coach.objective_id}>{coach.objective_id}</span></>}</p><h1>Coach my next 15 minutes</h1>
-      <p className="lead">{objective?.title ?? "Choose a CKA activity using your review dates and saved results."}</p></div></div>
+    <div className="page-heading"><div><p className="eyebrow">CKA · {coach && coach.scope !== "dashboard" ? "Objective coach" : "Dashboard coach"}{coach && due?.kind !== "outage" && <> · <span data-testid="coach-objective" data-objective={coach.objective_id}>{coach.objective_id}</span></>}</p><h1>Coach my next 15 minutes</h1>
+      <p className="lead">{due?.kind === "outage" ? "Investigate the reporting client’s connection using the supplied snapshots." : objective?.title ?? "Choose a CKA activity using your review dates and saved results."}</p></div></div>
     {coach && step && <section className="coach-step" aria-labelledby="coach-step-title" aria-live="polite">
-      <div className="coach-activity-row"><h2 id="coach-step-title">{ended ? "Session ended" : due ? reviewTitles[due.objective_id] : step.title}</h2>
-        {!ended && step.time && <span>{step.time}</span>}</div>
+      <div className="coach-activity-row"><h2 id="coach-step-title">{ended ? "Session ended" : due ? reviewTitle(due) : step.title}</h2>
+        {!ended && step.time && <span>{due?.kind === "outage" ? "About 15 minutes" : step.time}</span>}</div>
       <p className="coach-reason" data-testid="coach-reason">{coach.reason}</p>
       <EvidenceResults items={coach.evidence} prefix="coach" busy={busy} onOpen={onEvidence} />
       {!ended && due?.recommendation && <p data-testid="coach-review-recommendation">{due.recommendation}</p>}
@@ -140,7 +146,7 @@ export function CoachPanel({ coach, busy, onAction, onCommand, onReview, onNetwo
       </dl>}
     </section>}
     {!ended && alternative && <aside className="coach-activity" aria-label="Optional due review">
-      <h3>{reviewTitles[alternative.objective_id]} is also due</h3>
+      <h3>{reviewTitle(alternative)} is also due</h3>
       <p data-testid="coach-review-reason">{alternative.reason}</p>
       <EvidenceResults items={alternative.evidence} prefix="coach-due" busy={busy} onOpen={onEvidence} />
       <div className="button-row">
@@ -164,7 +170,7 @@ export function CoachPanel({ coach, busy, onAction, onCommand, onReview, onNetwo
         onClick={() => onNetworkResult(coach.network_outcome!.result_id)}>Open checked result →</button>
     </div>}
     {coach?.last_review && <div className="coach-activity" aria-label="Last delayed review">
-      <h3>{reviewTitles[coach.last_review.objective_id]}</h3>
+      <h3>{reviewTitle(coach.last_review)}</h3>
       <p className="delayed-outcome" data-testid="coach-last-review-outcome">{followupOutcomes[coach.last_review.outcome]}</p>
       <button className="text-button" disabled={busy} onClick={() => onReview({
         id: coach.last_review!.id, screen: "result", resultId: coach.last_review!.result_id,

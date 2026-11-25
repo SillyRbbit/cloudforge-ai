@@ -125,7 +125,18 @@ class CoachSession(Base):
     state: Mapped[dict] = mapped_column(JSON)
 
 
-class FollowupReview(Base):
+class ReviewSchedule:
+    repaired_on: Mapped[str] = mapped_column(String(10))
+    reason: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(16))
+    revision: Mapped[int] = mapped_column(Integer)
+    scheduled_date: Mapped[str | None] = mapped_column(String(10))
+    opened_on: Mapped[str | None] = mapped_column(String(10))
+    outcome: Mapped[str | None] = mapped_column(String(24))
+    recommendation: Mapped[str | None] = mapped_column(Text)
+
+
+class FollowupReview(ReviewSchedule, Base):
     __tablename__ = "followup_reviews"
     # One offer per repaired result, even when a later coach session inherits it.
     id: Mapped[str] = mapped_column(ForeignKey("exercise_results.id"), primary_key=True)
@@ -133,16 +144,8 @@ class FollowupReview(Base):
     # Route both old and new invitations using the immutable original checked result.
     source_exercise_id = column_property(select(ExerciseResult.exercise_id).where(ExerciseResult.id == id)
                                          .correlate_except(ExerciseResult).scalar_subquery())
-    repaired_on: Mapped[str] = mapped_column(String(10))
-    reason: Mapped[str] = mapped_column(Text)
-    status: Mapped[str] = mapped_column(String(16))
-    revision: Mapped[int] = mapped_column(Integer)
-    scheduled_date: Mapped[str | None] = mapped_column(String(10))
-    opened_on: Mapped[str | None] = mapped_column(String(10))
     first_result_id: Mapped[str | None] = mapped_column(ForeignKey("exercise_results.id"))
     last_result_id: Mapped[str | None] = mapped_column(ForeignKey("exercise_results.id"))
-    outcome: Mapped[str | None] = mapped_column(String(24))
-    recommendation: Mapped[str | None] = mapped_column(Text)
 
 
 class OutageRun(Base):
@@ -170,3 +173,16 @@ class OutageCheckedResult(Base):
     score: Mapped[int] = mapped_column(Integer)
     outcome: Mapped[str] = mapped_column(String(24))
     snapshot: Mapped[dict] = mapped_column(JSON)
+
+
+class OutageReview(ReviewSchedule, Base):
+    __tablename__ = "outage_reviews"
+    id: Mapped[str] = mapped_column(ForeignKey("outage_results.id"), primary_key=True)
+    owner_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    source_run_id: Mapped[str] = mapped_column(ForeignKey("outage_runs.id"))
+    source_miss_id: Mapped[str] = mapped_column(ForeignKey("outage_results.id"))
+    # Scope of the original repair. The delayed assignment is cross-objective.
+    objective_id: Mapped[str] = mapped_column(String(32))
+    run_id: Mapped[str | None] = mapped_column(ForeignKey("outage_runs.id"), unique=True)
+    first_result_id: Mapped[str | None] = mapped_column(ForeignKey("outage_results.id"))
+    last_result_id: Mapped[str | None] = mapped_column(ForeignKey("outage_results.id"))

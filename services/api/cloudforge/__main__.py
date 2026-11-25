@@ -18,9 +18,13 @@ def main():
         from .content_registry import load_curriculum
         selected = next(pack for pack in packs if pack["revision"] == active)
         exercises = load_exercises(selected, load_curriculum())
-        from .outage import load_cases
+        from .outage import RECHECK_CATALOG, load_cases
         cases = load_cases() if active >= 3 else {}
-        print(f"Validated {len(packs)} immutable content packs, {len(exercises)} active exercises and {len(cases)} outage cases; active pack revision {active}.")
+        rechecks = load_cases(RECHECK_CATALOG) if active >= 3 else {}
+        if cases.keys() & rechecks.keys():
+            raise ValueError("Original and recheck case IDs must be distinct")
+        print(f"Validated {len(packs)} immutable content packs, {len(exercises)} active exercises, "
+              f"{len(cases)} outage cases and {len(rechecks)} outage recheck variants; active pack revision {active}.")
         return
     if args.command == "publish-content":
         if not args.candidate:

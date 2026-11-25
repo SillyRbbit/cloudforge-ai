@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ApiError, request } from "../lib/api";
 import type { CoachEvidence, OutageHistory, OutageResult, OutageWorkspace } from "../lib/types";
 import { useSavedRecord } from "../lib/use-saved-record";
@@ -25,7 +25,8 @@ type BaseProps = {
 };
 type PanelProps = BaseProps & {
   route: CheckpointRoute;
-  onDashboard: () => void;
+  onBack?: () => void;
+  resultFollowup?: ReactNode;
   onDraftChange: (dirty: boolean) => void;
   handoff?: CoachEvidence;
   onCoach?: () => void;
@@ -230,7 +231,7 @@ function CheckpointEditor({ initial, csrf, onOpen, onSessionError, onDraftChange
     }
   }
   return <>
-    <div className="page-heading"><div><p className="eyebrow">CKA · 15-minute checkpoint</p>
+    <div className="page-heading"><div><p className="eyebrow">CKA · {workspace.review_id ? "Delayed outage recheck" : "15-minute checkpoint"}</p>
       <h1>{workspace.title}</h1><p className="lead">{workspace.ticket}</p></div>
       {closed && <span className="badge teal">Completed</span>}</div>
     <div className="exercise-layout">
@@ -301,7 +302,7 @@ function ResultPage({ result, ...props }: PanelProps & { result: OutageResult })
   const latest = history?.runs[0];
   const submitted = result.draft;
   return <section data-testid="checkpoint-result">
-    <div className="page-heading"><div><p className="eyebrow">Saved checkpoint · Case revision {result.case_revision} · Grader revision {result.grader_revision}</p>
+    <div className="page-heading"><div><p className="eyebrow">{result.review_id ? "Saved outage recheck" : "Saved checkpoint"} · Case revision {result.case_revision} · Grader revision {result.grader_revision}</p>
       <h1>{result.title}</h1><p className="lead">{result.ticket}</p></div><span className="badge teal">{result.label}</span></div>
     <div className="exercise-score"><strong>{result.score}<small> / {result.total}</small></strong>
       <div><h2 data-testid="checkpoint-outcome" data-outcome={result.outcome}>{outcomeLabels[result.outcome]}</h2>
@@ -311,11 +312,12 @@ function ResultPage({ result, ...props }: PanelProps & { result: OutageResult })
         <div><span className={`badge ${item.passed ? "teal" : "amber"}`}>{item.passed ? "Met" : "Needs attention"}</span>
           <h3>{feedbackLabels[item.id]}</h3></div><p>{item.message}</p></li>)}</ul></section>
     {result.recommendation && <aside className="coach-step" data-testid="checkpoint-next-action"><h2>Next action</h2><p>{result.recommendation}</p></aside>}
+    {!result.review_id && (result.outcome === "hinted_repair" || result.outcome === "unassisted_repair") && props.resultFollowup}
     <div className="button-row"><button className="button secondary" data-testid="checkpoint-reopen"
       onClick={() => props.onOpen({ runId: result.run_id, resultId: null })}>{result.outcome === "miss" ? "Reopen saved draft" : "Review saved checkpoint"}</button>
       {props.onCoach && <button className="button secondary" data-testid="checkpoint-open-coach" disabled={props.coachBusy}
         onClick={props.onCoach}>Coach my next 15 minutes →</button>}
-      {history?.can_assign && latest?.id === result.run_id && latest.status === "completed" && latest.latest_result_id === result.id && <StartButton {...props} after={result.run_id} />}</div>
+      {!result.review_id && history?.can_assign && latest?.id === result.run_id && latest.status === "completed" && latest.latest_result_id === result.id && <StartButton {...props} after={result.run_id} />}</div>
     <section className="case-record" aria-label="Submitted evidence"><h2>Submitted response</h2>
       <dl><div><dt>Diagnosis</dt><dd>{result.diagnoses.find((item) => item.id === submitted.diagnosis)?.label ?? "None"}</dd></div>
         <div><dt>Supporting observation</dt><dd>{result.observations.find((item) => item.id === submitted.observation)?.label ?? "None"}</dd></div>
@@ -334,7 +336,35 @@ export function CheckpointPanel(props: PanelProps) {
   const path = runPath(route.runId) + (route.resultId ? "/results/" + encodeURIComponent(route.resultId) : "");
   const { data, error, retry } = useSavedRecord<OutageWorkspace | OutageResult>(path, onSessionError);
   return <>
-    <button className="text-button back-link" onClick={props.onDashboard}>← Dashboard</button>
+    {props.onBack && <button className="text-button back-link" onClick={props.onBack}>← Dashboard</button>}
     {!data ? <ReadStatus error={error} retry={retry} /> : "run_id" in data ? <ResultPage {...props} result={data} /> : <CheckpointEditor {...props} initial={data} />}
   </>;
+}
+
+
+// Viewing the review detail is read-only. Opening its exercise assigns or resumes the same run.
+export function OutageRecheck({ reviewId, runId, resultId, csrf, onOpen, onSessionError, onDraftChange }: {
+  reviewId: string; runId?: string | null; resultId?: string;
+} & Pick<PanelProps, "csrf" | "onOpen" | "onSessionError" | "onDraftChange">) {
+  const [assignedId, setAssignedId] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  const [retry, setRetry] = useState(0);
+  useEffect(() => {
+    if (runId || resultId) return;
+    const controller = new AbortController();
+    setError("");
+    request<OutageWorkspace>(`/coach/followups/${encodeURIComponent(reviewId)}/checkpoint`, {
+      method: "POST", csrf, signal: controller.signal,
+    }).then((workspace) => {
+      if (!controller.signal.aborted) setAssignedId(workspace.id);
+    }).catch(async (problem: unknown) => {
+      if (!controller.signal.aborted && !await onSessionError(problem)) setError(messageOf(problem));
+    });
+    return () => controller.abort();
+  }, [reviewId, runId, resultId, csrf, onSessionError, retry]);
+  const id = runId ?? assignedId;
+  if (!id) return resultId ? <p role="alert">This review has no assigned checkpoint.</p>
+    : <ReadStatus error={error} retry={() => setRetry((n) => n + 1)} />;
+  return <CheckpointPanel key={id + "/" + (resultId ?? "")} route={{ runId: id, resultId: resultId ?? null }}
+    csrf={csrf} coachBusy={false} onOpen={onOpen} onSessionError={onSessionError} onDraftChange={onDraftChange} />;
 }

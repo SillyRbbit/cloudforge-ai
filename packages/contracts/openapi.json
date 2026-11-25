@@ -347,6 +347,18 @@
             "title": "Id",
             "type": "string"
           },
+          "kind": {
+            "anyOf": [
+              {
+                "const": "outage",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
           "objective_id": {
             "enum": [
               "workloads-02",
@@ -374,6 +386,17 @@
           "revision": {
             "title": "Revision",
             "type": "integer"
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Id"
           },
           "scheduled_date": {
             "title": "Scheduled Date",
@@ -551,6 +574,18 @@
             "title": "Id",
             "type": "string"
           },
+          "kind": {
+            "anyOf": [
+              {
+                "const": "outage",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
           "objective_id": {
             "enum": [
               "workloads-02",
@@ -574,6 +609,17 @@
           "result_id": {
             "title": "Result Id",
             "type": "string"
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Id"
           }
         },
         "required": [
@@ -1294,8 +1340,15 @@
             "type": "boolean"
           },
           "exercise_id": {
-            "title": "Exercise Id",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exercise Id"
           },
           "first_result_id": {
             "anyOf": [
@@ -1311,6 +1364,18 @@
           "id": {
             "title": "Id",
             "type": "string"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "const": "outage",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
           },
           "last_result_id": {
             "anyOf": [
@@ -1369,6 +1434,17 @@
             "title": "Revision",
             "type": "integer"
           },
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Id"
+          },
           "scheduled_date": {
             "anyOf": [
               {
@@ -1379,6 +1455,28 @@
               }
             ],
             "title": "Scheduled Date"
+          },
+          "source_miss_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Miss Id"
+          },
+          "source_run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Run Id"
           },
           "status": {
             "enum": [
@@ -2271,6 +2369,17 @@
             ],
             "title": "Recommendation"
           },
+          "review_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Id"
+          },
           "run_id": {
             "title": "Run Id",
             "type": "string"
@@ -2503,6 +2612,17 @@
             },
             "title": "Results",
             "type": "array"
+          },
+          "review_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Id"
           },
           "snapshots": {
             "items": {
@@ -4236,6 +4356,45 @@
           }
         },
         "summary": "Edit Followup"
+      }
+    },
+    "/v1/coach/followups/{review_id}/checkpoint": {
+      "post": {
+        "operationId": "open_outage_review_v1_coach_followups__review_id__checkpoint_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "review_id",
+            "required": true,
+            "schema": {
+              "title": "Review Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OutageWorkspace"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Open Outage Review"
       }
     },
     "/v1/coach/session": {

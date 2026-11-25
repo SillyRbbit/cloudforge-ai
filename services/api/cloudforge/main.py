@@ -18,11 +18,11 @@ from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.orm import Session, defer
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import config, coach, followups, outage, service_case
+from . import config, coach, followups, outage, outage_reviews, service_case
 from .exercise_registry import COACH_EXERCISE_IDS, GRADERS, load_exercises
 from .catalog import CURRICULUM, DEFAULT_LESSON_ID, LESSONS, LESSON_BY_ID, get_pack, historical_lesson_title, objective_projection, snapshot_questions
 from .database import SCHEMA_VERSION, lock_owner, make_engine, write_session
-from .models import CoachSession, FollowupReview, ExerciseDraft, ExerciseResult, Attempt, AuthSession, Completion, IdempotencyRecord, LoginLimit, SchemaVersion, StudyPlan, User
+from .models import CoachSession, FollowupReview, OutageReview, ExerciseDraft, ExerciseResult, Attempt, AuthSession, Completion, IdempotencyRecord, LoginLimit, SchemaVersion, StudyPlan, User
 from .planning import generate_entries, plan_view
 from .schemas import (
     FollowupCommand, FollowupList, FollowupView, CoachResponse, CoachCommand, CoachStart, CoachScope, AttemptResponse, CompletionInput, CompletionResponse, EmptyInput,
@@ -201,6 +201,7 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
     selected_pack = get_pack(pack_revision)
     exercises = load_exercises(selected_pack, CURRICULUM)
     checkpoint_cases = outage.load_cases() if selected_pack["revision"] >= 3 else {}
+    recheck_cases = outage.load_cases(outage.RECHECK_CATALOG) if checkpoint_cases and outage.RECHECK_CATALOG.is_dir() else {}
     # Keep the independent check out of the lesson practice catalog.
     review_sources = {source for source, objective in followups.SOURCE_OBJECTIVES.items()
                       if source in exercises and followups.TEMPLATES[objective] in exercises}
@@ -542,6 +543,12 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
             raise APIError(404, "review_not_found", "This follow-up review could not be found.")
         return row
 
+    def scheduled_review(db, owner, review_id):
+        delayed = db.get(OutageReview, review_id)
+        if delayed and delayed.owner_id == owner:
+            return delayed
+        return owned_followup(db, owner, review_id)
+
     def current_exercise(db, owner, exercise_id, *, read_only=False):
         if exercise_id.startswith(followups.PREFIX):
             row = owned_followup(db, owner, exercise_id[len(followups.PREFIX):])
@@ -700,9 +707,11 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
     def list_followups(request: Request):
         with Session(api.state.engine) as db:
             auth = session_from_request(db, request, required=True)
-            rows = db.scalars(select(FollowupReview).where(FollowupReview.owner_id == auth.user_id,
-                                      FollowupReview.source_exercise_id.in_(review_sources))
-                              .order_by(FollowupReview.repaired_on.desc(), FollowupReview.id))
+            rows = list(db.scalars(select(FollowupReview).where(FollowupReview.owner_id == auth.user_id,
+                                                                 FollowupReview.source_exercise_id.in_(review_sources))))
+            rows.extend(db.scalars(select(OutageReview).where(OutageReview.owner_id == auth.user_id)))
+            rows.sort(key=lambda row: row.id)
+            rows.sort(key=lambda row: row.repaired_on, reverse=True)
             day = followups.today(now())
             return {"reviews": [followups.view(row, day) for row in rows]}
 
@@ -710,14 +719,14 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
     def read_followup(review_id: str, request: Request):
         with Session(api.state.engine) as db:
             auth = session_from_request(db, request, required=True)
-            return followups.view(owned_followup(db, auth.user_id, review_id), followups.today(now()))
+            return followups.view(scheduled_review(db, auth.user_id, review_id), followups.today(now()))
 
     @api.post("/v1/coach/followups/{review_id}", response_model=FollowupView)
     def edit_followup(review_id: str, payload: FollowupCommand, request: Request):
         with coach_transaction() as db:
             auth = mutation_session(db, request)
             lock_owner(db, auth.user_id)
-            row = owned_followup(db, auth.user_id, review_id)
+            row = scheduled_review(db, auth.user_id, review_id)
             day = followups.today(now())
             try:
                 followups.command(row, payload, day)
@@ -877,6 +886,25 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
                 lock_owner(db, auth.user_id)
             yield db, auth.user_id
 
+    @api.post("/v1/coach/followups/{review_id}/checkpoint", response_model=OutageWorkspace)
+    def open_outage_review(review_id: str, request: Request):
+        with checkpoint_session(request, mutate=True) as (db, owner):
+            review = db.get(OutageReview, review_id)
+            if not review or review.owner_id != owner:
+                raise APIError(404, "review_not_found", "This outage recheck could not be found.")
+            try:
+                run = outage_reviews.open_run(db, review, recheck_cases, followups.today(now()))
+            except ValueError as error:
+                raise APIError(409, "review_unavailable", str(error)) from error
+            return outage.workspace(db, run, review)
+
+    def accessible_run(db, owner, run_id):
+        run = outage.owned_run(db, owner, run_id)
+        review = outage_reviews.for_run(db, run)
+        if review and review.status != "completed" and not followups.available(review, followups.today(now())):
+            raise APIError(409, "review_unavailable", "This recheck opens on its scheduled date.")
+        return run, review
+
     @api.get("/v1/checkpoints/outage", response_model=OutageHistory)
     def checkpoint_history(request: Request):
         with checkpoint_session(request) as (db, owner):
@@ -894,36 +922,46 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
     @api.get("/v1/checkpoints/outage/{run_id}", response_model=OutageWorkspace)
     def read_checkpoint(run_id: str, request: Request):
         with checkpoint_session(request) as (db, owner):
-            return outage.workspace(db, outage.owned_run(db, owner, run_id))
+            run, review = accessible_run(db, owner, run_id)
+            return outage.workspace(db, run, review)
 
     @api.post("/v1/checkpoints/outage/{run_id}/inspect", response_model=OutageWorkspace)
     def inspect_checkpoint(run_id: str, payload: OutageInspection, request: Request):
         with checkpoint_session(request, mutate=True) as (db, owner):
-            run = outage.owned_run(db, owner, run_id)
+            run, review = accessible_run(db, owner, run_id)
             outage.inspect_snapshot(run, payload.snapshot_id)
-            return outage.workspace(db, run)
+            return outage.workspace(db, run, review)
 
     @api.put("/v1/checkpoints/outage/{run_id}/draft", response_model=OutageWorkspace)
     def save_checkpoint(run_id: str, payload: OutageDraft, request: Request):
         with checkpoint_session(request, mutate=True) as (db, owner):
-            run = outage.owned_run(db, owner, run_id)
+            run, review = accessible_run(db, owner, run_id)
             outage.save(run, payload)
-            return outage.workspace(db, run)
+            return outage.workspace(db, run, review)
 
     @api.post("/v1/checkpoints/outage/{run_id}/check", response_model=OutageResult)
     def check_checkpoint(run_id: str, payload: OutageCheck, request: Request):
         with checkpoint_session(request, mutate=True) as (db, owner):
-            result, created = outage.check(db, outage.owned_run(db, owner, run_id), payload.draft_revision)
+            run, review = accessible_run(db, owner, run_id)
+            result, created = outage.check(db, run, payload.draft_revision, review)
             if created:
-                coach.checkpoint_checked(db, owner, run_id)
+                db.flush()  # The review stores a foreign key to this new frozen result.
+                day = followups.today(now())
+                if review:
+                    outage_reviews.record(review, result)
+                    coach.sync_all_reviews(db, owner, day, review_sources)
+                else:
+                    if recheck_cases:
+                        outage_reviews.offer(db, run, result, day)
+                    coach.checkpoint_checked(db, owner, run_id)
             return result
 
     @api.post("/v1/checkpoints/outage/{run_id}/hint", response_model=OutageWorkspace)
     def hint_checkpoint(run_id: str, payload: OutageHintRequest, request: Request):
         with checkpoint_session(request, mutate=True) as (db, owner):
-            run = outage.owned_run(db, owner, run_id)
+            run, review = accessible_run(db, owner, run_id)
             outage.hint(db, run, payload.result_id)
-            return outage.workspace(db, run)
+            return outage.workspace(db, run, review)
 
     @api.get("/v1/checkpoints/outage/{run_id}/results/{result_id}", response_model=OutageResult)
     def checkpoint_result(run_id: str, result_id: str, request: Request):

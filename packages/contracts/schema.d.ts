@@ -345,6 +345,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/coach/followups/{review_id}/checkpoint": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Open Outage Review */
+        post: operations["open_outage_review_v1_coach_followups__review_id__checkpoint_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/coach/session": {
         parameters: {
             query?: never;
@@ -783,6 +800,8 @@ export interface components {
             evidence?: components["schemas"]["CoachEvidence"][];
             /** Id */
             id: string;
+            /** Kind */
+            kind?: "outage" | null;
             /**
              * Objective Id
              * @enum {string}
@@ -794,6 +813,8 @@ export interface components {
             recommendation: string | null;
             /** Revision */
             revision: number;
+            /** Run Id */
+            run_id?: string | null;
             /** Scheduled Date */
             scheduled_date: string;
             /**
@@ -844,6 +865,8 @@ export interface components {
         CoachReviewOutcome: {
             /** Id */
             id: string;
+            /** Kind */
+            kind?: "outage" | null;
             /**
              * Objective Id
              * @enum {string}
@@ -856,6 +879,8 @@ export interface components {
             outcome: "first_unassisted" | "after_repair" | "practice_pass" | "hinted_repair" | "unassisted_repair";
             /** Result Id */
             result_id: string;
+            /** Run Id */
+            run_id?: string | null;
         };
         /** CoachSessionView */
         CoachSessionView: {
@@ -1092,11 +1117,13 @@ export interface components {
             /** Available */
             available: boolean;
             /** Exercise Id */
-            exercise_id: string;
+            exercise_id: string | null;
             /** First Result Id */
             first_result_id: string | null;
             /** Id */
             id: string;
+            /** Kind */
+            kind?: "outage" | null;
             /** Last Result Id */
             last_result_id: string | null;
             /**
@@ -1112,8 +1139,14 @@ export interface components {
             recommendation: string | null;
             /** Revision */
             revision: number;
+            /** Run Id */
+            run_id?: string | null;
             /** Scheduled Date */
             scheduled_date: string | null;
+            /** Source Miss Id */
+            source_miss_id?: string | null;
+            /** Source Run Id */
+            source_run_id?: string | null;
             /**
              * Status
              * @enum {string}
@@ -1429,6 +1462,8 @@ export interface components {
             outcome: "miss" | "first_unassisted" | "unassisted_repair" | "hinted_repair" | "practice_pass";
             /** Recommendation */
             recommendation: string | null;
+            /** Review Id */
+            review_id?: string | null;
             /** Run Id */
             run_id: string;
             /** Score */
@@ -1509,6 +1544,8 @@ export interface components {
             observations: components["schemas"]["OutageOption"][];
             /** Results */
             results: components["schemas"]["OutageScore"][];
+            /** Review Id */
+            review_id?: string | null;
             /** Snapshots */
             snapshots: components["schemas"]["OutageSnapshot"][];
             /** Starters */
@@ -2419,6 +2456,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FollowupView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    open_outage_review_v1_coach_followups__review_id__checkpoint_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                review_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutageWorkspace"];
                 };
             };
             /** @description Validation Error */

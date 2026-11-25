@@ -274,20 +274,21 @@ async function capture(page: Page, name: string) {
 
 const checkpointPath = '/checkpoints/outage';
 
-async function checkOutage(page: Page, runUrl: string, outcome: string, dimensions: boolean[]) {
+async function checkOutage(page: Page, runUrl: string, outcome: string, dimensions: boolean[], reviewId?: string) {
   const checking = page.waitForResponse(r => r.url() === runUrl + '/check' && r.request().method() === 'POST');
   await page.getByTestId('checkpoint-check').click();
   const response = await checking;
   expect(response.ok(), await response.text()).toBe(true);
   const result = await response.json();
   expect(result).toMatchObject({ outcome, label: 'manifest checked', total: 3,
-    score: dimensions.filter(Boolean).length, case_revision: 1, grader_revision: 1 });
+    score: dimensions.filter(Boolean).length, case_revision: 1, grader_revision: reviewId ? 2 : 1 });
   for (const [index, id] of ['diagnosis', 'evidence', 'repair'].entries()) {
     expect(result.feedback.find((f: {id: string}) => f.id === id)?.passed, id).toBe(dimensions[index]);
     await expect(page.getByTestId('checkpoint-feedback-' + id)).toBeVisible();
   }
   await expect(page.getByTestId('checkpoint-outcome')).toHaveAttribute('data-outcome', outcome);
-  await expect(page).toHaveURL(new RegExp('#checkpoint/' + result.run_id + '/result/' + result.id + '$'));
+  const route = reviewId ? '#coach-review/' + reviewId : '#checkpoint/' + result.run_id;
+  await expect(page).toHaveURL(new RegExp(route + '/result/' + result.id + '$'));
   return result;
 }
 
@@ -309,11 +310,204 @@ function checkpointRepair(starter: string, resource: 'service' | 'policy', alter
   return repaired;
 }
 
+async function seedOutageRepair(page: Page, url: string, resource: 'service' | 'policy', previousRun: string | null, hinted: boolean) {
+  const { save } = account(page, url);
+  const run = await save('post', checkpointPath + '/start', { after_run_id: previousRun });
+  const path = checkpointPath + '/' + run.id;
+  const snapshot = resource === 'service' ? 'endpointslice' : 'policy';
+  const inspected = await save('post', path + '/inspect', { snapshot_id: snapshot });
+  const draft = await save('put', path + '/draft', {
+    ...inspected.draft, resource, manifest: run.starters[resource], diagnosis: resource,
+    observation: resource === 'service' ? 'endpoints' : 'ingress',
+  });
+  const miss = await save('post', path + '/check', { draft_revision: draft.draft.revision });
+  expect(miss).toMatchObject({ score: 2, outcome: 'miss' });
+  const workspace = hinted ? await save('post', path + '/hint', { result_id: miss.id }) : draft;
+  const fixed = await save('put', path + '/draft', {
+    ...workspace.draft, manifest: checkpointRepair(run.starters[resource], resource, false),
+  });
+  const repair = await save('post', path + '/check', { draft_revision: fixed.draft.revision });
+  expect(repair).toMatchObject({ score: 3, run_id: run.id, outcome: hinted ? 'hinted_repair' : 'unassisted_repair' });
+  return { run, miss, repair };
+}
+
 for (const device of ['desktop', 'mobile'] as const) {
   test.describe(`${device} coaching`, () => {
     test.use(device === 'mobile'
       ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, userAgent: devices['Pixel 7'].userAgent }
       : { viewport: { width: 1440, height: 900 } });
+
+    test('three-day outage rechecks preserve mixed due order, both unseen causes, exact repairs and repeat credit', async ({ page, coachApp }) => {
+      test.setTimeout(180_000);
+      await setupOwner(page, coachApp.url);
+      const { read, save } = account(page, coachApp.url);
+      const { offer: ordinary } = await seedPolicyRepair(page, coachApp.url, false);
+      const list = '/coach/followups';
+      const { session: dashboard } = await save('post', '/coach/start', { scope: 'dashboard' });
+      await save('post', '/coach/session', { session_id: dashboard.id, revision: dashboard.revision, command: 'redirect', target: 'lesson' });
+      const sources = [];
+      for (const [i, resource] of (['service', 'policy', 'service', 'policy'] as const).entries()) {
+        const source = await seedOutageRepair(page, coachApp.url, resource, sources.at(-1)?.run.id ?? null, i === 1);
+        sources.push(source);
+        await page.goto(coachApp.url + '/#checkpoint/' + source.run.id + '/result/' + source.repair.id);
+        const offer = await read(list + '/' + source.repair.id);
+        const card = page.getByTestId('followup-offer');
+        await expect(card).toHaveAttribute('data-review-id', offer.id);
+        expect(offer).toMatchObject({ kind: 'outage', status: 'offered', source_run_id: source.run.id, source_miss_id: source.miss.id });
+        expect(offer.run_id ?? null).toBeNull();
+        expect(offer.suggested_date).toBe(daysAfter(new Intl.DateTimeFormat('en-CA').format(new Date()), 3));
+        await expect(card.getByTestId('followup-evidence')).toContainText(offer.reason);
+        expect(offer.reason).toMatch(/repair|manifest/i);
+        expect(offer.reason).toMatch(i === 1 ? /with (?:a |the )?(?:requested |coach )?hint|after .*hint|requested a hint/i : /without .*hint|no .*hint/i);
+        if (i === 3) {
+          await card.getByTestId('followup-skip').click();
+          await expect(card).toHaveCount(0);
+          expect((await read(list + '/' + offer.id)).status).toBe('skipped');
+          continue;
+        }
+        // Date order interleaves this checkpoint with an ordinary NetworkPolicy review.
+        const date = daysAfter(offer.suggested_date, [1, 2, 3][i]);
+        await card.getByTestId('followup-date').fill(date);
+        const scheduled = page.waitForResponse(r => r.request().method() === 'POST' && r.url().endsWith(list + '/' + offer.id));
+        await card.getByTestId('followup-accept').click();
+        expect((await scheduled).ok()).toBe(true);
+        const duplicate = await save('post', list + '/' + offer.id, { command: 'accept', revision: offer.revision, scheduled_date: date });
+        expect(duplicate).toMatchObject({ id: offer.id, status: 'scheduled', scheduled_date: date });
+        expect(duplicate.run_id ?? null).toBeNull();
+        expect((await read(list)).reviews.filter((r: {id: string}) => r.id === offer.id)).toHaveLength(1);
+      }
+      const regularDate = daysAfter(ordinary.suggested_date, 1);
+      await save('post', list + '/' + ordinary.id, { revision: ordinary.revision, command: 'accept', scheduled_date: regularDate });
+      const firstId = sources[0].repair.id;
+      await page.getByRole('button', { name: 'Study plan', exact: true }).click();
+      const planRow = page.getByTestId('plan-followup-' + firstId);
+      await expect(planRow).toBeVisible();
+      await expect(planRow).not.toContainText(/selector|NetworkPolicy|ledger-front|ingress/i);
+      await planRow.getByTestId('followup-open-' + firstId).click();
+      await expect(page.getByTestId('followup-enter')).toHaveCount(0);
+      const future = await read(list + '/' + firstId);
+      expect(future.run_id ?? null).toBeNull();
+      await page.getByTestId('followup-date').fill(future.suggested_date);
+      const rescheduling = page.waitForResponse(r => r.request().method() === 'POST' && r.url().endsWith(list + '/' + firstId));
+      await page.getByTestId('followup-reschedule').click();
+      expect((await rescheduling).ok()).toBe(true);
+      expect((await read(list + '/' + firstId)).scheduled_date).toBe(future.suggested_date);
+      expect((await read(list + '/' + ordinary.id)).scheduled_date).toBe(regularDate);
+
+      await coachApp.restart(7);
+      await signInAfterTimeAdvance(page, coachApp.url);
+      const entry = page.getByTestId('dashboard-followup-' + firstId);
+      await expect(entry).toContainText(/outage/i);
+      await expect(entry).not.toContainText(/selector|NetworkPolicy|ledger-front|ingress/i);
+      await openMapCoach(page, 'networking-02');
+      const scoped = (await read(networkSession)).session;
+      expect(scoped.due_review.id).toBe(ordinary.id);
+      await page.getByRole('button', { name: 'Dashboard', exact: true }).click();
+      await page.getByTestId('dashboard-coach').click();
+      const action = page.getByTestId('coach-action');
+      await expect(action).toHaveAttribute('data-action', 'lesson');
+      expect((await read(dashboardSession)).session.due_review.id).toBe(firstId);
+      await page.getByTestId('coach-switch-review').click();
+      await expect(action).toHaveAttribute('data-action', 'followup');
+
+      const assignments: string[] = [];
+      for (const [i, source] of sources.slice(0, 3).entries()) {
+        const reviewId = source.repair.id, reviewPath = list + '/' + reviewId;
+        if (i > 0) {
+          // End the previous coach session so the dashboard selects the oldest eligible review.
+          const previous = (await read(dashboardSession)).session;
+          await save('post', '/coach/session', { command: 'end', session_id: previous.id, revision: previous.revision });
+          await page.getByRole('button', { name: 'Dashboard', exact: true }).click();
+          await page.getByTestId('dashboard-coach').click();
+          await expect(action).toHaveAttribute('data-action', 'followup');
+          if (i === 1) {
+            expect((await read(dashboardSession)).session.target_id).toBe(ordinary.id);
+            const later = daysAfter(ordinary.suggested_date, 10);
+            await page.getByTestId('coach-reschedule').click();
+            const change = page.waitForResponse(r => r.request().method() === 'POST' && r.url().endsWith(list + '/' + ordinary.id));
+            await page.getByTestId('followup-date').fill(later);
+            await page.getByTestId('followup-reschedule').click();
+            expect((await change).ok()).toBe(true);
+            await page.getByTestId('coach-return').click();
+            expect((await read(list + '/' + ordinary.id)).scheduled_date).toBe(later);
+          }
+        }
+        await expect(action).toHaveAttribute('data-action', 'followup');
+        expect((await read(dashboardSession)).session.target_id).toBe(reviewId);
+        await action.click();
+        await expect(page.getByTestId('checkpoint-resource')).toBeVisible();
+        const editorUrl = page.url();
+        expect(editorUrl).toContain('#coach-review/' + reviewId + '/exercise');
+        const { run_id: runId } = await read(reviewPath);
+        const path = checkpointPath + '/' + runId;
+        const run = await read(path);
+        assignments.push(run.case_id);
+        expect(['outage-03', 'outage-04']).toContain(run.case_id);
+        const resource = run.case_id === 'outage-03' ? 'service' : 'policy';
+        expect(run.ticket).toBe('A reporting client cannot reach an API through its Service.');
+        expect(run).toMatchObject({ inspected: [], hints: [], results: [], case_revision: 1, grader_revision: 2 });
+        await chooseOutage(page, resource);
+        const editor = page.getByTestId('checkpoint-yaml');
+        const valid = resource === 'service'
+          ? run.starters.service.replace('component: ledger-v1', device === 'mobile' ? 'plane: request' : 'component: ledger-api')
+          : run.starters.policy.replace('client: exports', 'client: reports');
+        expect(valid).not.toBe(run.starters[resource]);
+        let missed;
+        const runUrl = coachApp.url + '/api/v1' + path;
+        if (i === 1) {
+          missed = await checkOutage(page, runUrl, 'miss', [true, true, false], reviewId);
+          await page.getByTestId('coach-return').click();
+          const proof = page.getByTestId('coach-evidence-result-' + missed.id);
+          await expect(proof).toContainText(/outage recheck/i);
+          await proof.click();
+          await expect(page).toHaveURL(new RegExp('#coach-review/' + reviewId + '/result/' + missed.id + '$'));
+          await expect(page.getByTestId('checkpoint-feedback-repair')).toContainText('Needs attention');
+          await page.getByTestId('followup-back').click();
+          await page.getByTestId('followup-enter').click();
+          await expect(editor).toHaveValue(run.starters[resource]);
+          await page.getByTestId('checkpoint-hint').click();
+          await expect(page.getByTestId('checkpoint-shown-hint')).toBeVisible();
+        }
+        const yaml = valid + '# Saved delayed response.\n';
+        await editor.fill(yaml);
+        const saving = page.waitForResponse(r => r.request().method() === 'PUT' && r.url() === runUrl + '/draft');
+        await page.getByTestId('checkpoint-save').click();
+        expect((await saving).ok()).toBe(true);
+        await coachApp.restart();
+        await page.reload();
+        await expect(page).toHaveURL(editorUrl);
+        await expect(editor).toHaveValue(yaml);
+        if (missed) {
+          await expect(page.getByTestId('checkpoint-shown-hint')).toBeVisible();
+          expect(await read(path + '/results/' + missed.id)).toEqual(missed);
+        }
+        expect((await read(reviewPath)).run_id).toBe(runId);
+        const outcome = ['first_unassisted', 'hinted_repair', 'practice_pass'][i];
+        const passed = await checkOutage(page, runUrl, outcome, [true, true, true], reviewId);
+        expect(passed.hints.map((h: {result_id:string}) => h.result_id)).toEqual(missed ? [missed.id] : []);
+        expect(await read(reviewPath)).toMatchObject({ run_id: runId, status: 'completed', first_result_id: missed?.id ?? passed.id, last_result_id: passed.id, outcome });
+        const resultUrl = page.url();
+        await coachApp.restart();
+        await page.reload();
+        await expect(page).toHaveURL(resultUrl);
+        await expect(page.getByTestId('checkpoint-outcome')).toHaveAttribute('data-outcome', outcome);
+        expect(await read(path + '/results/' + passed.id)).toEqual(passed);
+        if (i < 2) await capture(page, 'outage-recheck-' + outcome + '-' + device);
+        await page.getByTestId('followup-back').click();
+        await expect(page.getByTestId('followup-detail')).toBeVisible();
+        const detailUrl = page.url();
+        for (const [which, archived] of [['miss', source.miss], ['repair', source.repair]] as const) {
+          await page.getByTestId('followup-source-' + which).click();
+          await expect(page.getByTestId('checkpoint-outcome')).toHaveAttribute('data-outcome', archived.outcome);
+          expect(await read(checkpointPath + '/' + source.run.id + '/results/' + archived.id)).toEqual(archived);
+          await page.goto(detailUrl);
+        }
+      }
+      expect(new Set(assignments.slice(0, 2))).toEqual(new Set(['outage-03', 'outage-04']));
+      expect(assignments[2]).toBe(assignments[0]);
+      expect((await read(checkpointPath)).runs.map((r: {id:string}) => r.id).sort()).toEqual(sources.map(s => s.run.id).sort());
+      expect((await read(list)).reviews.filter((r: {kind:string}) => r.kind === 'outage')).toHaveLength(4);
+    });
 
     test('checkpoint assigns both unseen incidents then records independent and repeat solutions', async ({ page, coachApp }) => {
       test.setTimeout(90_000);

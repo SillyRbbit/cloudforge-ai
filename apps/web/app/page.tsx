@@ -707,7 +707,9 @@ export default function Home() {
               onReturn={returnToCoach}
               onHint={() => void coachCommand({ command: "hint" })} />}
           {view === "checkpoint" && checkpointRoute && <CheckpointPanel key={`${checkpointRoute.runId}/${checkpointRoute.resultId ?? ""}`}
-            route={checkpointRoute} csrf={session.csrf_token} onOpen={navigate} onDashboard={() => navigate("dashboard")}
+            route={checkpointRoute} csrf={session.csrf_token} onOpen={navigate} onBack={() => navigate("dashboard")}
+            resultFollowup={coachAvailable && checkpointRoute.resultId && <CoachFollowups surface="checkpoint"
+              sourceResultId={checkpointRoute.resultId} {...followupProps} />}
             handoff={coachActivity && coach?.action === "checkpoint" && coach.target_id === checkpointRoute.runId
               ? coach.evidence?.find((item) => item.kind === "checkpoint" && item.run_id === checkpointRoute.runId) : undefined}
             onCoach={!coachActivity && coachAvailable ? () => void coachCommand({ command: "start", scope: "dashboard" }) : undefined} coachBusy={!!busy}

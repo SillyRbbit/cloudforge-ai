@@ -473,7 +473,12 @@ class CoachEvidence(BaseModel):
     outcome: Literal["first_unassisted", "after_repair", "practice_pass", "hinted_repair", "unassisted_repair", "failed", "passed", "submitted", "expired"]
 
 
-class CoachDueReview(BaseModel):
+class ReviewLocation(BaseModel):
+    kind: Literal["outage"] | None = Field(default=None, exclude_if=lambda value: value is None)
+    run_id: str | None = Field(default=None, exclude_if=lambda value: value is None)
+
+
+class CoachDueReview(ReviewLocation):
     evidence: list[CoachEvidence] = Field(default_factory=list)
     objective_id: ReviewObjective
     id: str
@@ -484,7 +489,7 @@ class CoachDueReview(BaseModel):
     recommendation: str | None
 
 
-class CoachReviewOutcome(BaseModel):
+class CoachReviewOutcome(ReviewLocation):
     objective_id: ReviewObjective
     id: str
     result_id: str
@@ -529,7 +534,9 @@ class CoachResponse(BaseModel):
     session: CoachSessionView | None
 
 
-class FollowupView(BaseModel):
+class FollowupView(ReviewLocation):
+    source_run_id: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    source_miss_id: str | None = Field(default=None, exclude_if=lambda value: value is None)
     objective_id: ReviewObjective
     id: str
     revision: int
@@ -538,7 +545,7 @@ class FollowupView(BaseModel):
     suggested_date: str
     scheduled_date: str | None
     available: bool
-    exercise_id: str
+    exercise_id: str | None
     first_result_id: str | None
     last_result_id: str | None
     outcome: ReviewPass | None
@@ -636,6 +643,7 @@ class OutageScore(BaseModel):
 
 
 class OutageRecord(BaseModel):
+    review_id: str | None = Field(default=None, exclude_if=lambda value: value is None)
     case_id: str
     case_revision: int
     grader_revision: int

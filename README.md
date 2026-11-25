@@ -20,7 +20,7 @@ npm run dev
 
 Open [CloudForge AI](http://127.0.0.1:3000). On the first visit, choose your owner display name, email and password. There is no default account or password, no email is sent, and setup closes after the first owner is created. Later visits use Sign in. Keep your password safely; account recovery is not included yet.
 
-The launcher initializes schema version 7 or transactionally upgrades versions 1–6 without deleting existing data, then starts the API on port 8000 and web app on port 3000. Both bind to `127.0.0.1`. Stop both with Ctrl+C. If a port is already occupied, set `CLOUDFORGE_WEB_PORT` / `CLOUDFORGE_API_PORT` before starting. Use the same hostname consistently so your browser uses the same session cookie.
+The launcher initializes schema version 8 or transactionally upgrades versions 1–7 without deleting existing data, then starts the API on port 8000 and web app on port 3000. Both bind to `127.0.0.1`. Stop both with Ctrl+C. If a port is already occupied, set `CLOUDFORGE_WEB_PORT` / `CLOUDFORGE_API_PORT` before starting. Use the same hostname consistently so your browser uses the same session cookie.
 
 ## What works
 
@@ -66,6 +66,10 @@ Each check grades the diagnosis, the evidence, and the repair separately. The **
 From a saved result, choose **Coach my next 15 minutes**. After due reviews, the coach uses the latest checkpoint miss to choose one action. A missed diagnosis opens the EndpointSlice and Pod snapshots together. A missed observation opens its supporting snapshot. Choose **Record inspection** when you have examined a preview. A missed repair opens the current draft beside the feedback from the exact check. You can open the submitted result separately and return to the same coach session.
 
 Starting the checkpoint preserves your current coach activity and scheduled reviews. Completing a case lets you start the next unseen case. Once you have seen both, additional runs count as repeat practice. The 15 minutes are a suggested study budget.
+
+When you repair a checkpoint after a missed check, the result offers a **Diagnose the outage recheck** in three days. Accept the date, choose another, or skip. Scheduled rechecks appear on the dashboard and study plan. The dashboard coach includes them when choosing the oldest due review. Objective-map coaches continue to offer reviews for their own subject.
+
+Opening the delayed exercise assigns a separate, versioned incident. Returning to it reopens the same snapshots and draft. A first unassisted solution requires 3/3 on the first check of a previously unseen variant without a hint. Once both variants have been seen, the next success earns repeat practice credit. The review links to the original miss, original repair and delayed results.
 
 ## Configuration exercises
 
@@ -116,7 +120,7 @@ A follow-up review links to the original attempt. You can move, skip, or mark th
 
 The default database is `.data/cloudforge.sqlite3`, ignored by Git. It contains the owner password hash, session records, completions, private attempt snapshots and study plan. Back it up securely before upgrades. The easiest consistent manual copy is made after stopping the app. Do not delete it to restart the server; normal starts preserve it.
 
-The supported version 1 → 2 upgrade adds lesson identity to existing attempts and creates the study-plan table. The version 2 → 3 upgrade adds storage for exercise drafts and checked results. Version 3 → 4 adds owner-scoped coaching sessions. Version 4 → 5 adds delayed review scheduling and results. Old attempts retain their original Service lesson, revision, answers, score and deadline. Migration is repeatable and rejects unknown future schema versions before changing tables. A general migration framework, automatic backups and cross-database data transfer are future work.
+The supported version 1 → 2 upgrade adds lesson identity to existing attempts and creates the study-plan table. The version 2 → 3 upgrade adds storage for exercise drafts and checked results. Version 3 → 4 adds owner-scoped coaching sessions. Version 4 → 5 adds delayed exercise reviews. Versions 6 and 7 add Service case progress and outage checkpoint history. Version 8 adds one table linking outage rechecks to their original and delayed results. Old attempts retain their original Service lesson, revision, answers, score and deadline. Migration is repeatable and rejects unknown future schema versions before changing tables. A general migration framework, automatic backups and cross-database data transfer are future work.
 
 The browser receives an opaque HttpOnly SameSite=Strict cookie. Cookies are not marked Secure for local HTTP; set `CLOUDFORGE_COOKIE_SECURE=true` only when a future HTTPS deployment is configured. This profile is for local use and is not ready for public internet deployment. OIDC, account recovery, public registration and multi-user operations are not implemented.
 

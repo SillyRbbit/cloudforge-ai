@@ -5,17 +5,22 @@ import { ApiError, request } from "../lib/api";
 import type { CoachScope, FollowupView } from "../lib/types";
 import { calendarDate, localToday } from "./learning";
 import { CheckedManifest, ExerciseEditor } from "./exercise";
+import { OutageRecheck } from "./checkpoint";
 
 export type FollowupRoute = { id: string; screen: "detail" | "exercise" | "result"; resultId?: string };
-type Surface = "coach" | "dashboard" | "plan" | "detail";
+type Surface = "coach" | "dashboard" | "plan" | "detail" | "checkpoint";
 type Command = "accept" | "reschedule" | "skip";
 type ChangeDate = (review: FollowupView, command: Command, date?: string) => Promise<void>;
 
-export const reviewTitles: Record<FollowupView["objective_id"], string> = {
+const reviewTitles: Record<FollowupView["objective_id"], string> = {
   "networking-02": "Delayed NetworkPolicy review",
   "workloads-02": "Delayed configuration review",
   "troubleshooting-05": "Delayed Service troubleshooting review",
 };
+
+export function reviewTitle(review: Pick<FollowupView, "kind" | "objective_id">) {
+  return review.kind === "outage" ? "Diagnose the outage recheck" : reviewTitles[review.objective_id];
+}
 
 const statuses: Record<FollowupView["status"], string> = {
   offered: "Offered", skipped: "Skipped", scheduled: "Scheduled", needs_repair: "Needs repair", completed: "Completed",
@@ -65,6 +70,7 @@ type Props = {
   route?: FollowupRoute;
   coachRevision?: number;
   scope?: CoachScope;
+  sourceResultId?: string;
   onScheduleChanged?: () => void;
   csrf: string;
   onOpen: (route: FollowupRoute) => void;
@@ -75,7 +81,7 @@ type Props = {
   onDraftChange: (dirty: boolean) => void;
 };
 
-export function CoachFollowups({ surface, route, coachRevision, scope = "dashboard", csrf, onOpen, onPlan, onCoach, currentActivity, onScheduleChanged, onSessionError, onDraftChange }: Props) {
+export function CoachFollowups({ surface, route, coachRevision, scope = "dashboard", sourceResultId, csrf, onOpen, onPlan, onCoach, currentActivity, onScheduleChanged, onSessionError, onDraftChange }: Props) {
   const [reviews, setReviews] = useState<FollowupView[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -83,20 +89,25 @@ export function CoachFollowups({ surface, route, coachRevision, scope = "dashboa
   const [notice, setNotice] = useState("");
   const [reload, setReload] = useState(0);
   const detail = surface === "detail";
-  const id = route?.id;
+  const id = route?.id ?? sourceResultId;
 
   useEffect(() => {
     const controller = new AbortController();
     const opts = { signal: controller.signal };
     setLoading(true);
     setError("");
-    const task = detail && id
+    const task = (detail || surface === "checkpoint") && id
       ? request<FollowupView>(`/coach/followups/${encodeURIComponent(id)}`, opts).then((review) => [review])
       : request<{ reviews: FollowupView[] }>("/coach/followups", opts).then((data) => data.reviews);
     task.then((items) => {
       if (!controller.signal.aborted) setReviews(items);
     }).catch(async (problem: unknown) => {
-      if (!controller.signal.aborted && !await onSessionError(problem)) setError(problem instanceof Error ? problem.message : "Your coach reviews could not be loaded.");
+      if (controller.signal.aborted) return;
+      if (surface === "checkpoint" && problem instanceof ApiError && problem.status === 404) {
+        setReviews([]);
+      } else if (!await onSessionError(problem)) {
+        setError(problem instanceof Error ? problem.message : "Your coach reviews could not be loaded.");
+      }
     }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   }, [surface, id, route?.screen, route?.resultId, coachRevision, reload, detail, onSessionError]);
@@ -165,7 +176,21 @@ export function CoachFollowups({ surface, route, coachRevision, scope = "dashboa
     const coachReturn = onCoach && <button className="text-button" data-testid="coach-return" onClick={onCoach}>
       {currentActivity && review.status === "completed" ? "Next coach activity" : "Return to coach"} →
     </button>;
-    if (route.screen === "exercise" && canWork) return <>
+    const outage = review.kind === "outage";
+    if (outage && ((route.screen === "exercise" && (canWork || review.status === "completed"))
+      || (route.screen === "result" && route.resultId))) return <>
+      {feedback}
+      <nav className="button-row back-link" aria-label="Outage recheck navigation">
+        <button className="text-button" data-testid="followup-back" onClick={toDetail}>← Back to coach review</button>
+        {coachReturn}
+      </nav>
+      {route.screen === "exercise" && review.recommendation && <p className="coach-activity" data-testid="followup-recommendation">{review.recommendation}</p>}
+      <OutageRecheck key={review.id + "/" + route.screen + "/" + (route.resultId ?? "")} reviewId={review.id}
+        runId={review.run_id} resultId={route.resultId} csrf={csrf}
+        onOpen={(target) => target.resultId ? toResult(target.resultId) : toExercise()}
+        onSessionError={onSessionError} onDraftChange={onDraftChange} />
+    </>;
+    if (!outage && review.exercise_id && route.screen === "exercise" && canWork) return <>
       {feedback}
       {(onCoach || review.recommendation) && <aside className="coach-activity" aria-label="Coached review">
         {review.recommendation && <p data-testid="followup-recommendation">{review.recommendation}</p>}
@@ -174,7 +199,7 @@ export function CoachFollowups({ surface, route, coachRevision, scope = "dashboa
       <ExerciseEditor key={review.exercise_id} exerciseId={review.exercise_id} csrf={csrf} onResult={toResult}
         onMap={toDetail} backLabel="Back to coach review" backTestId="followup-back" onSessionError={onSessionError} onDraftChange={onDraftChange} />
     </>;
-    if (route.screen === "result" && route.resultId) return <>
+    if (!outage && review.exercise_id && route.screen === "result" && route.resultId) return <>
       {feedback}
       <button className="text-button back-link" data-testid="followup-back" onClick={toDetail}>← Back to coach review</button>
       {route.resultId === review.last_result_id && <aside className="coach-activity" aria-label="Delayed review next step">
@@ -184,12 +209,18 @@ export function CoachFollowups({ surface, route, coachRevision, scope = "dashboa
     </>;
     return <section data-testid="followup-detail" data-objective={review.objective_id}>
       {coachReturn || <button className="text-button back-link" onClick={onPlan}>← Study plan</button>}
-      <div className="page-heading"><div><p className="eyebrow">CKA · {review.objective_id.toUpperCase()}</p><h1>{reviewTitles[review.objective_id]}</h1></div>
+      <div className="page-heading"><div><p className="eyebrow">CKA · {outage ? "Delayed checkpoint" : review.objective_id.toUpperCase()}</p><h1>{reviewTitle(review)}</h1></div>
         <span className="badge">{statuses[review.status]}</span></div>
       {feedback}
       <article className="coach-step delayed-review">
         {review.scheduled_date && <h2>Review for <time dateTime={review.scheduled_date}>{calendarDate(review.scheduled_date)}</time></h2>}
         <ReviewEvidence review={review} /><ReviewOutcome review={review} />
+        {outage && review.source_run_id && review.source_miss_id && <div className="button-row">
+          <a className="text-button" data-testid="followup-source-miss"
+            href={`#checkpoint/${encodeURIComponent(review.source_run_id)}/result/${encodeURIComponent(review.source_miss_id)}`}>Open original missed check →</a>
+          <a className="text-button" data-testid="followup-source-repair"
+            href={`#checkpoint/${encodeURIComponent(review.source_run_id)}/result/${encodeURIComponent(review.id)}`}>Open original repair →</a>
+        </div>}
         {workButton}
         {(!review.available && (review.status === "scheduled" || review.status === "needs_repair")) && <p className="muted">The review opens on the scheduled date.</p>}
         {review.first_result_id && <div className="button-row">
@@ -205,21 +236,31 @@ export function CoachFollowups({ surface, route, coachRevision, scope = "dashboa
     </section>;
   }
 
-  const visible = surface === "coach"
-    ? reviews.filter((r) => r.status === "offered" && (scope === "dashboard" || r.objective_id === scope))
+  const showOffer = surface === "coach" || surface === "checkpoint";
+  const scopedReviews = surface === "checkpoint" ? reviews.filter((r) => r.kind === "outage" && r.id === sourceResultId) : reviews;
+  if (surface === "checkpoint") {
+    const [review] = scopedReviews;
+    if (!review || loading) return feedback;
+    if (review.status !== "offered") return <aside className="coach-activity" aria-label="Outage recheck">
+      {feedback}<p>{reviewTitle(review)} · {statuses[review.status]}{review.scheduled_date && <> for {calendarDate(review.scheduled_date)}</>}</p>
+      <button className="text-button" data-testid={`followup-open-${review.id}`} onClick={() => onOpen({ id: review.id, screen: "detail" })}>Open review →</button>
+    </aside>;
+  }
+  const visible = showOffer
+    ? scopedReviews.filter((r) => r.status === "offered" && (scope === "dashboard" || (r.kind !== "outage" && r.objective_id === scope)))
     : reviews.filter((r) => r.scheduled_date && r.status !== "skipped" && r.status !== "offered")
       .sort((a, b) => a.scheduled_date!.localeCompare(b.scheduled_date!) || a.id.localeCompare(b.id));
   if (!visible.length) return feedback;
-  if (surface === "coach") return <>{feedback}{visible.map((r) =>
+  if (showOffer) return <>{feedback}{visible.map((r) =>
     <section className="follow-up-panel delayed-offer" data-testid="followup-offer" data-objective={r.objective_id} data-review-id={r.id} key={r.id} aria-labelledby={`offer-${r.id}`}>
-      <div><h2 id={`offer-${r.id}`}>{reviewTitles[r.objective_id]}</h2><ReviewEvidence review={r} />
+      <div><h2 id={`offer-${r.id}`}>{reviewTitle(r)}</h2><ReviewEvidence review={r} />
         <p>Suggested for <time dateTime={r.suggested_date}>{calendarDate(r.suggested_date)}</time>.</p></div>
       <ScheduleControls key={r.revision} review={r} busy={busy} onChange={change} />
     </section>)}</>;
   return <section className="delayed-list" aria-label="Coach follow-up reviews">
     <h2>Coach follow-up reviews</h2>{feedback}
     {visible.map((r) => <article className="coach-entry" key={r.id} data-testid={`${surface}-followup-${r.id}`} data-objective={r.objective_id}>
-      <div><h3>{reviewTitles[r.objective_id]}</h3><p><time dateTime={r.scheduled_date!}>{calendarDate(r.scheduled_date!)}</time>
+      <div><h3>{reviewTitle(r)}</h3><p><time dateTime={r.scheduled_date!}>{calendarDate(r.scheduled_date!)}</time>
         {" · "}{r.status === "scheduled" && r.available ? "Ready to start" : statuses[r.status]}</p></div>
       <button className="button secondary" data-testid={`followup-open-${r.id}`}
         onClick={() => onOpen({ id: r.id, screen: "detail" })}>Open review →</button>
