@@ -176,7 +176,7 @@ def test_new_session_orders_reviews_and_preserves_results(client, advance):
     passed = check(client, first["exercise_id"])
     row = due_session(client)
     assert row["target_id"] == second["id"]
-    assert row["last_review"] == {"id": first["id"], "result_id": passed["id"], "outcome": "first_unassisted"}
+    assert row["last_review"] == {"id": first["id"], "objective_id": coach.WORKLOADS, "result_id": passed["id"], "outcome": "first_unassisted"}
     schedule(client, read(client, second), "reschedule", scheduled_date=str(base + timedelta(days=8))).raise_for_status()
     assert due_session(client)["target_id"] == offers[0]["id"]
     check(client, offers[0]["exercise_id"])
@@ -236,7 +236,7 @@ def test_due_repair_stays_pinned_and_can_be_rescheduled(client, advance):
     assert resumed["target_id"] == first["id"] and resumed["due_review"]["recommendation"] == moved["recommendation"]
     assert client.get("/v1/exercises/" + first["exercise_id"]).json()["draft"]["manifest"] == failed["manifest"]
     passed = check(client, first["exercise_id"])
-    assert due_session(client)["last_review"] == {"id": first["id"], "result_id": passed["id"], "outcome": "after_repair"}
+    assert due_session(client)["last_review"] == {"id": first["id"], "objective_id": coach.WORKLOADS, "result_id": passed["id"], "outcome": "after_repair"}
     assert client.get("/v1/exercise-results/" + failed["id"]).json() == failed
 
 

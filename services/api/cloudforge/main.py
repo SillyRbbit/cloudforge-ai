@@ -197,6 +197,8 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
     selected_pack = get_pack(pack_revision)
     exercises = load_exercises(selected_pack, CURRICULUM)
     # Keep the independent check out of the lesson practice catalog.
+    review_sources = {source for source, objective in followups.SOURCE_OBJECTIVES.items()
+                      if followups.TEMPLATES[objective] in exercises}
     catalog_exercises = [task for key, task in exercises.items() if key not in COACH_EXERCISE_IDS]
     catalog_lessons = selected_pack["lessons"]
     lesson_by_id = {lesson["id"]: lesson for lesson in catalog_lessons}
@@ -527,7 +529,7 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
 
     def owned_followup(db, owner, review_id):
         row = db.get(FollowupReview, review_id)
-        if row is None or row.owner_id != owner or followups.TEMPLATE not in exercises:
+        if row is None or row.owner_id != owner or row.source_exercise_id not in review_sources:
             raise APIError(404, "review_not_found", "This follow-up review could not be found.")
         return row
 
@@ -538,9 +540,10 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
                 followups.expose(row, followups.today(now()), read_only=read_only)
             except ValueError as error:
                 raise APIError(409, "review_unavailable", str(error)) from error
-            return {**exercises[followups.TEMPLATE], "id": exercise_id}
+            template = followups.TEMPLATES[followups.SOURCE_OBJECTIVES[row.source_exercise_id]]
+            return {**exercises[template], "id": exercise_id}
         exercise = exercises.get(exercise_id)
-        if exercise is None or exercise_id == followups.TEMPLATE:
+        if exercise is None or exercise_id in followups.TEMPLATES.values():
             raise APIError(404, "exercise_not_found", "The exercise could not be found.")
         return exercise
 
@@ -598,7 +601,7 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
                     or payload.exercise_revision != exercise["revision"] or draft.exercise_revision != exercise["revision"]):
                 raise APIError(409, "draft_changed", "Review and save your draft for the current exercise before checking.")
             is_followup = exercise_id.startswith(followups.PREFIX)
-            grader_id = followups.TEMPLATE if is_followup else exercise_id
+            grader_id = followups.TEMPLATES[exercise["objective_id"]] if is_followup else exercise_id
             grader = GRADERS[grader_id, exercise["grader_revision"]]
             feedback, diagnostic = grader.check(draft.manifest, exercise["requirements"])
             instructions = exercise["instructions"]
@@ -617,9 +620,9 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
                 db.flush()
                 row = owned_followup(db, auth.user_id, exercise_id[len(followups.PREFIX):])
                 followups.record_check(db, row, result)
-                coach.sync_all_reviews(db, auth.user_id, followups.today(result.checked_at), True)
+                coach.sync_all_reviews(db, auth.user_id, followups.today(result.checked_at), review_sources)
             else:
-                coach.activity_saved(db, auth.user_id, exercise_id, result)
+                coach.activity_saved(db, auth.user_id, exercise_id, result, review_sources=review_sources)
             return {**exercise_summary(result), **result.snapshot}
 
     @api.get("/v1/exercise-results/{result_id}", response_model=ExerciseResultView)
@@ -637,9 +640,8 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
     def list_followups(request: Request):
         with Session(api.state.engine) as db:
             auth = session_from_request(db, request, required=True)
-            if followups.TEMPLATE not in exercises:
-                return {"reviews": []}
-            rows = db.scalars(select(FollowupReview).where(FollowupReview.owner_id == auth.user_id)
+            rows = db.scalars(select(FollowupReview).where(FollowupReview.owner_id == auth.user_id,
+                                      FollowupReview.source_exercise_id.in_(review_sources))
                               .order_by(FollowupReview.repaired_on.desc(), FollowupReview.id))
             day = followups.today(now())
             return {"reviews": [followups.view(row, day) for row in rows]}
@@ -659,7 +661,7 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
             day = followups.today(now())
             try:
                 followups.command(row, payload, day)
-                coach.sync_all_reviews(db, auth.user_id, day, True)
+                coach.sync_all_reviews(db, auth.user_id, day, review_sources)
             except ValueError as error:
                 raise APIError(409, "review_changed", str(error)) from error
             return followups.view(row, day)
@@ -690,7 +692,7 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
                 row = coach.latest_session(db, auth.user_id, scope)
             if row and row.status == "active":
                 coach.refresh(db, row)
-            coach.sync_reviews(db, row, followups.today(now()), followups.TEMPLATE in exercises)
+            coach.sync_reviews(db, row, followups.today(now()), review_sources)
             return coach.view(row)
 
     @api.post("/v1/coach/start", response_model=CoachResponse)
@@ -700,7 +702,7 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
             require_coach_pack()
             lock_owner(db, auth.user_id)
             expire_due_coach_attempts(db, auth.user_id)
-            return coach.view(coach.start(db, auth.user_id, now(), followups.TEMPLATE in exercises, payload.scope,
+            return coach.view(coach.start(db, auth.user_id, now(), review_sources, payload.scope,
                                           legacy_progression="scope" not in payload.model_fields_set))
 
     @api.post("/v1/coach/session", response_model=CoachResponse)
@@ -716,12 +718,12 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
             day = followups.today(now())
             if row.status == "active":
                 coach.refresh(db, row)
-            coach.sync_reviews(db, row, day, followups.TEMPLATE in exercises)
+            coach.sync_reviews(db, row, day, review_sources)
             if row.revision != payload.revision or row.status != "active":
                 raise APIError(409, "coach_changed", "Your coaching session changed. Reopen the saved decision.")
             try:
                 coach.command(db, row, payload, now())
-                coach.sync_reviews(db, row, day, followups.TEMPLATE in exercises)
+                coach.sync_reviews(db, row, day, review_sources)
             except ValueError as exc:
                 raise APIError(409, "coach_action_unavailable", str(exc)) from exc
             return coach.view(row)

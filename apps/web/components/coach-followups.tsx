@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { ApiError, request } from "../lib/api";
-import type { FollowupView } from "../lib/types";
+import type { CoachObjective, CoachScope, FollowupView } from "../lib/types";
 import { calendarDate, localToday } from "./learning";
 import { CheckedManifest, ExerciseEditor } from "./exercise";
 
@@ -10,6 +10,11 @@ export type FollowupRoute = { id: string; screen: "detail" | "exercise" | "resul
 type Surface = "coach" | "dashboard" | "plan" | "detail";
 type Command = "accept" | "reschedule" | "skip";
 type ChangeDate = (review: FollowupView, command: Command, date?: string) => Promise<void>;
+
+export const reviewTitles: Record<CoachObjective, string> = {
+  "networking-02": "Delayed NetworkPolicy review",
+  "workloads-02": "Delayed configuration review",
+};
 
 const statuses: Record<FollowupView["status"], string> = {
   offered: "Offered", skipped: "Skipped", scheduled: "Scheduled", needs_repair: "Needs repair", completed: "Completed",
@@ -56,6 +61,8 @@ type Props = {
   surface: Surface;
   route?: FollowupRoute;
   coachRevision?: number;
+  scope?: CoachScope;
+  onScheduleChanged?: () => void;
   csrf: string;
   onOpen: (route: FollowupRoute) => void;
   onPlan: () => void;
@@ -64,7 +71,7 @@ type Props = {
   onDraftChange: (dirty: boolean) => void;
 };
 
-export function CoachFollowups({ surface, route, coachRevision, csrf, onOpen, onPlan, onCoach, onSessionError, onDraftChange }: Props) {
+export function CoachFollowups({ surface, route, coachRevision, scope = "dashboard", csrf, onOpen, onPlan, onCoach, onScheduleChanged, onSessionError, onDraftChange }: Props) {
   const [reviews, setReviews] = useState<FollowupView[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -124,6 +131,7 @@ export function CoachFollowups({ surface, route, coachRevision, csrf, onOpen, on
         method: "POST", csrf, body: { revision: review.revision, command, ...(date ? { scheduled_date: date } : {}) },
       });
       setReviews((items) => items.map((item) => item.id === saved.id ? saved : item));
+      onScheduleChanged?.();
       setNotice(saved.status === "skipped" ? "Coach follow-up skipped." : `Coach follow-up scheduled for ${calendarDate(saved.scheduled_date!)}.`);
     } catch (problem) {
       if (!await onSessionError(problem)) {
@@ -155,7 +163,7 @@ export function CoachFollowups({ surface, route, coachRevision, csrf, onOpen, on
     </button>;
     if (route.screen === "exercise" && canWork) return <>
       {feedback}
-      {onCoach && <aside className="coach-activity" aria-label="Coached review">
+      {(onCoach || review.recommendation) && <aside className="coach-activity" aria-label="Coached review">
         {review.recommendation && <p data-testid="followup-recommendation">{review.recommendation}</p>}
         {coachReturn}
       </aside>}
@@ -170,9 +178,9 @@ export function CoachFollowups({ surface, route, coachRevision, csrf, onOpen, on
       {coachReturn}
       <CheckedManifest exerciseId={review.exercise_id} resultId={route.resultId} onBack={toDetail} hideBack onSessionError={onSessionError} />
     </>;
-    return <section data-testid="followup-detail">
+    return <section data-testid="followup-detail" data-objective={review.objective_id}>
       {coachReturn || <button className="text-button back-link" onClick={onPlan}>← Study plan</button>}
-      <div className="page-heading"><div><p className="eyebrow">CKA · WORKLOADS-02</p><h1>Delayed configuration review</h1></div>
+      <div className="page-heading"><div><p className="eyebrow">CKA · {review.objective_id.toUpperCase()}</p><h1>{reviewTitles[review.objective_id]}</h1></div>
         <span className="badge">{statuses[review.status]}</span></div>
       {feedback}
       <article className="coach-step delayed-review">
@@ -194,20 +202,20 @@ export function CoachFollowups({ surface, route, coachRevision, csrf, onOpen, on
   }
 
   const visible = surface === "coach"
-    ? reviews.filter((r) => r.status === "offered")
+    ? reviews.filter((r) => r.status === "offered" && (scope === "dashboard" || r.objective_id === scope))
     : reviews.filter((r) => r.scheduled_date && r.status !== "skipped" && r.status !== "offered")
       .sort((a, b) => a.scheduled_date!.localeCompare(b.scheduled_date!) || a.id.localeCompare(b.id));
   if (!visible.length) return feedback;
   if (surface === "coach") return <>{feedback}{visible.map((r) =>
-    <section className="follow-up-panel delayed-offer" data-testid="followup-offer" key={r.id} aria-label="Delayed review offer">
-      <div><h2>Schedule a follow-up review</h2><ReviewEvidence review={r} />
+    <section className="follow-up-panel delayed-offer" data-testid="followup-offer" data-objective={r.objective_id} data-review-id={r.id} key={r.id} aria-labelledby={`offer-${r.id}`}>
+      <div><h2 id={`offer-${r.id}`}>{reviewTitles[r.objective_id]}</h2><ReviewEvidence review={r} />
         <p>Suggested for <time dateTime={r.suggested_date}>{calendarDate(r.suggested_date)}</time>.</p></div>
       <ScheduleControls key={r.revision} review={r} busy={busy} onChange={change} />
     </section>)}</>;
   return <section className="delayed-list" aria-label="Coach follow-up reviews">
     <h2>Coach follow-up reviews</h2>{feedback}
-    {visible.map((r) => <article className="coach-entry" key={r.id} data-testid={`${surface}-followup-${r.id}`}>
-      <div><h3>Delayed configuration review</h3><p><time dateTime={r.scheduled_date!}>{calendarDate(r.scheduled_date!)}</time>
+    {visible.map((r) => <article className="coach-entry" key={r.id} data-testid={`${surface}-followup-${r.id}`} data-objective={r.objective_id}>
+      <div><h3>{reviewTitles[r.objective_id]}</h3><p><time dateTime={r.scheduled_date!}>{calendarDate(r.scheduled_date!)}</time>
         {" · "}{r.status === "scheduled" && r.available ? "Ready to start" : statuses[r.status]}</p></div>
       <button className="button secondary" data-testid={`followup-open-${r.id}`}
         onClick={() => onOpen({ id: r.id, screen: "detail" })}>Open review →</button>

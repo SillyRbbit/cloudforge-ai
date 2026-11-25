@@ -80,7 +80,8 @@ def test_dashboard_offers_explicit_switch_and_records_cross_session_hints(client
     passed = policy(client, True)
     assert saved(client, scope=coach.DASHBOARD)["network_outcome"] == {"result_id": passed["id"], "outcome": "assisted_repair"}
     assert start(client, coach.NETWORKING)["network_outcome"]["outcome"] == "assisted_repair"
-    assert client.get("/v1/coach/followups").json()["reviews"] == []
+    offers = client.get("/v1/coach/followups").json()["reviews"]
+    assert [(row["id"], row["objective_id"]) for row in offers] == [(passed["id"], coach.NETWORKING)]
     assert client.get("/v1/exercise-results/" + fail["id"]).json() == fail
 
 

@@ -409,6 +409,7 @@ class CoachCommand(StrictInput):
 
 
 class CoachDueReview(BaseModel):
+    objective_id: CoachObjective
     id: str
     revision: int
     status: Literal["scheduled", "needs_repair"]
@@ -418,6 +419,7 @@ class CoachDueReview(BaseModel):
 
 
 class CoachReviewOutcome(BaseModel):
+    objective_id: CoachObjective
     id: str
     result_id: str
     outcome: Literal["first_unassisted", "after_repair", "practice_pass"]
@@ -460,6 +462,7 @@ class CoachResponse(BaseModel):
 
 
 class FollowupView(BaseModel):
+    objective_id: CoachObjective
     id: str
     revision: int
     status: Literal["offered", "skipped", "scheduled", "needs_repair", "completed"]

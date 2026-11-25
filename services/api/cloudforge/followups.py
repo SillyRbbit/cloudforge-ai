@@ -3,9 +3,16 @@ from datetime import date, timedelta
 
 from sqlalchemy import select
 
+from .exercise_registry import FOLLOWUP_ID, NETWORK_FOLLOWUP_ID
 from .models import CoachSession, ExerciseResult, FollowupReview
 
-TEMPLATE = "cka-secret-deployment-followup"
+TEMPLATE = FOLLOWUP_ID
+TEMPLATES = {"workloads-02": FOLLOWUP_ID, "networking-02": NETWORK_FOLLOWUP_ID}
+SOURCE_OBJECTIVES = {
+    "cka-secret-deployment": "workloads-02",
+    "cka-configmap-deployment": "workloads-02",
+    "cka-network-policy-ingress": "networking-02",
+}
 PREFIX = "cka-followup-"
 
 
@@ -13,17 +20,21 @@ def today(timestamp):
     return date.fromtimestamp(timestamp).isoformat()
 
 
-def offer_fields(result, assisted):
+def offer_fields(result, assisted, failed_requirement=None):
     task = "Secret" if result.exercise_id == "cka-secret-deployment" else "ConfigMap"
     help_used = " with a coach hint" if assisted else " without requesting a coach hint"
+    reason = f"Your repaired {task} manifest met {result.score}/{result.total} requirements{help_used}, so revisit the reference on a different task."
+    if failed_requirement is not None:
+        reason = (f"You repaired the {failed_requirement} on your NetworkPolicy and met {result.score}/{result.total} "
+                  f"requirements{help_used}, so check a different ingress policy.")
     return dict(id=result.id, owner_id=result.owner_id, repaired_on=today(result.checked_at),
-                reason=f"Your repaired {task} manifest met {result.score}/{result.total} requirements{help_used}, so revisit the reference on a different task.",
+                reason=reason,
                 status="offered", revision=1)
 
 
-def offer(db, result, assisted):
+def offer(db, result, assisted, failed_requirement=None):
     if db.get(FollowupReview, result.id) is None:
-        db.add(FollowupReview(**offer_fields(result, assisted)))
+        db.add(FollowupReview(**offer_fields(result, assisted, failed_requirement)))
 
 
 def migrate_offers(connection):
@@ -38,7 +49,7 @@ def migrate_offers(connection):
         result = connection.execute(select(ExerciseResult.id, ExerciseResult.owner_id, ExerciseResult.exercise_id,
                                            ExerciseResult.checked_at, ExerciseResult.score, ExerciseResult.total)
                                     .where(ExerciseResult.owner_id == owner, ExerciseResult.id == result_id)).first()
-        if result and result.score == result.total:
+        if result and SOURCE_OBJECTIVES.get(result.exercise_id) == "workloads-02" and result.score == result.total:
             connection.execute(FollowupReview.__table__.insert(),
                                offer_fields(result, state.get("repair_outcome") == "assisted"))
             seen.add(result_id)
@@ -53,7 +64,7 @@ def available(row, day):
 
 
 def view(row, day):
-    return {"id": row.id, "revision": row.revision, "status": row.status, "reason": row.reason,
+    return {"id": row.id, "objective_id": SOURCE_OBJECTIVES[row.source_exercise_id], "revision": row.revision, "status": row.status, "reason": row.reason,
             "suggested_date": suggested(row, day), "scheduled_date": row.scheduled_date,
             "available": available(row, day), "exercise_id": PREFIX + row.id,
             "first_result_id": row.first_result_id, "last_result_id": row.last_result_id,
@@ -107,7 +118,7 @@ def record_check(db, row, result):
     row.revision += 1
     if result.score < result.total:
         row.status = "needs_repair"
-        finding, action = requirement(result)
+        finding, action = requirement(result, exercise_id=row.source_exercise_id)
         row.recommendation = f"Your check met {result.score}/{result.total} requirements and flagged the {finding}. {action}"
         return
     row.status = "completed"
@@ -117,8 +128,10 @@ def record_check(db, row, result):
         return
     # A second invitation reuses the same authored task. Any other encounter
     # prevents a fresh attribution, even if it involved reading without submitting.
+    objective = SOURCE_OBJECTIVES[row.source_exercise_id]
+    same_template_sources = [source for source, group in SOURCE_OBJECTIVES.items() if group == objective]
     other_exposure = db.scalar(select(FollowupReview.id).where(
         FollowupReview.owner_id == row.owner_id, FollowupReview.id != row.id,
-        FollowupReview.opened_on.is_not(None)).limit(1))
+        FollowupReview.opened_on.is_not(None), FollowupReview.source_exercise_id.in_(same_template_sources)).limit(1))
     fresh = not other_exposure and row.opened_on >= row.scheduled_date and row.opened_on > row.repaired_on
     row.outcome = "first_unassisted" if fresh else "practice_pass"

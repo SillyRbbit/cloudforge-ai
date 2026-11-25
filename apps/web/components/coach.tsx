@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { CoachObjective, CoachScope, CoachSession } from "../lib/types";
-import { followupOutcomes, type FollowupRoute } from "./coach-followups";
+import { followupOutcomes, reviewTitles, type FollowupRoute } from "./coach-followups";
 
 type RedirectTarget = "diagnostic" | "lesson" | "original";
 export type CoachRequest =
@@ -74,7 +74,7 @@ export function CoachPanel({ coach, busy, onAction, onCommand, onReview, onNetwo
     <div className="page-heading"><div><p className="eyebrow">CKA · {coach && coach.scope !== "dashboard" ? "Objective coach" : "Dashboard coach"}{coach && <> · <span data-testid="coach-objective" data-objective={coach.objective_id}>{coach.objective_id}</span></>}</p><h1>Coach my next 15 minutes</h1>
       <p className="lead">{objective?.title ?? "Choose between application configuration and NetworkPolicy using your saved progress."}</p></div></div>
     {coach && step && <section className="coach-step" aria-labelledby="coach-step-title" aria-live="polite">
-      <div className="coach-activity-row"><h2 id="coach-step-title">{ended ? "Session ended" : repairing ? "Repair your delayed review" : step.title}</h2>
+      <div className="coach-activity-row"><h2 id="coach-step-title">{ended ? "Session ended" : due ? reviewTitles[due.objective_id] : step.title}</h2>
         {!ended && step.time && <span>{step.time}</span>}</div>
       <p className="coach-reason" data-testid="coach-reason">{coach.reason}</p>
       {!ended && due?.recommendation && <p data-testid="coach-review-recommendation">{due.recommendation}</p>}
@@ -93,7 +93,7 @@ export function CoachPanel({ coach, busy, onAction, onCommand, onReview, onNetwo
       </dl>}
     </section>}
     {!ended && alternative && <aside className="coach-activity" aria-label="Optional due review">
-      <h3>A review is also due</h3>
+      <h3>{reviewTitles[alternative.objective_id]} is also due</h3>
       <p data-testid="coach-review-reason">{alternative.reason}</p>
       <div className="button-row">
         <button className="button secondary" data-testid="coach-switch-review" disabled={busy}
@@ -108,13 +108,14 @@ export function CoachPanel({ coach, busy, onAction, onCommand, onReview, onNetwo
       <button className="button secondary" data-testid="coach-switch-activity" disabled={busy}
         onClick={() => onCommand({ command: "switch_activity" })}>Switch to this activity</button>
     </aside>}
-    {coach?.network_outcome && <div className="coach-activity" aria-label="NetworkPolicy manifest result">
-      <h3>NetworkPolicy · manifest checked</h3>
+    {coach?.network_outcome && <div className="coach-activity" aria-label="Original NetworkPolicy manifest result">
+      <h3>Original NetworkPolicy · manifest checked</h3>
       <p data-testid="coach-network-outcome">{networkOutcomes[coach.network_outcome.outcome]}</p>
       <button className="text-button" data-testid="coach-network-result" disabled={busy}
         onClick={() => onNetworkResult(coach.network_outcome!.result_id)}>Open checked result →</button>
     </div>}
     {coach?.last_review && <div className="coach-activity" aria-label="Last delayed review">
+      <h3>{reviewTitles[coach.last_review.objective_id]}</h3>
       <p className="delayed-outcome" data-testid="coach-last-review-outcome">{followupOutcomes[coach.last_review.outcome]}</p>
       <button className="text-button" disabled={busy} onClick={() => onReview({
         id: coach.last_review!.id, screen: "result", resultId: coach.last_review!.result_id,

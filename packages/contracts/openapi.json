@@ -285,6 +285,14 @@
             "title": "Id",
             "type": "string"
           },
+          "objective_id": {
+            "enum": [
+              "workloads-02",
+              "networking-02"
+            ],
+            "title": "Objective Id",
+            "type": "string"
+          },
           "reason": {
             "title": "Reason",
             "type": "string"
@@ -318,6 +326,7 @@
           }
         },
         "required": [
+          "objective_id",
           "id",
           "revision",
           "status",
@@ -353,6 +362,14 @@
             "title": "Id",
             "type": "string"
           },
+          "objective_id": {
+            "enum": [
+              "workloads-02",
+              "networking-02"
+            ],
+            "title": "Objective Id",
+            "type": "string"
+          },
           "outcome": {
             "enum": [
               "first_unassisted",
@@ -368,6 +385,7 @@
           }
         },
         "required": [
+          "objective_id",
           "id",
           "result_id",
           "outcome"
@@ -1043,6 +1061,14 @@
             ],
             "title": "Last Result Id"
           },
+          "objective_id": {
+            "enum": [
+              "workloads-02",
+              "networking-02"
+            ],
+            "title": "Objective Id",
+            "type": "string"
+          },
           "outcome": {
             "anyOf": [
               {
@@ -1106,6 +1132,7 @@
           }
         },
         "required": [
+          "objective_id",
           "id",
           "revision",
           "status",

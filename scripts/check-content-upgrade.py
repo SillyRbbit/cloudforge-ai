@@ -349,10 +349,16 @@ def verify(directory):
     publish(3)
     cli("validate-content")
     sessions = {}
-    for _ in range(2):
+    for restart in range(2):
+        if restart == 1:
+            # Add the delayed policy task to a pack-3 installation with existing coach state.
+            install_shipped_exercise(exercise_dir, "cka-network-policy-followup")
+            cli("validate-content")
         with running_api(env) as client:
             authenticate(client)
             assert configuration_counts(client, 3) == (1, 5, 2)
+            assert network_policy_coverage(client, 3)["exercise_count"] == 1
+            assert client.get("/v1/exercises/cka-network-policy-followup").status_code == 404
             for scope in ("dashboard", "networking-02"):
                 session = client.post("/v1/coach/start", json={"scope": scope}).raise_for_status().json()["session"]
                 if scope in sessions:

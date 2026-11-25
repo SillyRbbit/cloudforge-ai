@@ -590,6 +590,11 @@ export interface components {
         CoachDueReview: {
             /** Id */
             id: string;
+            /**
+             * Objective Id
+             * @enum {string}
+             */
+            objective_id: "workloads-02" | "networking-02";
             /** Reason */
             reason: string;
             /** Recommendation */
@@ -612,6 +617,11 @@ export interface components {
         CoachReviewOutcome: {
             /** Id */
             id: string;
+            /**
+             * Objective Id
+             * @enum {string}
+             */
+            objective_id: "workloads-02" | "networking-02";
             /**
              * Outcome
              * @enum {string}
@@ -846,6 +856,11 @@ export interface components {
             id: string;
             /** Last Result Id */
             last_result_id: string | null;
+            /**
+             * Objective Id
+             * @enum {string}
+             */
+            objective_id: "workloads-02" | "networking-02";
             /** Outcome */
             outcome: ("first_unassisted" | "after_repair" | "practice_pass") | null;
             /** Reason */
