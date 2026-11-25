@@ -170,6 +170,19 @@ select{font:inherit;color:var(--text);background:var(--side);border:1px solid va
 .explanation-answer figure { margin: 14px 0; border-inline-start: 2px solid var(--teal); padding-inline-start: 14px; }
 .explanation-answer blockquote { margin: 0 0 8px; }
 .explanation-answer figure, .submitted-draft-note p { overflow-wrap: anywhere; }
+.selector-questions { margin-top: 20px; max-width: 65ch; }
+.selector-question-list { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0; }
+.selector-question-list button { min-height: 44px; text-align: left; }
+.selector-question-list button[aria-pressed="true"] { border-color: var(--teal); }
+.selector-comparisons > ul { padding: 0; margin: 0; list-style: none; }
+.selector-comparisons li { margin: 12px 0; padding: 14px; border: 1px solid var(--line); border-radius: 7px; overflow-wrap: anywhere; }
+.selector-pod-heading { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.selector-pod-heading h4 { margin: 0; }
+.selector-comparisons li p { margin: 4px 0 10px; color: var(--muted); }
+.selector-comparisons table { width: 100%; border-collapse: collapse; table-layout: fixed; text-align: left; font-size: 13px; }
+.selector-comparisons th, .selector-comparisons td { padding: 5px 6px 5px 0; border-top: 1px solid var(--line); vertical-align: top; }
+.selector-comparisons thead th, .selector-comparisons td small { color: var(--muted); font-weight: normal; }
+.selector-comparisons td small { display: block; }
 .submitted-draft-note p { margin-bottom: 0; }
 .archived-submission { white-space: pre-wrap; overflow-wrap: anywhere; }
 

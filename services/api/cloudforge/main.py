@@ -18,7 +18,7 @@ from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.orm import Session, defer
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import config, coach, coach_blocks, followups, outage, outage_reviews, service_case, result_explanations
+from . import config, coach, coach_blocks, followups, outage, outage_reviews, service_case, result_explanations, selector_questions
 from .exercise_registry import COACH_EXERCISE_IDS, GRADERS, load_exercises
 from .catalog import CURRICULUM, DEFAULT_LESSON_ID, LESSONS, LESSON_BY_ID, get_pack, historical_lesson_title, objective_projection, snapshot_questions
 from .database import SCHEMA_VERSION, lock_owner, make_engine, write_session
@@ -32,7 +32,7 @@ from .schemas import (
     ObjectiveMapResponse, PlanInput, PlanEntryInput, StudyPlanResponse,
     PracticeHistoryResponse, ScheduleReviewInput,
     ExerciseWorkspaceResponse, ExerciseDraftView, SaveExerciseDraft, CheckExerciseDraft, ExerciseResultView,
-    ServiceCaseView, InspectCase, RequestCaseHint, SavedResultExplanation,
+    ServiceCaseView, InspectCase, RequestCaseHint, SavedResultExplanation, SelectorAnswer, SelectorQuestion,
     OutageStart, OutageWorkspace, OutageHistory, OutageResult, OutageInspection, OutageHintRequest, OutageDraft, OutageCheck,
 )
 
@@ -727,6 +727,21 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
             answer = result_explanations.explain(result, failed)
             if answer["status"] == "explained":
                 result_explanations.record_assistance(db, result, answer["action"])
+            return answer
+
+    @api.post("/v1/exercise-results/{result_id}/selector-questions/{question}", response_model=SelectorAnswer)
+    def ask_about_selector(result_id: str, question: SelectorQuestion, request: Request):
+        with write_session(api.state.engine) as db:
+            auth = mutation_session(db, request)
+            lock_owner(db, auth.user_id)
+            result = owned_exercise_result(db, auth.user_id, result_id)
+            failed = next((row for row in result.snapshot.get("feedback", [])
+                           if row.get("id") == "selector" and row.get("passed") is False), None)
+            if result.exercise_id != service_case.ID or failed is None:
+                raise APIError(404, "finding_not_found", "This saved check has no eligible inventory Service selector miss.")
+            answer = selector_questions.answer(result, failed, question)
+            if answer.status == "explained":
+                result_explanations.record_assistance(db, result, service_case.HINTS[failed["finding"]])
             return answer
 
     @api.get("/v1/coach/followups", response_model=FollowupList)

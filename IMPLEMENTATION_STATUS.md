@@ -1,4 +1,22 @@
-# Implementation status — Explain this result
+# Implementation status — Ask about my selector
+
+In the original **Restore endpoints for the inventory Service** case, a missed selector unlocks three questions on the saved result. **Which Pods matched?** compares every Pod in the snapshot. **Why was an intended API Pod missed?** shows the omitted API Pods, or confirms that both matched. **Why was the worker included?** shows the worker and whether the submitted Service actually selected it.
+
+### How the comparison works
+
+- The local server reads the submitted YAML and the Ready Pods snapshot stored with the account’s result. The revision-1 ticket identifies the intended inventory API Pods and the worker. The comparison reads the Pod namespaces and label values from the snapshot.
+- A Pod matches when its namespace equals the submitted Service namespace and every selector key has the requested value. Each Pod row shows its namespace, the expected and observed values, and whether they match. A missing key is distinct from a label with an empty value. Answers cite the [pinned Kubernetes label-selector passage](https://github.com/kubernetes/website/blob/8817d358864b70a9710c5ad34f78df6a239be33d/content/en/docs/concepts/overview/working-with-objects/labels.md#L110-L113).
+- Unreadable YAML, a missing namespace, an invalid selector, an incomplete Pod snapshot, a finding that conflicts with the evidence, or an unavailable source produces an insufficient-evidence answer. Only a supported answer records assistance. Questions and existing explanations share one assistance record per miss. The score, submitted diagnosis and checked YAML remain available in the original result.
+- **Reopen submitted draft** loads the YAML and diagnosis for that result. A newer working draft remains saved until the learner explicitly chooses to replace it. All comparisons run locally against the saved snapshots.
+
+### Verification
+
+- On desktop Chromium (1440 × 900) and mobile Chromium touch emulation (390 × 844), the learner inspected a zero-match selector, a selector that missed api-green, and a selector that also included worker-blue. Both devices distinguished absent keys from differing values and showed the pinned citation. After restarting Next.js and FastAPI, both reopened the same older result and reproduced the same answer. Its submitted draft and diagnosis still differed from the newer working draft, which remained intact. An explicitly requested answer counted on a later repair. Malformed YAML produced insufficient evidence without additional assistance.
+- A disposable account created on the previous merged release (79aac00) had a 3/4 selector miss and a newer working draft with a different selector and diagnosis. The updated API opened the previous result and explained the saved blue/green track mismatch. The entire original result and current draft compared equal before and after asking.
+- All 397 SQLite API tests and all 76 production-build Chromium scenarios passed. All 66 tests covering selector questions, source-backed explanations and the original Service case also passed on disposable PostgreSQL 17. The 23 new API tests cover matching, ownership, source validation, unavailable evidence and assistance across repair cycles. Both database runs reported the existing Starlette test-client deprecation warning.
+- Content validation, content-upgrade checks, TypeScript and the production build passed. The public API contracts were regenerated. The SSD app restarted on loopback with schema 9; its home page responded and the selector endpoint required sign-in. The desktop and mobile worker-answer captures are in `work/service-case-selector-worker-desktop.png` and `work/service-case-selector-worker-mobile.png`.
+
+## Previous release — Explain this result
 
 Implemented and verified on the SSD on November 25, 2026. The original **Restore endpoints for the inventory Service** case now offers **Explain this result** on saved checks with a missed requirement. The learner chooses the requirement, reads the recorded finding alongside a cited explanation, and can reopen the submitted YAML and diagnosis.
 
