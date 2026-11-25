@@ -161,6 +161,17 @@ select{font:inherit;color:var(--text);background:var(--side);border:1px solid va
 .case-record dd { margin: 3px 0; }
 .case-record dd ul { margin: 0; padding-inline-start: 17px; }
 .case-back { margin-top: 14px; }
+.result-explanation { border-block: 1px solid var(--line); margin-block: 24px; padding-block: 18px; }
+.result-explanation form, .explanation-answer { max-width: 65ch; }
+.result-explanation .case-diagnosis { margin-block: 12px 6px; }
+.result-explanation .case-diagnosis select { min-height: 44px; }
+.result-explanation form p, .explanation-answer figcaption { color: var(--muted); font-size: 13px; }
+.explanation-answer { margin-top: 20px; }
+.explanation-answer figure { margin: 14px 0; border-inline-start: 2px solid var(--teal); padding-inline-start: 14px; }
+.explanation-answer blockquote { margin: 0 0 8px; }
+.explanation-answer figure, .submitted-draft-note p { overflow-wrap: anywhere; }
+.submitted-draft-note p { margin-bottom: 0; }
+.archived-submission { white-space: pre-wrap; overflow-wrap: anywhere; }
 
 .checkpoint-history { width: 100%; }
 .checkpoint-history summary { cursor: pointer; }

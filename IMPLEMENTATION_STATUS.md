@@ -1,4 +1,22 @@
-# Implementation status — Plan my next 15 minutes
+# Implementation status — Explain this result
+
+Implemented and verified on the SSD on November 25, 2026. The original **Restore endpoints for the inventory Service** case now offers **Explain this result** on saved checks with a missed requirement. The learner chooses the requirement, reads the recorded finding alongside a cited explanation, and can reopen the submitted YAML and diagnosis.
+
+### Evidence and assistance
+
+- The local API checks account ownership and CSRF, then reads the frozen finding from the submitted result. Seven recognized findings cover diagnosis, Service identity or configuration, TCP forwarding, and invalid, empty-match, partial-match or overly broad selectors. The explanation is chosen by exercise, grader and fixture revision plus finding. A grouped finding only supports a grouped conclusion.
+- Four reviewed excerpts ship in the app. Each carries a stable passage ID, revision and line link into the [Kubernetes documentation at commit 8817d35](https://github.com/kubernetes/website/tree/8817d358864b70a9710c5ad34f78df6a239be33d/content/en/docs/concepts). The excerpts were compared with those lines, with Markdown formatting and line breaks normalized. Offline content validation checks the approved revision and digest. A malformed submission, unknown finding or revision, or unavailable or altered library produces an insufficient-evidence response.
+- Selecting a requirement leaves assistance history untouched. Explicitly requesting a supported explanation records help once per result. Requesting help on an older miss during a newer repair counts toward that repair. Past scores and their saved assistance records remain intact. An insufficient-evidence response adds no help.
+- The draft link identifies the exact saved submission. When its YAML or diagnosis differs from the working draft, the learner must explicitly replace the newer draft before checking the older version. Concurrent draft edits still use the existing revision check.
+- Scope is the original inventory Service case, revision 1. This is a local, rule-based teaching feature. Free-form questions, a model provider and learner-authored source collections remain future work.
+
+### Verification
+
+- All 374 SQLite API tests passed. The 43 explanation and original Service-case tests also passed on a disposable PostgreSQL 17 instance. API coverage includes isolation between accounts, duplicate requests, historical help across repair cycles, malformed YAML, source tampering and reopening original evidence across a restart and content change.
+- All 74 production-build Chromium scenarios passed. The two explanation journeys were rerun on the final build at desktop and mobile sizes. Each reopened a historical 2/4 check after saving newer work, explained the selector that included the worker, verified the pinned citation, restarted both services and reopened the exact submitted YAML and diagnosis. Both explicitly replaced the working draft, earned a hinted repair and reopened the original miss. Both also submitted malformed YAML, received insufficient evidence, and reopened the exact invalid draft with no additional hint recorded.
+- Content validation, the content-upgrade suite, TypeScript checking and the production build passed. The OpenAPI and TypeScript contracts were regenerated. The existing database schema remains at version 9. The SSD development app restarted on loopback and the new endpoint returned HTTP 401 when called without sign-in.
+
+## Previous release — Plan my next 15 minutes
 
 Implemented and verified locally on November 25, 2026. **Plan for later** books a 15-minute dashboard-coach recommendation for application configuration (`workloads-02`), NetworkPolicy (`networking-02`), or Service troubleshooting (`troubleshooting-05`). The dashboard and study plan both open the saved block, its activity, and the exact results explaining the choice.
 

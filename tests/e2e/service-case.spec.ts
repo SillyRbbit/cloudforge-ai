@@ -43,7 +43,7 @@ function service(selector: Record<string, string>) {
   ].join('\n');
 }
 
-async function check(page: Page, yaml: string, outcome: string) {
+async function check(page: Page, yaml: string, outcome: string, expectedScore = outcome === 'miss' ? 3 : 4) {
   await page.getByRole('textbox', { name: 'YAML manifest' }).fill(yaml);
   const checked = page.waitForResponse(r => r.request().method() === 'POST' && r.url().endsWith(exercisePath + '/check'));
   await page.getByRole('button', { name: 'Check manifest', exact: true }).click();
@@ -52,7 +52,7 @@ async function check(page: Page, yaml: string, outcome: string) {
   const result = await response.json();
   expect(result).toMatchObject({
     exercise_id: exerciseId, exercise_revision: 1, grader_revision: 1, manifest: yaml,
-    label: 'manifest checked', total: 4, score: outcome === 'miss' ? 3 : 4,
+    label: 'manifest checked', total: 4, score: expectedScore,
     case: { fixture_revision: 1, outcome, diagnosis: 'selector' },
   });
   await expect(page.getByTestId('exercise-result').getByText('manifest checked', { exact: true })).toBeVisible();
@@ -136,6 +136,100 @@ for (const device of ['desktop', 'mobile'] as const) {
         kind: 'manifest', objective_id: objective, exercise_id: exerciseId, result_id: pass.id, outcome: 'first_unassisted',
       }));
       await expect(page.getByTestId('coach-evidence-result-' + pass.id)).toBeVisible();
+    });
+
+    test('explain a saved result and edit its submitted draft after restart', { tag: '@restart-web' }, async ({ page, coachApp }) => {
+      await createAccount(page, coachApp.url);
+      await openCase(page, false);
+      const workspaceUrl = coachApp.url + exercisePath;
+      const editor = page.getByRole('textbox', { name: 'YAML manifest' });
+      const diagnosis = page.getByTestId('case-diagnosis');
+      await diagnosis.selectOption('selector');
+      const submission = service({ app: 'inventory' }).replace('targetPort: 8080', 'targetPort: 9090');
+      const original = await check(page, submission, 'miss', 2);
+      const submittedDraft = (await read(page, workspaceUrl)).draft;
+      const resultUrl = page.url();
+      const resultApiUrl = coachApp.url + '/api/v1/exercise-results/' + original.id;
+
+      // The account has since saved a different selector and diagnosis without submitting them.
+      await page.getByRole('button', { name: /Back to exercise/ }).click();
+      const newer = service({ track: 'green' });
+      await editor.fill(newer);
+      await diagnosis.selectOption('readiness');
+      await page.getByRole('button', { name: 'Save draft', exact: true }).click();
+      await expect(page.locator('#draft-status')).toHaveText('Draft saved to your account.');
+      const newerDraft = (await read(page, workspaceUrl)).draft;
+      expect(newerDraft).toMatchObject({ manifest: newer, diagnosis: 'readiness' });
+      await page.getByTestId('exercise-result-' + original.id).click();
+      await expect(page).toHaveURL(resultUrl);
+
+      const choice = page.getByLabel('Requirement to explain');
+      await expect(choice.locator('option[value="port"]')).toHaveCount(1);
+      await expect(choice.locator('option[value="diagnosis"]')).toHaveCount(0);
+      await choice.selectOption('selector');
+      expect((await read(page, workspaceUrl)).case.hints).toEqual([]);
+      const response = page.waitForResponse(r => r.url() === resultApiUrl + '/explanation/selector' && r.request().method() === 'POST');
+      await page.getByRole('button', { name: 'Explain this result', exact: true }).click();
+      const explained = await response;
+      expect(explained.ok()).toBe(true);
+      const answer = await explained.json();
+      expect(answer).toMatchObject({
+        status: 'explained', result_id: original.id, exercise_id: exerciseId,
+        draft_revision: submittedDraft.revision, requirement_id: 'selector',
+        citation: {
+          revision: 1, passage: expect.any(String),
+          url: expect.stringMatching(/^https:\/\/github\.com\/kubernetes\/website\/blob\/[0-9a-f]{40}\/.*labels\.md#L\d+-L\d+$/),
+        },
+      });
+      await expect(page.getByTestId('explanation-text')).toContainText(/worker/i);
+      const citation = page.getByTestId('explanation-citation');
+      await expect(citation).toContainText(answer.citation.title);
+      await expect(citation).toContainText('Passage revision 1');
+      await expect(citation).toContainText(answer.citation.passage);
+      await expect(citation.getByRole('link')).toHaveAttribute('href', answer.citation.url);
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+
+      const reopen = page.getByTestId('reopen-submitted-draft');
+      await reopen.click();
+      const draftUrl = page.url();
+      await expect(editor).toHaveValue(submission);
+      await expect(diagnosis).toHaveValue('selector');
+      await expect(page.getByRole('button', { name: 'Check manifest', exact: true })).toBeDisabled();
+      expect((await read(page, workspaceUrl)).draft).toEqual(newerDraft);
+      await coachApp.restartApp();
+      await page.reload();
+      await expect(page).toHaveURL(draftUrl);
+      await expect(editor).toHaveValue(submission);
+      await expect(diagnosis).toHaveValue('selector');
+      expect((await read(page, workspaceUrl)).draft).toEqual(newerDraft);
+      expect(await read(page, resultApiUrl)).toEqual(original);
+
+      const repair = service({ tier: 'api' });
+      await editor.fill(repair);
+      await page.getByRole('button', { name: 'Replace saved draft', exact: true }).click();
+      await expect(page.getByRole('button', { name: 'Check manifest', exact: true })).toBeEnabled();
+      const saved = (await read(page, workspaceUrl)).draft;
+      expect(saved).toMatchObject({ manifest: repair, diagnosis: 'selector' });
+      expect(saved.revision).toBeGreaterThan(newerDraft.revision);
+      const repaired = await check(page, repair, 'hinted_repair');
+      expect(repaired.id).not.toBe(original.id);
+      expect(await read(page, resultApiUrl)).toEqual(original);
+      await page.goto(resultUrl);
+      await expect(page.getByTestId('case-outcome')).toHaveAttribute('data-outcome', 'miss');
+      await expect(page.getByTestId('feedback-selector')).toContainText('worker-blue');
+
+      await page.getByRole('button', { name: /Back to exercise/ }).click();
+      const malformed = 'apiVersion: v1\nkind: Service\nspec: [\n';
+      const invalid = await check(page, malformed, 'miss', 1);
+      await choice.selectOption('selector');
+      await page.getByRole('button', { name: 'Explain this result', exact: true }).click();
+      await expect(page.getByRole('heading', { name: 'Insufficient evidence' })).toBeVisible();
+      await expect(citation).toHaveCount(0);
+      expect((await read(page, workspaceUrl)).case.hints).toEqual(invalid.case.hints);
+      await reopen.click();
+      await expect(page).toHaveURL(coachApp.url + '/#exercise/' + exerciseId + '/' + invalid.id + '/draft');
+      await expect(editor).toHaveValue(malformed);
+      await expect(diagnosis).toHaveValue('selector');
     });
 
     test('distinct selector misses, one requested hint and the repaired check keep their own history', async ({ page, coachApp }) => {

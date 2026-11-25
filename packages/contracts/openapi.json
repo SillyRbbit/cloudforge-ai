@@ -3409,6 +3409,64 @@
         "title": "SaveExerciseDraft",
         "type": "object"
       },
+      "SavedResultExplanation": {
+        "properties": {
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "citation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SourcePassage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "draft_revision": {
+            "title": "Draft Revision",
+            "type": "integer"
+          },
+          "exercise_id": {
+            "title": "Exercise Id",
+            "type": "string"
+          },
+          "explanation": {
+            "title": "Explanation",
+            "type": "string"
+          },
+          "requirement_id": {
+            "title": "Requirement Id",
+            "type": "string"
+          },
+          "result_id": {
+            "title": "Result Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "explained",
+              "insufficient_evidence"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result_id",
+          "exercise_id",
+          "draft_revision",
+          "requirement_id",
+          "status",
+          "explanation",
+          "citation",
+          "action"
+        ],
+        "title": "SavedResultExplanation",
+        "type": "object"
+      },
       "ScheduleReviewInput": {
         "additionalProperties": false,
         "properties": {
@@ -3658,6 +3716,43 @@
           "url"
         ],
         "title": "Source",
+        "type": "object"
+      },
+      "SourcePassage": {
+        "properties": {
+          "id": {
+            "minLength": 1,
+            "title": "Id",
+            "type": "string"
+          },
+          "passage": {
+            "minLength": 1,
+            "title": "Passage",
+            "type": "string"
+          },
+          "revision": {
+            "minimum": 1.0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "title": {
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "revision",
+          "title",
+          "passage",
+          "url"
+        ],
+        "title": "SourcePassage",
         "type": "object"
       },
       "StudyPlan": {
@@ -5044,6 +5139,54 @@
           }
         },
         "summary": "Read Exercise Result"
+      }
+    },
+    "/v1/exercise-results/{result_id}/explanation/{requirement_id}": {
+      "post": {
+        "operationId": "explain_exercise_result_v1_exercise_results__result_id__explanation__requirement_id__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "result_id",
+            "required": true,
+            "schema": {
+              "title": "Result Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "requirement_id",
+            "required": true,
+            "schema": {
+              "title": "Requirement Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedResultExplanation"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Explain Exercise Result"
       }
     },
     "/v1/exercises/{exercise_id}": {

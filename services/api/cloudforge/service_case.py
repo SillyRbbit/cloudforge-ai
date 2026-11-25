@@ -187,11 +187,14 @@ def record_hint(db, state, exercise, result_id):
     result = db.scalar(prior_results(state.owner_id, exercise).limit(1))
     if result is None or result.id != result_id or result.score == result.total:
         raise ValueError("Reopen the latest missed check to request a hint.")
+    return remember_hint(state, result.id, targeted_hint(result))
+
+
+def remember_hint(state, result_id, text):
     for hint in state.hints:
-        if hint["result_id"] == result.id:
+        if hint["result_id"] == result_id:
             return hint["text"]
-    text = targeted_hint(result)
-    state.hints = [*state.hints, {"result_id": result.id, "text": text}]
+    state.hints = [*state.hints, {"result_id": result_id, "text": text}]
     return text
 
 
@@ -217,5 +220,6 @@ def result_view(db, owner, exercise, state, passed, *, review_outcome=None):
         misses = db.scalars(prior_results(owner, exercise).where(ExerciseResult.draft_revision > last_pass_revision)
                             .with_only_columns(ExerciseResult.id))
         hinted_ids = {hint["result_id"] for hint in case["hints"]}
+        hinted_ids.update(hint["used_during_repair"] for hint in case["hints"] if "used_during_repair" in hint)
         outcome = "hinted_repair" if any(result_id in hinted_ids for result_id in misses) else "unassisted_repair"
     return {**case, "diagnosis": state.diagnosis if state else None, "outcome": outcome}

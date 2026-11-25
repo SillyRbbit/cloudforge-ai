@@ -18,7 +18,7 @@ from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.orm import Session, defer
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import config, coach, coach_blocks, followups, outage, outage_reviews, service_case
+from . import config, coach, coach_blocks, followups, outage, outage_reviews, service_case, result_explanations
 from .exercise_registry import COACH_EXERCISE_IDS, GRADERS, load_exercises
 from .catalog import CURRICULUM, DEFAULT_LESSON_ID, LESSONS, LESSON_BY_ID, get_pack, historical_lesson_title, objective_projection, snapshot_questions
 from .database import SCHEMA_VERSION, lock_owner, make_engine, write_session
@@ -32,7 +32,7 @@ from .schemas import (
     ObjectiveMapResponse, PlanInput, PlanEntryInput, StudyPlanResponse,
     PracticeHistoryResponse, ScheduleReviewInput,
     ExerciseWorkspaceResponse, ExerciseDraftView, SaveExerciseDraft, CheckExerciseDraft, ExerciseResultView,
-    ServiceCaseView, InspectCase, RequestCaseHint,
+    ServiceCaseView, InspectCase, RequestCaseHint, SavedResultExplanation,
     OutageStart, OutageWorkspace, OutageHistory, OutageResult, OutageInspection, OutageHintRequest, OutageDraft, OutageCheck,
 )
 
@@ -699,16 +699,35 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
                 coach.activity_saved(db, auth.user_id, exercise_id, result, review_sources=review_sources)
             return {**exercise_summary(result), **result.snapshot}
 
+    def owned_exercise_result(db, owner, result_id):
+        result = db.scalar(select(ExerciseResult).where(
+            ExerciseResult.id == result_id, ExerciseResult.owner_id == owner,
+        ))
+        if result is None:
+            raise APIError(404, "result_not_found", "The saved exercise result could not be found.")
+        return result
+
     @api.get("/v1/exercise-results/{result_id}", response_model=ExerciseResultView)
     def read_exercise_result(result_id: str, request: Request):
         with Session(api.state.engine) as db:
             auth = session_from_request(db, request, required=True)
-            result = db.scalar(select(ExerciseResult).where(
-                ExerciseResult.id == result_id, ExerciseResult.owner_id == auth.user_id,
-            ))
-            if result is None:
-                raise APIError(404, "result_not_found", "The saved exercise result could not be found.")
+            result = owned_exercise_result(db, auth.user_id, result_id)
             return {**exercise_summary(result), **result.snapshot}
+
+    @api.post("/v1/exercise-results/{result_id}/explanation/{requirement_id}", response_model=SavedResultExplanation)
+    def explain_exercise_result(result_id: str, requirement_id: str, request: Request):
+        with write_session(api.state.engine) as db:
+            auth = mutation_session(db, request)
+            lock_owner(db, auth.user_id)
+            result = owned_exercise_result(db, auth.user_id, result_id)
+            failed = next((row for row in result.snapshot["feedback"]
+                           if row["id"] == requirement_id and row["passed"] is False), None)
+            if failed is None:
+                raise APIError(404, "finding_not_found", "This saved check has no missed requirement with that ID.")
+            answer = result_explanations.explain(result, failed)
+            if answer["status"] == "explained":
+                result_explanations.record_assistance(db, result, answer["action"])
+            return answer
 
     @api.get("/v1/coach/followups", response_model=FollowupList)
     def list_followups(request: Request):

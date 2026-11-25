@@ -1,0 +1,30 @@
+{
+  "diagnosis": {
+    "id": "service-endpoints",
+    "revision": 1,
+    "title": "Kubernetes · Service and EndpointSlices",
+    "passage": "The controller for that Service continuously scans for Pods that match its selector, and then makes any necessary updates to the set of EndpointSlices for the Service.",
+    "url": "https://github.com/kubernetes/website/blob/8817d358864b70a9710c5ad34f78df6a239be33d/content/en/docs/concepts/services-networking/service.md#L119-L121"
+  },
+  "selector": {
+    "id": "label-requirements",
+    "revision": 1,
+    "title": "Kubernetes · Label selectors",
+    "passage": "In the case of multiple requirements, all must be satisfied so the comma separator acts as a logical AND (&&) operator.",
+    "url": "https://github.com/kubernetes/website/blob/8817d358864b70a9710c5ad34f78df6a239be33d/content/en/docs/concepts/overview/working-with-objects/labels.md#L110-L113"
+  },
+  "service": {
+    "id": "clusterip",
+    "revision": 1,
+    "title": "Kubernetes · ClusterIP Services",
+    "passage": "Exposes the Service on a cluster-internal IP. Choosing this value makes the Service only reachable from within the cluster.",
+    "url": "https://github.com/kubernetes/website/blob/8817d358864b70a9710c5ad34f78df6a239be33d/content/en/docs/concepts/services-networking/service.md#L421-L424"
+  },
+  "port": {
+    "id": "service-target-port",
+    "revision": 1,
+    "title": "Kubernetes · Service ports",
+    "passage": "A Service can map any incoming port to a targetPort. By default and for convenience, the targetPort is set to the same value as the port field.",
+    "url": "https://github.com/kubernetes/website/blob/8817d358864b70a9710c5ad34f78df6a239be33d/content/en/docs/concepts/services-networking/service.md#L128-L130"
+  }
+}
