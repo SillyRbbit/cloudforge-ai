@@ -161,3 +161,7 @@ select{font:inherit;color:var(--text);background:var(--side);border:1px solid va
 .case-record dd { margin: 3px 0; }
 .case-record dd ul { margin: 0; padding-inline-start: 17px; }
 .case-back { margin-top: 14px; }
+
+.checkpoint-history { width: 100%; }
+.checkpoint-history summary { cursor: pointer; }
+.checkpoint-history ul { margin: 6px 0 0; }

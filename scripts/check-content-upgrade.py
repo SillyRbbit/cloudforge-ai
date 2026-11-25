@@ -385,6 +385,47 @@ def verify_service_review_install(exercise_dir, env, original, miss):
     print("Installed the worker-routing review. Reopened its exact pending draft, hint and missed result after restart, then checked the hinted repair with the original results and dates preserved.")
 
 
+def verify_outage_revision(directory, env):
+    """Publish a disposable case revision while its original run is paused."""
+    base = "/v1/checkpoints/outage"
+    with running_api(env) as client:
+        authenticate(client)
+        prior = {p: client.get(p).raise_for_status().json() for p in
+                 ("/v1/study-plan", "/v1/coach/followups", "/v1/coach?scope=dashboard")}
+        run = client.post(base + "/start", json={}).raise_for_status().json()
+        path = base + "/" + run["id"]
+        seen = client.post(path + "/inspect", json={"snapshot_id": "pods"}).raise_for_status().json()
+        draft = {**seen["draft"], "resource": "service", "diagnosis": "readiness", "observation": "port",
+                 "manifest": seen["starters"]["service"]}
+        saved = client.put(path + "/draft", json=draft).raise_for_status().json()
+        miss = client.post(path + "/check", json={"draft_revision": saved["draft"]["revision"]}).raise_for_status().json()
+        assert miss["outcome"] == "miss" and miss["recommendation"]
+        helped = client.post(path + "/hint", json={"result_id": miss["id"]}).raise_for_status().json()
+        edited = {**helped["draft"], "manifest": "# local unfinished edit\n" + draft["manifest"]}
+        paused = client.put(path + "/draft", json=edited).raise_for_status().json()
+
+    # Publish only in the private registry copied into this upgrade test.
+    registry = directory / "cloudforge" / "outage_cases"
+    case = json.loads((registry / f"{run['case_id']}-v{run['case_revision']}.json").read_text())
+    case["revision"] += 1
+    case["endpointslice"]["metadata"]["name"] += "-rev2"
+    name = f"{case['id']}-v{case['revision']}.json"
+    raw = json.dumps(case, indent=2).encode()
+    (registry / name).write_bytes(raw)
+    index_file = registry / "index.json"
+    index = json.loads(index_file.read_text())
+    index["revisions"].append({"file": name, "sha256": hashlib.sha256(raw).hexdigest()})
+    index_file.write_text(json.dumps(index))
+
+    with running_api(env) as client:
+        authenticate(client)
+        assert client.post(base + "/start", json={}).raise_for_status().json() == paused
+        assert client.get(path + "/results/" + miss["id"]).raise_for_status().json() == miss
+        for route, expected in prior.items():
+            assert client.get(route).raise_for_status().json() == expected
+    print("Outage revision update verified across API restart. Original run, edited draft, hint, frozen result, coach session, reviews and plan matched.")
+
+
 def verify(directory):
     # Each invocation owns a fresh package registry and a fresh database.
     shutil.copytree(SOURCE, directory / "cloudforge", ignore=shutil.ignore_patterns("content_packs", "exercises", "__pycache__"))
@@ -481,6 +522,7 @@ def verify(directory):
             assert saved_account_work(client, active_path) == before
     print("Pack 2 → 3 verified across two API restarts. Both coach scopes, prior attempts, review entries, all three drafts and checked results matched.")
     verify_service_case_install(exercise_dir, env, sessions)
+    verify_outage_revision(directory, env)
 
 
 if __name__ == "__main__":

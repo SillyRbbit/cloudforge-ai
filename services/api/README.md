@@ -22,7 +22,7 @@ PYTHONPATH=services/api .venv/bin/python -m cloudforge init-db
 PYTHONPATH=services/api .venv/bin/python -m uvicorn cloudforge.main:app --host 127.0.0.1 --port 8000
 ```
 
-`init-db` creates schema version 6 and no default owner or password. It also performs the explicit, transactional version-1-to-2 upgrade: add the lesson ID/revision to existing attempts with Service/revision-1 defaults, create the owner study-plan table, and update the schema version. Existing credentials, sessions, completions, answer snapshots, responses, scores, deadlines, and idempotency records remain intact. The version-2-to-3 migration adds owner-scoped exercise drafts and immutable checked results. The version-3-to-4 migration adds owner-scoped coaching sessions. Version 5 adds scheduled coach follow-ups. Version 6 adds per-owner, per-revision Service case progress. Repeating initialization is safe. Unknown future versions and unversioned application tables are rejected before schema changes.
+`init-db` creates schema version 7 and no default owner or password. It also performs the explicit, transactional version-1-to-2 upgrade: add the lesson ID/revision to existing attempts with Service/revision-1 defaults, create the owner study-plan table, and update the schema version. Existing credentials, sessions, completions, answer snapshots, responses, scores, deadlines, and idempotency records remain intact. The version-2-to-3 migration adds owner-scoped exercise drafts and immutable checked results. The version-3-to-4 migration adds owner-scoped coaching sessions. Version 5 adds scheduled coach follow-ups. Version 6 adds per-owner, per-revision Service case progress. Version 7 adds outage checkpoint runs and immutable checked results. Repeating initialization is safe. Unknown future versions and unversioned application tables are rejected before schema changes.
 
 SQLite uses an explicit `BEGIN IMMEDIATE` for transactional schema changes; PostgreSQL uses a transaction, an initialization advisory lock, and a schema-row lock. A failure rolls back the complete upgrade, including the added columns. Back up private data before migration and stop the application while upgrading. This is a focused versioned initializer, not a general migration framework.
 
@@ -86,6 +86,12 @@ The reviewed definitions and exercise index live in `cloudforge/exercises/`. Kee
 | `POST /v1/exercises/{id}/hint` | Send `exercise_revision` and the latest failed `result_id` to request one hint based on that result. Repeating the request returns the recorded hint. |
 
 Both routes require an authenticated owner, the expected origin and a CSRF token. A checked result freezes the ticket, snapshot evidence, chosen diagnosis, inspected IDs, hints available at check time, and outcome alongside the submitted manifest and rubric feedback. Editing a draft or requesting help afterward preserves that historical record.
+
+## Diagnose the outage checkpoint
+
+`/v1/checkpoints/outage` lists the signed-in owner's runs. `POST /start` under that path creates or reopens the current assignment. Starting another case after completion uses the completed run's ID in `after_run_id`. Opening or completing a checkpoint leaves the learner’s coaching sessions, review queue and study-plan dates intact.
+
+Within an assigned run, `GET /{run_id}` reopens the pinned case. `POST /{run_id}/inspect` records an inspection, `PUT /{run_id}/draft` saves the diagnosis, observation, selected resource and YAML at the expected revision, and `POST /{run_id}/check` checks a saved revision. `POST /{run_id}/hint` records help against a missed result. `GET /{run_id}/results/{result_id}` reopens the immutable submission and its three findings. All routes are owner-scoped. Mutations require the session’s CSRF token and an allowed origin.
 
 ## Coaching
 

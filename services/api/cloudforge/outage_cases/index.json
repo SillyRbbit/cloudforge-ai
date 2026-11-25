@@ -1,0 +1,12 @@
+{
+  "revisions": [
+    {
+      "file": "outage-01-v1.json",
+      "sha256": "621d37b98cdf4b1fc5145492f20e59d4f1efe8fe51fc06c881452c6cc0d53fec"
+    },
+    {
+      "file": "outage-02-v1.json",
+      "sha256": "fb19ff90bd2eeb1c9daa1fe8654863fb049978b7f0cf468dfbd51fa096a0145a"
+    }
+  ]
+}

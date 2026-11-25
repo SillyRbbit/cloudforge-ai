@@ -157,6 +157,142 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/checkpoints/outage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Checkpoint History */
+        get: operations["checkpoint_history_v1_checkpoints_outage_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/checkpoints/outage/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start Checkpoint */
+        post: operations["start_checkpoint_v1_checkpoints_outage_start_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/checkpoints/outage/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Checkpoint */
+        get: operations["read_checkpoint_v1_checkpoints_outage__run_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/checkpoints/outage/{run_id}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check Checkpoint */
+        post: operations["check_checkpoint_v1_checkpoints_outage__run_id__check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/checkpoints/outage/{run_id}/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save Checkpoint */
+        put: operations["save_checkpoint_v1_checkpoints_outage__run_id__draft_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/checkpoints/outage/{run_id}/hint": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Hint Checkpoint */
+        post: operations["hint_checkpoint_v1_checkpoints_outage__run_id__hint_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/checkpoints/outage/{run_id}/inspect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Inspect Checkpoint */
+        post: operations["inspect_checkpoint_v1_checkpoints_outage__run_id__inspect_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/checkpoints/outage/{run_id}/results/{result_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Checkpoint Result */
+        get: operations["checkpoint_result_v1_checkpoints_outage__run_id__results__result_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/coach": {
         parameters: {
             query?: never;
@@ -1193,6 +1329,196 @@ export interface components {
             /** Text */
             text: string;
         };
+        /** OutageCheck */
+        OutageCheck: {
+            /** Draft Revision */
+            draft_revision: number;
+        };
+        /** OutageDraft */
+        OutageDraft: {
+            /** Diagnosis */
+            diagnosis: string | null;
+            /** Manifest */
+            manifest: string;
+            /** Observation */
+            observation: string | null;
+            /** Resource */
+            resource: ("service" | "policy") | null;
+            /** Revision */
+            revision: number;
+        };
+        /** OutageFinding */
+        OutageFinding: {
+            /**
+             * Id
+             * @enum {string}
+             */
+            id: "diagnosis" | "evidence" | "repair";
+            /** Message */
+            message: string;
+            /** Passed */
+            passed: boolean;
+        };
+        /** OutageHint */
+        OutageHint: {
+            /** Result Id */
+            result_id: string;
+            /** Text */
+            text: string;
+        };
+        /** OutageHintRequest */
+        OutageHintRequest: {
+            /** Result Id */
+            result_id: string;
+        };
+        /** OutageHistory */
+        OutageHistory: {
+            /** Can Assign */
+            can_assign: boolean;
+            /** Runs */
+            runs: components["schemas"]["OutageSummary"][];
+        };
+        /** OutageInspection */
+        OutageInspection: {
+            /** Snapshot Id */
+            snapshot_id: string;
+        };
+        /** OutageOption */
+        OutageOption: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+        };
+        /** OutageResult */
+        OutageResult: {
+            /** Case Id */
+            case_id: string;
+            /** Case Revision */
+            case_revision: number;
+            /** Diagnoses */
+            diagnoses: components["schemas"]["OutageOption"][];
+            draft: components["schemas"]["OutageDraft"];
+            /** Feedback */
+            feedback: components["schemas"]["OutageFinding"][];
+            /** Grader Revision */
+            grader_revision: number;
+            /** Hints */
+            hints: components["schemas"]["OutageHint"][];
+            /** Id */
+            id: string;
+            /** Inspected */
+            inspected: string[];
+            /**
+             * Label
+             * @constant
+             */
+            label: "manifest checked";
+            /** Observations */
+            observations: components["schemas"]["OutageOption"][];
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "miss" | "first_unassisted" | "unassisted_repair" | "hinted_repair" | "practice_pass";
+            /** Recommendation */
+            recommendation: string | null;
+            /** Run Id */
+            run_id: string;
+            /** Score */
+            score: number;
+            /** Snapshots */
+            snapshots: components["schemas"]["OutageSnapshot"][];
+            /** Ticket */
+            ticket: string;
+            /** Title */
+            title: string;
+            /** Total */
+            total: number;
+        };
+        /** OutageScore */
+        OutageScore: {
+            /** Id */
+            id: string;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "miss" | "first_unassisted" | "unassisted_repair" | "hinted_repair" | "practice_pass";
+            /** Score */
+            score: number;
+            /** Total */
+            total: number;
+        };
+        /** OutageSnapshot */
+        OutageSnapshot: {
+            /** Content */
+            content: string;
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+        };
+        /** OutageStart */
+        OutageStart: {
+            /** After Run Id */
+            after_run_id?: string | null;
+        };
+        /** OutageSummary */
+        OutageSummary: {
+            /** Case Id */
+            case_id: string;
+            /** Case Revision */
+            case_revision: number;
+            /** Id */
+            id: string;
+            /** Latest Result Id */
+            latest_result_id: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "active" | "completed";
+        };
+        /** OutageWorkspace */
+        OutageWorkspace: {
+            /** Case Id */
+            case_id: string;
+            /** Case Revision */
+            case_revision: number;
+            /** Diagnoses */
+            diagnoses: components["schemas"]["OutageOption"][];
+            draft: components["schemas"]["OutageDraft"];
+            /** Grader Revision */
+            grader_revision: number;
+            /** Hints */
+            hints: components["schemas"]["OutageHint"][];
+            /** Id */
+            id: string;
+            /** Inspected */
+            inspected: string[];
+            /** Instructions */
+            instructions: string;
+            /** Observations */
+            observations: components["schemas"]["OutageOption"][];
+            /** Results */
+            results: components["schemas"]["OutageScore"][];
+            /** Snapshots */
+            snapshots: components["schemas"]["OutageSnapshot"][];
+            /** Starters */
+            starters: {
+                [key: string]: string;
+            };
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "active" | "completed";
+            /** Ticket */
+            ticket: string;
+            /** Title */
+            title: string;
+        };
         /** PlanEntry */
         PlanEntry: {
             /** Completed */
@@ -1713,6 +2039,262 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SessionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    checkpoint_history_v1_checkpoints_outage_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutageHistory"];
+                };
+            };
+        };
+    };
+    start_checkpoint_v1_checkpoints_outage_start_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OutageStart"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutageWorkspace"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_checkpoint_v1_checkpoints_outage__run_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutageWorkspace"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_checkpoint_v1_checkpoints_outage__run_id__check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OutageCheck"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutageResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_checkpoint_v1_checkpoints_outage__run_id__draft_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OutageDraft"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutageWorkspace"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    hint_checkpoint_v1_checkpoints_outage__run_id__hint_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OutageHintRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutageWorkspace"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    inspect_checkpoint_v1_checkpoints_outage__run_id__inspect_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OutageInspection"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutageWorkspace"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    checkpoint_result_v1_checkpoints_outage__run_id__results__result_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+                result_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutageResult"];
                 };
             };
             /** @description Validation Error */

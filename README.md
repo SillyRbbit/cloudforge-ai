@@ -20,7 +20,7 @@ npm run dev
 
 Open [CloudForge AI](http://127.0.0.1:3000). On the first visit, choose your owner display name, email and password. There is no default account or password, no email is sent, and setup closes after the first owner is created. Later visits use Sign in. Keep your password safely; account recovery is not included yet.
 
-The launcher initializes schema version 6 or transactionally upgrades versions 1–5 without deleting existing data, then starts the API on port 8000 and web app on port 3000. Both bind to `127.0.0.1`. Stop both with Ctrl+C. If a port is already occupied, set `CLOUDFORGE_WEB_PORT` / `CLOUDFORGE_API_PORT` before starting. Use the same hostname consistently so your browser uses the same session cookie.
+The launcher initializes schema version 7 or transactionally upgrades versions 1–6 without deleting existing data, then starts the API on port 8000 and web app on port 3000. Both bind to `127.0.0.1`. Stop both with Ctrl+C. If a port is already occupied, set `CLOUDFORGE_WEB_PORT` / `CLOUDFORGE_API_PORT` before starting. Use the same hostname consistently so your browser uses the same session cookie.
 
 ## What works
 
@@ -56,6 +56,14 @@ On the scheduled date, a NetworkPolicy review opens a separate metrics ingress t
 The dashboard chooses the earliest eligible scheduled date across all three objectives and uses the review ID to break a tie. An objective-map coach considers reviews for its selected objective. The recommendation names the date and original repair evidence.
 
 If you return to unfinished work, you can keep going or switch to the suggested review. To leave a review for another session, defer it for this session. To change when it is due, reschedule it. After a successful check, the coach shows the recorded outcome and recommends the next eligible activity.
+
+## Diagnose the outage
+
+From the dashboard, open **Diagnose the outage** for a 15-minute checkpoint spanning Service troubleshooting and NetworkPolicy. Both cases start with the same reporting-client ticket. Inspect the Service, Pods, EndpointSlice, and NetworkPolicy snapshots, choose a diagnosis and a supporting observation, then edit the resource you think is responsible.
+
+Each check grades the diagnosis, the evidence, and the repair separately. The **manifest checked** grade comes from a local static check against the case. After a miss, the checkpoint recommends one next action. You can request a hint or return later to the saved draft and original result.
+
+Starting the checkpoint preserves your current coach activity and scheduled reviews. Completing a case lets you start the next unseen case. Once you have seen both, additional runs count as repeat practice. The 15 minutes are a suggested study budget.
 
 ## Configuration exercises
 

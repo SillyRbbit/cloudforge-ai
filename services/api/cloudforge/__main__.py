@@ -18,7 +18,9 @@ def main():
         from .content_registry import load_curriculum
         selected = next(pack for pack in packs if pack["revision"] == active)
         exercises = load_exercises(selected, load_curriculum())
-        print(f"Validated {len(packs)} immutable content packs and {len(exercises)} active exercises; active pack revision {active}.")
+        from .outage import load_cases
+        cases = load_cases() if active >= 3 else {}
+        print(f"Validated {len(packs)} immutable content packs, {len(exercises)} active exercises and {len(cases)} outage cases; active pack revision {active}.")
         return
     if args.command == "publish-content":
         if not args.candidate:

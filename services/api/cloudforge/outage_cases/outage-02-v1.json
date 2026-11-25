@@ -1,0 +1,297 @@
+{
+  "id": "outage-02",
+  "revision": 1,
+  "grader_revision": 1,
+  "objectives": [
+    "troubleshooting-05",
+    "networking-02"
+  ],
+  "title": "Diagnose the outage",
+  "ticket": "A reporting client cannot reach an API through its Service.",
+  "instructions": "In study, reporting-client must reach both API Pods through gateway on port 80. Both API processes are listening on TCP 8080 and only same-namespace Pods labeled role=reporter should be admitted to app=api on that port. The snapshots show all applicable policies, and client egress, DNS and cluster networking are healthy. Inspect the snapshots, choose a cause and an observation supported by a snapshot you inspected, and edit one responsible resource. Preserve its identity, forwarding and intended access.",
+  "service": {
+    "apiVersion": "v1",
+    "kind": "Service",
+    "metadata": {
+      "name": "gateway",
+      "namespace": "study"
+    },
+    "spec": {
+      "type": "ClusterIP",
+      "selector": {
+        "app": "api"
+      },
+      "ports": [
+        {
+          "port": 80,
+          "targetPort": 8080,
+          "protocol": "TCP"
+        }
+      ]
+    }
+  },
+  "pods": [
+    {
+      "apiVersion": "v1",
+      "kind": "Pod",
+      "metadata": {
+        "name": "api-east",
+        "namespace": "study",
+        "labels": {
+          "app": "api",
+          "unit": "http",
+          "zone": "east"
+        }
+      },
+      "spec": {
+        "containers": [
+          {
+            "name": "api",
+            "image": "example.invalid/api:1",
+            "ports": [
+              {
+                "containerPort": 8080
+              }
+            ]
+          }
+        ]
+      },
+      "status": {
+        "phase": "Running",
+        "podIP": "10.45.0.11",
+        "conditions": [
+          {
+            "type": "Ready",
+            "status": "True"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "Pod",
+      "metadata": {
+        "name": "api-west",
+        "namespace": "study",
+        "labels": {
+          "app": "api",
+          "unit": "http",
+          "zone": "west"
+        }
+      },
+      "spec": {
+        "containers": [
+          {
+            "name": "api",
+            "image": "example.invalid/api:1",
+            "ports": [
+              {
+                "containerPort": 8080
+              }
+            ]
+          }
+        ]
+      },
+      "status": {
+        "phase": "Running",
+        "podIP": "10.45.0.12",
+        "conditions": [
+          {
+            "type": "Ready",
+            "status": "True"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "Pod",
+      "metadata": {
+        "name": "jobs-east",
+        "namespace": "study",
+        "labels": {
+          "app": "worker",
+          "unit": "batch",
+          "zone": "east"
+        }
+      },
+      "spec": {
+        "containers": [
+          {
+            "name": "worker",
+            "image": "example.invalid/worker:1",
+            "ports": [
+              {
+                "containerPort": 8080
+              }
+            ]
+          }
+        ]
+      },
+      "status": {
+        "phase": "Running",
+        "podIP": "10.45.0.13",
+        "conditions": [
+          {
+            "type": "Ready",
+            "status": "True"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "Pod",
+      "metadata": {
+        "name": "reporting-client",
+        "namespace": "study",
+        "labels": {
+          "app": "reporting",
+          "role": "reporter"
+        }
+      },
+      "spec": {
+        "containers": [
+          {
+            "name": "client",
+            "image": "example.invalid/client:1"
+          }
+        ]
+      },
+      "status": {
+        "phase": "Running",
+        "podIP": "10.45.0.14",
+        "conditions": [
+          {
+            "type": "Ready",
+            "status": "True"
+          }
+        ]
+      }
+    }
+  ],
+  "endpointslice": {
+    "apiVersion": "discovery.k8s.io/v1",
+    "kind": "EndpointSlice",
+    "metadata": {
+      "name": "gateway-k2w9g",
+      "namespace": "study",
+      "labels": {
+        "kubernetes.io/service-name": "gateway",
+        "endpointslice.kubernetes.io/managed-by": "endpointslice-controller.k8s.io"
+      }
+    },
+    "addressType": "IPv4",
+    "ports": [
+      {
+        "name": "",
+        "protocol": "TCP",
+        "port": 8080
+      }
+    ],
+    "endpoints": [
+      {
+        "addresses": [
+          "10.45.0.11"
+        ],
+        "conditions": {
+          "ready": true
+        },
+        "targetRef": {
+          "kind": "Pod",
+          "name": "api-east",
+          "namespace": "study"
+        }
+      },
+      {
+        "addresses": [
+          "10.45.0.12"
+        ],
+        "conditions": {
+          "ready": true
+        },
+        "targetRef": {
+          "kind": "Pod",
+          "name": "api-west",
+          "namespace": "study"
+        }
+      }
+    ]
+  },
+  "policy": {
+    "apiVersion": "networking.k8s.io/v1",
+    "kind": "NetworkPolicy",
+    "metadata": {
+      "name": "api-ingress",
+      "namespace": "study"
+    },
+    "spec": {
+      "podSelector": {
+        "matchLabels": {
+          "app": "api"
+        }
+      },
+      "policyTypes": [
+        "Ingress"
+      ],
+      "ingress": [
+        {
+          "from": [
+            {
+              "podSelector": {
+                "matchLabels": {
+                  "role": "collector"
+                }
+              }
+            }
+          ],
+          "ports": [
+            {
+              "port": 8080,
+              "protocol": "TCP"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "diagnoses": [
+    {
+      "id": "service",
+      "label": "The Service selects the wrong Pods."
+    },
+    {
+      "id": "policy",
+      "label": "The API ingress policy excludes the reporting client."
+    },
+    {
+      "id": "readiness",
+      "label": "The API Pods are unready."
+    }
+  ],
+  "observations": [
+    {
+      "id": "endpoints",
+      "label": "The ready endpoint targets jobs-east instead of either API Pod."
+    },
+    {
+      "id": "ingress",
+      "label": "The only ingress peer permits role=collector on TCP 8080."
+    },
+    {
+      "id": "port",
+      "label": "The Service target port differs from the API listening port."
+    }
+  ],
+  "answer": {
+    "diagnosis": "policy",
+    "observation": "ingress",
+    "snapshot": "policy"
+  },
+  "review": {
+    "status": "approved",
+    "reviewed_by": "Independent CloudForge QA workstream",
+    "reviewed_on": "2026-11-24",
+    "evidence": "Checked selector membership, readiness, EndpointSlice target references and addresses, TCP forwarding and allowed ingress against the Kubernetes Service, EndpointSlice and NetworkPolicy documentation. Independent checks established one fault in each incident, concrete supporting observations and neutral learner-facing wording."
+  }
+}

@@ -24,3 +24,6 @@ export type ExerciseWorkspace = components["schemas"]["ExerciseWorkspaceResponse
 export type ExerciseDraft = components["schemas"]["ExerciseDraftView"];
 export type ExerciseResult = components["schemas"]["ExerciseResultView"];
 export type FollowupView = components["schemas"]["FollowupView"];
+export type OutageHistory = components["schemas"]["OutageHistory"];
+export type OutageWorkspace = components["schemas"]["OutageWorkspace"];
+export type OutageResult = components["schemas"]["OutageResult"];
