@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { ApiError, request } from "../lib/api";
 import { useSavedRecord } from "../lib/use-saved-record";
-import type { NoteSuggestion, SelectorAnswer, SelectorNote, SelectorNotesList } from "../lib/types";
+import type { NotePractice, NoteSuggestion, SelectorAnswer, SelectorNote, SelectorNotesList } from "../lib/types";
 import { PodComparisons, selectorQuestions, SourceCitation } from "./selector-evidence";
 
 type SessionErrorHandler = (error: unknown) => Promise<boolean>;
@@ -13,7 +13,7 @@ function validText(text: string) {
   return !!text.trim() && Array.from(text).length <= noteLimit;
 }
 
-function useNoteMutation(onSessionError: SessionErrorHandler) {
+export function useNoteMutation(onSessionError: SessionErrorHandler) {
   const active = useRef<AbortController | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -118,19 +118,36 @@ export function MatchingNote({ resultId, csrf, onOpenNote, onSessionError }: Not
   </aside>;
 }
 
-export function NotesList({ onOpenNote, onSessionError }: { onOpenNote: OpenNote; onSessionError: SessionErrorHandler }) {
+type PracticeEntry = NoteControls & { onPractice: (practiceId: string) => void };
+
+function PracticeNoteButton({ noteId, csrf, onPractice, onSessionError }: PracticeEntry & { noteId: string }) {
+  const mutation = useNoteMutation(onSessionError);
+  async function start(signal: AbortSignal) {
+    const practice = await request<NotePractice>(`/notes/${encodeURIComponent(noteId)}/practice`, { method: "POST", csrf, signal });
+    if (!signal.aborted) onPractice(practice.id);
+  }
+  return <><button className="button secondary" disabled={mutation.pending} onClick={() => void mutation.run(start)}>
+    {mutation.pending ? "Opening practice…" : "Practice this note"}
+  </button>{mutation.error && <p className="notice error" role="alert">{mutation.error}</p>}</>;
+}
+
+export function NotesList({ onOpenNote, ...entry }: PracticeEntry & { onOpenNote: OpenNote }) {
+  const { onSessionError } = entry;
   const { data, error, retry } = useSavedRecord<SelectorNotesList>("/notes", onSessionError);
   return <section className="my-notes"><div className="page-heading"><h1>My notes</h1></div>
     {!data ? <LoadStatus error={error} retry={retry} /> : data.notes.length ? <ul className="note-list">
       {data.notes.map(note => <li key={note.id} data-testid={`note-${note.id}`}>
         <h2>{selectorQuestions[note.question]}</h2>
-        <p className="note-copy">{note.text}</p><button className="text-button" onClick={() => onOpenNote(note.id)}>Open note</button>
+        <p className="note-copy">{note.text}</p><div className="button-row">
+          <button className="text-button" onClick={() => onOpenNote(note.id)}>Open note</button>
+          <PracticeNoteButton noteId={note.id} {...entry} />
+        </div>
       </li>)}
     </ul> : <p>No saved notes yet.</p>}
   </section>;
 }
 
-type DetailProps = NoteControls & {
+type DetailProps = PracticeEntry & {
   noteId: string; onList: () => void; onResult: (exercise: string, result: string) => void; onDirty: (dirty: boolean) => void;
 };
 
@@ -143,7 +160,7 @@ export function NoteDetail(props: DetailProps) {
   </section>;
 }
 
-function SavedNote({ initial, csrf, onSessionError, onList, onResult, onDirty, reload }: DetailProps & {
+function SavedNote({ initial, csrf, onSessionError, onList, onResult, onPractice, onDirty, reload }: DetailProps & {
   initial: SelectorNote; reload: () => void;
 }) {
   const [note, setNote] = useState(initial);
@@ -187,6 +204,7 @@ function SavedNote({ initial, csrf, onSessionError, onList, onResult, onDirty, r
         <div className="button-row"><button className="button secondary" disabled={mutation.pending} onClick={() => void mutation.run(remove)}>Confirm deletion</button>
           <button className="text-button" disabled={mutation.pending} onClick={() => setConfirmDelete(false)}>Cancel</button></div>
       </div> : <div className="button-row">
+        <PracticeNoteButton noteId={note.id} csrf={csrf} onPractice={onPractice} onSessionError={onSessionError} />
         <button className="button secondary" onClick={() => setEditing(true)}>Edit note</button>
         <button className="text-button" onClick={() => setConfirmDelete(true)}>Delete note</button>
       </div>}

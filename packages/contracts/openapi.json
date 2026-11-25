@@ -2173,6 +2173,262 @@
         "title": "NetworkOutcome",
         "type": "object"
       },
+      "NotePracticeFeedback": {
+        "properties": {
+          "explanation": {
+            "title": "Explanation",
+            "type": "string"
+          },
+          "matched": {
+            "title": "Matched",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "namespace": {
+            "title": "Namespace",
+            "type": "string"
+          },
+          "pod_id": {
+            "title": "Pod Id",
+            "type": "string"
+          },
+          "selected": {
+            "title": "Selected",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "pod_id",
+          "name",
+          "namespace",
+          "matched",
+          "selected",
+          "explanation"
+        ],
+        "title": "NotePracticeFeedback",
+        "type": "object"
+      },
+      "NotePracticeFixture": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "namespace": {
+            "title": "Namespace",
+            "type": "string"
+          },
+          "pods": {
+            "items": {
+              "$ref": "#/components/schemas/NotePracticePod"
+            },
+            "title": "Pods",
+            "type": "array"
+          },
+          "revision": {
+            "minimum": 1.0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "selector": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Selector",
+            "type": "object"
+          },
+          "service_name": {
+            "title": "Service Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "revision",
+          "service_name",
+          "namespace",
+          "selector",
+          "pods"
+        ],
+        "title": "NotePracticeFixture",
+        "type": "object"
+      },
+      "NotePracticePod": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "labels": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Labels",
+            "type": "object"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "namespace": {
+            "title": "Namespace",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "namespace",
+          "labels"
+        ],
+        "title": "NotePracticePod",
+        "type": "object"
+      },
+      "NotePracticeResultView": {
+        "properties": {
+          "checked_at": {
+            "title": "Checked At",
+            "type": "string"
+          },
+          "correct": {
+            "title": "Correct",
+            "type": "boolean"
+          },
+          "feedback": {
+            "items": {
+              "$ref": "#/components/schemas/NotePracticeFeedback"
+            },
+            "title": "Feedback",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "no_pods_match": {
+            "title": "No Pods Match",
+            "type": "boolean"
+          },
+          "outcome": {
+            "enum": [
+              "incorrect",
+              "fresh_first",
+              "retry",
+              "repeat"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "selected_pod_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Selected Pod Ids",
+            "type": "array"
+          },
+          "submitted_revision": {
+            "title": "Submitted Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "submitted_revision",
+          "checked_at",
+          "selected_pod_ids",
+          "no_pods_match",
+          "correct",
+          "outcome",
+          "feedback"
+        ],
+        "title": "NotePracticeResultView",
+        "type": "object"
+      },
+      "NotePracticeView": {
+        "properties": {
+          "fixture": {
+            "$ref": "#/components/schemas/NotePracticeFixture"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "no_pods_match": {
+            "title": "No Pods Match",
+            "type": "boolean"
+          },
+          "note_id": {
+            "title": "Note Id",
+            "type": "string"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/NotePracticeResultView"
+            },
+            "title": "Results",
+            "type": "array"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "selected_pod_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Selected Pod Ids",
+            "type": "array"
+          },
+          "source_result_id": {
+            "title": "Source Result Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "note_id",
+          "source_result_id",
+          "fixture",
+          "revision",
+          "selected_pod_ids",
+          "no_pods_match",
+          "results"
+        ],
+        "title": "NotePracticeView",
+        "type": "object"
+      },
+      "NotePrediction": {
+        "additionalProperties": false,
+        "properties": {
+          "no_pods_match": {
+            "title": "No Pods Match",
+            "type": "boolean"
+          },
+          "revision": {
+            "minimum": 1.0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "selected_pod_ids": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "title": "Selected Pod Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "revision",
+          "selected_pod_ids",
+          "no_pods_match"
+        ],
+        "title": "NotePrediction",
+        "type": "object"
+      },
       "NoteSuggestionResponse": {
         "properties": {
           "suggestion": {
@@ -6101,6 +6357,143 @@
         "summary": "Lesson Completion"
       }
     },
+    "/v1/note-practices/{practice_id}": {
+      "get": {
+        "operationId": "get_note_practice_v1_note_practices__practice_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "practice_id",
+            "required": true,
+            "schema": {
+              "title": "Practice Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotePracticeView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Note Practice"
+      }
+    },
+    "/v1/note-practices/{practice_id}/checks": {
+      "post": {
+        "operationId": "check_note_prediction_v1_note_practices__practice_id__checks_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "practice_id",
+            "required": true,
+            "schema": {
+              "title": "Practice Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotePrediction"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotePracticeView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check Note Prediction"
+      }
+    },
+    "/v1/note-practices/{practice_id}/draft": {
+      "put": {
+        "operationId": "save_note_prediction_v1_note_practices__practice_id__draft_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "practice_id",
+            "required": true,
+            "schema": {
+              "title": "Practice Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotePrediction"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotePracticeView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Note Prediction"
+      }
+    },
     "/v1/notes": {
       "get": {
         "operationId": "list_selector_notes_v1_notes_get",
@@ -6233,6 +6626,45 @@
           }
         },
         "summary": "Edit Selector Note"
+      }
+    },
+    "/v1/notes/{note_id}/practice": {
+      "post": {
+        "operationId": "open_note_practice_v1_notes__note_id__practice_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "note_id",
+            "required": true,
+            "schema": {
+              "title": "Note Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotePracticeView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Open Note Practice"
       }
     },
     "/v1/objectives": {

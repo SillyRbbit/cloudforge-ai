@@ -208,3 +208,24 @@ select{font:inherit;color:var(--text);background:var(--side);border:1px solid va
 .note-copy { white-space: pre-wrap; overflow-wrap: anywhere; }
 .matching-note blockquote, .note-evidence figure { margin: 12px 0 18px; border-left: 2px solid var(--teal); padding-left: 14px; }
 .note-evidence figure blockquote { margin: 0 0 8px; }
+
+.note-practice { overflow-wrap: anywhere; }
+.practice-selector { margin-block: 20px; padding: 16px; background: var(--side); border: 1px solid var(--line); border-radius: 7px; }
+.practice-selector h2, .pod-feedback h3 { margin: 0; }
+.practice-selector p { margin: 6px 0 12px; }
+.practice-selector small { display: block; margin-top: 12px; color: var(--muted); }
+.pod-labels { display: flex; flex-wrap: wrap; gap: 4px 8px; }
+.pod-labels code { padding: 2px 6px; border: 1px solid var(--line); border-radius: 4px; }
+.pod-snapshot { width: 100%; min-width: 0; margin: 0; padding: 0; border: 0; }
+.pod-snapshot legend { padding: 0; font-size: 19px; font-weight: 650; }
+.practice-pod { display: flex; align-items: flex-start; gap: 12px; padding: 12px 4px; border-top: 1px solid var(--line); cursor: pointer; }
+.practice-pod input { flex: none; width: 18px; height: 18px; accent-color: var(--teal); }
+.pod-details { display: grid; gap: 4px; }
+.pod-details small, .pod-feedback small { color: var(--muted); }
+.pod-feedback { list-style: none; padding: 0; }
+.pod-feedback li, .note-practice-history { padding-block: 12px; border-top: 1px solid var(--line); }
+.pod-feedback p { margin: 6px 0; }
+.note-practice-history { margin-top: 20px; }
+.note-practice-history button { min-height: 44px; text-align: left; }
+.practice-result-snapshot summary { cursor: pointer; }
+.practice-result-snapshot li { margin-block: 8px; }

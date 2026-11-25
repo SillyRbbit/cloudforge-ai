@@ -364,6 +364,172 @@ for (const device of ['desktop', 'mobile'] as const) {
       expect((await read(page, workspaceUrl)).case.hints).toEqual(malformed.case.hints);
     });
 
+    const predictions: {
+      finding: string; selector: Record<string, string>; fixture: string; matches: string[]; wrong: string[];
+    }[] = [
+      { finding: 'none', selector: { tier: 'backend' }, fixture: 'ledger-routing', matches: [], wrong: [] },
+      { finding: 'subset', selector: { tier: 'api', track: 'blue' }, fixture: 'charts-routing', matches: ['charts-east'], wrong: ['charts-west', 'charts-sandbox'] },
+      { finding: 'unintended', selector: { app: 'inventory' }, fixture: 'weather-routing', matches: ['forecast-v1', 'index-builder', 'forecast-v2'], wrong: [] },
+    ];
+
+    for (const scenario of predictions) {
+      test('practice this note reopens ' + scenario.finding + ' predictions and results', { tag: '@restart-web' }, async ({ page, browser, coachApp }) => {
+        await createAccount(page, coachApp.url);
+        await openCase(page, false);
+        await page.getByTestId('case-diagnosis').selectOption('selector');
+        const original = await check(page, service(scenario.selector), 'miss');
+        const originalUrl = page.url();
+        const api = coachApp.url + '/api/v1';
+        const noteRequest = api + '/exercise-results/' + original.id + '/selector-questions/matched/note';
+        await page.getByRole('button', { name: 'Which Pods matched?', exact: true }).click();
+        const savingNote = page.waitForResponse(r => r.url() === noteRequest && r.request().method() === 'POST');
+        await page.getByRole('button', { name: 'Save to my notes', exact: true }).click();
+        const note = await (await savingNote).json();
+        expect(note.failure_type).toBe(scenario.finding);
+
+        // Keep an unfinished dashboard repair while practicing from a different view.
+        await page.getByRole('button', { name: 'Dashboard', exact: true }).click();
+        await page.getByTestId('dashboard-coach').click();
+        await expect(page.getByTestId('coach-action')).toHaveAttribute('data-action', 'repair');
+        const coachUrl = api + '/coach?scope=dashboard';
+        const coachBefore = await read(page, coachUrl);
+        const originalHistory = await read(page, coachApp.url + exercisePath);
+        await page.getByRole('button', { name: 'My notes', exact: true }).click();
+        const row = page.getByTestId('note-' + note.id);
+        const edited = 'This is my own wording about routing.';
+        if (scenario.finding === 'subset') {
+          await row.getByRole('button', { name: 'Open note', exact: true }).click();
+          await page.getByRole('button', { name: 'Edit note', exact: true }).click();
+          await page.getByRole('textbox', { name: 'Note text', exact: true }).fill(edited);
+          await page.getByRole('button', { name: 'Save changes', exact: true }).click();
+          await expect(page.getByText(edited, { exact: true })).toBeVisible();
+        }
+        const assigning = page.waitForResponse(r => r.url() === api + '/notes/' + note.id + '/practice' && r.request().method() === 'POST');
+        await page.getByRole('button', { name: 'Practice this note', exact: true }).click();
+        const assignment = await (await assigning).json();
+        expect(assignment).toMatchObject({
+          note_id: note.id, source_result_id: original.id, fixture: { id: scenario.fixture, revision: 1 }, results: [],
+        });
+        const workspaceUrl = coachApp.url + '/#note-practice/' + assignment.id;
+        const savedUrl = api + '/note-practices/' + assignment.id;
+        await expect(page).toHaveURL(workspaceUrl);
+        const choose = (name: string) => page.getByRole('checkbox', { name, exact: true });
+        const submit = page.getByRole('button', { name: 'Check prediction', exact: true });
+        await expect(submit).toBeDisabled();
+        for (const pod of assignment.fixture.pods) await expect(choose(pod.name)).toBeVisible();
+        await expect(choose('No Pods match')).toBeVisible();
+
+        async function selectChoice(name: string, checked: boolean) {
+          const choice = choose(name);
+          if (await choice.isChecked() === checked) return;
+          const saving = page.waitForResponse(r => r.url() === savedUrl + '/draft' && r.request().method() === 'PUT');
+          await choice.setChecked(checked);
+          expect((await saving).ok()).toBe(true);
+        }
+        async function submitPrediction(outcome: string, label: string) {
+          const checking = page.waitForResponse(r => r.url() === savedUrl + '/checks' && r.request().method() === 'POST');
+          await submit.click();
+          const response = await checking;
+          expect(response.ok()).toBe(true);
+          const { results: [result] } = await response.json();
+          expect(result.outcome).toBe(outcome);
+          await expect(page).toHaveURL(workspaceUrl + '/result/' + result.id);
+          await expect(page.getByText(label, { exact: true }).first()).toBeVisible();
+          return result;
+        }
+        const prediction = scenario.wrong.length ? scenario.wrong : scenario.matches;
+        for (const name of prediction.length ? prediction : ['No Pods match']) await selectChoice(name, true);
+        const unfinished = await read(page, savedUrl);
+        expect(unfinished.selected_pod_ids.slice().sort()).toEqual(prediction.slice().sort());
+        expect(unfinished.no_pods_match).toBe(!prediction.length);
+        await coachApp.restartApp();
+        await page.reload();
+        await expect(page).toHaveURL(workspaceUrl);
+        for (const name of prediction.length ? prediction : ['No Pods match']) await expect(choose(name)).toBeChecked();
+        expect(await read(page, savedUrl)).toEqual(unfinished);
+        const earlierTab = scenario.wrong.length ? await page.context().newPage() : null;
+        if (earlierTab) {
+          await earlierTab.goto(workspaceUrl);
+          await expect(earlierTab.getByRole('checkbox', { name: 'charts-west', exact: true })).toBeChecked();
+          await capture(page, 'practice-prediction-' + device);
+        }
+
+        const first = scenario.wrong.length
+          ? await submitPrediction('incorrect', 'Incorrect prediction')
+          : await submitPrediction('fresh_first', 'Correct first prediction');
+        const firstUrl = page.url();
+        if (scenario.wrong.length) {
+          // This misses the selected API and adds both a wrong-label and a wrong-namespace Pod.
+          for (const [name, namespace, evidence] of [
+            ['charts-east', 'analytics', ['interface', 'query', 'region', 'east']],
+            ['charts-west', 'analytics', ['region', 'east', 'west']],
+            ['charts-sandbox', 'sandbox', ['interface', 'query', 'region', 'east', 'analytics']],
+          ] as const) {
+            const feedback = page.getByTestId('note-practice-feedback-' + name);
+            for (const detail of [name, namespace, ...evidence]) await expect(feedback).toContainText(detail);
+          }
+          await capture(page, 'practice-feedback-' + device);
+          await page.getByRole('button', { name: 'Try again', exact: true }).click();
+          for (const name of scenario.wrong) await selectChoice(name, false);
+          for (const name of scenario.matches) await selectChoice(name, true);
+          await submitPrediction('retry', 'Correct on retry');
+        } else if (scenario.finding === 'unintended') {
+          await page.getByRole('button', { name: 'Practice again', exact: true }).click();
+          for (const name of scenario.matches) await selectChoice(name, true);
+          await submitPrediction('repeat', 'Correct on repeat practice');
+        }
+        const finalUrl = page.url();
+        if (earlierTab) {
+          // Replaying the first check after the retry must open that tab's older result.
+          await earlierTab.getByRole('button', { name: 'Check prediction', exact: true }).click();
+          await expect(earlierTab).toHaveURL(firstUrl);
+          await expect(earlierTab.getByRole('heading', { name: 'Incorrect prediction' })).toBeVisible();
+          await earlierTab.close();
+        }
+        const submitted = await read(page, savedUrl);
+        expect(submitted.results).toHaveLength(finalUrl === firstUrl ? 1 : 2);
+        expect(submitted.results.find((result: { id: string }) => result.id === first.id)).toEqual(first);
+        await coachApp.restartApp();
+        await page.reload();
+        await expect(page).toHaveURL(finalUrl);
+        await expect(page.getByRole('heading', { name: 'Prediction result', exact: true })).toBeVisible();
+        expect(await read(page, savedUrl)).toEqual(submitted);
+        await page.goto(workspaceUrl);
+        await page.getByTestId('note-practice-result-' + first.id).click();
+        await expect(page).toHaveURL(firstUrl);
+        await expect(page.getByText(scenario.wrong.length ? 'Incorrect prediction' : 'Correct first prediction', { exact: true }).first()).toBeVisible();
+        await page.getByRole('button', { name: /Open source note$/ }).click();
+        await expect(page).toHaveURL(coachApp.url + '/#notes/' + note.id);
+        await expect(page.getByText(scenario.finding === 'subset' ? edited : note.text, { exact: true })).toBeVisible();
+        await page.getByRole('button', { name: 'Practice this note', exact: true }).click();
+        await expect(page).toHaveURL(workspaceUrl);
+        await page.getByTestId('note-practice-result-' + first.id).click();
+        await page.getByRole('button', { name: 'Open original result', exact: true }).click();
+        await expect(page).toHaveURL(originalUrl);
+        expect(await read(page, api + '/exercise-results/' + original.id)).toEqual(original);
+        expect(await read(page, coachApp.url + exercisePath)).toEqual(originalHistory);
+        expect(await read(page, coachUrl)).toEqual(coachBefore);
+
+        if (scenario.finding === 'subset') {
+          const second = coachApp.seedSecondOwner();
+          const other = await browser.newPage();
+          try {
+            await other.goto(coachApp.url);
+            await other.getByLabel('Email', { exact: true }).fill(second.email);
+            await other.getByLabel('Password', { exact: true }).fill(second.password);
+            await other.getByRole('button', { name: 'Sign in', exact: true }).click();
+            await expect(other.getByTestId('dashboard-coach')).toBeEnabled();
+            await other.goto(finalUrl);
+            await expect(other.getByRole('alert')).toBeVisible();
+            await expect(other.getByText('Correct on retry', { exact: true })).toHaveCount(0);
+            expect((await other.request.get(savedUrl)).status()).toBe(404);
+          } finally {
+            await other.close();
+          }
+        }
+      });
+    }
+
     test('save to my notes reopens private evidence and recalls a matching miss', { tag: '@restart-web' }, async ({ page, browser, coachApp }) => {
       await createAccount(page, coachApp.url);
       await openCase(page, false);

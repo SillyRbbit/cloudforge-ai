@@ -816,3 +816,64 @@ class CoachBlockSwitch(CoachBlockRevision):
 
 class CoachBlockAttempt(StrictInput):
     revision: int | None = Field(default=None, strict=True, ge=1)
+
+
+class NotePracticePod(BaseModel):
+    id: str
+    name: str
+    namespace: str
+    labels: dict[str, str]
+
+
+class NotePracticeFixture(BaseModel):
+    id: str
+    revision: int = Field(strict=True, ge=1)
+    service_name: str
+    namespace: str
+    selector: dict[str, str]
+    pods: list[NotePracticePod]
+
+
+class NotePrediction(StrictInput):
+    revision: int = Field(strict=True, ge=1)
+    selected_pod_ids: list[str] = Field(max_length=64)
+    no_pods_match: bool = Field(strict=True)
+
+    @model_validator(mode="after")
+    def consistent_choices(self):
+        if len(set(self.selected_pod_ids)) != len(self.selected_pod_ids):
+            raise ValueError("Select each Pod once.")
+        if self.no_pods_match and self.selected_pod_ids:
+            raise ValueError("Choose Pods or explicitly choose No Pods match.")
+        return self
+
+
+class NotePracticeFeedback(BaseModel):
+    pod_id: str
+    name: str
+    namespace: str
+    matched: bool
+    selected: bool
+    explanation: str
+
+
+class NotePracticeResultView(BaseModel):
+    id: str
+    submitted_revision: int
+    checked_at: str
+    selected_pod_ids: list[str]
+    no_pods_match: bool
+    correct: bool
+    outcome: Literal["incorrect", "fresh_first", "retry", "repeat"]
+    feedback: list[NotePracticeFeedback]
+
+
+class NotePracticeView(BaseModel):
+    id: str
+    note_id: str
+    source_result_id: str
+    fixture: NotePracticeFixture
+    revision: int
+    selected_pod_ids: list[str]
+    no_pods_match: bool
+    results: list[NotePracticeResultView]

@@ -35,3 +35,4 @@ export type FollowupView = components["schemas"]["FollowupView"];
 export type OutageHistory = components["schemas"]["OutageHistory"];
 export type OutageWorkspace = components["schemas"]["OutageWorkspace"];
 export type OutageResult = components["schemas"]["OutageResult"];
+export type NotePractice = components["schemas"]["NotePracticeView"];

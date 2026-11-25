@@ -1307,7 +1307,7 @@ for (const device of ['desktop', 'mobile'] as const) {
       const { url } = coachApp;
       await setupOwner(page, url);
       const { read, save } = account(page, url);
-      const { reviews: [review], before } = await seedReviewQueue(page, url, [3]);
+      const { reviews: [later, review], before } = await seedReviewQueue(page, url, [3, 2]);
       const { draft, result: miss } = await saveServiceCheck(page, url, 'selector', 'worker');
       const edited = draft.manifest + '# Saved after observing the unintended worker.\n';
       const path = '/exercises/' + serviceCase;
@@ -1353,12 +1353,25 @@ for (const device of ['desktop', 'mobile'] as const) {
       await page.getByRole('button', { name: 'Dashboard', exact: true }).click();
       await page.getByTestId('dashboard-coach').click();
       await expect(action).toHaveAttribute('data-action', 'followup');
-      expect((await read(dashboardSession)).session.id).toBe(due.id);
+      // A separate selector prediction must leave both the due review and scoped repair in place.
+      const questionPath = '/exercise-results/' + miss.id + '/selector-questions/worker';
+      const answer = await save('post', questionPath, {});
+      const note = await save('post', questionPath + '/note', { text: answer.suggested_takeaway });
+      const practice = await save('post', '/notes/' + note.id + '/practice', {});
+      const practiceHistory = await read(path);
+      const result = await save('post', '/note-practices/' + practice.id + '/checks', {
+        revision: practice.revision, selected_pod_ids: [], no_pods_match: true,
+      });
+      expect(result.results[0].outcome).toBe('incorrect');
+      expect(await read(path)).toEqual(practiceHistory);
+      expect((await read(caseSession)).session).toMatchObject({ id: scoped.id, target_id: serviceCase });
+      expect((await read(dashboardSession)).session).toMatchObject({ id: due.id, target_id: review.id, action: 'followup' });
       await page.getByTestId('coach-defer-review').click();
       await expect(action).toHaveAttribute('data-action', 'repair');
       expect((await read(dashboardSession)).session).toMatchObject({ objective_id: 'troubleshooting-05', target_id: serviceCase });
       expect((await read('/coach/followups/' + review.id)).scheduled_date).toBe(review.scheduled_date);
-      expectPlanWithReservations((await read('/study-plan')).plan, before.plan.plan, [review.scheduled_date!]);
+      expect((await read('/coach/followups/' + later.id)).scheduled_date).toBe(later.scheduled_date);
+      expectPlanWithReservations((await read('/study-plan')).plan, before.plan.plan, [review.scheduled_date!, later.scheduled_date!]);
       expect(await read('/exercise-results/' + miss.id)).toEqual(miss);
     });
 
