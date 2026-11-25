@@ -24,6 +24,8 @@ Marking all lessons studied and passing a final completes this local course. You
 
 The [workload and network repair lab](../labs/cka-local/runtime/README.md) has been verified on a real disposable cluster. Its saved run covers the ConfigMap-backed response, intended and denied traffic, and Service selector fault and recovery. See the [verification record](../IMPLEMENTATION_STATUS.md#first-real-cluster-cka-service-repair-verification) for the observed results and the repeat-run entry on this Mac.
 
+The [storage-03 lab](../labs/cka-local/storage/README.md) also passed on this cluster. A different Pod read the writer’s exact marker from the original bound volume. Cleanup removed the claim, volume and backing directory. [Reopen the live evidence](http://127.0.0.1:3014/#storage-lab/b85427c1-69e6-4d77-a6a8-38c8402ef5d3).
+
 The following are runtime observations to collect when the listed resources are available. The supplied examples, local client rendering, snapshots and semantic grading can be used now. For any later run use a separately designated disposable environment, record the starting state, and use the cleanup in the relevant lesson. Changes to node and cluster infrastructure require a restorable lab; deleting a namespace cannot undo those changes.
 
 | Objective | Live observation | Additional resource needed |
@@ -49,7 +51,6 @@ The following are runtime observations to collect when the listed resources are 
 | networking-06 | Resolve a Service from the same and another namespace and inspect CoreDNS health during a lookup failure. | Cluster DNS, test Service and approved DNS client Pod. |
 | storage-01 | Observe a dynamic provisioner create a volume for a claim. | Working CSI provisioner, StorageClass and disposable backing store. |
 | storage-02 | Verify mount behavior and the backing asset’s disposition under the chosen reclaim policy. | Disposable storage driver and volume compatible with the access mode. |
-| storage-03 | Observe a PVC/PV bind and verify data across consumer Pod replacement. | Existing approved local-path StorageClass and provisioner on the dedicated cluster. The guided lab can be resumed after this prerequisite is supplied. |
 | troubleshooting-01 | Trace a real NotReady node condition to its kubelet or runtime evidence and verify recovery. | Disposable node with approved host log access and restorable fault. |
 | troubleshooting-02 | Diagnose a failing control-plane component and observe its recovery and API health. | Resettable control-plane node with component manifests and logs. |
 | troubleshooting-03 | Compare live node and Pod consumption with requests and limits. | Metrics API with samples for a running workload. |
