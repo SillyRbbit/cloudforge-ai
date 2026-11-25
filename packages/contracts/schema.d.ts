@@ -534,6 +534,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/exercise-results/{result_id}/connection-comparison/draft-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Preview Draft Connection */
+        get: operations["preview_draft_connection_v1_exercise_results__result_id__connection_comparison_draft_preview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/exercise-results/{result_id}/explanation/{requirement_id}": {
         parameters: {
             query?: never;
@@ -1744,6 +1761,27 @@ export interface components {
              * @enum {string}
              */
             status: "demonstrated" | "insufficient_evidence";
+        };
+        /** NetworkPolicyDraftPreview */
+        NetworkPolicyDraftPreview: {
+            connection: components["schemas"]["PolicyConnection"];
+            /** Draft Decision */
+            draft_decision: ("allow" | "deny") | null;
+            /** Draft Revision */
+            draft_revision: number;
+            /** Explanation */
+            explanation: string;
+            /** Result Id */
+            result_id: string;
+            /** Snapshot Id */
+            snapshot_id: string;
+            /** Snapshot Revision */
+            snapshot_revision: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "evaluated" | "invalid_manifest" | "destination_not_selected" | "ingress_not_selected";
         };
         /** NotePracticeFeedback */
         NotePracticeFeedback: {
@@ -3590,6 +3628,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NetworkPolicyComparison"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_draft_connection_v1_exercise_results__result_id__connection_comparison_draft_preview_get: {
+        parameters: {
+            query: {
+                draft_revision: number;
+            };
+            header?: never;
+            path: {
+                result_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NetworkPolicyDraftPreview"];
                 };
             };
             /** @description Validation Error */

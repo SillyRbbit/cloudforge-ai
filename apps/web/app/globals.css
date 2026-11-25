@@ -246,3 +246,8 @@ select{font:inherit;color:var(--text);background:var(--side);border:1px solid va
 .connection-pods dd { margin: 4px 0 8px; }
 .connection-decisions { display: flex; flex-wrap: wrap; gap: 10px 24px; }
 .connection-decisions dd { margin: 2px 0; font-weight: 600; }
+
+.draft-connection-preview { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+.draft-connection-preview h3 { margin: 0; }
+.draft-connection-preview p { margin: 8px 0; }
+.preview-endpoints { overflow-wrap: anywhere; }

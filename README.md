@@ -67,6 +67,8 @@ Choose **Reopen submitted draft** to edit the YAML and diagnosis from that speci
 
 For the original **Restrict ingress to the API Pods** exercise, open a saved **manifest checked** result with a source or port miss and choose **Show me one connection my policy gets wrong**. The destination and ingress-direction requirements must have passed. The static policy comparison shows one source Pod, destination Pod, protocol and port where the saved YAML differs from the task, or explains why the snapshot cannot demonstrate the miss. Its Kubernetes citation is pinned to the reviewed source. Open the current draft to edit beside the original result. Reopening a saved comparison reads the original evidence.
 
+From a demonstrated comparison, choose **Open current NetworkPolicy draft**, save your edits, and select **Does my draft fix this connection?** The preview shows the expected, original, and draft decisions for that one connection and identifies the saved draft revision tested. After another edit, save and preview again. Choose **Check full manifest** to grade every requirement and record a result.
+
 ## My notes
 
 After asking a supported question about a saved inventory Service selector, edit the suggested takeaway and choose **Save to my notes**. The note keeps the Pod comparison and Kubernetes citation from that answer. Open **My notes** to revisit the exact result, change the wording, or delete the note.

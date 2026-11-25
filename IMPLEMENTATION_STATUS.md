@@ -1,4 +1,34 @@
-# Implementation status — Show me one connection my policy gets wrong
+# Implementation status — Does my draft fix this connection?
+
+Implemented locally for the original networking-02 exercise. Open a saved connection comparison, select **Open current NetworkPolicy draft**, and choose **Does my draft fix this connection?** A preview reads the current saved YAML and displays the expected decision, the original submitted decision and the draft decision, with one sentence explaining the outcome. The learner can then select **Check full manifest** to grade every requirement and save a new **manifest checked** result.
+
+### What the preview evaluates
+
+The server reads the exact source and destination Pods, their labels and namespaces, protocol, port, and snapshot identity and revision frozen in the original comparison. It applies the supported NetworkPolicy parser and ingress-rule matcher to the saved draft. A wider destination selector can still select this particular Pod. A different namespace, a selector that misses the Pod, an egress-only policy or malformed YAML gets a specific explanation and no allow/deny verdict. An original comparison with insufficient evidence has no connection to preview.
+
+The preview names the draft revision tested. Editing the YAML immediately marks the displayed preview **Out of date**. The learner saves the edit and requests a new preview. A stale server revision is rejected. Returning to a tab with a preview checks for newer saved edits and offers the existing compare-and-reload controls. Opening the draft after a restart loads the current saved YAML and historical evidence. Requesting the optional preview again evaluates that saved revision.
+
+### Verified learner outcomes
+
+All three examples used the same saved worker connection, from `study/batch-worker` to `study/api-primary` on TCP 8080. The task expected **Deny** and the original submission returned **Allow**.
+
+| Saved draft | Draft decision | Full manifest result |
+| --- | --- | --- |
+| Restricts ingress to the intended clients on TCP 8080 | Deny, as intended | 5/5 |
+| Continues to admit the worker | Allow, contrary to the task | 4/5, source requirement failed |
+| Selects a source role absent from the snapshot, excluding the worker and the intended client | Deny, as intended for the worker | 4/5, source requirement failed |
+
+All 90 production browser scenarios passed in 2.8 minutes on the first attempt. The two focused preview journeys also passed in 6.5 seconds.
+
+On desktop Chromium (1440 × 900) and mobile Chromium touch emulation (390 × 844), malformed YAML showed **Invalid manifest** and a changed destination selector showed **Destination not selected**. Previewing added no check to the learner’s history. Both layouts preserved the scheduled review and unfinished coach activity. A second tab saved a newer draft, the first tab marked its previous preview stale and retained its editor text until the learner chose the newer version. The two-tab test delivered the focus event explicitly in headless Chromium.
+
+After restarting Next.js and FastAPI, both layouts reopened the exact comparison and current draft. An explicit preview returned the same connection, decisions, explanation and tested revision. Only submitting the full check produced the new result. Desktop and mobile screenshots are in `work/coach-draft-connection-preview-{desktop,mobile}.png`.
+
+A separate account created with merged release `365645e` retained its original 4/5 check, saved comparison, draft revision 2 and held networking coach session across two fresh API processes. All 21 data tables matched before and after the preview reads. The personal SSD app restarted on schema 12 with all 21 data tables preserved.
+
+The full SQLite API suite passed all 456 tests. The 73 focused PostgreSQL 17 tests also passed, including the 17 new preview cases. Tests covered account isolation, stale revision requests, ingress and egress direction, wider destination selectors, and exact saved endpoints even when the original fixture file was unavailable. Both API suites reported the existing Starlette test-client deprecation warning. A comparison against the merged grader retained all five grading decisions in each of 6,400 two-rule policy cases across the original and delayed exercises. Content validation, content-upgrade checks, contract generation, TypeScript and the production build passed.
+
+## Previous release — Show me one connection my policy gets wrong
 
 Implemented locally for the original **Restrict ingress to the API Pods** exercise in networking-02. A learner can request a **static policy comparison** from a saved **manifest checked** result when the destination and ingress-direction checks passed and the source or port check failed.
 

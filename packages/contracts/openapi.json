@@ -2276,6 +2276,70 @@
         "title": "NetworkPolicyComparison",
         "type": "object"
       },
+      "NetworkPolicyDraftPreview": {
+        "properties": {
+          "connection": {
+            "$ref": "#/components/schemas/PolicyConnection"
+          },
+          "draft_decision": {
+            "anyOf": [
+              {
+                "enum": [
+                  "allow",
+                  "deny"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Draft Decision"
+          },
+          "draft_revision": {
+            "title": "Draft Revision",
+            "type": "integer"
+          },
+          "explanation": {
+            "title": "Explanation",
+            "type": "string"
+          },
+          "result_id": {
+            "title": "Result Id",
+            "type": "string"
+          },
+          "snapshot_id": {
+            "title": "Snapshot Id",
+            "type": "string"
+          },
+          "snapshot_revision": {
+            "title": "Snapshot Revision",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "evaluated",
+              "invalid_manifest",
+              "destination_not_selected",
+              "ingress_not_selected"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result_id",
+          "snapshot_id",
+          "snapshot_revision",
+          "draft_revision",
+          "connection",
+          "status",
+          "draft_decision",
+          "explanation"
+        ],
+        "title": "NetworkPolicyDraftPreview",
+        "type": "object"
+      },
       "NotePracticeFeedback": {
         "properties": {
           "explanation": {
@@ -6022,6 +6086,55 @@
           }
         },
         "summary": "Request Connection Comparison"
+      }
+    },
+    "/v1/exercise-results/{result_id}/connection-comparison/draft-preview": {
+      "get": {
+        "operationId": "preview_draft_connection_v1_exercise_results__result_id__connection_comparison_draft_preview_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "result_id",
+            "required": true,
+            "schema": {
+              "title": "Result Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "draft_revision",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "title": "Draft Revision",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NetworkPolicyDraftPreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Draft Connection"
       }
     },
     "/v1/exercise-results/{result_id}/explanation/{requirement_id}": {

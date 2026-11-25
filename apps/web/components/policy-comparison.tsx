@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { request } from "../lib/api";
 import { useSavedRecord } from "../lib/use-saved-record";
-import type { ExerciseResult, PolicyComparison } from "../lib/types";
+import type { ExerciseResult, PolicyComparison, PolicyDraftPreview } from "../lib/types";
 import { useNoteMutation } from "./notes";
 import { SourceCitation } from "./selector-evidence";
 
@@ -56,6 +56,33 @@ export function ConnectionEvidence({ comparison }: { comparison: PolicyCompariso
     <p className="source-credit">Connection snapshot · Revision {comparison.snapshot_revision}</p>
     {comparison.citation && <SourceCitation citation={comparison.citation} testId="connection-citation" />}
   </div>;
+}
+
+const decisionLabels = { allow: "Allow", deny: "Deny" };
+const previewStatuses = {
+  invalid_manifest: "Invalid manifest",
+  destination_not_selected: "Destination not selected",
+  ingress_not_selected: "Ingress not selected",
+};
+
+export function DraftPreviewEvidence({ preview, stale }: { preview: PolicyDraftPreview; stale: boolean }) {
+  const { connection, draft_decision: decision } = preview;
+  return <section className="draft-connection-preview" aria-label="Draft connection preview" aria-live="polite">
+    <h3>Draft connection preview</h3>
+    <p className="source-credit"><span data-testid="preview-revision">Draft revision {preview.draft_revision}</span>
+      {" · "}Snapshot revision {preview.snapshot_revision}</p>
+    {stale && <p className="notice" data-testid="preview-stale"><strong>Out of date.</strong> Test the latest saved draft to update this preview.</p>}
+    <p className="preview-endpoints"><code>{connection.source.namespace}/{connection.source.name}</code>
+      {" → "}<code>{connection.destination.namespace}/{connection.destination.name}</code>{" · "}{connection.protocol} {connection.port}</p>
+    <dl className="connection-decisions">
+      <div><dt>Expected decision</dt><dd data-testid="preview-expected">{decisionLabels[connection.expected]}</dd></div>
+      <div><dt>Original submitted decision</dt><dd data-testid="preview-submitted">{decisionLabels[connection.submitted]}</dd></div>
+      <div><dt>Draft decision</dt><dd data-testid="preview-decision">{decision ? decisionLabels[decision]
+        : preview.status === "evaluated" ? "Unavailable" : previewStatuses[preview.status]}</dd></div>
+    </dl>
+    <p data-testid="preview-explanation">{preview.explanation}</p>
+    <p className="source-credit">Check the full manifest to record a grade for every requirement.</p>
+  </section>;
 }
 
 export function PolicyComparisonPanel({ resultId, csrf, onSessionError, onDraft }: {

@@ -233,6 +233,17 @@ class NetworkPolicyComparison(BaseModel):
     connection: PolicyConnection | None
 
 
+class NetworkPolicyDraftPreview(BaseModel):
+    result_id: str
+    snapshot_id: str
+    snapshot_revision: int
+    draft_revision: int
+    connection: PolicyConnection
+    status: Literal["evaluated", "invalid_manifest", "destination_not_selected", "ingress_not_selected"]
+    draft_decision: Literal["allow", "deny"] | None
+    explanation: str
+
+
 SelectorQuestion = Literal["matched", "missed", "worker"]
 
 
