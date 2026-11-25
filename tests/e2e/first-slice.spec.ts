@@ -269,7 +269,7 @@ async function checkManifest(
 test.describe('CloudForge learning slices against a disposable database', () => {
   test.describe.configure({ mode: 'serial' });
 
-  test('owner creates an account, saves lesson completion, and signs out', async ({ page, playwright }) => {
+  test('owner creates an account, saves lesson completion, signs out and signs back in', { tag: '@smoke' }, async ({ page, playwright }) => {
     const initial = await session(page);
     expect(initial.setup_required, 'Use a fresh disposable test database; never a personal account database.').toBe(true);
     expect(initial.user).toBeNull();
@@ -317,6 +317,10 @@ test.describe('CloudForge learning slices against a disposable database', () => 
     });
     expect((await replay.get('/api/v1/progress')).status()).toBe(401);
     await replay.dispose();
+
+    await loginViaUI(page);
+    await expect(page.getByTestId('dashboard-coach')).toBeEnabled();
+    expect((await session(page)).user?.email).toBe(owner.email);
   });
 
   test('real practice autosaves and restores answers without exposing scoring keys', async ({ page }) => {

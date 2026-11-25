@@ -184,7 +184,9 @@ npm run test:e2e
 
 The browser-test launcher creates a fresh disposable database under `work/`, starts loopback test ports 3001/8001, runs the tests, stops those services and removes only its generated database directory. It never resets `.data/cloudforge.sqlite3`. Test reports/traces are ignored by Git; the fixtures use synthetic accounts. Read `IMPLEMENTATION_STATUS.md` for actual verified results and limitations.
 
-GitHub runs two independent jobs on pull requests and pushes to `main`. The `verify` job checks content, the API, upgrades, generated contracts and TypeScript. The `browser` job builds the production frontend once for the disposable API and tests it with two Playwright workers. The shared-account scenarios run in order. The isolated coach and Service scenarios can run concurrently, and the two full-restart scenarios also restart their own production web server.
+Pull requests run both full jobs. The `verify` job checks CI selection rules, content, the API, upgrades, generated contracts and TypeScript. The `browser` job builds the production frontend for the disposable API and runs all browser scenarios with two Playwright workers.
+
+On a push to `main`, GitHub checks the latest PR run for the exact head of the merged same-repository pull request. Both jobs must have passed in the same attempt. The successful full-browser step records the synthetic merge commit checked out for the PR. If its Git tree matches the pushed tree, the post-merge job builds the merged app and checks real owner setup, saved progress, sign-out and sign-in. Direct pushes, changed trees and unavailable verification evidence run both full jobs. The post-merge job summary reports the reason.
 
 To reproduce the browser job in a test checkout after installing Chromium:
 
@@ -192,6 +194,8 @@ To reproduce the browser job in a test checkout after installing Chromium:
 CLOUDFORGE_API_URL=http://127.0.0.1:8001 npm run build
 CLOUDFORGE_TEST_BUILT_WEB_DIR=apps/web npm run test:e2e
 ```
+
+Append `-- --smoke` to the production browser test command to run the startup and sign-in check alone.
 
 If the browser step fails, GitHub retains its Playwright trace, screenshot when available, and server log in the workflow run’s artifacts for seven days. Use **Re-run failed jobs** to repeat browser verification independently of a successful API job.
 

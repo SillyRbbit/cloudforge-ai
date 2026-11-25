@@ -8,7 +8,29 @@ permissions:
 env:
   NEXT_TELEMETRY_DISABLED: '1'
 jobs:
+  post-merge:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    outputs:
+      mode: ${{ steps.choose.outputs.mode }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - id: choose
+        name: Compare merged files with the tested pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/post_merge_ci.py
+
   verify:
+    needs: post-merge
+    if: ${{ !cancelled() && (needs.post-merge.result != 'success' || needs.post-merge.outputs.mode != 'smoke') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -23,6 +45,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: ./scripts/setup.sh
+      - run: python3 -m unittest discover -s tests/ci
       - run: npm run content:validate
       - run: npm run test:api
       - run: npm run test:content-upgrade
@@ -31,6 +54,8 @@ jobs:
       - run: npm run typecheck
 
   browser:
+    needs: post-merge
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -50,11 +75,20 @@ jobs:
           CLOUDFORGE_API_URL: http://127.0.0.1:8001
       - run: npx playwright install --with-deps chromium
       - id: e2e
+        name: >-
+          ${{ github.event_name == 'pull_request' && format('Full browser suite for PR #{0} at {1}', github.event.number, github.sha) || 'Full browser suite on main' }}
+        if: needs.post-merge.result != 'success' || needs.post-merge.outputs.mode != 'smoke'
         run: npm run test:e2e
         env:
           CLOUDFORGE_TEST_BUILT_WEB_DIR: apps/web
+      - id: smoke
+        name: Start the merged app and sign in
+        if: needs.post-merge.result == 'success' && needs.post-merge.outputs.mode == 'smoke'
+        run: npm run test:e2e -- --smoke
+        env:
+          CLOUDFORGE_TEST_BUILT_WEB_DIR: apps/web
       - name: Upload browser failure diagnostics
-        if: failure() && steps.e2e.outcome == 'failure'
+        if: failure() && (steps.e2e.outcome == 'failure' || steps.smoke.outcome == 'failure')
         uses: actions/upload-artifact@v7
         with:
           name: browser-failures-${{ github.run_attempt }}

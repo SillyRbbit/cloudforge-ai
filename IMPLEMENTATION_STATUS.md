@@ -1,4 +1,10 @@
-# Implementation status — Apply this prediction to my repair
+# Implementation status — Shorter post-merge verification
+
+The PR workflow runs all 86 browser scenarios and the full verification job. A read-only check on pushes to `main` compares the merged Git tree with the synthetic merge commit recorded by a successful full PR browser step. A verified match selects the production startup and sign-in test. Missing evidence, skipped jobs or a changed tree select full verification.
+
+Seven local decision tests passed, including changed trees, unrelated pushes, failed or incomplete runs, skipped checks, mismatched PRs and unavailable GitHub metadata. A read-only replay against PR #18 selected full verification because that older workflow had no recorded full-test commit in its browser step. The tagged production smoke test passed locally in 1.6 seconds of Playwright time. Full discovery retained all 86 scenarios. For comparison, the pre-change hosted runs for PR #18 took 8m 41s on the PR and 9m 41s on the merge.
+
+## Previous release — Apply this prediction to my repair
 
 Implemented locally on November 25, 2026. Each checked Pod prediction from an original inventory Service note offers one optional next action with a one-sentence reason. The handoff reads the learner's saved prediction and manifest results. The existing local Service grader still owns the manifest grade.
 

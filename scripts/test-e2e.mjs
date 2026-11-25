@@ -18,7 +18,9 @@ if (await occupied(3001) || await occupied(8001)) {
   console.error('Test ports 3001/8001 are in use. Stop the previous test server before running this command.');
   process.exit(1);
 }
+const smoke = process.argv.includes('--smoke');
 const builtWeb = process.env.CLOUDFORGE_TEST_BUILT_WEB_DIR;
+if (smoke && !builtWeb) throw new Error('Set CLOUDFORGE_TEST_BUILT_WEB_DIR to the production test build for the smoke check.');
 if (builtWeb) {
   // Next.js freezes rewrites at build time. Never send fixture accounts to the personal API.
   const manifest = JSON.parse(readFileSync(resolve(builtWeb, '.next/routes-manifest.json'), 'utf8'));
@@ -61,7 +63,9 @@ try {
     await new Promise(r => setTimeout(r, 500));
   }
   if (!ready) throw new Error(`Test server did not start. Inspect ${logPath}`);
-  testProcess = spawn(process.execPath, [resolve(root, 'node_modules/@playwright/test/cli.js'), 'test'], {
+  const args = [resolve(root, 'node_modules/@playwright/test/cli.js'), 'test'];
+  if (smoke) args.push('--grep', '@smoke');
+  testProcess = spawn(process.execPath, args, {
     cwd: root, stdio: 'inherit', env: { ...process.env, TEST_BASE_URL: 'http://127.0.0.1:3001' },
   });
   result = await new Promise(r => { testProcess.once('exit', code => r(code ?? 1)); testProcess.once('error', () => r(1)); });
