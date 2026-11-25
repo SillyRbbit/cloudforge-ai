@@ -14,7 +14,7 @@ type ChangeDate = (review: FollowupView, command: Command, date?: string) => Pro
 const statuses: Record<FollowupView["status"], string> = {
   offered: "Offered", skipped: "Skipped", scheduled: "Scheduled", needs_repair: "Needs repair", completed: "Completed",
 };
-const outcomes = {
+export const followupOutcomes = {
   first_unassisted: "First delayed check passed without a coach hint.",
   after_repair: "Follow-up passed after a repair.",
   practice_pass: "Practice check passed.",
@@ -35,8 +35,8 @@ function ScheduleControls({ review, busy, onChange }: { review: FollowupView; bu
       <button type="submit" className={offer ? "button primary" : "button secondary"}
         data-testid={offer ? "followup-accept" : "followup-reschedule"}
         disabled={busy || !date || (!offer && date === review.scheduled_date)}>{offer ? "Schedule review" : "Save new date"}</button>
-      <button type="button" className="text-button" data-testid="followup-skip" disabled={busy}
-        onClick={() => void onChange(review, "skip")}>Skip review</button>
+      {review.status !== "needs_repair" && <button type="button" className="text-button" data-testid="followup-skip" disabled={busy}
+        onClick={() => void onChange(review, "skip")}>Skip review</button>}
     </div>
   </form>;
 }
@@ -47,7 +47,7 @@ function ReviewEvidence({ review }: { review: FollowupView }) {
 
 function ReviewOutcome({ review }: { review: FollowupView }) {
   return <>
-    {review.outcome && <p className="delayed-outcome" data-testid="followup-outcome">{outcomes[review.outcome]}</p>}
+    {review.outcome && <p className="delayed-outcome" data-testid="followup-outcome">{followupOutcomes[review.outcome]}</p>}
     {review.recommendation && <p data-testid="followup-recommendation">{review.recommendation}</p>}
   </>;
 }
@@ -59,11 +59,12 @@ type Props = {
   csrf: string;
   onOpen: (route: FollowupRoute) => void;
   onPlan: () => void;
+  onCoach?: () => void;
   onSessionError: (error: unknown) => Promise<boolean>;
   onDraftChange: (dirty: boolean) => void;
 };
 
-export function CoachFollowups({ surface, route, coachRevision, csrf, onOpen, onPlan, onSessionError, onDraftChange }: Props) {
+export function CoachFollowups({ surface, route, coachRevision, csrf, onOpen, onPlan, onCoach, onSessionError, onDraftChange }: Props) {
   const [reviews, setReviews] = useState<FollowupView[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -149,8 +150,15 @@ export function CoachFollowups({ surface, route, coachRevision, csrf, onOpen, on
     const canWork = review.available && (review.status === "scheduled" || review.status === "needs_repair");
     const workButton = canWork && <button className="button primary" data-testid="followup-enter" onClick={toExercise}>
       {review.status === "needs_repair" ? "Repair saved draft" : "Start delayed check"}</button>;
+    const coachReturn = onCoach && <button className="text-button" data-testid="coach-return" onClick={onCoach}>
+      {review.status === "completed" ? "Next coach activity" : "Return to coach"} →
+    </button>;
     if (route.screen === "exercise" && canWork) return <>
       {feedback}
+      {onCoach && <aside className="coach-activity" aria-label="Coached review">
+        {review.recommendation && <p data-testid="followup-recommendation">{review.recommendation}</p>}
+        {coachReturn}
+      </aside>}
       <ExerciseEditor key={review.exercise_id} exerciseId={review.exercise_id} csrf={csrf} onResult={toResult}
         onMap={toDetail} backLabel="Back to coach review" backTestId="followup-back" onSessionError={onSessionError} onDraftChange={onDraftChange} />
     </>;
@@ -159,10 +167,11 @@ export function CoachFollowups({ surface, route, coachRevision, csrf, onOpen, on
       <button className="text-button back-link" data-testid="followup-back" onClick={toDetail}>← Back to coach review</button>
       {route.resultId === review.last_result_id && <aside className="coach-activity" aria-label="Delayed review next step">
         <ReviewOutcome review={review} />{review.status === "needs_repair" && workButton}</aside>}
+      {coachReturn}
       <CheckedManifest exerciseId={review.exercise_id} resultId={route.resultId} onBack={toDetail} hideBack onSessionError={onSessionError} />
     </>;
     return <section data-testid="followup-detail">
-      <button className="text-button back-link" onClick={onPlan}>← Study plan</button>
+      {coachReturn || <button className="text-button back-link" onClick={onPlan}>← Study plan</button>}
       <div className="page-heading"><div><p className="eyebrow">CKA · WORKLOADS-02</p><h1>Delayed configuration review</h1></div>
         <span className="badge">{statuses[review.status]}</span></div>
       {feedback}
@@ -170,7 +179,7 @@ export function CoachFollowups({ surface, route, coachRevision, csrf, onOpen, on
         {review.scheduled_date && <h2>Review for <time dateTime={review.scheduled_date}>{calendarDate(review.scheduled_date)}</time></h2>}
         <ReviewEvidence review={review} /><ReviewOutcome review={review} />
         {workButton}
-        {(!review.available && review.status === "scheduled") && <p className="muted">The manifest task opens on the scheduled date.</p>}
+        {(!review.available && (review.status === "scheduled" || review.status === "needs_repair")) && <p className="muted">The manifest task opens on the scheduled date.</p>}
         {review.first_result_id && <div className="button-row">
           <button className="text-button" data-testid={`followup-result-${review.first_result_id}`}
             onClick={() => toResult(review.first_result_id!)}>Open first checked result →</button>
@@ -179,7 +188,7 @@ export function CoachFollowups({ surface, route, coachRevision, csrf, onOpen, on
               onClick={() => toResult(review.last_result_id!)}>Open latest checked result →</button>}
         </div>}
       </article>
-      {(review.status === "offered" || review.status === "scheduled") &&
+      {(review.status === "offered" || review.status === "scheduled" || review.status === "needs_repair") &&
         <ScheduleControls key={review.revision} review={review} busy={busy} onChange={change} />}
     </section>;
   }

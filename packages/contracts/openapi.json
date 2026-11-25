@@ -174,10 +174,25 @@
               "refresh",
               "hint",
               "redirect",
-              "end"
+              "end",
+              "switch_review",
+              "defer_review"
             ],
             "title": "Command",
             "type": "string"
+          },
+          "review_id": {
+            "anyOf": [
+              {
+                "maxLength": 36,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Id"
           },
           "revision": {
             "minimum": 1.0,
@@ -215,6 +230,55 @@
         "title": "CoachCommand",
         "type": "object"
       },
+      "CoachDueReview": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "recommendation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recommendation"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "scheduled_date": {
+            "title": "Scheduled Date",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "scheduled",
+              "needs_repair"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "revision",
+          "status",
+          "scheduled_date",
+          "reason",
+          "recommendation"
+        ],
+        "title": "CoachDueReview",
+        "type": "object"
+      },
       "CoachResponse": {
         "properties": {
           "session": {
@@ -234,6 +298,34 @@
         "title": "CoachResponse",
         "type": "object"
       },
+      "CoachReviewOutcome": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "outcome": {
+            "enum": [
+              "first_unassisted",
+              "after_repair",
+              "practice_pass"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result_id": {
+            "title": "Result Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "result_id",
+          "outcome"
+        ],
+        "title": "CoachReviewOutcome",
+        "type": "object"
+      },
       "CoachSessionView": {
         "properties": {
           "action": {
@@ -243,10 +335,21 @@
               "original",
               "repair",
               "transfer",
-              "complete"
+              "complete",
+              "followup"
             ],
             "title": "Action",
             "type": "string"
+          },
+          "due_review": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CoachDueReview"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "hint": {
             "anyOf": [
@@ -266,6 +369,16 @@
           "id": {
             "title": "Id",
             "type": "string"
+          },
+          "last_review": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CoachReviewOutcome"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "reason": {
             "title": "Reason",
@@ -297,6 +410,16 @@
             ],
             "title": "Status",
             "type": "string"
+          },
+          "switch_candidate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CoachDueReview"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "target_id": {
             "anyOf": [

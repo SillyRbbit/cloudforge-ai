@@ -94,6 +94,10 @@ Schema 5 adds one owner-scoped review per repaired manifest result. The schema-4
 
 The server opens the review-specific exercise on its scheduled date using the host’s local calendar. The private template is unavailable as a standalone exercise. Each review has its own draft and frozen checks. Opening the task records exposure, including when the learner leaves before submitting. A first unassisted outcome requires a successful first check with no prior exposure through another review and a first opening on a later day than the source repair. Later passes after a failed check are recorded as repairs. The account’s existing coach outcomes, practice history and plan dates are preserved.
 
+At the start of a new coach session, a scheduled or unfinished delayed review is eligible on or after its scheduled date. Reviews are ordered by scheduled date and then by stable review ID. Offers, future dates, skipped reviews and completed reviews do not enter this queue. A resumed session can keep its unfinished activity and expose the due review as a choice. The due recommendation refers to the specific repaired result and its saved review ID.
+
+The `switch_review` and `defer_review` commands take the session ID, revision and exact review ID. Deferral lives in the session state. Editing the review date uses the existing follow-up endpoint. The saved review owns its draft, targeted feedback and frozen check results. The session refers back to that evidence when recommending the next activity.
+
 ## Integrity boundaries
 
 - Passwords are Argon2id hashes. Cookies contain random opaque tokens; only token hashes are stored. The database stores session-bound CSRF tokens. Sessions persist for 12 hours after sign-in and rotate on setup/login/logout; anonymous sessions expire in one hour.

@@ -1,4 +1,24 @@
-# Implementation status — Coach-scheduled follow-up reviews
+# Implementation status — Due reviews in the 15-minute coach
+
+Verified locally on November 24, 2026. A new **Coach my next 15 minutes** session for `workloads-02` recommends the owner’s oldest due configuration review before new practice. The recommendation gives its scheduled date and the evidence from the original repair, including the score and whether the learner requested a hint. It opens that review’s own workspace.
+
+| Situation | Learner experience |
+|---|---|
+| Several reviews are due | Earliest scheduled date first, then ascending stable review ID for equal dates. Offered, future, skipped and completed reviews are excluded. |
+| The learner resumes unfinished work | The current activity remains primary. The learner can explicitly switch to the due review or keep working. This also applies when an earlier-ranked review becomes eligible during a review already in progress. |
+| The learner leaves the review for another session | The review keeps its date and results. Deferral survives a restart of this session. A new session can recommend it again. |
+| The learner changes the date | Only the selected review changes. An unfinished review retains its saved draft, failed result and recommendation when rescheduled. |
+| A check misses a requirement | The coach identifies one action tied to the failed requirement and reopens the exact draft. |
+| A check passes | The coach shows the recorded outcome, links to the frozen result and selects the next eligible review or returns to the regular activity. Fresh first passes, repaired passes and practice passes use the existing assessment rules. |
+
+## Verification
+
+- **Previous-release restart.** The committed app at `ae7a8bc` saved two same-day reviews, four original manifest results, a scheduled practice review and an unfinished transfer draft for a disposable owner. The updated app resumed the same transfer session and offered the lower-ID review as a switch. A new session selected that exact review. Deferral survived a second API startup and expired when the learner ended the session. The original plan, review dates, results, history and draft matched their captured values.
+- **Desktop and mobile.** All 30 browser journeys passed in development and against the production build. Visible Chromium covered desktop at 1440 × 900 and touch emulation at 390 × 844. On both sizes, learners rescheduled the oldest of several overdue reviews, deferred another through a real API restart, and reopened it in a new session. A first unassisted pass advanced to the remaining eligible review. A separate learner kept an unfinished original draft, explicitly switched to a due review, missed a Secret key, and reopened the exact failed draft after restart. Repairing it earned 6/6, showed a repaired outcome, and preserved the first check. The tests compared existing study-plan entries and prior results and used a disposable server clock to advance the calendar. Six production screenshots are saved under `work/coach-due-{oldest,switch,outcome}-{desktop,mobile}.png`.
+- **Server and release checks.** All 234 API tests passed on SQLite and all 234 passed on isolated PostgreSQL 17. Five new cases cover ordering and exclusions, explicit switching, session-only deferral, rescheduling a failed check, competing commands, and content installations without the delayed exercise. The existing Starlette test-client deprecation warning appeared on both databases. The generated contracts, TypeScript check, production build, content validation, cross-release content upgrade and whitespace checks passed.
+- **Personal installation.** The SSD app restarted on schema 5. A read-only comparison of all 12 database tables matched before and after activation. The home page loaded, the health check returned OK, and the coach required sign-in. All learning activity used disposable test accounts.
+
+## Previous release — Coach-scheduled follow-up reviews
 
 Verified November 24, 2026. After a coached repair on `workloads-02`, CloudForge offers a review three calendar days after the repair. The offer cites the source task, how many requirements the learner met and whether they requested a coach hint. The learner can accept the suggested date, choose another date, or skip. Accepted reviews appear on the dashboard and study plan, including accounts without a generated lesson schedule. Each link opens the review for that specific repair.
 

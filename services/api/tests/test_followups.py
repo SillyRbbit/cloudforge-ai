@@ -89,7 +89,7 @@ def test_due_review_scores_exact_workspace_reopens_results_and_replays_check(cli
         missed = read(client, review)
         assert missed["status"] == "needs_repair" and missed["first_result_id"] == first["id"]
         assert "key" in missed["recommendation"]
-        assert schedule(client, missed, "reschedule", scheduled_date=missed["scheduled_date"]).status_code == 409
+        assert schedule(client, missed, "reschedule", scheduled_date=missed["scheduled_date"]).raise_for_status().json() == missed
         passed = check(client, review["exercise_id"])
     else:
         passed = first
@@ -149,3 +149,135 @@ def test_followups_require_identity_and_csrf(client, app):
     assert schedule(client, review, scheduled_date="2026-02-30").status_code == 422
     assert schedule(client, review, scheduled_date="2000-10-21").status_code == 409
     assert read(client, review)["status"] == "offered"
+
+
+
+def due_session(client):
+    return client.get("/v1/coach").raise_for_status().json()["session"]
+
+
+def end_session(client):
+    post(client, due_session(client), "end").raise_for_status()
+
+
+def test_new_session_orders_reviews_and_preserves_results(client, advance):
+    base = date.fromtimestamp(main.now())
+    offers = [make_offer(client, new_owner=i == 0) for i in range(5)]
+    for offer, offset in zip(offers[:4], (2, 1, 1, 9)):
+        schedule(client, offer, scheduled_date=str(base + timedelta(days=offset))).raise_for_status()
+    schedule(client, offers[4], "skip").raise_for_status()
+    end_session(client)
+    advance(5)
+    first, second = sorted(offers[1:3], key=lambda offer: offer["id"])
+    row = start(client)
+    assert row["action"] == "followup" and row["target_id"] == first["id"]
+    assert row["due_review"]["scheduled_date"] in row["reason"] and "6/6" in row["reason"] and "hint" in row["reason"]
+
+    passed = check(client, first["exercise_id"])
+    row = due_session(client)
+    assert row["target_id"] == second["id"]
+    assert row["last_review"] == {"id": first["id"], "result_id": passed["id"], "outcome": "first_unassisted"}
+    schedule(client, read(client, second), "reschedule", scheduled_date=str(base + timedelta(days=8))).raise_for_status()
+    assert due_session(client)["target_id"] == offers[0]["id"]
+    check(client, offers[0]["exercise_id"])
+    row = due_session(client)
+    assert row["action"] == "transfer" and not row.get("due_review")
+    assert row["last_review"]["outcome"] == "practice_pass"
+    assert client.get("/v1/exercise-results/" + passed["id"]).raise_for_status().json() == passed
+
+
+def test_resume_switch_defer_reopen_with_new_session(client, advance):
+    offer = make_offer(client)
+    schedule(client, offer).raise_for_status()
+    regular = post(client, due_session(client), "redirect", target="original").raise_for_status().json()["session"]
+    path = "/v1/exercises/" + coach.SECRET
+    workspace = client.get(path).raise_for_status().json()
+    edited = client.put(path + "/draft", json={"exercise_revision": 1, "revision": workspace["draft"]["revision"],
+                        "manifest": "# saved work in progress"}).raise_for_status().json()
+    advance(4)
+    choice = start(client)
+    assert (choice["id"], choice["action"], choice["reason"]) == (regular["id"], "original", regular["reason"])
+    assert choice["due_review"]["id"] == offer["id"]
+    assert post(client, choice, "switch_review", review_id=str(uuid4())).status_code == 409
+    switched = post(client, choice, "switch_review", review_id=offer["id"]).raise_for_status().json()["session"]
+    assert switched["target_id"] == offer["id"] and switched["action"] == "followup"
+    assert post(client, choice, "defer_review", review_id=offer["id"]).status_code == 409
+    before = read(client, offer)
+    restored = post(client, switched, "defer_review", review_id=offer["id"]).raise_for_status().json()["session"]
+    assert restored["action"] == "original" and not restored.get("due_review")
+    assert start(client) == restored
+    assert read(client, offer) == before
+    assert client.get(path).json()["draft"] == edited
+    end_session(client)
+    renewed = start(client)
+    assert renewed["target_id"] == offer["id"] and due_session(client) == renewed
+
+
+def test_due_repair_stays_pinned_and_can_be_rescheduled(client, advance):
+    first, older = make_offer(client), make_offer(client, new_owner=False)
+    base = date.fromtimestamp(main.now())
+    schedule(client, first, scheduled_date=str(base + timedelta(days=2))).raise_for_status()
+    schedule(client, older, scheduled_date=str(base + timedelta(days=6))).raise_for_status()
+    end_session(client)
+    advance(3)
+    assert start(client)["target_id"] == first["id"]
+    failed = check(client, first["exercise_id"], passing=False)
+    missed = due_session(client)
+    assert missed["due_review"]["status"] == "needs_repair" and "key" in missed["due_review"]["recommendation"]
+    moved = schedule(client, read(client, first), "reschedule", scheduled_date=str(base + timedelta(days=8))).raise_for_status().json()
+    assert moved["status"] == "needs_repair" and moved["first_result_id"] == failed["id"]
+    assert due_session(client)["action"] != "followup"
+    # The draft and its feedback are still owned by the first exact review.
+    advance(9)
+    end_session(client)
+    assert start(client)["target_id"] == older["id"]
+    check(client, older["exercise_id"])
+    resumed = due_session(client)
+    assert resumed["target_id"] == first["id"] and resumed["due_review"]["recommendation"] == moved["recommendation"]
+    assert client.get("/v1/exercises/" + first["exercise_id"]).json()["draft"]["manifest"] == failed["manifest"]
+    passed = check(client, first["exercise_id"])
+    assert due_session(client)["last_review"] == {"id": first["id"], "result_id": passed["id"], "outcome": "after_repair"}
+    assert client.get("/v1/exercise-results/" + failed["id"]).json() == failed
+
+
+def test_older_due_review_is_an_explicit_switch_away_from_current_draft(client, advance):
+    selected, another = make_offer(client), make_offer(client, new_owner=False)
+    base = date.fromtimestamp(main.now())
+    # UUID ordering determines which of two same-day schedules ranks first.
+    older, current = sorted((selected, another), key=lambda offer: offer["id"])
+    schedule(client, current, scheduled_date=str(base + timedelta(days=1))).raise_for_status()
+    end_session(client)
+    advance(1)
+    assert start(client)["target_id"] == current["id"]
+    failed = check(client, current["exercise_id"], passing=False)
+    schedule(client, older, scheduled_date=str(base + timedelta(days=1))).raise_for_status()
+    pinned = start(client)
+    assert pinned["target_id"] == current["id"] and pinned["switch_candidate"]["id"] == older["id"]
+    posts = [("switch_review", older["id"]), ("defer_review", current["id"])]
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        writes = list(pool.map(lambda cmd: post(client, pinned, cmd[0], review_id=cmd[1]), posts))
+    assert sorted(item.status_code for item in writes) == [200, 409]
+    assert client.get("/v1/exercises/" + current["exercise_id"]).json()["draft"]["manifest"] == failed["manifest"]
+
+
+def test_pack_without_followup_workspace_has_no_due_priority(client, app, advance, monkeypatch):
+    from fastapi.testclient import TestClient
+    from conftest import ORIGIN
+    offer = make_offer(client)
+    schedule(client, offer).raise_for_status()
+    end_session(client)
+    advance(4)
+    assert start(client)["action"] == "followup"
+    load = main.load_exercises
+    def without_followup(*args):
+        return {key: task for key, task in load(*args).items() if key != followups.TEMPLATE}
+    monkeypatch.setattr(main, "load_exercises", without_followup)
+    previous = main.create_app(app.state.engine.url.render_as_string(hide_password=False), {ORIGIN})
+    try:
+        with TestClient(previous) as viewer:
+            viewer.cookies.update(client.cookies)
+            viewer.headers.update(client.headers)
+            row = start(viewer)
+            assert row["action"] == "transfer" and not row.get("due_review")
+    finally:
+        previous.state.engine.dispose()

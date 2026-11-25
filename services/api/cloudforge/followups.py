@@ -68,7 +68,7 @@ def command(row, payload, day):
     chosen = payload.scheduled_date or suggested(row, day)
     if payload.command == "skip" and row.status == "skipped":
         return
-    if row.status == "scheduled" and payload.command != "skip" and row.scheduled_date == chosen:
+    if row.status in ("scheduled", "needs_repair") and payload.command != "skip" and row.scheduled_date == chosen:
         return
     if row.revision != payload.revision:
         raise ValueError("The review changed. Reopen it before editing.")
@@ -78,12 +78,13 @@ def command(row, payload, day):
         row.status = "skipped"
         row.scheduled_date = None
     else:
-        expected = "offered" if payload.command == "accept" else "scheduled"
-        if row.status != expected:
+        expected = ("offered",) if payload.command == "accept" else ("scheduled", "needs_repair")
+        if row.status not in expected:
             raise ValueError("This review can no longer be scheduled that way.")
         if chosen < day:
             raise ValueError("Choose today or a later date.")
-        row.status = "scheduled"
+        if row.status == "offered":
+            row.status = "scheduled"
         row.scheduled_date = chosen
     row.revision += 1
 
