@@ -14,14 +14,17 @@ type ChangeDate = (review: FollowupView, command: Command, date?: string) => Pro
 export const reviewTitles: Record<FollowupView["objective_id"], string> = {
   "networking-02": "Delayed NetworkPolicy review",
   "workloads-02": "Delayed configuration review",
+  "troubleshooting-05": "Delayed Service troubleshooting review",
 };
 
 const statuses: Record<FollowupView["status"], string> = {
   offered: "Offered", skipped: "Skipped", scheduled: "Scheduled", needs_repair: "Needs repair", completed: "Completed",
 };
-export const followupOutcomes = {
+export const followupOutcomes: Record<NonNullable<FollowupView["outcome"]>, string> = {
   first_unassisted: "First delayed check passed without a coach hint.",
   after_repair: "Follow-up passed after a repair.",
+  hinted_repair: "Follow-up passed after repair with a hint.",
+  unassisted_repair: "Follow-up passed after repair without a hint.",
   practice_pass: "Practice check passed.",
 };
 
@@ -177,7 +180,7 @@ export function CoachFollowups({ surface, route, coachRevision, scope = "dashboa
       {route.resultId === review.last_result_id && <aside className="coach-activity" aria-label="Delayed review next step">
         <ReviewOutcome review={review} />{review.status === "needs_repair" && workButton}</aside>}
       {coachReturn}
-      <CheckedManifest csrf={csrf} exerciseId={review.exercise_id} resultId={route.resultId} onBack={toDetail} hideBack onSessionError={onSessionError} />
+      <CheckedManifest csrf={csrf} exerciseId={review.exercise_id} resultId={route.resultId} onBack={toExercise} hideBack allowCaseActions={canWork} onSessionError={onSessionError} />
     </>;
     return <section data-testid="followup-detail" data-objective={review.objective_id}>
       {coachReturn || <button className="text-button back-link" onClick={onPlan}>← Study plan</button>}
@@ -188,7 +191,7 @@ export function CoachFollowups({ surface, route, coachRevision, scope = "dashboa
         {review.scheduled_date && <h2>Review for <time dateTime={review.scheduled_date}>{calendarDate(review.scheduled_date)}</time></h2>}
         <ReviewEvidence review={review} /><ReviewOutcome review={review} />
         {workButton}
-        {(!review.available && (review.status === "scheduled" || review.status === "needs_repair")) && <p className="muted">The manifest task opens on the scheduled date.</p>}
+        {(!review.available && (review.status === "scheduled" || review.status === "needs_repair")) && <p className="muted">The review opens on the scheduled date.</p>}
         {review.first_result_id && <div className="button-row">
           <button className="text-button" data-testid={`followup-result-${review.first_result_id}`}
             onClick={() => toResult(review.first_result_id!)}>Open first checked result →</button>

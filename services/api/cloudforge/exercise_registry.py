@@ -24,11 +24,12 @@ class Grader(NamedTuple):
 TRANSFER_ID = "cka-secret-deployment-transfer"
 FOLLOWUP_ID = "cka-secret-deployment-followup"
 NETWORK_FOLLOWUP_ID = "cka-network-policy-followup"
-COACH_EXERCISE_IDS = (TRANSFER_ID, FOLLOWUP_ID, NETWORK_FOLLOWUP_ID)
+COACH_EXERCISE_IDS = (TRANSFER_ID, FOLLOWUP_ID, NETWORK_FOLLOWUP_ID, service_case.FOLLOWUP_ID)
 
 
 GRADERS = {
     (service_case.ID, 1): Grader(service_case.check_manifest, service_case.REQUIREMENTS, service_case.SOURCE),
+    (service_case.FOLLOWUP_ID, 1): Grader(service_case.check_manifest, service_case.REQUIREMENTS, service_case.SOURCE),
     (NETWORK_FOLLOWUP_ID, 1): Grader(partial(network_policy.check_manifest, task=network_policy.FOLLOWUP),
         network_policy.REQUIREMENTS, "https://kubernetes.io/docs/concepts/services-networking/network-policies/"),
     (FOLLOWUP_ID, 1): Grader(secret_deployment.check_followup, secret_deployment.REQUIREMENTS,
@@ -78,10 +79,10 @@ def load_exercises(pack, curriculum, directory=DIRECTORY):
         if identifier == NETWORK_FOLLOWUP_ID and (exercise["objective_id"], exercise["lesson_id"]) != (
                 "networking-02", "cka-network-policy"):
             raise ValueError(f"Delayed NetworkPolicy task must map to its NetworkPolicy lesson and objective: {name}")
-        if identifier == service_case.ID:
+        if identifier in (service_case.ID, service_case.FOLLOWUP_ID):
             if (exercise["objective_id"], exercise["lesson_id"]) != ("troubleshooting-05", "cka-service-selectors"):
                 raise ValueError(f"Service troubleshooting case must map to its lesson and objective: {name}")
-            service_case.validate_fixture(candidate.get("fixture"), revision)
+            service_case.validate_fixture(candidate.get("fixture"), revision, worker_routing=identifier == service_case.FOLLOWUP_ID)
             exercise["fixture"] = candidate["fixture"]
         if exercise["objective_id"] not in objectives:
             raise ValueError(f"Unknown exercise objective in {name}")

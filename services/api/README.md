@@ -98,7 +98,7 @@ The dashboard compares application configuration (`workloads-02`), NetworkPolicy
 | `GET /v1/coach?session_id={id}` | Restore a bookmarked session by its exact owner-scoped ID. |
 | `POST /v1/coach/session` | Send the session ID, current revision and command to refresh, request a hint, redirect, switch or end. A stale revision returns 409. |
 
-The dashboard orders due configuration and NetworkPolicy reviews together by scheduled date and stable review ID. Next come unresolved misses. It considers the newest checked draft for each exercise, including the Service case when installed. Each objective-map session limits its activities and reviews to its own objective. An existing dashboard or map activity stays selected until it is completed, the learner redirects, or the learner explicitly accepts a switch.
+The dashboard orders due configuration, NetworkPolicy and Service troubleshooting reviews together by scheduled date and stable review ID. Next come unresolved misses. It considers the newest checked draft for each exercise, including the Service case when installed. Each objective-map session limits its activities and reviews to its own objective. An existing dashboard or map activity stays selected until it is completed, the learner redirects, or the learner explicitly accepts a switch.
 
 For a Service miss, the decision cites a failed requirement from the exact saved result and opens the case workspace with its saved diagnosis and latest draft. The coach and editor use the same hint record for that result. Case evidence uses `kind: manifest` and carries the case exercise ID, immutable result ID, objective, score and outcome. A Service selectors quiz is concept practice. First unassisted case checks and fresh delayed-review results keep their distinct evidence kinds and IDs.
 
@@ -108,7 +108,7 @@ The worker transfer task uses its own exercise ID, draft and checked results. Th
 
 ## Scheduled coach follow-ups
 
-Schema 5 adds one owner-scoped review per repaired manifest result. The schema-4 upgrade imports repair evidence retained by saved coach sessions. New repairs create their offer in the transaction that records the coaching outcome. The source repair ID is also the review ID. Its immutable exercise identity determines the objective and delayed task, including for reviews created before NetworkPolicy follow-ups were introduced. NetworkPolicy offers cite the failed rubric item and recorded hint use. Its reason, date, first exposure, status and result links survive restarts. This table is independent of the study-plan entries used for lessons and quiz reviews.
+Schema 5 adds one owner-scoped review per repaired manifest result. The schema-4 upgrade imports repair evidence retained by saved coach sessions. New repairs create their offer in the transaction that records the coaching outcome. The source repair ID is also the review ID. Its immutable exercise identity determines the objective and delayed task, including for reviews created before NetworkPolicy follow-ups were introduced. NetworkPolicy and Service offers cite the failed rubric item and recorded hint use. Its reason, date, first exposure, status and result links survive restarts. This table is independent of the study-plan entries used for lessons and quiz reviews.
 
 | Route | Purpose |
 |---|---|
@@ -117,6 +117,8 @@ Schema 5 adds one owner-scoped review per repaired manifest result. The schema-4
 | `POST /v1/coach/followups/{id}` | Accept, reschedule or skip with a revision. Repeating a successful scheduling choice preserves the existing date. |
 
 The server opens the review-specific exercise on its scheduled date using the host’s local calendar. Each objective has a private template available through its scheduled review workspace. Each review has its own draft and frozen checks. Opening the task records exposure, including when the learner leaves before submitting. A first unassisted outcome requires a successful first check with no prior exposure to the same authored task through another review and a first opening on a later day than the source repair. Later passes after a failed check are recorded as repairs. The account’s existing coach outcomes, practice history and plan dates are preserved.
+
+The Service review uses the dynamic exercise ID from the review response for workspace, inspection, hint, draft and check requests. Its case-progress record belongs to that invitation and fixture revision. A successful delayed result and its review agree on `first_unassisted`, `practice_pass`, `hinted_repair` or `unassisted_repair`. Earlier misses retain their submitted diagnosis, YAML and inspection and hint history. The dashboard can cite the exact delayed result in its next recommendation.
 
 At the start of a new coach session, a scheduled or unfinished delayed review is eligible on or after its scheduled date. Reviews are ordered by scheduled date and then by stable review ID. Offers, future dates, skipped reviews and completed reviews do not enter this queue. A resumed session can keep its unfinished activity and expose the due review as a choice. The due recommendation refers to the specific repaired result and its saved review ID.
 

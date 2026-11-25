@@ -433,7 +433,8 @@ CoachAction = Literal["diagnostic", "lesson", "original", "repair", "transfer", 
 CoachRedirect = Literal["diagnostic", "lesson", "original"]
 
 
-ReviewObjective = Literal["workloads-02", "networking-02"]
+ReviewObjective = Literal["workloads-02", "networking-02", "troubleshooting-05"]
+ReviewPass = Literal["first_unassisted", "after_repair", "practice_pass", "hinted_repair", "unassisted_repair"]
 CoachObjective = Literal["workloads-02", "networking-02", "troubleshooting-05"]
 CoachScope = Literal["dashboard", "workloads-02", "networking-02", "troubleshooting-05"]
 
@@ -484,7 +485,7 @@ class CoachReviewOutcome(BaseModel):
     objective_id: ReviewObjective
     id: str
     result_id: str
-    outcome: Literal["first_unassisted", "after_repair", "practice_pass"]
+    outcome: ReviewPass
 
 
 class CoachActivityCandidate(BaseModel):
@@ -537,7 +538,7 @@ class FollowupView(BaseModel):
     exercise_id: str
     first_result_id: str | None
     last_result_id: str | None
-    outcome: Literal["first_unassisted", "after_repair", "practice_pass"] | None
+    outcome: ReviewPass | None
     recommendation: str | None
 
 

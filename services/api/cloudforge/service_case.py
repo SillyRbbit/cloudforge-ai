@@ -6,6 +6,7 @@ from .manifest import ManifestError, ManifestLoader, label_key, label_value
 from .models import ExerciseResult, ServiceCaseProgress
 
 ID = "cka-service-selector-repair"
+FOLLOWUP_ID = "cka-service-worker-routing-followup"
 REQUIREMENTS = ("diagnosis", "service", "port", "selector")
 SOURCE = "https://kubernetes.io/docs/concepts/services-networking/service/"
 HINTS = {
@@ -30,7 +31,30 @@ def selected_pods(selector, pods, namespace):
             and all(pod["metadata"]["labels"].get(key) == value for key, value in selector.items())}
 
 
-def validate_fixture(fixture, revision):
+def validate_routing(pods, intended, service, endpoint_slice, worker_routing):
+    namespace = service["metadata"]["namespace"]
+    selected = selected_pods(service["spec"]["selector"], pods, namespace)
+    endpoints = endpoint_slice["endpoints"]
+    if not worker_routing:
+        return not selected and endpoints == []
+    names = {pod["metadata"]["name"] for pod in pods}
+    if len(intended) != 2 or len(names - intended) != 1 or selected != names:
+        return False
+    expected = {pod["metadata"]["name"]: pod["status"]["podIP"] for pod in pods}
+    service_port, = service["spec"]["ports"]
+    return (len(endpoints) == len(names) and len(set(expected.values())) == len(names)
+            and endpoint_slice["addressType"] == "IPv4"
+            and endpoint_slice["ports"] == [{"name": service_port.get("name", ""), "protocol": "TCP", "port": service_port["targetPort"]}]
+            and service_port["protocol"] == "TCP"
+            and all(any(port.get("containerPort") == service_port["targetPort"] and port.get("protocol", "TCP") == "TCP"
+                        for container in pod["spec"]["containers"] for port in container.get("ports", [])) for pod in pods)
+            and {endpoint["targetRef"]["name"] for endpoint in endpoints} == selected
+            and all(endpoint["conditions"]["ready"] is True and endpoint["targetRef"]["kind"] == "Pod"
+                    and endpoint["targetRef"]["namespace"] == namespace
+                    and endpoint["addresses"] == [expected[endpoint["targetRef"]["name"]]] for endpoint in endpoints))
+
+
+def validate_fixture(fixture, revision, *, worker_routing=False):
     try:
         service = fixture["service"]
         pods = fixture["pods"]
@@ -43,9 +67,9 @@ def validate_fixture(fixture, revision):
                 or not intended < names or len(intended) < 2 or len(names) != len(pods)
                 or any(pod["apiVersion"] != "v1" or pod["kind"] != "Pod" or not ready(pod)
                        or pod["metadata"]["namespace"] != namespace for pod in pods)
-                or selected_pods(service["spec"]["selector"], pods, namespace)
+                or not validate_routing(pods, intended, service, endpoint_slice, worker_routing)
                 or endpoint_slice["apiVersion"] != "discovery.k8s.io/v1" or endpoint_slice["kind"] != "EndpointSlice"
-                or endpoint_slice["metadata"]["namespace"] != namespace or endpoint_slice["endpoints"] != []
+                or endpoint_slice["metadata"]["namespace"] != namespace
                 or endpoint_slice["metadata"]["labels"]["kubernetes.io/service-name"] != service["metadata"]["name"]
                 or sorted(choice["id"] for choice in fixture["diagnoses"]) != ["port", "readiness", "selector"]):
             raise ValueError("Inconsistent Service troubleshooting snapshot")
@@ -76,8 +100,10 @@ def view(fixture, state):
 
 
 def check_manifest(manifest, requirements, *, fixture, diagnosis):
+    cause = ("The original selector includes the worker among the ready endpoints." if fixture["endpoint_slice"]["endpoints"]
+             else "The Service selector mismatch explains the empty endpoints.")
     findings = {"diagnosis": (diagnosis == "selector", "diagnosis",
-                             "The Service selector mismatch explains the empty endpoints." if diagnosis == "selector" else
+                             cause if diagnosis == "selector" else
                              "Recheck your diagnosis against the Service, Pod readiness and endpoints in the snapshot.")}
     diagnostic = None
     expected = fixture["service"]
@@ -136,8 +162,25 @@ def failed_finding(result):
     raise ValueError("Hints require an unmet requirement")
 
 
+# The action appears with the score. Additional reasoning is shown and recorded
+# only when the learner requests the hint for this result.
+REVIEW_REPAIRS = {
+    "document": ("Service YAML structure", "Reopen the draft and correct the YAML structure."),
+    "service": ("Service identity or configuration", "Restore the supplied Service identity and ClusterIP configuration."),
+    "port": ("Service TCP forwarding", "Restore the TCP forwarding in the Service draft."),
+    "invalid": ("invalid Service selector", "Replace the invalid selector in the draft."),
+    "none": ("selector matching no Pods", "Edit the selector to include the intended API Pods."),
+    "subset": ("selector missing intended API Pods", "Edit the selector to include the missing API Pod."),
+    "unintended": ("selector including the worker", "Edit the selector to exclude the worker."),
+    "diagnosis": ("routing diagnosis", "Revisit your diagnosis of the misrouted requests."),
+}
+
+
 def targeted_hint(result):
-    return HINTS[failed_finding(result)]
+    finding = failed_finding(result)
+    if finding == "diagnosis" and result.exercise_id != ID:
+        return "Trace the EndpointSlice target references to the ready Pods, then compare their labels with the original Service selector."
+    return HINTS[finding]
 
 
 def record_hint(db, state, exercise, result_id):
@@ -157,11 +200,13 @@ def prior_results(owner, exercise):
         ExerciseResult.exercise_revision == exercise["revision"]).order_by(ExerciseResult.draft_revision.desc())
 
 
-def result_view(db, owner, exercise, state, passed):
+def result_view(db, owner, exercise, state, passed, *, review_outcome=None):
     case = view(exercise["fixture"], state)
     previous = db.scalar(prior_results(owner, exercise).limit(1))
     if not passed:
         outcome = "miss"
+    elif review_outcome:
+        outcome = review_outcome
     elif previous is None:
         outcome = "first_unassisted"
     elif previous.score == previous.total:

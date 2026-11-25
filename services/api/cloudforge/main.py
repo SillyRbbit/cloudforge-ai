@@ -200,7 +200,7 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
     exercises = load_exercises(selected_pack, CURRICULUM)
     # Keep the independent check out of the lesson practice catalog.
     review_sources = {source for source, objective in followups.SOURCE_OBJECTIVES.items()
-                      if followups.TEMPLATES[objective] in exercises}
+                      if source in exercises and followups.TEMPLATES[objective] in exercises}
     catalog_exercises = [task for key, task in exercises.items() if key not in COACH_EXERCISE_IDS]
     catalog_lessons = selected_pack["lessons"]
     lesson_by_id = {lesson["id"]: lesson for lesson in catalog_lessons}
@@ -565,20 +565,20 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
             history = db.scalars(select(ExerciseResult).options(defer(ExerciseResult.snapshot)).where(
                 ExerciseResult.owner_id == auth.user_id, ExerciseResult.exercise_id == exercise_id,
             ).order_by(ExerciseResult.draft_revision.desc()))
-            state = service_case.progress(db, auth.user_id, exercise) if exercise_id == service_case.ID else None
+            state = service_case.progress(db, auth.user_id, exercise) if "fixture" in exercise else None
             draft_state = state
-            if draft and exercise_id == service_case.ID and draft.exercise_revision != exercise["revision"]:
+            if draft and "fixture" in exercise and draft.exercise_revision != exercise["revision"]:
                 draft_state = service_case.progress(db, auth.user_id, {**exercise, "revision": draft.exercise_revision})
             return {"exercise": exercise, "draft": exercise_draft_view(draft, draft_state) if draft else None,
-                    "case": service_case.view(exercise["fixture"], state) if exercise_id == service_case.ID else None,
+                    "case": service_case.view(exercise["fixture"], state) if "fixture" in exercise else None,
                     "results": [exercise_summary(row) for row in history]}
 
     def writable_case(db, request, exercise_id, revision):
         auth = mutation_session(db, request)
         lock_owner(db, auth.user_id)
-        if exercise_id != service_case.ID:
-            raise APIError(404, "case_not_found", "The troubleshooting case could not be found.")
         exercise = current_exercise(db, auth.user_id, exercise_id)
+        if "fixture" not in exercise:
+            raise APIError(404, "case_not_found", "The troubleshooting case could not be found.")
         if exercise["revision"] != revision:
             raise APIError(409, "exercise_changed", "Reload the updated case before continuing.")
         return exercise, service_case.progress(db, auth.user_id, exercise, create=True)
@@ -614,7 +614,7 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
                 raise APIError(409, "draft_changed", "This draft changed. Reload the saved revision before editing.")
             state = None
             diagnosis_changed = False
-            if exercise_id == service_case.ID:
+            if "fixture" in exercise:
                 state = service_case.progress(db, auth.user_id, exercise, create=True)
                 if "diagnosis" in payload.model_fields_set:
                     diagnosis_changed = state.diagnosis != payload.diagnosis
@@ -651,13 +651,15 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
             is_followup = exercise_id.startswith(followups.PREFIX)
             grader_id = followups.TEMPLATES[exercise["objective_id"]] if is_followup else exercise_id
             grader = GRADERS[grader_id, exercise["grader_revision"]]
+            review = owned_followup(db, auth.user_id, exercise_id[len(followups.PREFIX):]) if is_followup else None
             case_snapshot = {}
-            if exercise_id == service_case.ID:
+            if "fixture" in exercise:
                 state = service_case.progress(db, auth.user_id, exercise)
                 feedback, diagnostic = grader.check(draft.manifest, exercise["requirements"],
                     fixture=exercise["fixture"], diagnosis=state.diagnosis if state else None)
-                case_snapshot["case"] = service_case.result_view(db, auth.user_id, exercise, state,
-                                                                 all(row["passed"] for row in feedback))
+                passed = all(row["passed"] for row in feedback)
+                outcome = followups.service_pass(db, review) if review and passed else None
+                case_snapshot["case"] = service_case.result_view(db, auth.user_id, exercise, state, passed, review_outcome=outcome)
             else:
                 feedback, diagnostic = grader.check(draft.manifest, exercise["requirements"])
             instructions = exercise["instructions"]
@@ -672,10 +674,9 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
                           "feedback": feedback, "diagnostic": diagnostic},
             )
             db.add(result)
-            if is_followup:
+            if review:
                 db.flush()
-                row = owned_followup(db, auth.user_id, exercise_id[len(followups.PREFIX):])
-                followups.record_check(db, row, result)
+                followups.record_check(db, review, result)
                 coach.sync_all_reviews(db, auth.user_id, followups.today(result.checked_at), review_sources)
             else:
                 coach.activity_saved(db, auth.user_id, exercise_id, result, review_sources=review_sources)

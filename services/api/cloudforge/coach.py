@@ -119,6 +119,8 @@ def graded(result):
 
 
 def requirement(result, *, exercise_id=None):
+    if (exercise_id or result.exercise_id) == service_case.ID:
+        return service_case.REVIEW_REPAIRS[service_case.failed_finding(result)]
     if (exercise_id or result.exercise_id) == NETWORK:
         if not result.snapshot.get("diagnostic"):
             for row in result.snapshot["feedback"]:
@@ -422,6 +424,8 @@ def describe_delayed(state, latest, independent, source, conclusion, *, include_
     practice = "repeat practice pass" if source in independent else "practice pass"
     descriptions = {"first_unassisted": f"scored {score} on a fresh first pass without a hint",
                     "after_repair": f"scored {score} after a repair",
+                    "hinted_repair": f"scored {score} after a repair with a requested hint",
+                    "unassisted_repair": f"scored {score} after a repair without a requested hint",
                     "practice_pass": f"scored {score} on a {practice}"}
     reason = f"Your {OBJECTIVE_NAMES[source]} delayed review {descriptions[result['outcome']]}"
     evidence = [result]
@@ -575,14 +579,14 @@ def select_regular(db, owner, state):
             recommend_repair(db, owner, state, WORKLOADS, failed)
             return
     decide(db, owner, state)
-    if objective != TROUBLE and not state.get("legacy_progression") and state["action"] != "repair" and not state.get("redirect"):
+    if not state.get("legacy_progression") and state["action"] != "repair" and not state.get("redirect"):
         latest, independent = delayed_history(db, owner, [objective])
         if objective in latest:
             name = OBJECTIVE_NAMES[objective]
             # Once the original task and delayed review are passed, offer scoped
             # practice even if the earlier single-session progression was complete.
             if state["action"] == "complete":
-                set_decision(state, "diagnostic", NET_LESSON if objective == NETWORKING else LESSON, "")
+                set_decision(state, "diagnostic", OBJECTIVE_LESSONS[objective], "")
                 describe_delayed(state, latest, independent, objective, f"so revisit the {name} questions.")
             else:
                 regular = state["reason"]
@@ -806,14 +810,20 @@ def activity_saved(db, owner, target_id, result=None, *, activity="manifest", re
     if target_id not in (*OBJECTIVE_LESSONS.values(), *ORIGINALS, TRANSFER, NETWORK, service_case.ID):
         return
     sessions = active_sessions(db, owner)
-    if target_id == NETWORK and NETWORK in review_sources and result and graded(result):
-        previous = db.scalar(checks(owner, NETWORK).where(ExerciseResult.draft_revision < result.draft_revision)
-                             .order_by(ExerciseResult.draft_revision.desc()).limit(1))
+    if target_id in (NETWORK, service_case.ID) and target_id in review_sources and result and graded(result):
+        prior = checks(owner, target_id).where(ExerciseResult.draft_revision < result.draft_revision)
+        if target_id == service_case.ID:
+            prior = prior.where(ExerciseResult.exercise_revision == result.exercise_revision)
+        previous = db.scalar(prior.order_by(ExerciseResult.draft_revision.desc()).limit(1))
         if previous and not graded(previous):
-            hinted = repair_was_hinted(db, owner, result)
-            coached = any(session.state["action"] == "repair" and session.state["target_id"] == NETWORK
-                          and not session.state.get("selected_review")
-                          and session.state.get("network_focus", {}).get("result_id") == previous.id for session in sessions)
+            active_repairs = [session.state for session in sessions if session.state["action"] == "repair"
+                              and session.state["target_id"] == target_id and not session.state.get("selected_review")]
+            if target_id == service_case.ID:
+                hinted = result.snapshot["case"]["outcome"] == "hinted_repair"
+                coached = any(e["result_id"] == previous.id for state in active_repairs for e in state.get("evidence", []))
+            else:
+                hinted = repair_was_hinted(db, owner, result)
+                coached = any(state.get("network_focus", {}).get("result_id") == previous.id for state in active_repairs)
             if hinted or coached:
                 finding, _ = requirement(previous)
                 followups.offer(db, result, hinted, finding)

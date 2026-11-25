@@ -651,7 +651,7 @@ export interface components {
              * Objective Id
              * @enum {string}
              */
-            objective_id: "workloads-02" | "networking-02";
+            objective_id: "workloads-02" | "networking-02" | "troubleshooting-05";
             /** Reason */
             reason: string;
             /** Recommendation */
@@ -706,12 +706,12 @@ export interface components {
              * Objective Id
              * @enum {string}
              */
-            objective_id: "workloads-02" | "networking-02";
+            objective_id: "workloads-02" | "networking-02" | "troubleshooting-05";
             /**
              * Outcome
              * @enum {string}
              */
-            outcome: "first_unassisted" | "after_repair" | "practice_pass";
+            outcome: "first_unassisted" | "after_repair" | "practice_pass" | "hinted_repair" | "unassisted_repair";
             /** Result Id */
             result_id: string;
         };
@@ -961,9 +961,9 @@ export interface components {
              * Objective Id
              * @enum {string}
              */
-            objective_id: "workloads-02" | "networking-02";
+            objective_id: "workloads-02" | "networking-02" | "troubleshooting-05";
             /** Outcome */
-            outcome: ("first_unassisted" | "after_repair" | "practice_pass") | null;
+            outcome: ("first_unassisted" | "after_repair" | "practice_pass" | "hinted_repair" | "unassisted_repair") | null;
             /** Reason */
             reason: string;
             /** Recommendation */

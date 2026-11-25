@@ -87,7 +87,7 @@ function EvidenceResults({ items, prefix, busy, onOpen }: {
     {items.map((item) => <li key={item.result_id}>
       <button className="text-button" disabled={busy} data-testid={`${prefix}-evidence-result-${item.result_id}`}
         onClick={() => onOpen(item)}>
-        Open {objectives[item.objective_id].name} {evidenceKinds[item.kind]} · {evidenceOutcomes[item.outcome]} ({item.score}/{item.total})
+        Open {objectives[item.objective_id].name} {evidenceKinds[item.kind]} · {item.kind === "delayed_review" && item.outcome === "practice_pass" ? "practice pass" : evidenceOutcomes[item.outcome]} ({item.score}/{item.total})
       </button>
     </li>)}
   </ul>;

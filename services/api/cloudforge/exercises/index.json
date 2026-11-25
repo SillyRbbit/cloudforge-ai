@@ -27,6 +27,10 @@
     {
       "file": "cka-service-selector-repair-v1.json",
       "sha256": "803b51d409c23fdaa18c7af5ee2e432a52b9060141972b30c5ccaa8dfb58e02e"
+    },
+    {
+      "file": "cka-service-worker-routing-followup-v1.json",
+      "sha256": "d1b776ee6d80b9b5e813f163e0af50fcf372c1bed0f9811a7375ed6729d7d526"
     }
   ]
 }

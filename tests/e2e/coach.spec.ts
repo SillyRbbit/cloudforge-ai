@@ -926,6 +926,168 @@ for (const device of ['desktop', 'mobile'] as const) {
       expect((await read(configPath)).draft.manifest).toBe(pendingDraft);
     });
 
+    for (const delayedMiss of [false, true]) {
+      test(`Service worker-routing review ${delayedMiss ? 'repairs a miss with a hint' : 'earns fresh independent credit'} and resumes exact saved evidence`, async ({ page, coachApp }) => {
+        const { url } = coachApp;
+        await setupOwner(page, url);
+        const { read, save } = account(page, url);
+        const { reviews: [config], before } = await seedReviewQueue(page, url, [3]);
+        const policy = await seedPolicyRepair(page, url, false);
+        // All three dates tie so that choosing the oldest also exercises the stable ID.
+        await save('post', '/coach/followups/' + policy.offer.id, {
+          command: 'accept', revision: policy.offer.revision, scheduled_date: config.scheduled_date,
+        });
+
+        const { result: sourceMiss } = await saveServiceCheck(page, url, 'selector', 'worker');
+        await openMapCoach(page, 'troubleshooting-05');
+        const action = page.getByTestId('coach-action');
+        await expect(action).toHaveAttribute('data-action', 'repair');
+        await action.click();
+        await page.getByTestId('case-hint').click();
+        await expect(page.getByTestId('case-shown-hint')).toContainText(/worker/i);
+        const sourceYaml = sourceMiss.manifest.replace('tier: worker', 'tier: api');
+        const sourcePass = await checkYAML(page, serviceCase, sourceYaml, 4, 4);
+        expect(sourcePass.case).toMatchObject({ outcome: 'hinted_repair', hints: [{result_id: sourceMiss.id}] });
+        const sourceUrl = page.url();
+        const sourceWorkspace = await read('/exercises/' + serviceCase);
+
+        await openMapCoach(page, 'troubleshooting-05');
+        const offer = await read('/coach/followups/' + sourcePass.id);
+        const path = '/coach/followups/' + offer.id;
+        expect(offer).toMatchObject({ id: sourcePass.id, status: 'offered', objective_id: 'troubleshooting-05' });
+        expect(offer.reason).toMatch(/worker|unintended/i);
+        expect(offer.reason).toMatch(/hint/i);
+        const repairedOn = new Intl.DateTimeFormat('en-CA').format(new Date(sourcePass.checked_at));
+        expect(offer.suggested_date).toBe(daysAfter(repairedOn, 3));
+        await acceptVisibleOffer(page, offer);
+        const accepted = await read(path);
+        expect(await save('post', path, { command: 'accept', revision: offer.revision })).toEqual(accepted);
+        expect((await read('/coach/followups')).reviews.filter((r: {id: string}) => r.id === offer.id)).toHaveLength(1);
+        await page.getByRole('button', { name: 'Study plan', exact: true }).click();
+        const planCard = page.getByTestId('plan-followup-' + offer.id);
+        await expect(planCard.locator('time')).toHaveAttribute('datetime', offer.suggested_date);
+        await planCard.getByTestId('followup-open-' + offer.id).click();
+        await expect(page.getByTestId('followup-enter')).toHaveCount(0);
+
+        await coachApp.restart(3);
+        await signInAfterTimeAdvance(page, url);
+        await expect(page.getByTestId('dashboard-followup-' + offer.id)).toBeVisible();
+        await page.getByTestId('dashboard-coach').click();
+        await expect(action).toHaveAttribute('data-action', 'followup');
+        const tied = [config.id, policy.offer.id, offer.id].sort();
+        expect((await read(dashboardSession)).session.target_id).toBe(tied[0]);
+        await openMapCoach(page, 'troubleshooting-05');
+        await expect(action).toHaveAttribute('data-action', 'followup');
+        const scoped = (await read(caseSession)).session;
+        expect(scoped).toMatchObject({ objective_id: 'troubleshooting-05', target_id: offer.id });
+        await action.click();
+        const editor = page.getByRole('textbox', { name: 'YAML manifest', exact: true });
+        const reviewPath = '/exercises/' + offer.exercise_id;
+        const initial = await read(reviewPath);
+        expect(initial.case).toMatchObject({ inspected: [], hints: [] });
+        await expect(editor).toHaveValue(initial.case.starter_manifest);
+        const reviewUrl = page.url();
+        expect(reviewUrl).toContain('#coach-review/' + offer.id + '/exercise');
+        for (const id of ['endpointslice', 'pods']) {
+          await page.getByTestId('case-inspect-' + id).click();
+          const snapshot = page.getByTestId('case-snapshot-' + id);
+          await expect(snapshot).toContainText('ledger-http-east');
+          await expect(snapshot).toContainText('ledger-http-west');
+          await expect(snapshot).toContainText('ledger-consumer');
+        }
+        await page.getByTestId('case-diagnosis').selectOption('selector');
+        // Leave the starter selector broad on purpose. A successful learner narrows
+        // to the two HTTP Pods, while a missed check must identify the consumer.
+        let missed;
+        if (delayedMiss) {
+          missed = await checkYAML(page, offer.exercise_id, initial.case.starter_manifest, 3, 4);
+          expect(missed.case).toMatchObject({ outcome: 'miss', hints: [] });
+          await expect(page.getByTestId('feedback-selector')).toContainText('ledger-consumer');
+          await expect(page.getByTestId('followup-recommendation')).toContainText(/worker|unintended/i);
+          await page.getByTestId('followup-enter').click();
+          await expect(page).toHaveURL(reviewUrl);
+          await expect(editor).toHaveValue(missed.manifest);
+          await page.getByTestId('case-hint').click();
+          await expect(page.getByTestId('case-shown-hint')).toContainText(/worker/i);
+        }
+        const yaml = initial.case.starter_manifest.replace('suite: ledger', device === 'desktop'
+          ? 'component: http' : 'suite: ledger\n    component: http') + '# Saved after inspecting the endpoints.\n';
+        await editor.fill(yaml);
+        const confirmation = page.waitForEvent('dialog');
+        await page.evaluate(hash => { location.hash = hash; }, new URL(sourceUrl).hash);
+        const dialog = await confirmation;
+        expect(dialog.type()).toBe('confirm');
+        await dialog.dismiss();
+        await expect(page).toHaveURL(reviewUrl);
+        await expect(editor).toHaveValue(yaml);
+        await page.getByRole('button', { name: 'Save draft', exact: true }).click();
+        await expect(page.locator('#draft-status')).toHaveText('Draft saved to your account.');
+        const draftState = await read(reviewPath);
+        expect(draftState.draft).toMatchObject({ manifest: yaml, diagnosis: 'selector' });
+        expect(draftState.case.inspected.slice().sort()).toEqual(['endpointslice', 'pods']);
+        expect(draftState.case.hints).toHaveLength(delayedMiss ? 1 : 0);
+        await coachApp.restart();
+        await page.reload();
+        await expect(page).toHaveURL(reviewUrl);
+        await expect(editor).toHaveValue(yaml);
+        await expect(page.getByTestId('case-diagnosis')).toHaveValue('selector');
+        expect(await read(reviewPath)).toEqual(draftState);
+        if (missed) await expect(page.getByTestId('case-shown-hint')).toContainText(/worker/i);
+        const pass = await checkYAML(page, offer.exercise_id, yaml, 4, 4);
+        const outcome = delayedMiss ? 'hinted_repair' : 'first_unassisted';
+        expect(pass.case).toMatchObject({ outcome, diagnosis: 'selector', hints: draftState.case.hints });
+        expect(pass.case.inspected.slice().sort()).toEqual(['endpointslice', 'pods']);
+        if (missed) expect(pass.case.hints[0].result_id).toBe(missed.id);
+        expect(pass.exercise_id).not.toBe(sourcePass.exercise_id);
+        const savedReview = await read(path);
+        expect(savedReview).toMatchObject({ outcome, status: 'completed', scheduled_date: accepted.scheduled_date,
+          first_result_id: missed?.id ?? pass.id, last_result_id: pass.id });
+        await expect(page.getByTestId('case-outcome')).toHaveAttribute('data-outcome', outcome);
+        await expect(page.getByTestId('followup-outcome')).toContainText(delayedMiss ? /repair.*hint/i : /first.*without.*hint/i);
+        const passUrl = page.url();
+        await expect(page).toHaveURL(new RegExp('#coach-review/' + offer.id + '/result/' + pass.id + '$'));
+        await page.getByTestId('followup-outcome').scrollIntoViewIfNeeded();
+        await capture(page, 'service-review-' + outcome + '-' + device);
+        await coachApp.restart();
+        await page.reload();
+        await expect(page).toHaveURL(passUrl);
+        await expect(page.getByTestId('case-outcome')).toHaveAttribute('data-outcome', outcome);
+        await expect(page.getByTestId('exercise-result')).toContainText('manifest checked');
+        if (missed) {
+          await page.getByTestId('followup-back').click();
+          await page.getByTestId('followup-result-' + missed.id).click();
+          await expect(page).toHaveURL(new RegExp('#coach-review/' + offer.id + '/result/' + missed.id + '$'));
+          await expect(page.getByTestId('case-outcome')).toHaveAttribute('data-outcome', 'miss');
+          await expect(page.getByTestId('case-result-hints')).toHaveText('None');
+          expect(await read('/exercise-results/' + missed.id)).toEqual(missed);
+        }
+        const sourceTab = await page.context().newPage();
+        await sourceTab.goto(sourceUrl);
+        await expect(sourceTab).toHaveURL(sourceUrl);
+        await expect(sourceTab.getByTestId('case-outcome')).toHaveAttribute('data-outcome', 'hinted_repair');
+        await sourceTab.close();
+        // Opening a bookmark that changes only the fragment keeps this tab alive.
+        // Its rendered diagnosis and result must switch to the original repair too.
+        const delayedResultUrl = page.url();
+        await page.goto(sourceUrl);
+        await expect(page).toHaveURL(sourceUrl);
+        await expect(page.getByTestId('case-outcome')).toHaveAttribute('data-outcome', 'hinted_repair');
+        await expect(page.getByRole('heading', { level: 1 })).toHaveText(sourcePass.title);
+        await page.goBack();
+        await expect(page).toHaveURL(delayedResultUrl);
+        await expect(page.getByTestId('case-outcome')).toHaveAttribute('data-outcome', missed ? 'miss' : outcome);
+        await expect(page.getByRole('heading', { level: 1 })).toHaveText(pass.title);
+        expect(await read('/exercises/' + serviceCase)).toEqual(sourceWorkspace);
+        for (const checked of [sourceMiss, sourcePass, pass, before.checked, policy.repair]) {
+          expect(await read('/exercise-results/' + checked.id)).toEqual(checked);
+        }
+        expect(await read(path)).toEqual(savedReview);
+        expect((await read('/coach/followups/' + config.id)).scheduled_date).toBe(config.scheduled_date);
+        expect((await read('/coach/followups/' + policy.offer.id)).scheduled_date).toBe(config.scheduled_date);
+        expect(await read('/study-plan')).toEqual(before.plan);
+      });
+    }
+
     test('orders delayed NetworkPolicy and configuration reviews while preserving scoped work', async ({ page, coachApp }) => {
       await setupOwner(page, coachApp.url);
       const { read, save } = account(page, coachApp.url);
