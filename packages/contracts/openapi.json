@@ -1130,6 +1130,40 @@
         "title": "CompletionResponse",
         "type": "object"
       },
+      "ConnectionPod": {
+        "properties": {
+          "labels": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Labels",
+            "type": "object"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "namespace": {
+            "title": "Namespace",
+            "type": "string"
+          },
+          "namespace_labels": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Namespace Labels",
+            "type": "object"
+          }
+        },
+        "required": [
+          "name",
+          "namespace",
+          "labels",
+          "namespace_labels"
+        ],
+        "title": "ConnectionPod",
+        "type": "object"
+      },
       "CreateAttemptInput": {
         "additionalProperties": false,
         "properties": {
@@ -2171,6 +2205,75 @@
           "outcome"
         ],
         "title": "NetworkOutcome",
+        "type": "object"
+      },
+      "NetworkPolicyComparison": {
+        "properties": {
+          "citation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SourcePassage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "connection": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PolicyConnection"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "draft_revision": {
+            "title": "Draft Revision",
+            "type": "integer"
+          },
+          "exercise_id": {
+            "title": "Exercise Id",
+            "type": "string"
+          },
+          "explanation": {
+            "title": "Explanation",
+            "type": "string"
+          },
+          "result_id": {
+            "title": "Result Id",
+            "type": "string"
+          },
+          "snapshot_id": {
+            "title": "Snapshot Id",
+            "type": "string"
+          },
+          "snapshot_revision": {
+            "title": "Snapshot Revision",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "demonstrated",
+              "insufficient_evidence"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result_id",
+          "exercise_id",
+          "draft_revision",
+          "status",
+          "snapshot_id",
+          "snapshot_revision",
+          "explanation",
+          "citation",
+          "connection"
+        ],
+        "title": "NetworkPolicyComparison",
         "type": "object"
       },
       "NotePracticeFeedback": {
@@ -3446,6 +3549,55 @@
           "revision"
         ],
         "title": "PlanInput",
+        "type": "object"
+      },
+      "PolicyConnection": {
+        "properties": {
+          "destination": {
+            "$ref": "#/components/schemas/ConnectionPod"
+          },
+          "expected": {
+            "enum": [
+              "allow",
+              "deny"
+            ],
+            "title": "Expected",
+            "type": "string"
+          },
+          "port": {
+            "title": "Port",
+            "type": "integer"
+          },
+          "protocol": {
+            "enum": [
+              "TCP",
+              "UDP",
+              "SCTP"
+            ],
+            "title": "Protocol",
+            "type": "string"
+          },
+          "source": {
+            "$ref": "#/components/schemas/ConnectionPod"
+          },
+          "submitted": {
+            "enum": [
+              "allow",
+              "deny"
+            ],
+            "title": "Submitted",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "destination",
+          "protocol",
+          "port",
+          "expected",
+          "submitted"
+        ],
+        "title": "PolicyConnection",
         "type": "object"
       },
       "PracticeHistoryItem": {
@@ -5794,6 +5946,82 @@
           }
         },
         "summary": "Read Exercise Result"
+      }
+    },
+    "/v1/exercise-results/{result_id}/connection-comparison": {
+      "get": {
+        "operationId": "saved_connection_comparison_v1_exercise_results__result_id__connection_comparison_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "result_id",
+            "required": true,
+            "schema": {
+              "title": "Result Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NetworkPolicyComparison"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Saved Connection Comparison"
+      },
+      "post": {
+        "operationId": "request_connection_comparison_v1_exercise_results__result_id__connection_comparison_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "result_id",
+            "required": true,
+            "schema": {
+              "title": "Result Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NetworkPolicyComparison"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Request Connection Comparison"
       }
     },
     "/v1/exercise-results/{result_id}/explanation/{requirement_id}": {

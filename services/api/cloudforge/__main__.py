@@ -23,12 +23,15 @@ def main():
         rechecks = load_cases(RECHECK_CATALOG) if active >= 3 else {}
         if cases.keys() & rechecks.keys():
             raise ValueError("Original and recheck case IDs must be distinct")
-        from .result_explanations import load_passages
+        from .connection_comparisons import load_snapshot
+        from .result_explanations import load_connection_passage, load_passages
         from .note_practice import load_fixtures
         passages = load_passages()
         predictions = load_fixtures()
-        print(f"Validated {len(passages)} reviewed source passages, {len(packs)} immutable content packs, {len(exercises)} active exercises, "
-              f"{len(cases)} outage cases, {len(rechecks)} outage recheck variants and {len(predictions)} selector prediction fixtures; "
+        load_snapshot()
+        load_connection_passage()
+        print(f"Validated {len(passages) + 1} reviewed source passages, {len(packs)} immutable content packs, {len(exercises)} active exercises, "
+              f"{len(cases)} outage cases, {len(rechecks)} outage recheck variants, {len(predictions)} selector prediction fixtures and 1 NetworkPolicy connection snapshot; "
               f"active pack revision {active}.")
         return
     if args.command == "publish-content":

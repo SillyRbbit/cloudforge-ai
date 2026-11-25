@@ -1435,6 +1435,127 @@ for (const device of ['desktop', 'mobile'] as const) {
       expect(await read('/practice-history')).toEqual(history);
       expect(await read('/exercise-results/' + miss.id)).toEqual(miss);
       expect(await read('/exercises/' + original)).toEqual(originalWorkspace);
+
+      const { save } = account(page, coachApp.url);
+      const comparison = await save('post', '/exercise-results/' + miss.id + '/connection-comparison', {});
+      expect(comparison.status).toBe('demonstrated');
+      expect((await read(dashboardSession)).session).toEqual(dashboard);
+      expect((await read(networkSession)).session).toEqual(scoped);
+      expect((await read('/coach/followups/' + review.id)).scheduled_date).toBe(review.scheduled_date);
+      expectPlanWithReservations((await read('/study-plan')).plan, before.plan.plan, [review.scheduled_date!]);
+      expect((await read('/exercises/' + networkExercise)).draft.manifest).toBe(edited);
+    });
+
+    test('compares saved ingress policy connections and reopens the exact comparison with the current draft',
+      { tag: '@restart-web' }, async ({ page, coachApp }) => {
+      const { url } = coachApp;
+      await setupOwner(page, url);
+      const { read } = account(page, url);
+      const workspace = '/exercises/' + networkExercise;
+      const workspaceUrl = url + '/#exercise/' + networkExercise;
+      const editor = page.getByRole('textbox', { name: 'YAML manifest', exact: true });
+      const requestButton = page.getByRole('button', { name: 'Show me one connection my policy gets wrong', exact: true });
+      const comparison = page.getByRole('region', { name: 'Static policy comparison', exact: true });
+      const draftButton = page.getByRole('button', { name: 'Open current NetworkPolicy draft', exact: true });
+      const requestUrls: string[] = [];
+      page.on('request', r => {
+        if (r.method() === 'POST' && r.url().endsWith('/connection-comparison')) requestUrls.push(r.url());
+      });
+      await page.getByRole('button', { name: 'Objective map', exact: true }).click();
+      await page.getByTestId('objective-exercise-networking-02-' + networkExercise).click();
+      await expect(page).toHaveURL(workspaceUrl);
+
+      async function requestComparison(resultId: string) {
+        const endpoint = url + '/api/v1/exercise-results/' + resultId + '/connection-comparison';
+        await expect(requestButton).toBeVisible();
+        expect((await page.request.get(endpoint)).status()).toBe(404);
+        const checked = page.waitForResponse(r => r.url() === endpoint && r.request().method() === 'POST');
+        await requestButton.click();
+        const response = await checked;
+        expect(response.ok()).toBe(true);
+        await expect(comparison).toBeVisible();
+        return response.json();
+      }
+      async function checkConnection(policy: string, sourceName: string, port: number, expected: 'allow' | 'deny') {
+        const result = await checkYAML(page, networkExercise, policy, 4, 5);
+        const answer = await requestComparison(result.id);
+        const submitted = expected === 'allow' ? 'deny' : 'allow';
+        expect(answer).toMatchObject({ status: 'demonstrated', result_id: result.id, snapshot_revision: 1,
+          connection: { source: { name: sourceName, namespace: 'study' }, destination: { name: 'api-primary', namespace: 'study' },
+            protocol: 'TCP', port, expected, submitted } });
+        await expect(comparison.getByTestId('connection-source')).toContainText(sourceName);
+        await expect(comparison.getByTestId('connection-destination')).toContainText('api-primary');
+        const source = comparison.getByTestId('connection-source');
+        await expect(source).toContainText('Namespace study');
+        await source.getByText('Snapshot labels', { exact: true }).click();
+        await expect(source.getByText('role=' + (sourceName === 'batch-worker' ? 'worker' : 'client'), { exact: true })).toBeVisible();
+        await expect(comparison.getByTestId('connection-protocol')).toContainText('TCP');
+        await expect(comparison.getByTestId('connection-port')).toContainText(String(port));
+        await expect(comparison.getByTestId('connection-expected')).toContainText(new RegExp(expected, 'i'));
+        await expect(comparison.getByTestId('connection-submitted')).toContainText(new RegExp(submitted, 'i'));
+        await expect(comparison.getByTestId('connection-explanation')).toHaveText(answer.explanation);
+        await expect(comparison.getByTestId('connection-citation').getByRole('link')).toHaveAttribute('href', /github\.com\/kubernetes\/website\/blob\/[0-9a-f]{40}\/.+#L\d+/);
+        expect(await read('/exercise-results/' + result.id)).toEqual(result);
+        return { result, answer };
+      }
+
+      const worker = await checkConnection(broadPolicy, 'batch-worker', 8080, 'deny');
+      const savedUrl = page.url();
+      const stored = '/exercise-results/' + worker.result.id + '/connection-comparison';
+      await comparison.scrollIntoViewIfNeeded();
+      await capture(page, 'static-policy-comparison-' + device);
+      await page.goto(workspaceUrl);
+      await checkConnection(validPolicy.replace('role: client', 'role: absent'), 'report-client', 8080, 'allow');
+      await page.goto(workspaceUrl);
+      await checkConnection(validPolicy.replace('port: 8080}', 'port: 8080}, {port: 9090}'), 'report-client', 9090, 'deny');
+      await page.goto(workspaceUrl);
+      const unusual = validPolicy + '    - from: [{podSelector: {matchLabels: {role: not-in-snapshot}}}]\n'
+        + '      ports: [{port: 8080}]\n';
+      const insufficient = await checkYAML(page, networkExercise, unusual, 4, 5);
+      const missing = await requestComparison(insufficient.id);
+      expect(missing).toMatchObject({ status: 'insufficient_evidence', connection: null });
+      await expect(comparison.getByTestId('connection-explanation')).toHaveText(missing.explanation);
+      await expect(comparison.getByTestId('connection-source')).toHaveCount(0);
+
+      const equivalent = validPolicy.replace('matchLabels: {role: client}', 'matchExpressions: [{key: role, operator: In, values: [client]}]')
+        .replace('protocol: TCP, ', '');
+      await page.goto(workspaceUrl);
+      await checkYAML(page, networkExercise, equivalent, 5, 5);
+      await expect(requestButton).toHaveCount(0);
+      const newer = equivalent + '# My later saved revision.\n';
+      await page.goto(workspaceUrl);
+      await editor.fill(newer);
+      await page.getByRole('button', { name: 'Save draft', exact: true }).click();
+      await expect(page.locator('#draft-status')).toHaveText('Draft saved to your account.');
+      const savedWorkspace = await read(workspace);
+      const requestCount = requestUrls.length;
+
+      await page.goto(savedUrl);
+      await expect(comparison.getByTestId('connection-source')).toContainText('batch-worker');
+      await coachApp.restartApp();
+      await page.reload();
+      await expect(page).toHaveURL(savedUrl);
+      await expect(comparison.getByTestId('connection-explanation')).toHaveText(worker.answer.explanation);
+      await expect(comparison.getByTestId('connection-citation').getByRole('link')).toHaveAttribute('href', worker.answer.citation.url);
+      expect(await read(stored)).toEqual(worker.answer);
+      await draftButton.click();
+      const draftUrl = savedUrl + '/connection-draft';
+      await expect(page).toHaveURL(draftUrl);
+      await expect(editor).toHaveValue(newer);
+      const sourceResult = page.getByRole('region', { name: 'Original manifest result', exact: true });
+      await expect(sourceResult).toBeVisible();
+      await coachApp.restartApp();
+      await page.reload();
+      await expect(page).toHaveURL(draftUrl);
+      await expect(editor).toHaveValue(newer);
+      await expect(sourceResult).toContainText('4 / 5 requirements met · manifest checked');
+      await expect(sourceResult).toContainText(worker.result.feedback.find((row: { id: string }) => row.id === 'sources').message);
+      await sourceResult.getByText('View originally submitted YAML', { exact: true }).click();
+      await expect(sourceResult.locator('pre')).toHaveText(worker.result.manifest);
+      await capture(page, 'static-policy-draft-' + device);
+      expect(await read(workspace)).toEqual(savedWorkspace);
+      expect(await read('/exercise-results/' + worker.result.id)).toEqual(worker.result);
+      expect(requestUrls).toHaveLength(requestCount);
     });
 
     test('recognizes a first unassisted NetworkPolicy pass from the scoped objective map', async ({ page, coachApp }) => {

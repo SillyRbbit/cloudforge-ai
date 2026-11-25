@@ -37,3 +37,5 @@ export type OutageWorkspace = components["schemas"]["OutageWorkspace"];
 export type OutageResult = components["schemas"]["OutageResult"];
 export type NotePractice = components["schemas"]["NotePracticeView"];
 export type NoteRepairHandoff = components["schemas"]["NoteRepairHandoff"];
+
+export type PolicyComparison = components["schemas"]["NetworkPolicyComparison"];

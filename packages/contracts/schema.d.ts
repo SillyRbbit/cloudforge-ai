@@ -516,6 +516,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/exercise-results/{result_id}/connection-comparison": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Saved Connection Comparison */
+        get: operations["saved_connection_comparison_v1_exercise_results__result_id__connection_comparison_get"];
+        put?: never;
+        /** Request Connection Comparison */
+        post: operations["request_connection_comparison_v1_exercise_results__result_id__connection_comparison_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/exercise-results/{result_id}/explanation/{requirement_id}": {
         parameters: {
             query?: never;
@@ -1336,6 +1354,21 @@ export interface components {
             /** Completed At */
             completed_at: string | null;
         };
+        /** ConnectionPod */
+        ConnectionPod: {
+            /** Labels */
+            labels: {
+                [key: string]: string;
+            };
+            /** Name */
+            name: string;
+            /** Namespace */
+            namespace: string;
+            /** Namespace Labels */
+            namespace_labels: {
+                [key: string]: string;
+            };
+        };
         /** CreateAttemptInput */
         CreateAttemptInput: {
             /**
@@ -1689,6 +1722,28 @@ export interface components {
             outcome: "first_unassisted" | "assisted_repair" | "unassisted_repair" | "practice_pass";
             /** Result Id */
             result_id: string;
+        };
+        /** NetworkPolicyComparison */
+        NetworkPolicyComparison: {
+            citation: components["schemas"]["SourcePassage"] | null;
+            connection: components["schemas"]["PolicyConnection"] | null;
+            /** Draft Revision */
+            draft_revision: number;
+            /** Exercise Id */
+            exercise_id: string;
+            /** Explanation */
+            explanation: string;
+            /** Result Id */
+            result_id: string;
+            /** Snapshot Id */
+            snapshot_id: string;
+            /** Snapshot Revision */
+            snapshot_revision: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "demonstrated" | "insufficient_evidence";
         };
         /** NotePracticeFeedback */
         NotePracticeFeedback: {
@@ -2115,6 +2170,28 @@ export interface components {
             start_date: string;
             /** Weekly Minutes */
             weekly_minutes: number;
+        };
+        /** PolicyConnection */
+        PolicyConnection: {
+            destination: components["schemas"]["ConnectionPod"];
+            /**
+             * Expected
+             * @enum {string}
+             */
+            expected: "allow" | "deny";
+            /** Port */
+            port: number;
+            /**
+             * Protocol
+             * @enum {string}
+             */
+            protocol: "TCP" | "UDP" | "SCTP";
+            source: components["schemas"]["ConnectionPod"];
+            /**
+             * Submitted
+             * @enum {string}
+             */
+            submitted: "allow" | "deny";
         };
         /** PracticeHistoryItem */
         PracticeHistoryItem: {
@@ -3451,6 +3528,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExerciseResultView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    saved_connection_comparison_v1_exercise_results__result_id__connection_comparison_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                result_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NetworkPolicyComparison"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    request_connection_comparison_v1_exercise_results__result_id__connection_comparison_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                result_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NetworkPolicyComparison"];
                 };
             };
             /** @description Validation Error */

@@ -2,9 +2,10 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ApiError, request } from "../lib/api";
-import type { ExerciseDraft, ExerciseResult, ExerciseWorkspace } from "../lib/types";
+import type { ExerciseDraft, ExerciseResult, ExerciseWorkspace, PolicyComparison } from "../lib/types";
 import { useSavedRecord } from "../lib/use-saved-record";
 import { safeSourceUrl } from "./learning";
+import { canComparePolicy, ConnectionEvidence, networkPolicyId, policyComparisonPath, PolicyComparisonPanel } from "./policy-comparison";
 import { MatchingNote } from "./notes";
 import { ResultExplanation } from "./result-explanation";
 import { serviceCaseId, CaseHint, CaseResultRecord, requestCaseHint, SnapshotEvidence, type CaseWorkspace } from "./service-case";
@@ -31,6 +32,7 @@ function ReadStatus({ error, retry }: { error: string; retry: () => void }) {
 type EditorProps = {
   exerciseId: string;
   submittedResultId?: string;
+  connectionResultId?: string;
   repairEvidence?: ReactNode;
   onSavedSubmission?: () => void;
   csrf: string;
@@ -46,10 +48,32 @@ export function ExerciseEditor(props: EditorProps) {
   const { data, error, retry } = useSavedRecord<ExerciseWorkspace>(`/exercises/${encodeURIComponent(props.exerciseId)}`, props.onSessionError);
   return <>
     <button className="text-button back-link" data-testid={props.backTestId} onClick={props.onMap}>← {props.backLabel ?? "Objective map"}</button>
-    {data ? (props.submittedResultId
-      ? <SubmittedDraft {...props} initial={data} resultId={props.submittedResultId} />
+    {data ? (props.connectionResultId
+      ? <PolicyDraft {...props} initial={data} resultId={props.connectionResultId} />
+      : props.submittedResultId ? <SubmittedDraft {...props} initial={data} resultId={props.submittedResultId} />
       : <DraftEditor {...props} initial={data} />) : <ReadStatus error={error} retry={retry} />}
   </>;
+}
+
+function PolicyDraft({ resultId, initial, ...props }: EditorProps & { initial: ExerciseWorkspace; resultId: string }) {
+  const record = useSavedRecord<ExerciseResult>(`/exercise-results/${encodeURIComponent(resultId)}`, props.onSessionError);
+  const saved = useSavedRecord<PolicyComparison>(policyComparisonPath(resultId), props.onSessionError);
+  if (!record.data) return <ReadStatus error={record.error} retry={record.retry} />;
+  if (!saved.data) return <ReadStatus error={saved.error} retry={saved.retry} />;
+  const result = record.data;
+  if (initial.exercise.id !== networkPolicyId || !canComparePolicy(result) || saved.data.result_id !== result.id) {
+    return <p className="notice error" role="alert">This comparison belongs to a different result.</p>;
+  }
+  return <DraftEditor {...props} initial={initial} repairEvidence={
+    <section className="original-selector-miss" aria-label="Original manifest result">
+      <h2>Original manifest result</h2>
+      <p>{result.score} / {result.total} requirements met · {result.label}</p>
+      <p><time dateTime={result.checked_at}>{whenChecked(result.checked_at)}</time> · Draft revision {saved.data.draft_revision}</p>
+      <ul>{result.feedback.filter(row => !row.passed).map(row => <li key={row.id}>{row.message}</li>)}</ul>
+      <details><summary>View originally submitted YAML</summary><pre>{result.manifest}</pre></details>
+      <details><summary>Static policy comparison</summary><ConnectionEvidence comparison={saved.data} /></details>
+    </section>
+  } />;
 }
 
 function SubmittedDraft({ initial, resultId, ...props }: EditorProps & { initial: ExerciseWorkspace; resultId: string }) {
@@ -314,8 +338,8 @@ function LatestMissHint({ result, csrf, onSessionError }: {
     {error && <p className="notice error" role="alert">{error}</p>}</>;
 }
 
-export function CheckedManifest({ exerciseId, resultId, csrf, onBack, onSubmittedDraft, onOpenNote, onSessionError, hideBack = false, allowCaseActions = true }: {
-  exerciseId: string; resultId: string; csrf: string; onBack: () => void; onSubmittedDraft?: () => void; onOpenNote?: (id: string) => void; onSessionError: SessionErrorHandler; hideBack?: boolean; allowCaseActions?: boolean;
+export function CheckedManifest({ exerciseId, resultId, csrf, onBack, onSubmittedDraft, onConnectionDraft, onOpenNote, onSessionError, hideBack = false, allowCaseActions = true }: {
+  exerciseId: string; resultId: string; csrf: string; onBack: () => void; onSubmittedDraft?: () => void; onConnectionDraft?: () => void; onOpenNote?: (id: string) => void; onSessionError: SessionErrorHandler; hideBack?: boolean; allowCaseActions?: boolean;
 }) {
   const { data, error, retry } = useSavedRecord<ExerciseResult>(`/exercise-results/${encodeURIComponent(resultId)}`, onSessionError);
   const [assistedResult, setAssistedResult] = useState<string | null>(null);
@@ -331,6 +355,8 @@ export function CheckedManifest({ exerciseId, resultId, csrf, onBack, onSubmitte
           <div><h2>Requirements met</h2><p>The local checker evaluated the submitted YAML against the requirements below.</p></div></div>
         {data.case && <CaseResultRecord record={data.case} exerciseId={data.exercise_id} />}
         {data.diagnostic && <p className="notice error" aria-label="Manifest diagnostic">{data.diagnostic}</p>}
+        {onConnectionDraft && canComparePolicy(data) && <PolicyComparisonPanel resultId={data.id} csrf={csrf}
+          onSessionError={onSessionError} onDraft={onConnectionDraft} />}
         <section className="exercise-feedback" aria-labelledby="feedback-heading">
           <h2 id="feedback-heading">Requirement feedback</h2>
           <ul>{data.feedback.map((item) => <li key={item.id} data-testid={`feedback-${item.id}`}>

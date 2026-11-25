@@ -10,7 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.engine import Row
 
 from . import followups, outage, outage_reviews, service_case
-from .models import Attempt, CoachSession, Completion, ExerciseDraft, ExerciseResult, FollowupReview, OutageReview, OutageCheckedResult, OutageRun
+from .models import PolicyConnectionComparison, Attempt, CoachSession, Completion, ExerciseDraft, ExerciseResult, FollowupReview, OutageReview, OutageCheckedResult, OutageRun
 
 
 LESSON = "cka-application-configuration"
@@ -290,6 +290,11 @@ def repair_was_hinted(db, owner, result):
                           .order_by(ExerciseResult.draft_revision.desc()).limit(1))
     since = last_pass.draft_revision if last_pass else 0
     failed_ids = set(db.scalars(prior.where(ExerciseResult.draft_revision > since).with_only_columns(ExerciseResult.id)))
+    if result.exercise_id == NETWORK and failed_ids:
+        comparison = db.scalar(select(PolicyConnectionComparison.result_id).where(
+            PolicyConnectionComparison.repair_miss_id.in_(failed_ids)).limit(1))
+        if comparison:
+            return True
     # Account-wide because different coach entry points open the same saved draft.
     histories = db.scalars(select(CoachSession.state).where(CoachSession.owner_id == owner))
     return any(hint["result_id"] in failed_ids for saved in histories for hint in saved.get("hints", []))

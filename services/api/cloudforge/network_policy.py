@@ -43,6 +43,11 @@ def parse_peer(peer):
             **{("pod", key): value for key, value in pods.items()}}
 
 
+def matches_constraints(selector, point):
+    return all((condition.allowed is None or point.get(key) in condition.allowed)
+               and point.get(key) not in condition.excluded for key, condition in selector.items())
+
+
 def covers_required_sources(peers, task):
     """Prove equality of a union of selector conjunctions with the requested group."""
     if not peers:
@@ -70,13 +75,11 @@ def covers_required_sources(peers, task):
         raise ManifestError("This selector union is too complex for the local checker. Simplify the peer selectors.")
     for combination in product(*domains.values()):
         point = dict(zip(domains, combination, strict=True))
-        if not any(all((condition.allowed is None or point[key] in condition.allowed)
-                       and point[key] not in condition.excluded for key, condition in selector.items())
-                   for selector in subsets):
+        if not any(matches_constraints(selector, point) for selector in subsets):
             return False
     return True
 
-def only_required_port(port, required):
+def parse_port(port):
     mapping(port, {"port", "endPort", "protocol"}, "an ingress port")
     number = port.get("port")
     end = port.get("endPort", number)
@@ -87,7 +90,18 @@ def only_required_port(port, required):
         raise ManifestError("Specify a valid numeric port range.")
     if protocol not in ("TCP", "UDP", "SCTP"):
         raise ManifestError("Check the network protocol on each ingress port.")
-    return protocol == "TCP" and number == end == required
+    return protocol, number, end
+
+
+def ingress_rules(ingress):
+    for rule in sequence(ingress, "ingress"):
+        mapping(rule, {"from", "ports"}, "an ingress rule")
+        sources = sequence(rule.get("from", []), "ingress from")
+        relations = [parse_peer(peer) for peer in sources] if sources else [{}]
+        ports = sequence(rule.get("ports", []), "ingress ports")
+        ranges = [parse_port(port) for port in ports]
+        reachable = [peer for peer in relations if all(c.possibilities() != set() for c in peer.values())]
+        yield reachable, ranges
 
 
 def evaluate(document, task):
@@ -115,20 +129,13 @@ def evaluate(document, task):
         for peer in sequence(rule.get("to", []), "egress to"):
             parse_peer(peer)
         for port in sequence(rule.get("ports", []), "egress ports"):
-            only_required_port(port, task.port)
+            parse_port(port)
     direction = types == ["Ingress"] if types else not egress
     peers, port_checks = [], []
-    for rule in sequence(spec.get("ingress", []), "ingress"):
-        mapping(rule, {"from", "ports"}, "an ingress rule")
-        sources = sequence(rule.get("from", []), "ingress from")
-        relations = [parse_peer(peer) for peer in sources] if sources else [{}]
-        ports = sequence(rule.get("ports", []), "ingress ports")
-        checks = [only_required_port(port, task.port) for port in ports]
-        reachable = [peer for peer in relations if all(c.possibilities() != set() for c in peer.values())]
+    for reachable, ports in ingress_rules(spec.get("ingress", [])):
         if reachable:
             peers.extend(reachable)
-            # Missing/empty ports allow all ports and protocols.
-            port_checks.append(bool(checks) and all(checks))
+            port_checks.append(bool(ports) and all(port == ("TCP", task.port, task.port) for port in ports))
     source = covers_required_sources(peers, task)
     ports = bool(port_checks) and all(port_checks)
     return dict(zip(REQUIREMENTS, (resource, target, direction, source, ports), strict=True))

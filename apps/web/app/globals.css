@@ -235,3 +235,14 @@ select{font:inherit;color:var(--text);background:var(--side);border:1px solid va
 .original-selector-miss summary { cursor: pointer; }
 .original-selector-miss .text-button { margin-top: 8px; }
 .pod-feedback li:focus { outline: 2px solid var(--teal); outline-offset: 4px; }
+
+.policy-evidence { margin-top: 12px; }
+.connection-pods { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr)); gap: 12px; }
+.connection-pods > div { border: 1px solid var(--line); border-radius: 6px; padding: 12px; overflow-wrap: anywhere; }
+.connection-pods h3, .connection-pods p { margin: 0 0 6px; }
+.connection-pods h3, .connection-decisions dt, .connection-pods dt { color: var(--muted); font-size: 13px; }
+.connection-pods summary { cursor: pointer; }
+.connection-pods dl { margin-bottom: 0; }
+.connection-pods dd { margin: 4px 0 8px; }
+.connection-decisions { display: flex; flex-wrap: wrap; gap: 10px 24px; }
+.connection-decisions dd { margin: 2px 0; font-weight: 600; }

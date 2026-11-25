@@ -205,6 +205,34 @@ class SourcePassage(BaseModel):
     url: str
 
 
+class ConnectionPod(BaseModel):
+    name: str
+    namespace: str
+    labels: dict[str, str]
+    namespace_labels: dict[str, str]
+
+
+class PolicyConnection(BaseModel):
+    source: ConnectionPod
+    destination: ConnectionPod
+    protocol: Literal["TCP", "UDP", "SCTP"]
+    port: int
+    expected: Literal["allow", "deny"]
+    submitted: Literal["allow", "deny"]
+
+
+class NetworkPolicyComparison(BaseModel):
+    result_id: str
+    exercise_id: str
+    draft_revision: int
+    status: Literal["demonstrated", "insufficient_evidence"]
+    snapshot_id: str
+    snapshot_revision: int
+    explanation: str
+    citation: SourcePassage | None
+    connection: PolicyConnection | None
+
+
 SelectorQuestion = Literal["matched", "missed", "worker"]
 
 
