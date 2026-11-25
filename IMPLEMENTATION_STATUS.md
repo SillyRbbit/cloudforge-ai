@@ -1,4 +1,32 @@
-# Implementation status — Shorter post-merge verification
+# Implementation status — Show me one connection my policy gets wrong
+
+Implemented locally for the original **Restrict ingress to the API Pods** exercise in networking-02. A learner can request a **static policy comparison** from a saved **manifest checked** result when the destination and ingress-direction checks passed and the source or port check failed.
+
+### How the comparison works
+
+The server reads the YAML frozen with the result and shares the original grader’s selector and ingress-rule parsing. It checks seven connections in the fixed order of reviewed snapshot `study-api-ingress`, revision 1, and returns the first disagreement. Each candidate targets `study/api-primary`. Only clients in `study` with `role=client` on TCP 8080 should be allowed. The comparison shows both endpoints and their labels, namespace labels, protocol, port, both decisions and a one-sentence explanation. The official Kubernetes passage describes the requirement that the source and port match the same ingress rule. [Pinned Kubernetes passage, lines 115–116](https://github.com/kubernetes/website/blob/8817d358864b70a9710c5ad34f78df6a239be33d/content/en/docs/concepts/services-networking/network-policies.md#L115-L116)
+
+An explicit request saves the answer once. A demonstrated connection counts as help for the currently unresolved original NetworkPolicy repair. An insufficient answer records no help. Opening the result or its current-draft link reads the saved comparison and citation. The editor loads the latest account draft alongside the original submitted YAML and feedback. Only a submitted manifest check records a new grade. All comparisons run locally with the supplied snapshot.
+
+### Verified learner outcomes
+
+| Submitted policy | Result shown on desktop and mobile |
+| --- | --- |
+| Admitted a worker to the API | `study/batch-worker` on TCP 8080 · expected deny, submitted allow |
+| Excluded an intended client | `study/report-client` on TCP 8080 · expected allow, submitted deny |
+| Opened an extra port | `study/report-client` on TCP 9090 · expected deny, submitted allow |
+| Used an equivalent selector expression and the default TCP protocol | Original check earned 5/5 and offered no comparison |
+| Allowed an extra role absent from the snapshot | Original check retained 4/5. The comparison explained that none of the seven connections demonstrated the miss |
+
+All 88 production browser scenarios passed in 2.6 minutes. On both layouts, requesting a comparison preserved the dashboard and scoped coach sessions, scheduled review date and study plan.
+
+Both desktop Chromium (1440 × 900) and mobile Chromium touch emulation (390 × 844) restarted Next.js and FastAPI twice. The first restart reopened the exact historical connection, explanation and citation. The second reopened a newer saved draft alongside the original 4/5 result and submitted YAML. Neither reopen requested help again. Captures are in `work/coach-static-policy-{comparison,draft}-{desktop,mobile}.png`.
+
+A disposable account created with merged revision `4430046` migrated from schema 11 to 12. All 20 pre-existing learning tables matched across the upgrade. The earlier result, newer draft, held dashboard activity and saved comparison survived the restart. Reopening the comparison produced no writes. The personal SSD app also restarted on schema 12. Its 20 pre-existing data tables matched a verified pre-upgrade backup, and unauthenticated access to the new route required sign-in.
+
+All 439 SQLite API tests and 59 focused PostgreSQL 17 tests passed. The checks covered simultaneous requests, account isolation, historical assistance attribution, namespace selectors, port ranges, protocols, and keeping peer and port comparisons within a single ingress rule. The grader produced identical results to the previous release on 1,296 two-rule policies. Both API suites reported the existing Starlette test-client deprecation warning. Content and upgrade validation, generated contracts, TypeScript, and the production build passed.
+
+## Previous release — Shorter post-merge verification
 
 The PR workflow runs all 86 browser scenarios and the full verification job. A read-only check on pushes to `main` compares the merged Git tree with the synthetic merge commit recorded by a successful full PR browser step. A verified match selects the production startup and sign-in test. Missing evidence, skipped jobs or a changed tree select full verification.
 

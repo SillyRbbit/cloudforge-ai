@@ -1,0 +1,7 @@
+{
+  "id": "network-policy-ingress-rule",
+  "revision": 1,
+  "title": "Kubernetes · NetworkPolicy ingress rules",
+  "passage": "Each rule allows traffic which matches both the `from` and `ports` sections.",
+  "url": "https://github.com/kubernetes/website/blob/8817d358864b70a9710c5ad34f78df6a239be33d/content/en/docs/concepts/services-networking/network-policies.md#L115-L116"
+}

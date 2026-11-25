@@ -452,6 +452,7 @@ def verify(directory):
     # later exercises or revisions have shipped in the source installation.
     exercise_dir = directory / "cloudforge" / "exercises"
     exercise_dir.mkdir()
+    shutil.copytree(SOURCE / "exercises" / "connection-snapshots", exercise_dir / "connection-snapshots")
     install_shipped_exercise(exercise_dir, EXERCISE_ID)
     env = {**os.environ, "PYTHONPATH": str(directory), "CLOUDFORGE_DATABASE_URL": f"sqlite:///{directory}/progress.sqlite3"}
 

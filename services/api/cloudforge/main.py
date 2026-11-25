@@ -18,11 +18,11 @@ from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.orm import Session, defer
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import config, coach, coach_blocks, followups, outage, outage_reviews, service_case, result_explanations, selector_questions, selector_notes, note_practice
+from . import config, coach, coach_blocks, followups, outage, outage_reviews, service_case, result_explanations, selector_questions, selector_notes, note_practice, connection_comparisons
 from .exercise_registry import COACH_EXERCISE_IDS, GRADERS, load_exercises
 from .catalog import CURRICULUM, DEFAULT_LESSON_ID, LESSONS, LESSON_BY_ID, get_pack, historical_lesson_title, objective_projection, snapshot_questions
 from .database import SCHEMA_VERSION, lock_owner, make_engine, write_session
-from .models import CoachBlock, CoachSession, FollowupReview, OutageReview, ExerciseDraft, ExerciseResult, Attempt, AuthSession, Completion, IdempotencyRecord, LoginLimit, SchemaVersion, StudyPlan, User, SelectorNote, NoteSuggestionDismissal, ServiceCaseProgress, NotePractice, NotePracticeResult
+from .models import PolicyConnectionComparison, CoachBlock, CoachSession, FollowupReview, OutageReview, ExerciseDraft, ExerciseResult, Attempt, AuthSession, Completion, IdempotencyRecord, LoginLimit, SchemaVersion, StudyPlan, User, SelectorNote, NoteSuggestionDismissal, ServiceCaseProgress, NotePractice, NotePracticeResult
 from .planning import generate_entries, plan_view
 from .schemas import (
     CoachBlockAccept, CoachBlockAttempt, CoachBlockList, CoachBlockProposal, CoachBlockRevision, CoachBlockSwitch, CoachBlockView,
@@ -33,7 +33,7 @@ from .schemas import (
     PracticeHistoryResponse, ScheduleReviewInput,
     ExerciseWorkspaceResponse, ExerciseDraftView, SaveExerciseDraft, CheckExerciseDraft, ExerciseResultView,
     ServiceCaseView, InspectCase, RequestCaseHint, SavedResultExplanation, SelectorAnswer, SelectorQuestion,
-    SaveSelectorNote, EditSelectorNote, SelectorNoteView, SelectorNotesList, NoteSuggestionResponse, NotePracticeView, NotePrediction, NoteRepairHandoff,
+    SaveSelectorNote, EditSelectorNote, SelectorNoteView, SelectorNotesList, NoteSuggestionResponse, NotePracticeView, NotePrediction, NoteRepairHandoff, NetworkPolicyComparison,
     OutageStart, OutageWorkspace, OutageHistory, OutageResult, OutageInspection, OutageHintRequest, OutageDraft, OutageCheck,
 )
 
@@ -714,6 +714,39 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
             auth = session_from_request(db, request, required=True)
             result = owned_exercise_result(db, auth.user_id, result_id)
             return {**exercise_summary(result), **result.snapshot}
+
+    @api.get("/v1/exercise-results/{result_id}/connection-comparison", response_model=NetworkPolicyComparison)
+    def saved_connection_comparison(result_id: str, request: Request):
+        with Session(api.state.engine) as db:
+            auth = session_from_request(db, request, required=True)
+            owned_exercise_result(db, auth.user_id, result_id)
+            saved = db.get(PolicyConnectionComparison, result_id)
+            if saved is None:
+                raise APIError(404, "comparison_not_found", "No connection comparison has been requested for this check.")
+            return saved.answer
+
+    @api.post("/v1/exercise-results/{result_id}/connection-comparison", response_model=NetworkPolicyComparison)
+    def request_connection_comparison(result_id: str, request: Request):
+        with write_session(api.state.engine) as db:
+            auth = mutation_session(db, request)
+            lock_owner(db, auth.user_id)
+            result = owned_exercise_result(db, auth.user_id, result_id)
+            saved = db.get(PolicyConnectionComparison, result.id)
+            if saved is not None:
+                return saved.answer
+            if not connection_comparisons.eligible(result):
+                raise APIError(409, "ineligible_comparison", "This check needs a source or port miss with passing destination and ingress direction.")
+            answer = connection_comparisons.compare(result)
+            repair_miss_id = None
+            if answer.status == "demonstrated":
+                latest = db.scalar(select(ExerciseResult).where(
+                    ExerciseResult.owner_id == auth.user_id, ExerciseResult.exercise_id == result.exercise_id
+                ).order_by(ExerciseResult.draft_revision.desc()).limit(1))
+                if latest.score < latest.total:
+                    repair_miss_id = latest.id
+            db.add(PolicyConnectionComparison(result_id=result.id, repair_miss_id=repair_miss_id,
+                                              answer=answer.model_dump()))
+            return answer
 
     @api.post("/v1/exercise-results/{result_id}/explanation/{requirement_id}", response_model=SavedResultExplanation)
     def explain_exercise_result(result_id: str, requirement_id: str, request: Request):

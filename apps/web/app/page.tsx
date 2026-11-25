@@ -16,7 +16,7 @@ import { CoachPanel, CoachActivity, type CoachRequest } from "../components/coac
 import { CoachFollowups, type FollowupRoute } from "../components/coach-followups";
 import type { CoachBlock, CoachDecision, CoachEvidence, CoachResponse, CoachSession } from "../lib/types";
 
-type ExerciseRoute = { id: string; resultId: string | null; submittedDraft?: boolean };
+type ExerciseRoute = { id: string; resultId: string | null; draft?: "submitted" | "connection" };
 type NoteRoute = { noteId: string };
 type View = "notes" | "dashboard" | "lessons" | "lesson" | "practice" | "objectives" | "plan" | "history" | "review" | "exercise" | "coach" | "coach-review" | "checkpoint" | "coach-block";
 type Notice = { text: string; error: boolean } | null;
@@ -251,7 +251,8 @@ export default function Home() {
       }
       if (hash === "exercise" && lessonId) {
         try {
-          setExerciseRoute({ id: decodeURIComponent(lessonId), resultId: attemptId ? decodeURIComponent(attemptId) : null, submittedDraft: !!attemptId && followupResult === "draft" });
+          setExerciseRoute({ id: decodeURIComponent(lessonId), resultId: attemptId ? decodeURIComponent(attemptId) : null, draft: attemptId && followupResult === "draft" ? "submitted" :
+              attemptId && followupResult === "connection-draft" && lessonId === "cka-network-policy-ingress" ? "connection" : undefined });
           setView("exercise");
         } catch { setView("objectives"); }
       }
@@ -497,7 +498,7 @@ export default function Home() {
       ? `#history/${encodeURIComponent(archive.id)}/${encodeURIComponent(selectedLesson.current)}`
       : next === "history" ? `#history//${encodeURIComponent(selectedLesson.current)}` : `#${next}${lessonPart}${attemptPart}`;
     let destination = nextExercise
-      ? `#exercise/${encodeURIComponent(nextExercise.id)}${nextExercise.resultId ? "/" + encodeURIComponent(nextExercise.resultId) : ""}${nextExercise.submittedDraft ? "/draft" : ""}`
+      ? `#exercise/${encodeURIComponent(nextExercise.id)}${nextExercise.resultId ? "/" + encodeURIComponent(nextExercise.resultId) : ""}${nextExercise.draft === "submitted" ? "/draft" : nextExercise.draft === "connection" ? "/connection-draft" : ""}`
       : route;
     if (note) destination = `#notes/${encodeURIComponent(note.noteId)}`;
     if (practiceNote) {
@@ -878,14 +879,16 @@ export default function Home() {
           {view === "plan" && <>{archivedAttempt && <button className="text-button back-link" disabled={!!busy} onClick={() => void openArchived(archivedAttempt.id)}>← Return to saved result</button>}<StudyPlanPanel coachReviews={coachAvailable && <><CoachFollowups surface="plan" {...followupProps} />
             <PlannedBlocks surface="plan" busy={!!busy} onOpen={(saved) => void loadBlock(saved.id)} onSessionError={recoverSession} /></>} plan={plan} lessonCount={catalog.length} focusRequest={planFocusRequest} refreshKey={planRefreshKey} busy={!!busy} conflict={planConflict} onGenerate={savePlan} onEdit={editPlanEntry} onRefresh={refreshPlan} onOpen={(id) => void openLesson(id)} onArchive={(id) => void openArchived(id)} /></>}
 
-          {view === "exercise" && exerciseRoute && (exerciseRoute.resultId && !exerciseRoute.submittedDraft
+          {view === "exercise" && exerciseRoute && (exerciseRoute.resultId && !exerciseRoute.draft
             ? <CheckedManifest csrf={session.csrf_token} key={exerciseRoute.resultId} exerciseId={exerciseRoute.id} resultId={exerciseRoute.resultId} onBack={() => openExercise(exerciseRoute.id)}
-                onOpenNote={openNote} onSubmittedDraft={() => navigate("exercise", undefined, { ...exerciseRoute, submittedDraft: true })} onSessionError={recoverSession} />
+                onOpenNote={openNote} onSubmittedDraft={() => navigate("exercise", undefined, { ...exerciseRoute, draft: "submitted" })}
+                onConnectionDraft={() => navigate("exercise", undefined, { ...exerciseRoute, draft: "connection" })} onSessionError={recoverSession} />
             : <ExerciseEditor key={`${exerciseRoute.id}/${exerciseRoute.resultId ?? ""}`} exerciseId={exerciseRoute.id} csrf={session.csrf_token}
-                submittedResultId={exerciseRoute.submittedDraft ? exerciseRoute.resultId ?? undefined : undefined}
+                submittedResultId={exerciseRoute.draft === "submitted" ? exerciseRoute.resultId ?? undefined : undefined}
+                connectionResultId={exerciseRoute.draft === "connection" ? exerciseRoute.resultId ?? undefined : undefined}
                 onSavedSubmission={() => openExercise(exerciseRoute.id)} onResult={(id) => openExercise(exerciseRoute.id, id)}
-                backLabel={exerciseRoute.submittedDraft ? "Back to saved result" : undefined}
-                onMap={() => exerciseRoute.submittedDraft ? openExercise(exerciseRoute.id, exerciseRoute.resultId) : navigate("objectives")}
+                backLabel={exerciseRoute.draft ? "Back to saved result" : undefined}
+                onMap={() => exerciseRoute.draft ? openExercise(exerciseRoute.id, exerciseRoute.resultId) : navigate("objectives")}
                 onSessionError={recoverSession} onDraftChange={recordDraftChange} />)}
 
           {view === "lesson" && <>

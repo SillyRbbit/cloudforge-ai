@@ -9,6 +9,8 @@ from .schemas import SourcePassage
 
 SOURCE_FILE = Path(__file__).with_name("sources") / "service-explanations-v1.json"
 SOURCE_SHA256 = "13c9c91c15de9b83b166717ca540874ed45bfb3b84c871e82423aecc5325ec2e"
+CONNECTION_SOURCE_FILE = SOURCE_FILE.with_name("network-policy-ingress-v1.json")
+CONNECTION_SOURCE_SHA256 = "ad5728c415ee14f324d2140fd5e3cdea3711be57145ca1091a6225f8d83c6436"
 SOURCE_URL = re.compile(r"https://github\.com/kubernetes/website/blob/[0-9a-f]{40}/content/en/docs/(?:[\w-]+/)*[\w-]+\.md#L[1-9]\d*(?:-L[1-9]\d*)?")
 # Only grader-owned finding codes select prose. YAML, snapshot text and feedback
 # messages can contain learner input and must never become instructions.
@@ -38,6 +40,13 @@ def load_passages():
     if hashlib.sha256(canonical).hexdigest() != SOURCE_SHA256:
         raise ValueError("The reviewed Service explanation sources changed within revision 1")
     return passages
+
+
+def load_connection_passage():
+    raw = CONNECTION_SOURCE_FILE.read_bytes()
+    if hashlib.sha256(raw).hexdigest() != CONNECTION_SOURCE_SHA256:
+        raise ValueError("The reviewed ingress passage changed within revision 1")
+    return SourcePassage.model_validate_json(raw)
 
 
 def explain(result, failed):

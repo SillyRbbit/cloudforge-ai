@@ -1,0 +1,24 @@
+{
+  "id": "study-api-ingress",
+  "revision": 1,
+  "namespaces": {
+    "study": {"kubernetes.io/metadata.name": "study", "purpose": "learning"},
+    "reports": {"kubernetes.io/metadata.name": "reports", "purpose": "reporting"}
+  },
+  "pods": {
+    "api-primary": {"namespace": "study", "labels": {"app": "api"}},
+    "batch-worker": {"namespace": "study", "labels": {"role": "worker", "team": "batch"}},
+    "report-client": {"namespace": "study", "labels": {"role": "client", "team": "reporting"}},
+    "audit-client": {"namespace": "study", "labels": {"role": "client"}},
+    "remote-client": {"namespace": "reports", "labels": {"role": "client"}}
+  },
+  "connections": [
+    {"source": "batch-worker", "destination": "api-primary", "protocol": "TCP", "port": 8080},
+    {"source": "report-client", "destination": "api-primary", "protocol": "TCP", "port": 8080},
+    {"source": "audit-client", "destination": "api-primary", "protocol": "TCP", "port": 8080},
+    {"source": "remote-client", "destination": "api-primary", "protocol": "TCP", "port": 8080},
+    {"source": "report-client", "destination": "api-primary", "protocol": "TCP", "port": 9090},
+    {"source": "report-client", "destination": "api-primary", "protocol": "TCP", "port": 8081},
+    {"source": "report-client", "destination": "api-primary", "protocol": "UDP", "port": 8080}
+  ]
+}

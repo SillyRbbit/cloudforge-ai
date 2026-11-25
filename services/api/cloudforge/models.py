@@ -115,6 +115,14 @@ class ExerciseResult(Base):
     total: Mapped[int] = mapped_column(Integer)
     snapshot: Mapped[dict] = mapped_column(JSON)
 
+class PolicyConnectionComparison(Base):
+    __tablename__ = "policy_connection_comparisons"
+    result_id: Mapped[str] = mapped_column(ForeignKey("exercise_results.id"), primary_key=True)
+    # The open miss when help was requested can differ from the viewed result.
+    repair_miss_id: Mapped[str | None] = mapped_column(ForeignKey("exercise_results.id"), index=True)
+    answer: Mapped[dict] = mapped_column(JSON)
+
+
 class CoachSession(Base):
     __tablename__ = "coach_sessions"
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
