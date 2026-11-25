@@ -312,6 +312,7 @@ class LiveLabRun(Base):
     fixture_revision: Mapped[int] = mapped_column(Integer)
     status: Mapped[str] = mapped_column(String(12))
     next_stage: Mapped[str | None] = mapped_column(String(12))
+    lab_type: Mapped[str] = mapped_column(String(16), server_default="service", default="service")
     created_at: Mapped[float] = mapped_column(Float)
     namespace_uid: Mapped[str | None] = mapped_column(String(36))
     resource_uids: Mapped[dict] = mapped_column(JSON)
@@ -330,6 +331,13 @@ class LiveLabPreparation(Base):
     descendant_uids: Mapped[list] = mapped_column(JSON, default=list)
     token: Mapped[str | None] = mapped_column(String(36))
     namespace_uid: Mapped[str | None] = mapped_column(String(36))
+
+
+class LiveLabBacking(Base):
+    """Bind the discovered local PV and node before removing a claim."""
+    __tablename__ = "live_lab_backings"
+    run_id: Mapped[str] = mapped_column(ForeignKey("live_lab_runs.id"), primary_key=True)
+    identity: Mapped[dict] = mapped_column(JSON)
 
 
 class LiveLabEvent(Base):

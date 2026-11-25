@@ -7,7 +7,6 @@ import os
 import re
 import subprocess
 import sys
-import time
 from hashlib import sha256
 from pathlib import Path
 from uuid import UUID
@@ -17,6 +16,9 @@ from sqlalchemy.engine import make_url
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "services/api"))
+sys.path.insert(0, str(ROOT / "scripts"))
+from cka_lab_common import Blocked, contains, observe, ready, require, uid
+from cka_storage_lab import StorageExercise
 from cloudforge.config import database_url
 from cloudforge.database import make_engine
 from cloudforge.overlay import tool as local_kubectl
@@ -41,29 +43,6 @@ ROOTS = {
 STAGES = ("preflight", "deploy", "baseline", "fault", "repair", "recovery", "cleanup")
 DNS_NAME = re.compile(r"[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?")
 SYSTEM_OBJECTS = {("serviceaccounts", "default"), ("configmaps", "kube-root-ca.crt")}
-
-
-class Blocked(Exception):
-    """Only the reason code is stored or printed. Subprocess output stays private."""
-    def __init__(self, code, fields=None, message=None):
-        self.fields = fields or {}
-        self.code = code
-        self.message = message
-        super().__init__(f"{code}: {message}" if message else code)
-
-
-def require(condition, code="observation", message=None):
-    if not condition:
-        raise Blocked(code, message=message)
-
-
-def uid(obj):
-    return str(UUID(obj["metadata"]["uid"]))
-
-
-def ready(obj):
-    return (not obj["metadata"].get("deletionTimestamp") and
-            any(c["type"] == "Ready" and c["status"] == "True" for c in obj.get("status", {}).get("conditions", [])))
 
 
 def controller(obj, kind, ids):
@@ -105,6 +84,8 @@ def matches_dns_answer(output, fqdn, address):
 
 
 class Target:
+    resource_types = ROOTS
+
     def __init__(self, run_id, *, namespace=NS, preparation=None):
         self.managed = namespace != NS
         self.namespace = namespace
@@ -256,8 +237,7 @@ class Target:
         allowed = set(SYSTEM_OBJECTS)
         root_uids = dict(op.resource_uids)
         known = set(root_uids.values()) | set(self.preparation.get("descendant_uids", []))
-        descendants = set()
-        for key, (_, plural) in ROOTS.items():
+        for key, (_, plural) in self.resource_types.items():
             kind, name = key.split("/")
             obj = self.get(kind, name, ns=self.namespace)
             if not obj:
@@ -273,9 +253,21 @@ class Target:
                 self.unfamiliar(plural, name)
             root_uids[key] = uid(obj)
             known.add(uid(obj))
-            api, _ = ROOTS[key]
+            api, _ = self.resource_types[key]
             group = api.split("/")[2] if api.startswith("/apis/") else ""
             allowed.add((plural + ("." + group if group else ""), name))
+
+        descendants = self.include_dependants(root_uids, allowed, resources)
+        unknown = sorted(names - allowed)
+        if unknown:
+            self.unfamiliar(*unknown[0])
+        for resource, name, subject in event_subjects:
+            if subject not in known and subject not in descendants:
+                self.unfamiliar(resource, name)
+        return descendants
+
+    def include_dependants(self, root_uids, allowed, resources):
+        descendants = set()
 
         def include_children(resource, parent_kind, parent_uids, selector):
             ids = set()
@@ -299,12 +291,6 @@ class Target:
             if labels.get(OWNER) == self.run_id and labels.get("endpoints.kubernetes.io/managed-by") == "endpoint-controller":
                 descendants.add(uid(ep))
                 allowed.add(("endpoints", "report-api"))
-        unknown = sorted(names - allowed)
-        if unknown:
-            self.unfamiliar(*unknown[0])
-        for resource, name, subject in event_subjects:
-            if subject not in known and subject not in descendants:
-                self.unfamiliar(resource, name)
         return descendants
 
     def prepare(self, op):
@@ -334,13 +320,17 @@ class Target:
             op.bind(self.namespace_uid)
         return op.run["next_stage"]
 
-    def prerequisites(self):
+    def image_nodes(self):
         candidates = [n for n in self.get("nodes")["items"] if not n["spec"].get("unschedulable")
                       and not any(t["effect"] in ("NoSchedule","NoExecute") for t in n["spec"].get("taints", []))]
         require(candidates and all(ready(n) and n["metadata"]["labels"].get("kubernetes.io/os") == "linux"
                 and any(name in {IMAGE, "docker.io/library/"+IMAGE, "docker.io/"+IMAGE, "library/"+IMAGE}
                         for img in n["status"].get("images", []) for name in img.get("names", []))
                 for n in candidates), "prerequisites")
+        return len(candidates)
+
+    def prerequisites(self):
+        count = self.image_nodes()
         # The independent witness has exactly the reviewed ingress policy and no competing egress rule.
         witness_policies = self.get("networkpolicies", ns=self.witness)["items"]
         require([p["metadata"]["name"] for p in witness_policies] == ["reporting-ingress"], "prerequisites")
@@ -348,7 +338,7 @@ class Target:
             self.network(self.witness)
         except Blocked as exc:
             raise Blocked("prerequisites") from exc
-        return len(candidates)
+        return count
 
     def ready_api(self, ns):
         deployment = self.get("deployment", "report-api", ns=ns)
@@ -470,20 +460,24 @@ class Target:
         if self.managed:
             self.audit(self.op)
 
+    def ensure_created(self, op, key):
+        found = self.owned(op, key, allow_missing=True)
+        if found:
+            return found
+        require(key not in op.resource_uids, "ownership")
+        self.before_write()
+        if not op.resource_uids:
+            self.empty()
+        token = op.prepare_create(key)
+        created = json.loads(self.cli("create", "-f", "-", "-o", "json", ns=self.namespace,
+                                      data=json.dumps(self.desired(key, token))).stdout)
+        require(contains(created, self.desired(key, token)), "ownership")
+        op.bind_resource(key, uid(created))
+        return created
+
     def deploy(self, op):
-        for key in ROOTS:
-            found = self.owned(op, key, allow_missing=True)
-            if found:
-                continue
-            require(key not in op.resource_uids, "ownership")
-            self.before_write()
-            if not op.resource_uids:
-                self.empty()
-            token = op.prepare_create(key)
-            created = json.loads(self.cli("create", "-f", "-", "-o", "json", ns=self.namespace,
-                                          data=json.dumps(self.desired(key, token))).stdout)
-            require(contains(created, self.desired(key, token)), "ownership")
-            op.bind_resource(key, uid(created))
+        for key in self.resource_types:
+            self.ensure_created(op, key)
 
         def deployed():
             require(len(self.ready_api(self.namespace)) == 2)
@@ -524,6 +518,14 @@ class Target:
                 raise Blocked(exc.code, {**facts, **exc.fields}) from exc
         return observe(broken)
 
+    def delete_owned(self, key, found):
+        prefix, plural = self.resource_types[key]
+        name = key.split("/")[1]
+        url = f"{prefix}/namespaces/{self.namespace}/{plural}/{name}"
+        options = {"kind":"DeleteOptions","apiVersion":"v1","propagationPolicy":"Foreground",
+                   "preconditions":{"uid":uid(found),"resourceVersion":found["metadata"]["resourceVersion"]}}
+        self.cli("delete", "--raw", url, "-f", "-", data=json.dumps(options))
+
     def cleanup(self, op):
         # Check ownership before entering early cleanup. Once withdrawals begin, only cleanup may continue.
         for key in ROOTS:
@@ -535,12 +537,7 @@ class Target:
             if found is None or found["metadata"].get("deletionTimestamp"):
                 continue
             self.before_write()
-            prefix, plural = ROOTS[key]
-            name = key.split("/")[1]
-            url = f"{prefix}/namespaces/{self.namespace}/{plural}/{name}"
-            options = {"kind":"DeleteOptions","apiVersion":"v1","propagationPolicy":"Foreground",
-                       "preconditions":{"uid":uid(found),"resourceVersion":found["metadata"]["resourceVersion"]}}
-            self.cli("delete", "--raw", url, "-f", "-", data=json.dumps(options))
+            self.delete_owned(key, found)
 
         def empty_of_lab_objects():
             self.identity()
@@ -606,31 +603,13 @@ class Target:
         return {"selector": "app=report-api"}
 
 
-def contains(actual, desired):
-    """Accept API defaults while checking every reviewed field on create/recovery."""
-    if isinstance(desired, dict):
-        return isinstance(actual, dict) and all(k in actual and contains(actual[k], v) for k, v in desired.items())
-    if isinstance(desired, list):
-        if not isinstance(actual, list):
-            return False
-        # Admission adds a service account projection to Pod volumes and mounts.
-        # No extra containers, arguments, peers, or policy ports are interchangeable.
-        normalized = [item for item in actual if not (
-            isinstance(item, dict) and str(item.get("name", "")).startswith("kube-api-access-")
-            and ("projected" in item or item.get("mountPath") == "/var/run/secrets/kubernetes.io/serviceaccount"))]
-        return len(normalized) == len(desired) and all(contains(a, d) for a, d in zip(normalized, desired))
-    return desired == actual
+class StorageTarget(StorageExercise, Target):
+    """The storage exercise uses the same private target, ownership, and preparation checks."""
 
 
-def observe(check, seconds=40):
-    deadline = time.monotonic() + seconds
-    while True:
-        try:
-            return check()
-        except Blocked as exc:
-            if exc.code != "observation" or time.monotonic() >= deadline:
-                raise
-            time.sleep(2)
+def target_for(op):
+    cls = StorageTarget if op.run.get("lab_type") == "storage-03" else Target
+    return cls(op.run["id"], namespace=op.run["namespace"], preparation=op.preparation)
 
 
 def main():
@@ -639,7 +618,7 @@ def main():
     from sqlalchemy.exc import SQLAlchemyError
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run", type=UUID, help="Run ID from your private course")
-    parser.add_argument("stage", choices=("prepare", *STAGES))
+    parser.add_argument("stage", choices=("prepare", *STAGES, "write", "replace"))
     args = parser.parse_args()
     try:
         load_operator_profile(ROOT)
@@ -658,8 +637,13 @@ def main():
                 if op.preparation is None:
                     print(f"Resume this earlier run at {op.run['next_stage']} with its original operator approval.")
                     return 0
-                target = Target(run_id, namespace=op.run["namespace"], preparation=op.preparation)
-                stage = target.prepare(op)
+                target = target_for(op)
+                try:
+                    stage = target.prepare(op)
+                except Blocked as exc:
+                    if op.run.get("lab_type") == "storage-03" and exc.code == "storage_unavailable":
+                        op.fail(exc.code, exc.fields)
+                    raise
                 print(f"Namespace {target.namespace} is prepared for this run. Resume at {stage}.")
                 return 0
         with operator_stage(engine, run_id, args.stage) as op:
@@ -667,7 +651,7 @@ def main():
                 print("This stage already has a saved observation.")
                 return 0
             try:
-                fields = Target(run_id, namespace=op.run["namespace"], preparation=op.preparation).stage(op, args.stage)
+                fields = target_for(op).stage(op, args.stage)
                 try:
                     op.finish(fields)
                 except LiveLabError as exc:

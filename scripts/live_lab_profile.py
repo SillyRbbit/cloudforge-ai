@@ -16,9 +16,12 @@ TARGET_ENV = {
 }
 
 
+STORAGE_ENV = {"storage_class": "LAB_STORAGE_CLASS", "storage_class_uid": "LAB_STORAGE_CLASS_UID"}
+
+
 def load_operator_profile(root):
     # Explicit terminal or test settings always stand alone, even if incomplete.
-    if any(key in os.environ for key in (*TARGET_ENV.values(), "LAB_APPROVED_RUN")):
+    if any(key in os.environ for key in (*TARGET_ENV.values(), *STORAGE_ENV.values(), "LAB_APPROVED_RUN")):
         return
     path = root / ".data" / "live-lab-operator.json"
     try:
@@ -41,8 +44,8 @@ def load_operator_profile(root):
         target = json.loads(contents)
     except (ValueError, UnicodeError):
         raise ValueError("The local operator profile must contain valid JSON.") from None
-    if not isinstance(target, dict) or target.keys() != TARGET_ENV.keys():
-        raise ValueError("The operator profile must contain exactly the six fields listed in the lab runbook.")
+    if not isinstance(target, dict) or set(target) not in (set(TARGET_ENV), set(TARGET_ENV) | set(STORAGE_ENV)):
+        raise ValueError("The operator profile must contain the six fields listed in the lab runbook and, optionally, both storage class pins.")
     if any(not isinstance(value, str) or not value or not value.isprintable() for value in target.values()):
         raise ValueError("The operator profile requires nonempty, printable string values.")
     for field in ("kubeconfig", "sqlite_database"):
@@ -52,4 +55,4 @@ def load_operator_profile(root):
     if os.pathsep in target["kubeconfig"] or "?" in target["sqlite_database"]:
         raise ValueError("Specify one kubeconfig file and one SQLite filename with no query string.")
     target["sqlite_database"] = "sqlite:///" + target["sqlite_database"]
-    os.environ.update({setting: target[field] for field, setting in TARGET_ENV.items()})
+    os.environ.update({setting: target[field] for field, setting in (TARGET_ENV | STORAGE_ENV).items() if field in target})

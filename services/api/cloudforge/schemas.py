@@ -1122,12 +1122,14 @@ class OverlayView(BaseModel):
     detail_unlocked: bool
 
 
-LiveStage = Literal["preflight", "deploy", "baseline", "fault", "diagnose", "repair", "recovery", "cleanup"]
+LiveLabType = Literal["service", "storage-03"]
+LiveStage = Literal["write", "replace", "preflight", "deploy", "baseline", "fault", "diagnose", "repair", "recovery", "cleanup"]
 LiveDiagnosis = Literal["selector_mismatch", "port_mismatch", "policy_exclusion"]
-LiveReason = Literal["prerequisites", "identity", "unavailable", "observation", "ownership"]
+LiveReason = Literal["storage_unavailable", "prerequisites", "identity", "unavailable", "observation", "ownership"]
 
 
 class LiveLabStart(StrictInput):
+    lab_type: LiveLabType = "service"
     previous_run_id: str | None = Field(default=None, max_length=36)
 
 
@@ -1166,6 +1168,28 @@ class LiveLabFields(StrictInput):
     namespace_retained: bool | None = None
     choice: LiveDiagnosis | None = None
     correct: bool | None = None
+    storage_class_count: int | None = Field(default=None, ge=0, le=10000)
+    storage_issue: Literal["no_classes", "class_missing", "class_changed", "unsupported_provisioner",
+                           "provisioner_unready", "no_usable_class", "disposition_pending"] | None = None
+    storage_class: str | None = Field(default=None, min_length=1, max_length=253)
+    storage_class_uid: str | None = Field(default=None, max_length=36)
+    provisioner: str | None = Field(default=None, min_length=1, max_length=253)
+    volume_binding_mode: Literal["Immediate", "WaitForFirstConsumer"] | None = None
+    reclaim_policy: Literal["Delete", "Retain"] | None = None
+    claim_name: Literal["marker-claim"] | None = None
+    claim_uid: str | None = Field(default=None, max_length=36)
+    pv_uid: str | None = Field(default=None, max_length=36)
+    pv_name: str | None = Field(default=None, min_length=1, max_length=253)
+    backing_id: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+    backing_present: bool | None = None
+    claim_phase: Literal["Pending", "Bound", "Lost"] | None = None
+    writer_uid: str | None = Field(default=None, max_length=36)
+    reader_uid: str | None = Field(default=None, max_length=36)
+    writer_removed: bool | None = None
+    marker: str | None = Field(default=None, pattern=r"^cloudforge-[a-f0-9-]{36}$")
+    claim_removed: bool | None = None
+    pv_disposition: Literal["deleted", "released", "never_bound"] | None = None
+    backing_disposition: Literal["removed", "retained", "never_bound"] | None = None
 
 
 class LiveLabEventView(BaseModel):
@@ -1178,6 +1202,7 @@ class LiveLabEventView(BaseModel):
 
 
 class LiveLabView(BaseModel):
+    lab_type: Literal["storage-03"] | None = None
     id: str
     revision: int
     fixture_revision: int

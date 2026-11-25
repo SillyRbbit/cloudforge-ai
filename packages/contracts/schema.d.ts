@@ -2203,12 +2203,12 @@ export interface components {
             /** Id */
             id: string;
             /** Reason */
-            reason: ("prerequisites" | "identity" | "unavailable" | "observation" | "ownership") | null;
+            reason: ("storage_unavailable" | "prerequisites" | "identity" | "unavailable" | "observation" | "ownership") | null;
             /**
              * Stage
              * @enum {string}
              */
-            stage: "preflight" | "deploy" | "baseline" | "fault" | "diagnose" | "repair" | "recovery" | "cleanup";
+            stage: "write" | "replace" | "preflight" | "deploy" | "baseline" | "fault" | "diagnose" | "repair" | "recovery" | "cleanup";
             /**
              * Status
              * @enum {string}
@@ -2226,8 +2226,22 @@ export interface components {
             api_ready?: number | null;
             /** Api Targets Only */
             api_targets_only?: boolean | null;
+            /** Backing Disposition */
+            backing_disposition?: ("removed" | "retained" | "never_bound") | null;
+            /** Backing Id */
+            backing_id?: string | null;
+            /** Backing Present */
+            backing_present?: boolean | null;
             /** Choice */
             choice?: ("selector_mismatch" | "port_mismatch" | "policy_exclusion") | null;
+            /** Claim Name */
+            claim_name?: "marker-claim" | null;
+            /** Claim Phase */
+            claim_phase?: ("Pending" | "Bound" | "Lost") | null;
+            /** Claim Removed */
+            claim_removed?: boolean | null;
+            /** Claim Uid */
+            claim_uid?: string | null;
             /** Client Blocked */
             client_blocked?: boolean | null;
             /** Client Ready */
@@ -2246,6 +2260,8 @@ export interface components {
             endpoint_port?: number | null;
             /** Image Preloaded */
             image_preloaded?: boolean | null;
+            /** Marker */
+            marker?: string | null;
             /** Namespace Empty */
             namespace_empty?: boolean | null;
             /** Namespace Retained */
@@ -2258,22 +2274,48 @@ export interface components {
             owned_objects_remaining?: number | null;
             /** Policy Enforcing */
             policy_enforcing?: boolean | null;
+            /** Provisioner */
+            provisioner?: string | null;
+            /** Pv Disposition */
+            pv_disposition?: ("deleted" | "released" | "never_bound") | null;
+            /** Pv Name */
+            pv_name?: string | null;
+            /** Pv Uid */
+            pv_uid?: string | null;
+            /** Reader Uid */
+            reader_uid?: string | null;
             /** Ready Endpoints */
             ready_endpoints?: number | null;
             /** Ready Targets */
             ready_targets?: string[] | null;
+            /** Reclaim Policy */
+            reclaim_policy?: ("Delete" | "Retain") | null;
             /** Resource Count */
             resource_count?: number | null;
             /** Selector */
             selector?: ("app=report-api" | "app=report-old" | "unexpected") | null;
             /** Server Version */
             server_version?: string | null;
+            /** Storage Class */
+            storage_class?: string | null;
+            /** Storage Class Count */
+            storage_class_count?: number | null;
+            /** Storage Class Uid */
+            storage_class_uid?: string | null;
+            /** Storage Issue */
+            storage_issue?: ("no_classes" | "class_missing" | "class_changed" | "unsupported_provisioner" | "provisioner_unready" | "no_usable_class" | "disposition_pending") | null;
+            /** Volume Binding Mode */
+            volume_binding_mode?: ("Immediate" | "WaitForFirstConsumer") | null;
             /** Worker Dns Ok */
             worker_dns_ok?: boolean | null;
             /** Worker Ready */
             worker_ready?: boolean | null;
             /** Worker Transport Denied */
             worker_transport_denied?: boolean | null;
+            /** Writer Removed */
+            writer_removed?: boolean | null;
+            /** Writer Uid */
+            writer_uid?: string | null;
         };
         /** LiveLabList */
         LiveLabList: {
@@ -2282,6 +2324,12 @@ export interface components {
         };
         /** LiveLabStart */
         LiveLabStart: {
+            /**
+             * Lab Type
+             * @default service
+             * @enum {string}
+             */
+            lab_type: "service" | "storage-03";
             /** Previous Run Id */
             previous_run_id?: string | null;
         };
@@ -2295,10 +2343,12 @@ export interface components {
             fixture_revision: number;
             /** Id */
             id: string;
+            /** Lab Type */
+            lab_type?: "storage-03" | null;
             /** Namespace */
             namespace: string;
             /** Next Stage */
-            next_stage: ("preflight" | "deploy" | "baseline" | "fault" | "diagnose" | "repair" | "recovery" | "cleanup") | null;
+            next_stage: ("write" | "replace" | "preflight" | "deploy" | "baseline" | "fault" | "diagnose" | "repair" | "recovery" | "cleanup") | null;
             /** Preparation Status */
             preparation_status?: ("needed" | "prepared") | null;
             /** Revision */
@@ -5037,7 +5087,9 @@ export interface operations {
     };
     list_live_labs_v1_live_lab_runs_get: {
         parameters: {
-            query?: never;
+            query?: {
+                lab_type?: "service" | "storage-03";
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -5051,6 +5103,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LiveLabList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

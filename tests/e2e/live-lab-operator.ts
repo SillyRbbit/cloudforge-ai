@@ -37,3 +37,25 @@ export function seedSyntheticObservations(databasePath: string, runId: string, s
     timeout: 15_000, stdio: 'pipe',
   });
 }
+
+// Test-only observations in the browser fixture’s temporary owner database.
+export function seedStorageObservations(databasePath: string, runId: string, stages: string[]) {
+  const script = [
+    'import os,sys',
+    'from cloudforge.database import make_engine',
+    'from cloudforge.live_lab import operator_stage',
+    'from test_live_storage import storage_success',
+    'engine = make_engine(os.environ["CLOUDFORGE_DATABASE_URL"])',
+    'for stage in sys.argv[2:]:',
+    '    if stage == "missing_backing":',
+    '        with operator_stage(engine,sys.argv[1],"replace") as op:',
+    '            op.fail("observation", {"backing_present": False})',
+    '    else: storage_success(engine,sys.argv[1],stage)',
+    'engine.dispose()',
+  ].join('\n');
+  const env = isolatedEnvironment(databasePath);
+  execFileSync(python, ['-c', script, runId, ...stages], {
+    env: { ...env, PYTHONPATH: env.PYTHONPATH + ':' + resolve('services/api/tests') },
+    timeout: 15_000, stdio: 'pipe',
+  });
+}

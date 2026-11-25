@@ -5,14 +5,16 @@ import { useSavedMutation, useSavedRecord } from "../lib/use-saved-record";
 
 export const liveLabEntry = "Open live Kubernetes lab";
 export const liveLabLessonIds = ["cka-service-selectors", "cka-application-configuration", "cka-network-policy"];
-export type LiveLabRoute = { labId: string; eventId: string | null };
+export const storageLabEntry = "Open live storage lab";
+export const storageLabTitle = "Prove data survives Pod replacement";
+export type LiveLabRoute = { labId: string; eventId: string | null; storage?: boolean };
 type OpenLab = (route: LiveLabRoute | null) => void;
 type SessionError = (error: unknown) => Promise<boolean>;
 type LabEvent = LiveLabRun["events"][number];
 type Stage = NonNullable<LiveLabRun["next_stage"]>;
 type RunList = { runs: LiveLabRun[] };
 
-const stages: Record<Stage, { name: string; instruction: string }> = {
+const serviceStages = {
   preflight: {name: "Check the cluster and namespace", instruction: "Verify the approved context, empty training namespace, preloaded image, cluster DNS and a working policy witness before deploying."},
   deploy: {name: "Deploy the reporting workload", instruction: "Create the fixture’s ConfigMap, two-replica API Deployment, Service, client, worker and ingress policy in the training namespace."},
   baseline: {name: "Observe the working Service", instruction: "Count the ready API targets and check the endpoint port. The reporting client should read summary while the worker resolves the Service and fails to connect."},
@@ -23,6 +25,26 @@ const stages: Record<Stage, { name: string; instruction: string }> = {
   cleanup: {name: "Verify cleanup", instruction: "Remove the objects owned by this run and confirm the dedicated namespace is retained."},
 };
 
+const storageStages = {
+  preflight: {name: "Check the storage prerequisites", instruction: "Inspect the approved StorageClass, provisioner, binding mode and reclaim policy before creating a claim."},
+  write: {name: "Write the marker to the claim", instruction: "Mount the run’s claim in the writer Pod and write its synthetic marker. Record the writer, claim and bound volume identities."},
+  replace: {name: "Read the marker after Pod replacement", instruction: "Replace the writer with a reader using the same claim. Compare the marker, both Pod UIDs, the claim UID and the bound volume UID."},
+  cleanup: {name: "Verify storage cleanup", instruction: "Remove the run’s consumers and claim. Observe the bound volume’s disposition under its recorded reclaim policy."},
+};
+
+function storageRun(run: LiveLabRun) {
+  return run.lab_type === "storage-03";
+}
+
+function stepFor(run: LiveLabRun, stage: Stage) {
+  if (storageRun(run) && stage in storageStages) return storageStages[stage as keyof typeof storageStages];
+  return serviceStages[stage as keyof typeof serviceStages];
+}
+
+function collection(storage: boolean) {
+  return storage ? "/live-lab/runs?lab_type=storage-03" : "/live-lab/runs";
+}
+
 const choices = {
   selector_mismatch: "Service selector mismatch",
   port_mismatch: "Service port mismatch",
@@ -31,6 +53,13 @@ const choices = {
 type Choice = keyof typeof choices;
 
 const fieldLabels: Record<string, string> = {
+  storage_class: "StorageClass", storage_class_uid: "StorageClass UID", storage_class_count: "StorageClasses observed",
+  provisioner: "Provisioner", volume_binding_mode: "Volume binding mode", reclaim_policy: "Reclaim policy",
+  storage_issue: "Storage finding", claim_name: "Claim", claim_uid: "Claim UID", claim_phase: "Claim phase",
+  pv_name: "PersistentVolume", pv_uid: "PersistentVolume UID", backing_id: "Backing identifier (SHA-256)",
+  backing_present: "Backing directory present", backing_disposition: "Observed backing directory disposition",
+  writer_uid: "Writer Pod UID", reader_uid: "Reader Pod UID", writer_removed: "Writer removed",
+  marker: "Synthetic marker", claim_removed: "Claim removed", pv_disposition: "Observed volume disposition",
   context: "Cluster context", api_endpoint: "API endpoint", cluster_uid: "Cluster UID",
   namespace_uid: "Training namespace UID", server_version: "Kubernetes server version",
   nodes_ready: "Ready nodes", image_preloaded: "Image available on candidate nodes",
@@ -46,12 +75,29 @@ const fieldLabels: Record<string, string> = {
 };
 
 const blockedReasons: Record<string, string> = {
+  storage_unavailable: "An approved storage prerequisite is unavailable. Check the terminal finding and retry the same step.",
   prerequisites: "A required cluster prerequisite is missing. Check the approved context, namespace, preloaded image and witness environment.",
   identity: "The approval or cluster identity did not match this run. Check the context, API endpoint and namespace identity.",
   unavailable: "The local runner could not observe the cluster. Check that kubectl and the approved context are available.",
   observation: "The observed values did not satisfy this step. Check the runner’s findings and retry the same step.",
   ownership: "A resource did not match this run’s ownership. Inspect the named resources in the approved namespace.",
 };
+
+const storageFindings: Record<string, string> = {
+  no_classes: "The cluster has no StorageClasses. Retry this run when an approved StorageClass and its provisioner are available.",
+  class_missing: "The approved StorageClass is missing. Confirm the configured class exists, then retry this run.",
+  class_changed: "The StorageClass no longer matches its saved identity. Ask the operator to inspect it before retrying.",
+  unsupported_provisioner: "The provisioner for this class is outside the supported lab configuration. Ask the operator to check the storage prerequisites.",
+  provisioner_unready: "The provisioner is unavailable. Once it is ready, retry this run.",
+  no_usable_class: "The verifier could not identify a usable approved StorageClass. Check the class and its provisioner in the operator terminal.",
+  disposition_pending: "The volume has not reached its expected disposition. Refresh the cluster observation by retrying cleanup.",
+};
+function blockedMessage(event: LabEvent) {
+  const issue = event.fields.storage_issue;
+  if (event.stage === "replace" && event.fields.backing_present === false)
+    return "The backing directory was missing during replacement. Inspect the saved volume binding before retrying the replacement check.";
+  return (issue && storageFindings[issue]) ?? blockedReasons[event.reason ?? ""] ?? "Inspect the operator’s terminal output and retry this step.";
+}
 
 function eventLabel(event: LabEvent) {
   if (event.status === "answered") return "Learner diagnosis";
@@ -86,38 +132,39 @@ function Runs({ runs, onOpen }: {runs: LiveLabRun[]; onOpen: OpenLab}) {
   })}</ul>;
 }
 
-export function LiveLabHistory({ onOpen, onSessionError }: {onOpen: OpenLab; onSessionError: SessionError}) {
-  const list = useSavedRecord<RunList>("/live-lab/runs", onSessionError);
-  return <section className="live-lab-card" aria-label="Live Kubernetes lab history">
-    <h2>Live Kubernetes lab history</h2>
+export function LiveLabHistory({ onOpen, onSessionError, storage = false }: {onOpen: OpenLab; onSessionError: SessionError; storage?: boolean}) {
+  const list = useSavedRecord<RunList>(collection(storage), onSessionError);
+  const title = storage ? "Live storage lab history" : "Live Kubernetes lab history";
+  return <section className="live-lab-card" aria-label={title}>
+    <h2>{title}</h2>
     {list.data ? list.data.runs.length ? <Runs runs={list.data.runs} onOpen={onOpen} />
       : <p>Your runs and their recorded observations will appear here.</p>
       : list.error ? <ReadError message={list.error} retry={list.retry} /> : <p role="status">Opening saved lab runs…</p>}
-    <button className="text-button" onClick={() => onOpen(null)}>{liveLabEntry}</button>
+    <button className="text-button" onClick={() => onOpen(null)}>{storage ? storageLabEntry : liveLabEntry}</button>
   </section>;
 }
 
-export function LiveLabPanel({ route, csrf, onOpen, onCourse, onSessionError }: {
-  route: LiveLabRoute | null; csrf: string; onOpen: OpenLab; onCourse: () => void; onSessionError: SessionError;
+export function LiveLabPanel({ route, csrf, onOpen, onCourse, onSessionError, storage = false }: {
+  route: LiveLabRoute | null; csrf: string; onOpen: OpenLab; onCourse: () => void; onSessionError: SessionError; storage?: boolean;
 }) {
   return <div className="live-lab">
     <button className="text-button back-link" onClick={onCourse}>← Back to CKA course</button>
-    <header className="page-heading"><div><h1>Live workload and network repair</h1>
-      <p className="lead">Restore the reporting client’s path to its API and prove the worker is still excluded.</p></div></header>
-    {route ? <SavedLab route={route} csrf={csrf} onOpen={onOpen} onSessionError={onSessionError} />
-      : <LabList csrf={csrf} onOpen={onOpen} onSessionError={onSessionError} />}
+    <header className="page-heading"><div><h1>{storage ? storageLabTitle : "Live workload and network repair"}</h1>
+      <p className="lead">{storage ? "Write a marker through a PVC, replace the consumer Pod, then check what the replacement can read from the same volume." : "Restore the reporting client’s path to its API and prove the worker is still excluded."}</p></div></header>
+    {route ? <SavedLab storage={storage} route={route} csrf={csrf} onOpen={onOpen} onSessionError={onSessionError} />
+      : <LabList storage={storage} csrf={csrf} onOpen={onOpen} onSessionError={onSessionError} />}
   </div>;
 }
 
-function LabList({ csrf, onOpen, onSessionError }: {csrf: string; onOpen: OpenLab; onSessionError: SessionError}) {
-  const list = useSavedRecord<RunList>("/live-lab/runs", onSessionError);
+function LabList({ csrf, onOpen, onSessionError, storage }: {csrf: string; onOpen: OpenLab; onSessionError: SessionError; storage: boolean}) {
+  const list = useSavedRecord<RunList>(collection(storage), onSessionError);
   const mutation = useSavedMutation(onSessionError);
   const runs = list.data?.runs;
   const unfinished = runs?.find(run => run.status === "active");
   function start() {
     void mutation.run(async signal => {
       const run = await request<LiveLabRun>("/live-lab/runs", {
-        method: "POST", csrf, signal, body: runs?.length ? { previous_run_id: runs[0].id } : {},
+        method: "POST", csrf, signal, body: {previous_run_id: runs?.[0]?.id, ...(storage && { lab_type: "storage-03" })},
       });
       if (!signal.aborted) onOpen({labId: run.id, eventId: null});
     });
@@ -130,7 +177,7 @@ function LabList({ csrf, onOpen, onSessionError }: {csrf: string; onOpen: OpenLa
         <button className="button primary" onClick={() => onOpen({labId: unfinished.id, eventId: null})}>Resume live lab</button>
       </> : <>
         <h2>Before you start</h2>
-        <p>Use a terminal configured for the approved disposable cluster. Each new run gets its own training namespace and saved observations.</p>
+        <p>{storage ? "Use the approved disposable cluster with a suitable StorageClass and running provisioner. The verifier checks the class before preparing this run’s namespace." : "Use a terminal configured for the approved disposable cluster. Each new run gets its own training namespace and saved observations."}</p>
         {runs && <button className="button primary" disabled={mutation.pending} onClick={start}>{runs.length ? "Start another live lab" : "Start live lab"}</button>}
       </>}
       {mutation.error && <p className="notice error" role="alert">{mutation.error}</p>}
@@ -144,17 +191,18 @@ function LabList({ csrf, onOpen, onSessionError }: {csrf: string; onOpen: OpenLa
   </>;
 }
 
-function SavedLab({ route, csrf, onOpen, onSessionError }: {
-  route: LiveLabRoute; csrf: string; onOpen: OpenLab; onSessionError: SessionError;
+function SavedLab({ route, csrf, onOpen, onSessionError, storage }: {
+  storage: boolean; route: LiveLabRoute; csrf: string; onOpen: OpenLab; onSessionError: SessionError;
 }) {
   const path = `/live-lab/runs/${encodeURIComponent(route.labId)}`;
   const saved = useSavedRecord<LiveLabRun>(path, onSessionError);
   if (!saved.data) return saved.error ? <ReadError message={saved.error} retry={saved.retry} /> : <p role="status">Opening saved lab run…</p>;
   const run = saved.data;
+  if (storage !== storageRun(run)) return <p role="alert">Open this record from its matching lab in History.</p>;
   if (route.eventId) {
     const event = run.events.find(item => item.id === route.eventId);
     return <><button className="text-button" onClick={() => onOpen({labId: run.id, eventId: null})}>← Back to saved run</button>
-      {event ? <EventRecord event={event} /> : <p className="notice error" role="alert">This record is unavailable in this run.</p>}</>;
+      {event ? <EventRecord event={event} run={run} /> : <p className="notice error" role="alert">This record is unavailable in this run.</p>}</>;
   }
   return <RunSteps key={run.id} initial={run} path={path} csrf={csrf} onOpen={onOpen}
     onSessionError={onSessionError} refresh={saved.retry} />;
@@ -165,7 +213,7 @@ function needsPreparation(run: LiveLabRun) {
 }
 
 function stepName(run: LiveLabRun) {
-  return needsPreparation(run) ? "Prepare this run’s namespace" : run.next_stage ? stages[run.next_stage].name : "";
+  return needsPreparation(run) ? "Prepare this run’s namespace" : run.next_stage ? stepFor(run, run.next_stage).name : "";
 }
 
 function stageCommand(run: LiveLabRun, stage: Exclude<Stage, "diagnose"> | "prepare") {
@@ -200,9 +248,9 @@ function RunSteps({ initial, path, csrf, onOpen, onSessionError, refresh }: {
       <p className="eyebrow">CURRENT STEP</p><h2>{stepName(run)}</h2>
       <p>{needsPreparation(run)
         ? "Run the preparation command in your operator terminal. It checks the approved cluster and prepares the namespace shown above for this run."
-        : stages[next].instruction}</p>
+        : stepFor(run, next).instruction}</p>
       {latest?.status === "blocked" && <div className="live-lab-blocked" role="status">
-        <h3>Check blocked</h3><p>{blockedReasons[latest.reason ?? ""] ?? latest.reason}</p>
+        <h3>Check blocked</h3><p>{blockedMessage(latest)}</p>
         <button className="text-button" onClick={() => onOpen({labId: run.id, eventId: latest.id})}>Inspect blocked check</button>
       </div>}
       {next === "diagnose" ? <form onSubmit={event => {event.preventDefault(); submitChoice();}}>
@@ -224,17 +272,17 @@ function RunSteps({ initial, path, csrf, onOpen, onSessionError, refresh }: {
       <div className="button-row"><button className="button secondary" disabled={mutation.pending} onClick={refresh}>Refresh observations</button></div>
       {mutation.error && <p role="alert" className="notice error">{mutation.error}</p>}
     </section>}
-    {run.status === "passed" && <p className="live-lab-complete">Live lab passed. Recovery and cleanup were verified by the local runner.</p>}
+    {run.status === "passed" && <p className="live-lab-complete">{storageRun(run) ? "Live storage lab passed. The replacement Pod read the marker from the original claim and volume; cleanup was verified." : "Live lab passed. Recovery and cleanup were verified by the local runner."}</p>}
     {run.status === "abandoned" && <p>The lab was closed after early cleanup. Your recorded observations remain available.</p>}
     <details className="live-lab-card"><summary>All lab steps</summary><ol>
       {run.preparation_status && <li aria-current={needsPreparation(run) ? "step" : undefined}>Prepare this run’s namespace{needsPreparation(run) ? " · Current" : ""}</li>}
-      {(Object.keys(stages) as Stage[]).map(stage =>
+      {(Object.keys(storageRun(run) ? storageStages : serviceStages) as Stage[]).map(stage =>
         <li key={stage} aria-current={next === stage && !needsPreparation(run) ? "step" : undefined}>
-          {stages[stage].name}{next === stage && !needsPreparation(run) ? " · Current" : ""}
+          {stepFor(run, stage).name}{next === stage && !needsPreparation(run) ? " · Current" : ""}
         </li>)}</ol></details>
     <section className="live-lab-card" aria-label="Run history"><h2>Run history</h2>
       {run.events.length ? <ol className="live-lab-events">{run.events.map((event, index) => <li key={event.id}>
-        <span>{stages[event.stage].name} · {eventLabel(event)}</span>
+        <span>{stepFor(run, event.stage).name} · {eventLabel(event)}</span>
         <button className="text-button" onClick={() => onOpen({labId: run.id, eventId: event.id})}>
           {event.stage === "diagnose" ? "Open diagnosis" : "Open observation"} {index + 1}
         </button>
@@ -259,15 +307,19 @@ function displayField(value: unknown) {
   return String(value ?? "Unavailable");
 }
 
-function EventRecord({ event }: {event: LabEvent}) {
+function EventRecord({ event, run }: {event: LabEvent; run: LiveLabRun}) {
   const fields = Object.entries(event.fields).filter(([, value]) => value != null);
   return <article className="live-lab-card" aria-label="Saved lab record">
     <span className={event.status === "verified" ? "badge teal" : "badge"}>{eventLabel(event)}</span>
-    <h2>{stages[event.stage].name}</h2><p>Recorded {when(event.at)}</p>
+    <h2>{stepFor(run, event.stage).name}</h2><p>Recorded {when(event.at)}</p>
     {event.status === "answered" ? <><p>Your choice · {choiceText(event.fields.choice)}</p>
       <p>{event.fields.correct ? "Correct diagnosis." : "Revisit the fault observation and try again."}</p></>
       : <>
-        {event.status === "blocked" && <p>{blockedReasons[event.reason ?? ""] ?? event.reason}</p>}
+        {event.status === "blocked" && <p>{blockedMessage(event)}</p>}
+        {storageRun(run) && event.status === "verified" && event.stage === "replace" &&
+          <p>The reader has a different Pod UID and recovered the saved marker through the same claim and bound volume. Compare the UIDs with the writer observation.</p>}
+        {storageRun(run) && event.status === "verified" && event.stage === "cleanup" && event.fields.backing_disposition === "retained" &&
+          <p>The claim was removed and the backing directory was retained under this volume’s reclaim policy.</p>}
         {fields.length > 0 && <dl>{fields.map(([key, value]) => <div key={key}>
           <dt>{fieldLabels[key] ?? key.replaceAll("_", " ")}</dt><dd>{displayField(value)}</dd>
         </div>)}</dl>}
