@@ -10,7 +10,7 @@ from sqlalchemy import case, select
 from sqlalchemy.engine import Row
 
 from . import followups, service_case
-from .models import Attempt, CoachSession, Completion, ExerciseDraft, ExerciseResult, FollowupReview
+from .models import Attempt, CoachSession, Completion, ExerciseDraft, ExerciseResult, FollowupReview, OutageCheckedResult, OutageRun
 
 
 LESSON = "cka-application-configuration"
@@ -567,7 +567,68 @@ def dashboard_pick(db, owner, state):
 
 
 
+def latest_checkpoint(db, owner, scope):
+    """Sessions use frozen findings. Assignment sequence and draft revision are owner-serialized."""
+    if scope not in (DASHBOARD, NETWORKING, TROUBLE):
+        return None
+    cause = OutageRun.content["answer"]["diagnosis"].as_string()
+    query = (select(OutageRun.id.label("run_id"), cause.label("cause"),
+                    OutageRun.content["answer"]["snapshot"].as_string().label("supporting_snapshot"),
+                    OutageCheckedResult.id, OutageCheckedResult.score, OutageCheckedResult.outcome,
+                    OutageCheckedResult.snapshot["feedback"].label("feedback"),
+                    OutageCheckedResult.snapshot["recommendation"].as_string().label("recommendation"))
+             .join_from(OutageRun, OutageCheckedResult).where(OutageRun.owner_id == owner))
+    if scope != DASHBOARD:
+        query = query.where(cause == ("service" if scope == TROUBLE else "policy"))
+    return db.execute(query.order_by(OutageRun.sequence.desc(), OutageCheckedResult.draft_revision.desc()).limit(1)).first()
+
+
+def checkpoint_evidence(row):
+    return {"kind": "checkpoint", "objective_id": TROUBLE if row.cause == "service" else NETWORKING,
+            "run_id": row.run_id, "result_id": row.id, "exercise_id": None, "review_id": None,
+            "score": row.score, "total": len(row.feedback), "outcome": "failed" if row.outcome == "miss" else row.outcome}
+
+
+def checkpoint_repair(state, row):
+    evidence = checkpoint_evidence(row)
+    failed = {item["id"] for item in row.feedback if not item["passed"]}
+    finding = next(key for key in ("diagnosis", "evidence", "repair") if key in failed)
+    evidence["finding"] = finding
+    if finding == "diagnosis":
+        evidence["snapshot_id"] = "endpointslice"
+        next_step = "missed the diagnosis, so compare the ready endpoint targets with the intended API Pods"
+    elif finding == "evidence":
+        evidence["snapshot_id"] = row.supporting_snapshot
+        snapshot = {"policy": "NetworkPolicy", "endpointslice": "EndpointSlice"}[row.supporting_snapshot]
+        next_step = f"lacked a supporting observation, so inspect the {snapshot} snapshot in this checkpoint"
+    else:
+        # The exact saved result includes every sentence of the grader's feedback.
+        instruction = row.recommendation.split(". ", 1)[0].rstrip(".")
+        next_step = f"missed the repair, so reopen this draft to {instruction[0].lower()}{instruction[1:]}"
+    state["objective_id"] = evidence["objective_id"]
+    set_decision(state, "checkpoint", row.run_id,
+                 f"Your outage checkpoint scored {row.score}/{evidence['total']} and {next_step}.", evidence)
+
+
 def select_regular(db, owner, state):
+    row = latest_checkpoint(db, owner, state.get("scope")) if not state.get("legacy_progression") else None
+    if row and row.outcome == "miss":
+        checkpoint_repair(state, row)
+        return
+    select_objective_activity(db, owner, state)
+    if row and state["action"] != "repair" and not state.get("redirect"):
+        objective = state["objective_id"]
+        name = OBJECTIVE_NAMES[objective]
+        if state["action"] == "complete":
+            set_decision(state, "diagnostic", OBJECTIVE_LESSONS[objective], "")
+        activity = {"diagnostic": f"practice the {name} questions", "lesson": f"review the {name} lesson",
+                    "original": f"try the {name} exercise", "transfer": "try the configuration variation"}[state["action"]]
+        evidence = checkpoint_evidence(row)
+        state.update(reason=f"Your outage checkpoint scored {row.score}/{evidence['total']} {CASE_OUTCOMES[row.outcome]}, so {activity}.",
+                     evidence=[evidence, *state["evidence"]])
+
+
+def select_objective_activity(db, owner, state):
     if state.get("scope") == DASHBOARD:
         dashboard_pick(db, owner, state)
         return
@@ -596,18 +657,22 @@ def select_regular(db, owner, state):
 
 def refresh_candidate(db, owner, state):
     state.pop("activity_candidate", None)
-    if state.get("legacy_progression") or "scope" not in state or (state["scope"] == TROUBLE and not db.info.get("service_case")):
+    if (state.get("due_review") or state.get("legacy_progression") or "scope" not in state
+            or (state["scope"] == TROUBLE and not db.info.get("service_case"))):
         return
     proposal = deepcopy(state)
     proposal.pop("redirect", None)
     select_regular(db, owner, proposal)
-    if state["scope"] != DASHBOARD and proposal["action"] != "repair" and state["action"] != "complete":
+    proof = proposal.get("evidence", [])[:1]
+    new_checkpoint = bool(proof and proof[0]["kind"] == "checkpoint" and proof != state.get("evidence", [])[:1])
+    if (state["scope"] != DASHBOARD and not new_checkpoint and proposal["action"] not in ("repair", "checkpoint")
+            and state["action"] not in ("complete", "checkpoint")):
         return
     if (state["objective_id"] == TROUBLE and state["action"] == proposal["action"] == "repair"
             and state["evidence"] == proposal["evidence"]):
         state["hint"] = proposal["hint"]
-    if (proposal["objective_id"], proposal["target_id"], proposal["action"]) != (
-            state["objective_id"], state["target_id"], state["action"]):
+    changed = any(proposal[key] != state[key] for key in ("objective_id", "target_id", "action"))
+    if changed or new_checkpoint:
         state["activity_candidate"] = {key: proposal[key] for key in ("objective_id", "action", "target_id", "reason", "evidence")}
 
 
@@ -635,6 +700,8 @@ def due_summary(db, row):
 
 def has_unfinished_activity(db, owner, state):
     target = state["target_id"]
+    if state["action"] == "checkpoint":
+        return True  # Its exact run and missed result are the underlying unfinished work.
     if state["action"] == "diagnostic":
         return db.scalar(select(Attempt.id).where(Attempt.owner_id == owner, Attempt.lesson_id == target,
                                                   Attempt.status == "in_progress").limit(1)) is not None
@@ -693,7 +760,12 @@ def choose_review(db, owner, state, day, review_sources, *, prioritize=False):
 def sync_reviews(db, session, day, review_sources):
     if session and session.status == "active":
         state = deepcopy(session.state)
+        had_due = bool(state.get("due_review"))
         choose_review(db, session.owner_id, state, day, review_sources)
+        if state.get("due_review"):
+            state.pop("activity_candidate", None)
+        elif had_due:
+            refresh_candidate(db, session.owner_id, state)
         persist(session, state)
 
 
@@ -856,5 +928,15 @@ def activity_saved(db, owner, target_id, result=None, *, activity="manifest", re
                 decide(db, owner, state)
             if state["action"] == "complete" and state.get("scope") == DASHBOARD:
                 dashboard_pick(db, owner, state)
+        refresh_candidate(db, owner, state)
+        persist(session, state)
+
+
+def checkpoint_checked(db, owner, run_id):
+    """A new check finishes the selected checkpoint step. Keep other activities pinned."""
+    for session in active_sessions(db, owner):
+        state = deepcopy(session.state)
+        if state["action"] == "checkpoint" and state["target_id"] == run_id:
+            select_regular(db, owner, state)
         refresh_candidate(db, owner, state)
         persist(session, state)

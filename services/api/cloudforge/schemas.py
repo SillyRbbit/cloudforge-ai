@@ -429,7 +429,7 @@ class ScheduleReviewInput(StrictInput):
     _valid_date = field_validator("scheduled_date")(calendar_date)
 
 
-CoachAction = Literal["diagnostic", "lesson", "original", "repair", "transfer", "complete", "followup"]
+CoachAction = Literal["diagnostic", "lesson", "original", "repair", "transfer", "complete", "followup", "checkpoint"]
 CoachRedirect = Literal["diagnostic", "lesson", "original"]
 
 
@@ -460,7 +460,10 @@ class CoachCommand(StrictInput):
 
 
 class CoachEvidence(BaseModel):
-    kind: Literal["delayed_review", "manifest", "quiz"]
+    kind: Literal["delayed_review", "manifest", "quiz", "checkpoint"]
+    run_id: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    finding: Literal["diagnosis", "evidence", "repair"] | None = Field(default=None, exclude_if=lambda value: value is None)
+    snapshot_id: Literal["endpointslice", "policy"] | None = Field(default=None, exclude_if=lambda value: value is None)
     objective_id: CoachObjective
     result_id: str
     exercise_id: str | None

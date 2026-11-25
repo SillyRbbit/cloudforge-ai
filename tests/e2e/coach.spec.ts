@@ -349,6 +349,19 @@ for (const device of ['desktop', 'mobile'] as const) {
           expect(await read(path + '/results/' + result.id)).toEqual(result);
           await capture(page, 'outage-independent-' + device);
         }
+        if (resource === 'service') {
+          const resultUrl = page.url();
+          await openMapCoach(page, 'troubleshooting-05');
+          const evidence = page.getByTestId('coach-evidence-result-' + result.id);
+          await expect(evidence).toContainText(index === 0 ? /first unassisted/i : /repeat practice/i);
+          await evidence.click();
+          await expect(page).toHaveURL(new RegExp('#checkpoint/' + runId + '/result/' + result.id + '$'));
+          await expect(page.getByTestId('checkpoint-outcome')).toHaveAttribute('data-outcome', result.outcome);
+          await page.getByTestId('coach-return').click();
+          await page.getByTestId('coach-end').click();
+          await expect(page.getByTestId('coach-start')).toBeVisible();
+          await page.goto(resultUrl);
+        }
         if (index < 2) await page.getByTestId('checkpoint-next').click();
       }
     });
@@ -427,6 +440,144 @@ for (const device of ['desktop', 'mobile'] as const) {
       }
       expect((await read(dashboardSession)).session).toEqual(held);
       expect((await read('/coach/followups/' + offer.id)).scheduled_date).toBe(scheduled.scheduled_date);
+    });
+
+    test('checkpoint handoff preserves due priority and an unfinished scoped session, then reopens the exact Service repair', async ({ page, coachApp }) => {
+      test.setTimeout(100_000);
+      await setupOwner(page, coachApp.url);
+      const { read, save } = account(page, coachApp.url);
+      const { offer } = await seedPolicyRepair(page, coachApp.url, false);
+      const due = await save('post', '/coach/followups/' + offer.id, {
+        command: 'accept', scheduled_date: daysAfter(offer.suggested_date, -3), revision: offer.revision,
+      });
+      await openMapCoach(page, 'troubleshooting-05');
+      const { session: held } = await read(caseSession);
+      expect(held.action).not.toBe('checkpoint');
+      await page.getByRole('button', { name: 'Dashboard', exact: true }).click();
+      await page.getByTestId('dashboard-checkpoint').click();
+      await expect(page.getByTestId('checkpoint-resource')).toBeVisible();
+      const runId = page.url().split('#checkpoint/')[1];
+      const path = checkpointPath + '/' + runId;
+      const workspace = await read(path);
+      await chooseOutage(page, 'service');
+      const miss = await checkOutage(page, coachApp.url + '/api/v1' + path, 'miss', [true, true, false]);
+      const feedback = miss.feedback.find((item: {id: string}) => item.id === 'repair').message;
+      const edited = workspace.starters.service + '# Preserve my post-check edit.\n';
+      await save('put', path + '/draft', { ...miss.draft, manifest: edited });
+      await page.getByTestId('checkpoint-open-coach').click();
+      const action = page.getByTestId('coach-action');
+      await expect(action).toHaveAttribute('data-action', 'followup');
+      expect((await read(dashboardSession)).session.target_id).toBe(due.id);
+      await page.getByTestId('coach-defer-review').click();
+      await expect(action).toHaveAttribute('data-action', 'checkpoint');
+      await expect(page.getByTestId('coach-evidence-result-' + miss.id)).toBeVisible();
+      expect((await read('/coach/followups/' + due.id)).scheduled_date).toBe(due.scheduled_date);
+
+      await openMapCoach(page, 'troubleshooting-05');
+      await expect(action).toHaveAttribute('data-action', held.action);
+      await expect(page.getByTestId('coach-candidate-evidence-result-' + miss.id)).toBeVisible();
+      expect((await read(caseSession)).session.id).toBe(held.id);
+      await page.getByTestId('coach-switch-activity').click();
+      await expect(action).toHaveAttribute('data-action', 'checkpoint');
+      const { session } = await read(caseSession);
+      expect(session).toMatchObject({ id: held.id, scope: 'troubleshooting-05', objective_id: 'troubleshooting-05',
+        target_id: runId, evidence: [{ kind: 'checkpoint', finding: 'repair', result_id: miss.id }] });
+      await expect(page.getByTestId('coach-reason')).toHaveText(session.reason);
+      await page.getByTestId('coach-evidence-result-' + miss.id).click();
+      await expect(page).toHaveURL(new RegExp('#checkpoint/' + runId + '/result/' + miss.id + '$'));
+      await expect(page.getByTestId('checkpoint-feedback-repair')).toContainText(feedback);
+      await page.getByTestId('coach-return').click();
+      await action.click();
+      await expect(page.getByTestId('checkpoint-yaml')).toHaveValue(edited);
+      await expect(page.getByTestId('checkpoint-handoff-feedback')).toContainText(feedback);
+      const bookmark = page.url();
+      expect(new URL(bookmark).searchParams.get('coach')).toBe(held.id);
+      await coachApp.restart();
+      await page.reload();
+      await expect(page).toHaveURL(bookmark);
+      await expect(page.getByTestId('checkpoint-yaml')).toHaveValue(edited);
+      await expect(page.getByTestId('checkpoint-handoff-feedback')).toContainText(feedback);
+      expect(await read(path + '/results/' + miss.id)).toEqual(miss);
+      await capture(page, 'handoff-service-' + device);
+    });
+
+    test('checkpoint handoff prioritizes diagnosis then the missed policy observation over repair and retains the hinted outcome', async ({ page, coachApp }) => {
+      test.setTimeout(100_000);
+      await setupOwner(page, coachApp.url);
+      const { read } = account(page, coachApp.url);
+      await page.getByTestId('dashboard-checkpoint').click();
+      await expect(page.getByTestId('checkpoint-resource')).toBeVisible();
+      const serviceId = page.url().split('#checkpoint/')[1];
+      const servicePath = checkpointPath + '/' + serviceId;
+      const service = await read(servicePath);
+      await chooseOutage(page, 'service');
+      const editor = page.getByTestId('checkpoint-yaml');
+      await editor.fill(checkpointRepair(service.starters.service, 'service', false));
+      const pass = await checkOutage(page, coachApp.url + '/api/v1' + servicePath, 'first_unassisted', [true, true, true]);
+      await page.getByTestId('checkpoint-next').click();
+      await expect(page.getByTestId('checkpoint-resource')).toBeVisible();
+      const policyId = page.url().split('#checkpoint/')[1];
+      const path = checkpointPath + '/' + policyId;
+      const runUrl = coachApp.url + '/api/v1' + path;
+      const policy = await read(path);
+      await page.getByTestId('checkpoint-diagnosis').selectOption('service');
+      await page.getByTestId('checkpoint-observation').selectOption('endpoints');
+      await page.getByTestId('checkpoint-resource').selectOption('policy');
+      const miss = await checkOutage(page, runUrl, 'miss', [false, false, false]);
+      await page.getByTestId('checkpoint-open-coach').click();
+      const action = page.getByTestId('coach-action');
+      await expect(action).toHaveAttribute('data-action', 'checkpoint');
+      const { session } = await read(dashboardSession);
+      expect(session).toMatchObject({ objective_id: 'networking-02', target_id: policyId,
+        evidence: [{ kind: 'checkpoint', result_id: miss.id, finding: 'diagnosis' }] });
+      await expect(page.getByTestId('coach-reason')).toHaveText(session.reason);
+      await expect(page.getByTestId('coach-reason')).toContainText(/endpoint/i);
+      await expect(page.getByTestId('coach-reason')).toContainText(/Pod/i);
+      await action.click();
+      await expect(page.getByTestId('checkpoint-snapshot-endpointslice')).toBeVisible();
+      await expect(page.getByTestId('checkpoint-snapshot-pods')).toBeVisible();
+      const bookmark = page.url();
+      await coachApp.restart();
+      await page.reload();
+      await expect(page).toHaveURL(bookmark);
+      await expect(page.getByTestId('checkpoint-snapshot-endpointslice')).toBeVisible();
+      await expect(page.getByTestId('checkpoint-snapshot-pods')).toBeVisible();
+      await expect(editor).toHaveValue(policy.starters.policy);
+      expect(await read(path)).toMatchObject({ inspected: [], hints: [] });
+      await page.getByTestId('checkpoint-hint').click();
+      await expect(page.getByTestId('checkpoint-shown-hint')).toBeVisible();
+      await page.getByTestId('checkpoint-diagnosis').selectOption('policy');
+      const evidenceMiss = await checkOutage(page, runUrl, 'miss', [true, false, false]);
+
+      await openMapCoach(page, 'workloads-02');
+      await expect(page.getByTestId('coach-objective')).toHaveAttribute('data-objective', 'workloads-02');
+      await expect(action).not.toHaveAttribute('data-action', 'checkpoint');
+      await expect(page.getByTestId('coach-evidence-result-' + evidenceMiss.id)).toHaveCount(0);
+      await openMapCoach(page, 'networking-02');
+      await expect(action).toHaveAttribute('data-action', 'checkpoint');
+      const scoped = (await read(networkSession)).session;
+      expect(scoped).toMatchObject({ target_id: policyId,
+        evidence: [{ result_id: evidenceMiss.id, finding: 'evidence', snapshot_id: 'policy' }] });
+      await page.getByTestId('coach-evidence-result-' + evidenceMiss.id).click();
+      await expect(page).toHaveURL(new RegExp('#checkpoint/' + policyId + '/result/' + evidenceMiss.id + '$'));
+      await expect(page.getByTestId('checkpoint-feedback-evidence')).toContainText('Needs attention');
+      await page.getByTestId('coach-return').click();
+      await action.click();
+      await expect(page.getByTestId('checkpoint-snapshot-policy')).toBeVisible();
+      await expect(page.getByTestId('checkpoint-snapshot-endpointslice')).toHaveCount(0);
+      await page.getByTestId('checkpoint-record-inspection-policy').click();
+      await expect(page.getByTestId('checkpoint-record-inspection-policy')).toHaveCount(0);
+      await page.getByTestId('checkpoint-observation').selectOption('ingress');
+      await editor.fill(checkpointRepair(policy.starters.policy, 'policy', device === 'mobile'));
+      const repaired = await checkOutage(page, runUrl, 'hinted_repair', [true, true, true]);
+      await coachApp.restart();
+      await page.reload();
+      await expect(page.getByTestId('checkpoint-outcome')).toHaveAttribute('data-outcome', 'hinted_repair');
+      expect(await read(path + '/results/' + repaired.id)).toEqual(repaired);
+      expect(await read(servicePath + '/results/' + pass.id)).toEqual(pass);
+      await capture(page, 'handoff-policy-' + device);
+      await page.getByTestId('coach-return').click();
+      await expect(page.getByTestId('coach-evidence-result-' + repaired.id)).toContainText(/hinted repair/i);
     });
 
     test('a new owner gets a diagnostic and can redirect or end the session', async ({ page, coachApp }) => {

@@ -748,7 +748,7 @@ export interface components {
              * Action
              * @enum {string}
              */
-            action: "diagnostic" | "lesson" | "original" | "repair" | "transfer" | "complete" | "followup";
+            action: "diagnostic" | "lesson" | "original" | "repair" | "transfer" | "complete" | "followup" | "checkpoint";
             /** Evidence */
             evidence?: components["schemas"]["CoachEvidence"][];
             /**
@@ -806,11 +806,13 @@ export interface components {
         CoachEvidence: {
             /** Exercise Id */
             exercise_id: string | null;
+            /** Finding */
+            finding?: ("diagnosis" | "evidence" | "repair") | null;
             /**
              * Kind
              * @enum {string}
              */
-            kind: "delayed_review" | "manifest" | "quiz";
+            kind: "delayed_review" | "manifest" | "quiz" | "checkpoint";
             /**
              * Objective Id
              * @enum {string}
@@ -825,8 +827,12 @@ export interface components {
             result_id: string;
             /** Review Id */
             review_id: string | null;
+            /** Run Id */
+            run_id?: string | null;
             /** Score */
             score: number;
+            /** Snapshot Id */
+            snapshot_id?: ("endpointslice" | "policy") | null;
             /** Total */
             total: number;
         };
@@ -857,7 +863,7 @@ export interface components {
              * Action
              * @enum {string}
              */
-            action: "diagnostic" | "lesson" | "original" | "repair" | "transfer" | "complete" | "followup";
+            action: "diagnostic" | "lesson" | "original" | "repair" | "transfer" | "complete" | "followup" | "checkpoint";
             activity_candidate?: components["schemas"]["CoachActivityCandidate"] | null;
             due_review?: components["schemas"]["CoachDueReview"] | null;
             /** Evidence */

@@ -871,7 +871,7 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
 
     @contextmanager
     def checkpoint_session(request, *, mutate=False):
-        with (write_session(api.state.engine) if mutate else Session(api.state.engine)) as db:
+        with (coach_transaction() if mutate else Session(api.state.engine)) as db:
             auth = mutation_session(db, request) if mutate else session_from_request(db, request, required=True)
             if mutate:
                 lock_owner(db, auth.user_id)
@@ -913,7 +913,10 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
     @api.post("/v1/checkpoints/outage/{run_id}/check", response_model=OutageResult)
     def check_checkpoint(run_id: str, payload: OutageCheck, request: Request):
         with checkpoint_session(request, mutate=True) as (db, owner):
-            return outage.check(db, outage.owned_run(db, owner, run_id), payload.draft_revision)
+            result, created = outage.check(db, outage.owned_run(db, owner, run_id), payload.draft_revision)
+            if created:
+                coach.checkpoint_checked(db, owner, run_id)
+            return result
 
     @api.post("/v1/checkpoints/outage/{run_id}/hint", response_model=OutageWorkspace)
     def hint_checkpoint(run_id: str, payload: OutageHintRequest, request: Request):

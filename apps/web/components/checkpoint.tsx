@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ApiError, request } from "../lib/api";
-import type { OutageHistory, OutageResult, OutageWorkspace } from "../lib/types";
+import type { CoachEvidence, OutageHistory, OutageResult, OutageWorkspace } from "../lib/types";
 import { useSavedRecord } from "../lib/use-saved-record";
 
 const checkpointPath = "/checkpoints/outage";
@@ -27,6 +27,9 @@ type PanelProps = BaseProps & {
   route: CheckpointRoute;
   onDashboard: () => void;
   onDraftChange: (dirty: boolean) => void;
+  handoff?: CoachEvidence;
+  onCoach?: () => void;
+  coachBusy: boolean;
 };
 type Draft = OutageWorkspace["draft"];
 type Snapshot = OutageWorkspace["snapshots"][number];
@@ -94,24 +97,38 @@ export function CheckpointEntry(props: BaseProps) {
   </section>;
 }
 
-function SnapshotList({ snapshots, inspected, onInspect, busy, closed }: {
-  snapshots: Snapshot[]; inspected: string[]; busy: boolean; closed: boolean; onInspect: (id: string) => Promise<boolean>;
+function SnapshotList({ snapshots, inspected, onInspect, busy, closed, handoff }: {
+  snapshots: Snapshot[]; inspected: string[]; busy: boolean; closed: boolean; handoff?: CoachEvidence;
+  onInspect: (id: string) => Promise<boolean>;
 }) {
-  const [open, setOpen] = useState<string | null>(null);
+  const suggested = handoff?.finding === "diagnosis" ? ["endpointslice", "pods"]
+    : handoff?.finding === "evidence" && handoff.snapshot_id ? [handoff.snapshot_id] : [];
+  const [open, setOpen] = useState<string[]>(suggested);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const guided = suggested.length > 0;
+  useEffect(() => { if (guided) heading.current?.focus(); }, [guided]);
+  const ordered = [
+    ...suggested.flatMap((id) => snapshots.filter((item) => item.id === id)),
+    ...snapshots.filter((item) => !suggested.includes(item.id)),
+  ];
   async function toggle(id: string) {
-    if (open === id) setOpen(null);
-    else if (inspected.includes(id) || await onInspect(id)) setOpen(id);
+    if (open.includes(id)) setOpen((ids) => ids.filter((item) => item !== id));
+    else if (inspected.includes(id) || await onInspect(id)) setOpen((ids) => guided ? [...ids, id] : [id]);
   }
   return <section className="case-evidence" aria-labelledby="checkpoint-snapshots">
-    <h3 id="checkpoint-snapshots">Incident snapshots</h3>
-    <p>{closed ? "Review the incident evidence and the snapshots you inspected." : "Choose a snapshot to inspect. Opening evidence preserves first unassisted credit."}</p>
-    <ul>{snapshots.map((item) => <li key={item.id}>
-      <button className="case-resource" disabled={busy} aria-expanded={open === item.id} aria-controls={`checkpoint-snapshot-${item.id}`}
+    <h3 id="checkpoint-snapshots" tabIndex={-1} ref={heading}>{handoff?.finding === "diagnosis" ? "Compare endpoint targets with the API Pods"
+      : guided ? "Inspect the supporting snapshot" : "Incident snapshots"}</h3>
+    <p>{guided ? "Record the snapshots you inspect to use them as evidence in your next check." : closed
+      ? "Review the incident evidence and the snapshots you inspected." : "Choose a snapshot to inspect. Opening evidence preserves first unassisted credit."}</p>
+    <ul>{ordered.map((item) => <li key={item.id}>
+      <button className="case-resource" disabled={busy} aria-expanded={open.includes(item.id)} aria-controls={`checkpoint-snapshot-${item.id}`}
         data-testid={`checkpoint-inspect-${item.id}`} onClick={() => void toggle(item.id)}>
-        <span>{item.label}</span><span className="case-resource-status">{inspected.includes(item.id) ? "Inspected" : closed ? "View snapshot" : "Inspect"}</span>
+        <span>{item.label}</span><span className="case-resource-status">{inspected.includes(item.id) ? "Inspected" : closed ? "View snapshot" : open.includes(item.id) ? "Preview" : "Inspect"}</span>
       </button>
-      <div id={`checkpoint-snapshot-${item.id}`} hidden={open !== item.id}>
-        {open === item.id && <pre tabIndex={0} data-testid={`checkpoint-snapshot-${item.id}`} aria-label={item.label}>{item.content}</pre>}
+      <div id={`checkpoint-snapshot-${item.id}`} hidden={!open.includes(item.id)}>
+        {open.includes(item.id) && <><pre tabIndex={0} data-testid={`checkpoint-snapshot-${item.id}`} aria-label={item.label}>{item.content}</pre>
+          {!closed && !inspected.includes(item.id) && <button className="text-button" disabled={busy}
+            data-testid={`checkpoint-record-inspection-${item.id}`} onClick={() => void onInspect(item.id)}>Record inspection of {item.label}</button>}</>}
       </div>
     </li>)}</ul>
   </section>;
@@ -121,7 +138,18 @@ function sameAnswers(a: Draft, b: Draft) {
   return a.resource === b.resource && a.manifest === b.manifest && a.diagnosis === b.diagnosis && a.observation === b.observation;
 }
 
-function CheckpointEditor({ initial, csrf, onOpen, onSessionError, onDraftChange }: PanelProps & { initial: OutageWorkspace }) {
+function RepairFeedback({ runId, resultId, onOpen, onSessionError }: Pick<PanelProps, "onOpen" | "onSessionError"> & { runId: string; resultId: string }) {
+  const saved = useSavedRecord<OutageResult>(runPath(runId) + "/results/" + encodeURIComponent(resultId), onSessionError);
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { heading.current?.focus(); }, []);
+  return <aside className="case-hint" data-testid="checkpoint-handoff-feedback" aria-label="Manifest feedback from your saved check">
+    <h3 tabIndex={-1} ref={heading}>Repair the saved manifest</h3>
+    {saved.data ? <p>{saved.data.feedback.find((item) => item.id === "repair")?.message}</p> : <ReadStatus error={saved.error} retry={saved.retry} />}
+    <button className="text-button" onClick={() => onOpen({ runId, resultId })}>Open the check behind this feedback →</button>
+  </aside>;
+}
+
+function CheckpointEditor({ initial, csrf, onOpen, onSessionError, onDraftChange, handoff }: PanelProps & { initial: OutageWorkspace }) {
   const [workspace, setWorkspace] = useState(initial);
   const [draft, setDraft] = useState(initial.draft);
   const [busy, setBusy] = useState(false);
@@ -207,7 +235,7 @@ function CheckpointEditor({ initial, csrf, onOpen, onSessionError, onDraftChange
       {closed && <span className="badge teal">Completed</span>}</div>
     <div className="exercise-layout">
       <article className="exercise-brief"><h2>Investigation</h2><p>{workspace.instructions}</p>
-        <SnapshotList snapshots={workspace.snapshots} inspected={workspace.inspected} busy={busy || conflict} closed={closed}
+        <SnapshotList snapshots={workspace.snapshots} inspected={workspace.inspected} busy={busy || conflict} closed={closed} handoff={closed ? undefined : handoff}
           onInspect={(id) => closed ? Promise.resolve(true) : act("inspect", id)} />
       </article>
       <section className="manifest-editor" aria-labelledby="checkpoint-response">
@@ -227,6 +255,7 @@ function CheckpointEditor({ initial, csrf, onOpen, onSessionError, onDraftChange
             onChange={(e) => chooseResource(e.target.value)}>
             <option value="">Choose a resource</option>{Object.entries(resourceLabels).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
           </select></div>
+        {!closed && handoff?.finding === "repair" && <RepairFeedback runId={workspace.id} resultId={handoff.result_id} onOpen={onOpen} onSessionError={onSessionError} />}
         <label htmlFor="checkpoint-yaml">YAML manifest</label>
         <textarea id="checkpoint-yaml" data-testid="checkpoint-yaml" rows={14} readOnly={locked || !draft.resource}
           value={draft.manifest} placeholder="Choose a resource to load its YAML." onChange={(e) => edit({ manifest: e.target.value })}
@@ -284,6 +313,8 @@ function ResultPage({ result, ...props }: PanelProps & { result: OutageResult })
     {result.recommendation && <aside className="coach-step" data-testid="checkpoint-next-action"><h2>Next action</h2><p>{result.recommendation}</p></aside>}
     <div className="button-row"><button className="button secondary" data-testid="checkpoint-reopen"
       onClick={() => props.onOpen({ runId: result.run_id, resultId: null })}>{result.outcome === "miss" ? "Reopen saved draft" : "Review saved checkpoint"}</button>
+      {props.onCoach && <button className="button secondary" data-testid="checkpoint-open-coach" disabled={props.coachBusy}
+        onClick={props.onCoach}>Coach my next 15 minutes →</button>}
       {history?.can_assign && latest?.id === result.run_id && latest.status === "completed" && latest.latest_result_id === result.id && <StartButton {...props} after={result.run_id} />}</div>
     <section className="case-record" aria-label="Submitted evidence"><h2>Submitted response</h2>
       <dl><div><dt>Diagnosis</dt><dd>{result.diagnoses.find((item) => item.id === submitted.diagnosis)?.label ?? "None"}</dd></div>
