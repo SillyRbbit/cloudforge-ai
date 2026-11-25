@@ -9,9 +9,10 @@ export type CoachRequest =
   | { command: "switch_review" | "defer_review"; review_id: string }
   | { command: "refresh" | "hint" | "end" | "switch_activity" };
 
-const objectives: Record<CoachObjective, { name: string; title: string }> = {
-  "workloads-02": { name: "ConfigMaps and Secrets", title: "Supply application configuration using ConfigMaps and Secrets." },
-  "networking-02": { name: "NetworkPolicy", title: "Define NetworkPolicies and understand how they are enforced." },
+const objectives: Record<CoachObjective, { name: string; title: string; originalLabel: string }> = {
+  "workloads-02": { name: "ConfigMaps and Secrets", title: "Supply application configuration using ConfigMaps and Secrets.", originalLabel: "Configuration exercise" },
+  "networking-02": { name: "NetworkPolicy", title: "Define NetworkPolicies and understand how they are enforced.", originalLabel: "NetworkPolicy exercise" },
+  "troubleshooting-05": { name: "Service troubleshooting", title: "Diagnose Service and network connectivity problems.", originalLabel: "Service troubleshooting case" },
 };
 
 const networkOutcomes: Record<NonNullable<CoachSession["network_outcome"]>["outcome"], string> = {
@@ -36,6 +37,11 @@ function nextStep(coach: CoachSession) {
     if (coach.action === "original") return { title: "Restrict ingress to the API Pods", button: "Open the NetworkPolicy exercise", time: "About 10 minutes" };
     if (coach.action === "lesson") return { title: "Read a focused NetworkPolicy allowlist", button: "Open the lesson", time: "15-minute lesson" };
   }
+  if (coach.objective_id === "troubleshooting-05") {
+    if (coach.action === "original") return { title: "Investigate the inventory Service", button: "Open the Service case", time: "About 10 minutes" };
+    if (coach.action === "repair") return { title: "Continue the Service repair", button: "Reopen my case draft", time: "About 5 minutes" };
+    if (coach.action === "lesson") return { title: "Trace a Kubernetes Service to its Pods", button: "Open the lesson", time: "12-minute lesson" };
+  }
   return nextSteps[coach.action];
 }
 
@@ -46,13 +52,13 @@ function CoachHint({ coach, busy, onHint }: { coach: CoachSession; busy: boolean
     : <button className="text-button" data-testid="coach-hint-button" disabled={busy} onClick={onHint}>Show a targeted hint</button>;
 }
 
-export function CoachActivity({ coach, busy, onReturn, onHint, checked }: {
-  coach: CoachSession; busy: boolean; onReturn: () => void; onHint: () => void; checked: boolean;
+export function CoachActivity({ coach, busy, onReturn, onHint, showHint }: {
+  coach: CoachSession; busy: boolean; onReturn: () => void; onHint: () => void; showHint: boolean;
 }) {
   return <aside className="coach-activity" aria-label="Coached activity">
     <div className="coach-activity-row"><span>15-minute coach · {objectives[coach.objective_id].name}</span>
       <button className="text-button" data-testid="coach-return" disabled={busy} onClick={onReturn}>Return to coach →</button></div>
-    {!checked && <CoachHint coach={coach} busy={busy} onHint={onHint} />}
+    {showHint && <CoachHint coach={coach} busy={busy} onHint={onHint} />}
   </aside>;
 }
 
@@ -64,6 +70,8 @@ const evidenceKinds: Record<CoachEvidence["kind"], string> = {
 const evidenceOutcomes: Record<CoachEvidence["outcome"], string> = {
   first_unassisted: "first unassisted pass",
   after_repair: "passed after repair",
+  hinted_repair: "passed after a hinted repair",
+  unassisted_repair: "passed after repair without a hint",
   practice_pass: "repeat practice pass",
   failed: "requirements missed",
   passed: "passed",
@@ -102,7 +110,7 @@ export function CoachPanel({ coach, busy, onAction, onCommand, onReview, onNetwo
   const repairing = due?.status === "needs_repair";
   return <div data-testid="coach-session">
     <div className="page-heading"><div><p className="eyebrow">CKA · {coach && coach.scope !== "dashboard" ? "Objective coach" : "Dashboard coach"}{coach && <> · <span data-testid="coach-objective" data-objective={coach.objective_id}>{coach.objective_id}</span></>}</p><h1>Coach my next 15 minutes</h1>
-      <p className="lead">{objective?.title ?? "Choose between application configuration and NetworkPolicy using your saved progress."}</p></div></div>
+      <p className="lead">{objective?.title ?? "Choose a CKA activity using your review dates and saved results."}</p></div></div>
     {coach && step && <section className="coach-step" aria-labelledby="coach-step-title" aria-live="polite">
       <div className="coach-activity-row"><h2 id="coach-step-title">{ended ? "Session ended" : due ? reviewTitles[due.objective_id] : step.title}</h2>
         {!ended && step.time && <span>{step.time}</span>}</div>
@@ -160,7 +168,7 @@ export function CoachPanel({ coach, busy, onAction, onCommand, onReview, onNetwo
           <label htmlFor="coach-redirect">Choose a different activity</label>
           <div className="button-row"><select id="coach-redirect" data-testid="coach-redirect" value={redirect} disabled={busy} onChange={(event) => setRedirect(event.target.value as RedirectTarget | "")}>
             <option value="">Select an activity</option><option value="diagnostic">Practice questions</option>
-            <option value="lesson">Review the lesson</option><option value="original">{coach.objective_id === "networking-02" ? "NetworkPolicy exercise" : "Configuration exercise"}</option>
+            <option value="lesson">Review the lesson</option><option value="original">{objectives[coach.objective_id].originalLabel}</option>
           </select><button className="button secondary" data-testid="coach-redirect-submit" disabled={busy || !redirect}>Switch activity</button></div>
         </form>
         <button className="text-button" data-testid="coach-end" disabled={busy} onClick={() => onCommand({ command: "end" })}>End session</button>

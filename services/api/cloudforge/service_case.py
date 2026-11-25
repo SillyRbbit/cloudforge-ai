@@ -128,12 +128,28 @@ def check_manifest(manifest, requirements, *, fixture, diagnosis):
     return rows, diagnostic
 
 
-def targeted_hint(result):
+def failed_finding(result):
     rows = {row["id"]: row for row in result.snapshot["feedback"]}
     for key in ("service", "port", "selector", "diagnosis"):
         if not rows[key]["passed"]:
-            return HINTS[rows[key]["finding"]]
+            return rows[key]["finding"]
     raise ValueError("Hints require an unmet requirement")
+
+
+def targeted_hint(result):
+    return HINTS[failed_finding(result)]
+
+
+def record_hint(db, state, exercise, result_id):
+    result = db.scalar(prior_results(state.owner_id, exercise).limit(1))
+    if result is None or result.id != result_id or result.score == result.total:
+        raise ValueError("Reopen the latest missed check to request a hint.")
+    for hint in state.hints:
+        if hint["result_id"] == result.id:
+            return hint["text"]
+    text = targeted_hint(result)
+    state.hints = [*state.hints, {"result_id": result.id, "text": text}]
+    return text
 
 
 def prior_results(owner, exercise):

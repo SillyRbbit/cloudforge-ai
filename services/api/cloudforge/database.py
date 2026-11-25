@@ -85,8 +85,8 @@ def initialize(engine) -> None:
 
 
 @contextmanager
-def write_session(engine):
-    with Session(engine, expire_on_commit=False) as session:
+def write_session(engine, *, info=None):
+    with Session(engine, expire_on_commit=False, info=info) as session:
         if engine.dialect.name == "sqlite":
             session.execute(text("BEGIN IMMEDIATE"))
         else:

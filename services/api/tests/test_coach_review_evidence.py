@@ -9,7 +9,7 @@ from test_followups import advance, make_offer, read, schedule
 from test_network_followups import check_review, end, metrics_policy, offer_policy
 
 
-def test_fresh_and_same_time_repeat_keep_both_proofs_and_newer_miss_wins(client, advance, app):
+def test_fresh_and_same_time_repeat_keep_both_proofs_and_newer_miss_wins(client, advance, independent_service, app):
     net, _, _ = offer_policy(client)
     repeated, _, _ = offer_policy(client)
     schedule(client, net).raise_for_status()
@@ -48,7 +48,7 @@ def test_fresh_and_same_time_repeat_keep_both_proofs_and_newer_miss_wins(client,
     assert switched["evidence"][0]["outcome"] == "failed"
 
 
-def test_scoped_repaired_delayed_result_and_dashboard_tie_uses_original_check(client, advance):
+def test_scoped_repaired_delayed_result_and_dashboard_tie_uses_original_check(client, advance, independent_service):
     net, _, original = offer_policy(client)
     end(client, coach.NETWORKING)
     schedule(client, net).raise_for_status()
@@ -74,7 +74,7 @@ def test_scoped_repaired_delayed_result_and_dashboard_tie_uses_original_check(cl
     assert all(e["objective_id"] == coach.WORKLOADS for e in workload["evidence"])
 
 
-def test_equal_independent_evidence_uses_stable_original_order(client, advance):
+def test_equal_independent_evidence_uses_stable_original_order(client, advance, independent_service):
     net, _, _ = offer_policy(client)
     config = make_offer(client)
     for review in (net, config):
@@ -103,7 +103,7 @@ def test_completing_explicit_switch_returns_to_saved_activity(client, advance):
         assert restored[field] == redirected[field]
 
 
-def test_fresh_configuration_favors_networking_until_new_configuration_miss(client, advance):
+def test_fresh_configuration_favors_networking_until_new_configuration_miss(client, advance, independent_service):
     config = make_offer(client)
     schedule(client, config).raise_for_status()
     advance(1)

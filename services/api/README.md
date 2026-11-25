@@ -89,18 +89,18 @@ Both routes require an authenticated owner, the expected origin and a CSRF token
 
 ## Coaching
 
-The local coach uses three entry points. The dashboard compares `workloads-02` and `networking-02`. Each objective-map entry works within its own objective. The account can keep an unfinished session in each scope.
+The dashboard compares application configuration (`workloads-02`), NetworkPolicy (`networking-02`) and, when its case is installed, Service troubleshooting (`troubleshooting-05`). Each of the three objective-map entries works within its own objective. The account can keep an unfinished session in each scope.
 
 | Route | Behavior |
 |---|---|
-| `POST /v1/coach/start` | Pass `scope` as `dashboard`, `workloads-02` or `networking-02` to create or resume the session for that entry. Older clients can omit the field for the configuration coach. |
+| `POST /v1/coach/start` | Pass `scope` as `dashboard`, `workloads-02`, `networking-02` or `troubleshooting-05` to create or resume the session for that entry. Older clients can omit the field for the configuration coach. |
 | `GET /v1/coach?scope={scope}` | Read the signed-in owner’s latest session for that entry. |
 | `GET /v1/coach?session_id={id}` | Restore a bookmarked session by its exact owner-scoped ID. |
 | `POST /v1/coach/session` | Send the session ID, current revision and command to refresh, request a hint, redirect, switch or end. A stale revision returns 409. |
 
-The dashboard orders due configuration and NetworkPolicy reviews together by scheduled date and stable review ID. An objective-map session filters reviews to its own objective. Next come unresolved misses, using the latest result by draft revision for each original or variation exercise. A fresh first unassisted delayed pass favors the other objective once due reviews and open failures have been considered. Repair and repeat passes retain their outcome. The coach retains independent evidence even after the same learner repeats the delayed task.
+The dashboard orders due configuration and NetworkPolicy reviews together by scheduled date and stable review ID. Next come unresolved misses. It considers the newest checked draft for each exercise, including the Service case when installed. Each objective-map session limits its activities and reviews to its own objective. An existing dashboard or map activity stays selected until it is completed, the learner redirects, or the learner explicitly accepts a switch.
 
-When independent evidence ties, the dashboard favors an objective with no saved practice or manifest check, then one with only practice evidence. An unfinished quiz counts as practice and keeps its saved answers. If both objectives have successful checks, the older latest passing original or variation check gets the next refresher. Configuration wins an equal rank and timestamp. Within an objective, the most recent unresolved check wins, with exercise ID breaking equal timestamps.
+For a Service miss, the decision cites a failed requirement from the exact saved result and opens the case workspace with its saved diagnosis and latest draft. The coach and editor use the same hint record for that result. Case evidence uses `kind: manifest` and carries the case exercise ID, immutable result ID, objective, score and outcome. A Service selectors quiz is concept practice. First unassisted case checks and fresh delayed-review results keep their distinct evidence kinds and IDs.
 
 A coach decision, an optional activity switch, and a due review can each carry an `evidence` list. Each entry identifies an account-owned result by kind, objective, immutable result ID, score, total and recorded outcome. Exercise and delayed-review IDs identify the corresponding saved viewer. A recommendation with no scored evidence can have an empty list. An unfinished activity stays primary when a higher-priority choice appears. The learner can use `switch_activity` or `switch_review` to accept an alternative.
 

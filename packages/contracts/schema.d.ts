@@ -619,7 +619,7 @@ export interface components {
              * Objective Id
              * @enum {string}
              */
-            objective_id: "workloads-02" | "networking-02";
+            objective_id: "workloads-02" | "networking-02" | "troubleshooting-05";
             /** Reason */
             reason: string;
             /** Target Id */
@@ -679,12 +679,12 @@ export interface components {
              * Objective Id
              * @enum {string}
              */
-            objective_id: "workloads-02" | "networking-02";
+            objective_id: "workloads-02" | "networking-02" | "troubleshooting-05";
             /**
              * Outcome
              * @enum {string}
              */
-            outcome: "first_unassisted" | "after_repair" | "practice_pass" | "failed" | "passed" | "submitted" | "expired";
+            outcome: "first_unassisted" | "after_repair" | "practice_pass" | "hinted_repair" | "unassisted_repair" | "failed" | "passed" | "submitted" | "expired";
             /** Result Id */
             result_id: string;
             /** Review Id */
@@ -738,7 +738,7 @@ export interface components {
              * Objective Id
              * @enum {string}
              */
-            objective_id: "workloads-02" | "networking-02";
+            objective_id: "workloads-02" | "networking-02" | "troubleshooting-05";
             /** Reason */
             reason: string;
             /** Repair Outcome */
@@ -749,7 +749,7 @@ export interface components {
              * Scope
              * @enum {string}
              */
-            scope: "dashboard" | "workloads-02" | "networking-02";
+            scope: "dashboard" | "workloads-02" | "networking-02" | "troubleshooting-05";
             /**
              * Status
              * @enum {string}
@@ -768,7 +768,7 @@ export interface components {
              * @default workloads-02
              * @enum {string}
              */
-            scope: "dashboard" | "workloads-02" | "networking-02";
+            scope: "dashboard" | "workloads-02" | "networking-02" | "troubleshooting-05";
         };
         /** CompletionInput */
         CompletionInput: {
@@ -1729,7 +1729,7 @@ export interface operations {
     read_coach_v1_coach_get: {
         parameters: {
             query?: {
-                scope?: "dashboard" | "workloads-02" | "networking-02";
+                scope?: "dashboard" | "workloads-02" | "networking-02" | "troubleshooting-05";
                 session_id?: string | null;
             };
             header?: never;
