@@ -1,4 +1,31 @@
-# Implementation status — Diagnose the outage
+# Implementation status — Checkpoint-to-coach handoff
+
+Verified locally on November 25, 2026. A learner can open **Coach my next 15 minutes** from a saved **Diagnose the outage** result. The coach explains one action in a sentence with the checkpoint score. Its evidence link opens the exact submitted result. Returning from the result or the draft reopens the same coach session.
+
+### Decision rules
+
+1. A new session first offers its oldest eligible due review, with review ID breaking date ties. The dashboard considers both outage incidents. The Service map considers the selector incident for `troubleshooting-05`. The NetworkPolicy map considers the ingress incident for `networking-02`. The configuration map continues to use its own evidence.
+2. Next, the coach reads the latest saved check in that scope, ordered by assignment sequence and checked draft revision. A newer miss wins over an earlier pass. For a miss, it uses the findings and feedback frozen at submission in the order below.
+
+   | First missed finding | Learner action |
+   |---|---|
+   | Diagnosis | Compare the ready EndpointSlice targets with the intended API Pods. Both snapshots open together. |
+   | Supporting observation | Inspect the supporting snapshot from the assigned case. The selector incident opens its EndpointSlice. The ingress incident opens its NetworkPolicy. |
+   | Manifest repair | Reopen the account’s latest saved YAML for that run alongside the repair feedback from the exact submitted check. |
+
+3. A preview records neither an inspection nor a hint. The learner can explicitly record the inspection to use it in the next check. A requested hint remains linked to the missed result that prompted it. Grades retain the **manifest checked** label.
+4. After a pass, the existing objective rules select the next activity. An unresolved standalone manifest repair takes precedence over positive checkpoint evidence. Otherwise, the coach cites the exact first unassisted solution, repair with or without a hint, or repeat practice pass behind the recommendation.
+5. An unfinished session keeps its selected activity and evidence until the learner accepts a switch. Checking the exact run already selected by a coach completes that coached step and advances it to the new finding or next activity. Replaying an old check returns the original result. Existing cases, lessons, snapshots, graders and schema version 7 are reused.
+
+### Verification
+
+- **Desktop and mobile.** All eight affected development-browser journeys passed together on Chromium at 1440 × 900 desktop and 390 × 844 mobile touch emulation. A Service check with correct diagnosis and observation but an incorrect selector reopened its 2/3 result and the learner’s later YAML edit. A 0/3 policy check opened EndpointSlice and Pods. Correcting the diagnosis opened the policy snapshot on the next handoff. Explicit inspection and a requested hint led to a 3/3 hinted repair. Tests also checked first unassisted and repeat result links, due-first ordering, session-only deferral and explicit switching in a scoped session.
+- **Full restart and upgrade.** Merged release `bd7dde2` created a disposable account with an unfinished dashboard lesson, a first unassisted Service solution, and a 2/3 policy check followed by an edited draft. The upgraded dashboard preserved the lesson until the learner switched. After stopping and starting both the optimized web process and API, fresh browser contexts on both screen sizes reopened the same session, reason, preopened policy snapshot, saved YAML and result. The earlier Service result and policy workspace matched the original account records.
+- **Content revision.** The repeatable upgrade test published a second case revision in a disposable registry. After restarting the API, the original assignment, draft, hint, frozen result, held dashboard activity, selected scoped handoff, review dates and study plan all matched.
+- **Regression suite.** All 64 optimized Chromium scenarios passed. The eight checkpoint scenarios also passed together on the final optimized checkout. All 338 API tests passed on SQLite and PostgreSQL 17, including six handoff regressions covering historical retries and explicit evidence switches. Both database runs emitted the existing Starlette test-client deprecation warning. Generated contracts reproduced exactly, and TypeScript, the production build and content validation passed. Screenshots from the handoff journeys are in `work/coach-handoff-{service,policy}-{desktop,mobile}.png`. Browser QA used Playwright. A separate Codex in-app browser connection exited before opening the page.
+- **Personal SSD app.** The updated app served its home page and API health check on loopback. The coach required sign-in, and all 15 SQLite table fingerprints matched before and after its restart. Browser grading used disposable accounts and local snapshots.
+
+## Previous release — Diagnose the outage
 
 Verified locally on November 24, 2026. **Diagnose the outage** is an optional dashboard checkpoint for `troubleshooting-05` and `networking-02`. The 15 minutes are a study budget. Both assignments open with the same ticket, “A reporting client cannot reach an API through its Service.” Learners inspect labeled Service, Pods, EndpointSlice and NetworkPolicy snapshots, choose a diagnosis and a supporting observation, and edit one resource.
 

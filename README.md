@@ -63,6 +63,8 @@ From the dashboard, open **Diagnose the outage** for a 15-minute checkpoint span
 
 Each check grades the diagnosis, the evidence, and the repair separately. The **manifest checked** grade comes from a local static check against the case. After a miss, the checkpoint recommends one next action. You can request a hint or return later to the saved draft and original result.
 
+From a saved result, choose **Coach my next 15 minutes**. After due reviews, the coach uses the latest checkpoint miss to choose one action. A missed diagnosis opens the EndpointSlice and Pod snapshots together. A missed observation opens its supporting snapshot. Choose **Record inspection** when you have examined a preview. A missed repair opens the current draft beside the feedback from the exact check. You can open the submitted result separately and return to the same coach session.
+
 Starting the checkpoint preserves your current coach activity and scheduled reviews. Completing a case lets you start the next unseen case. Once you have seen both, additional runs count as repeat practice. The 15 minutes are a suggested study budget.
 
 ## Configuration exercises

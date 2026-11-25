@@ -29,10 +29,17 @@ const nextSteps: Record<CoachSession["action"], { title: string; button: string;
   repair: { title: "Repair your saved manifest", button: "Reopen my draft", time: "About 5 minutes" },
   transfer: { title: "Try a different Secret reference", button: "Open the variation", time: "About 10 minutes" },
   followup: { title: "Your due review", button: "Open due review", time: "About 10 minutes" },
+  checkpoint: { title: "Continue the outage checkpoint", button: "Reopen checkpoint", time: "About 5 minutes" },
   complete: { title: "Session outcome", button: "", time: "" },
 };
 
 function nextStep(coach: CoachSession) {
+  if (coach.action === "checkpoint") {
+    const finding = coach.evidence?.find((item) => item.kind === "checkpoint" && item.run_id === coach.target_id)?.finding;
+    if (finding === "diagnosis") return { title: "Trace the Service’s endpoint targets", button: "Compare EndpointSlice and Pod snapshots", time: "About 5 minutes" };
+    if (finding === "evidence") return { title: "Check the supporting observation", button: "Open the supporting snapshot", time: "About 5 minutes" };
+    if (finding === "repair") return { title: "Repair the saved checkpoint manifest", button: "Reopen my checkpoint draft", time: "About 5 minutes" };
+  }
   if (coach.objective_id === "networking-02") {
     if (coach.action === "original") return { title: "Restrict ingress to the API Pods", button: "Open the NetworkPolicy exercise", time: "About 10 minutes" };
     if (coach.action === "lesson") return { title: "Read a focused NetworkPolicy allowlist", button: "Open the lesson", time: "15-minute lesson" };
@@ -66,6 +73,7 @@ const evidenceKinds: Record<CoachEvidence["kind"], string> = {
   delayed_review: "delayed review",
   manifest: "manifest check",
   quiz: "practice quiz",
+  checkpoint: "outage checkpoint",
 };
 const evidenceOutcomes: Record<CoachEvidence["outcome"], string> = {
   first_unassisted: "first unassisted pass",
@@ -143,7 +151,7 @@ export function CoachPanel({ coach, busy, onAction, onCommand, onReview, onNetwo
       </div>
     </aside>}
     {!ended && !due && !alternative && nextActivity && <aside className="coach-activity" aria-label="Optional activity">
-      <h3>Switch to {objectives[nextActivity.objective_id].name}?</h3>
+      <h3>Switch to {nextActivity.action === "checkpoint" ? "the outage checkpoint" : objectives[nextActivity.objective_id].name}?</h3>
       <p data-testid="coach-activity-reason">{nextActivity.reason}</p>
       <EvidenceResults items={nextActivity.evidence} prefix="coach-candidate" busy={busy} onOpen={onEvidence} />
       <button className="button secondary" data-testid="coach-switch-activity" disabled={busy}

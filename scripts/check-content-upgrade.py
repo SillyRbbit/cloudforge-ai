@@ -404,6 +404,25 @@ def verify_outage_revision(directory, env):
         edited = {**helped["draft"], "manifest": "# local unfinished edit\n" + draft["manifest"]}
         paused = client.put(path + "/draft", json=edited).raise_for_status().json()
 
+        # An existing session keeps its chosen activity. Only its alternative changes.
+        coach_path = "/v1/coach?scope=dashboard"
+        held = prior[coach_path]["session"]
+        current = client.get(coach_path).raise_for_status().json()["session"]
+        for key in ("id", "scope", "objective_id", "action", "target_id", "reason", "evidence"):
+            assert current[key] == held[key], key
+        alternative = current["activity_candidate"]
+        assert alternative["target_id"] == run["id"] and alternative["action"] == "checkpoint"
+        proof = alternative["evidence"][0]
+        assert (proof["result_id"], proof["finding"], proof["snapshot_id"]) == (miss["id"], "diagnosis", "endpointslice")
+        prior[coach_path] = {"session": current}
+        scoped_path = "/v1/coach?scope=troubleshooting-05"
+        scoped = client.get(scoped_path).raise_for_status().json()["session"]
+        switched = client.post("/v1/coach/session", json={
+            "session_id": scoped["id"], "revision": scoped["revision"], "command": "switch_activity",
+        }).raise_for_status().json()
+        assert switched["session"]["action"] == "checkpoint" and switched["session"]["evidence"][0] == proof
+        prior[scoped_path] = switched
+
     # Publish only in the private registry copied into this upgrade test.
     registry = directory / "cloudforge" / "outage_cases"
     case = json.loads((registry / f"{run['case_id']}-v{run['case_revision']}.json").read_text())
@@ -423,7 +442,7 @@ def verify_outage_revision(directory, env):
         assert client.get(path + "/results/" + miss["id"]).raise_for_status().json() == miss
         for route, expected in prior.items():
             assert client.get(route).raise_for_status().json() == expected
-    print("Outage revision update verified across API restart. Original run, edited draft, hint, frozen result, coach session, reviews and plan matched.")
+    print("Outage revision update verified across API restart. Original run, edited draft, hint, frozen result, held dashboard activity, scoped checkpoint handoff, reviews and plan matched.")
 
 
 def verify(directory):

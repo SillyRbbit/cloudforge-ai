@@ -222,7 +222,8 @@
               "repair",
               "transfer",
               "complete",
-              "followup"
+              "followup",
+              "checkpoint"
             ],
             "title": "Action",
             "type": "string"
@@ -412,11 +413,28 @@
             ],
             "title": "Exercise Id"
           },
+          "finding": {
+            "anyOf": [
+              {
+                "enum": [
+                  "diagnosis",
+                  "evidence",
+                  "repair"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finding"
+          },
           "kind": {
             "enum": [
               "delayed_review",
               "manifest",
-              "quiz"
+              "quiz",
+              "checkpoint"
             ],
             "title": "Kind",
             "type": "string"
@@ -460,9 +478,35 @@
             ],
             "title": "Review Id"
           },
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Id"
+          },
           "score": {
             "title": "Score",
             "type": "integer"
+          },
+          "snapshot_id": {
+            "anyOf": [
+              {
+                "enum": [
+                  "endpointslice",
+                  "policy"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snapshot Id"
           },
           "total": {
             "title": "Total",
@@ -551,7 +595,8 @@
               "repair",
               "transfer",
               "complete",
-              "followup"
+              "followup",
+              "checkpoint"
             ],
             "title": "Action",
             "type": "string"

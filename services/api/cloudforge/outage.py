@@ -261,7 +261,7 @@ def grade(run):
 def check(db, run, revision):
     replay = db.scalar(result_query(run).where(OutageCheckedResult.draft_revision == revision))
     if replay:
-        return replay.snapshot
+        return replay.snapshot, False
     editable(run)
     if revision != run.draft["revision"]:
         raise HTTPException(409, "The saved draft changed. Reopen it before checking.")
@@ -285,7 +285,7 @@ def check(db, run, revision):
     view = {**evidence(run), "run_id": run.id, "id": result_id, "label": "manifest checked", "score": score,
             "total": TOTAL, "outcome": outcome, "feedback": feedback, "recommendation": recommendation}
     db.add(OutageCheckedResult(id=result_id, run_id=run.id, draft_revision=revision, score=score, outcome=outcome, snapshot=view))
-    return view
+    return view, True
 
 
 def hint(db, run, result_id):

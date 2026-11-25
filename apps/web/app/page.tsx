@@ -452,6 +452,7 @@ export default function Home() {
     const continueActivity = coachActivity && (
       (next === "exercise" && view === "exercise" && nextExercise?.id === exerciseRoute?.id)
       || (followup && view === "coach-review" && followup.id === followupRoute?.id)
+      || (checkpoint && view === "checkpoint" && checkpoint.runId === checkpointRoute?.runId)
       || (next === "practice" && view === "practice" && selectedLesson.current === coach?.target_id)
     );
     const linked = fromCoach ?? (continueActivity || next === "coach" ? coach : null);
@@ -511,6 +512,8 @@ export default function Home() {
       openCoachedReview({ id: item.review_id, screen: "result", resultId: item.result_id });
     } else if (item.kind === "manifest" && item.exercise_id) {
       navigate("exercise", undefined, { id: item.exercise_id, resultId: item.result_id }, coach);
+    } else if (item.kind === "checkpoint" && item.run_id) {
+      navigate({ runId: item.run_id, resultId: item.result_id }, undefined, undefined, coach);
     } else {
       setNotice({ text: "This recommendation is missing its saved result location.", error: true });
     }
@@ -524,6 +527,8 @@ export default function Home() {
     if (!coach?.target_id) return;
     if (coach.action === "followup") {
       openCoachedReview({ id: coach.target_id, screen: "exercise" });
+    } else if (coach.action === "checkpoint") {
+      navigate({ runId: coach.target_id, resultId: null }, undefined, undefined, coach);
     } else if (coach.action === "diagnostic" || coach.action === "lesson") {
       void openLesson(coach.target_id, coach.action === "diagnostic", true);
     } else {
@@ -545,7 +550,7 @@ export default function Home() {
       acceptSession(next);
       const currentEpoch = ++epoch.current;
       await loadLearning(undefined, currentEpoch);
-      if (view !== "coach-review" && view !== "coach" && !(view === "exercise" && exerciseRoute) && !new URLSearchParams(window.location.search).has("coach")) navigate("dashboard");
+      if (view !== "coach-review" && view !== "coach" && view !== "checkpoint" && !(view === "exercise" && exerciseRoute) && !new URLSearchParams(window.location.search).has("coach")) navigate("dashboard");
     } catch (error) {
       setNotice({ text: error instanceof Error ? error.message : "Sign-in failed. Please try again.", error: true });
     } finally { busyRef.current = false; setBusy(null); }
@@ -696,8 +701,16 @@ export default function Home() {
       <main id="main-content" ref={mainRef} tabIndex={-1} className="main-content">
         {noticeElement}
         {!lesson || !progress ? <section className="empty-state"><h1>Your progress is unavailable</h1><p>We could not load the learning service. Your saved work has not been replaced.</p><button className="button primary" disabled={!!busy} onClick={() => void bootstrap()}>Retry connection</button></section> : <>
+          {coachActivity && coach && (view === "lesson" || view === "practice" || view === "exercise" || view === "review" || view === "checkpoint") &&
+            <CoachActivity coach={coach} busy={!!busy} showHint={view === "exercise" && exerciseRoute?.id === coach.target_id &&
+              !exerciseRoute?.resultId && exerciseRoute?.id !== serviceCaseId}
+              onReturn={returnToCoach}
+              onHint={() => void coachCommand({ command: "hint" })} />}
           {view === "checkpoint" && checkpointRoute && <CheckpointPanel key={`${checkpointRoute.runId}/${checkpointRoute.resultId ?? ""}`}
             route={checkpointRoute} csrf={session.csrf_token} onOpen={navigate} onDashboard={() => navigate("dashboard")}
+            handoff={coachActivity && coach?.action === "checkpoint" && coach.target_id === checkpointRoute.runId
+              ? coach.evidence?.find((item) => item.kind === "checkpoint" && item.run_id === checkpointRoute.runId) : undefined}
+            onCoach={!coachActivity && coachAvailable ? () => void coachCommand({ command: "start", scope: "dashboard" }) : undefined} coachBusy={!!busy}
             onSessionError={recoverSession} onDraftChange={recordDraftChange} />}
           {view === "coach-review" && followupRoute && <CoachFollowups surface="detail" route={followupRoute} {...followupProps} onCoach={coachActivity ? returnToCoach : undefined}
             currentActivity={coach?.status === "active" && coach.action === "followup" && coach.target_id === followupRoute.id} />}
@@ -705,11 +718,6 @@ export default function Home() {
             onNetworkResult={(id) => navigate("exercise", undefined, { id: "cka-network-policy-ingress", resultId: id }, coach)} onCommand={coachCommand} />}
           {view === "coach" && coachAvailable && <CoachFollowups surface="coach" scope={coach?.scope} coachRevision={coach?.revision} {...followupProps}
             onScheduleChanged={coach?.status === "active" ? () => void coachCommand({ command: "refresh" }) : undefined} />}
-          {coachActivity && coach && (view === "lesson" || view === "practice" || view === "exercise" || view === "review") &&
-            <CoachActivity coach={coach} busy={!!busy} showHint={view === "exercise" && exerciseRoute?.id === coach.target_id &&
-              !exerciseRoute?.resultId && exerciseRoute?.id !== serviceCaseId}
-              onReturn={returnToCoach}
-              onHint={() => void coachCommand({ command: "hint" })} />}
           {view === "dashboard" && <>
             <div className="page-heading"><div><p className="eyebrow">YOUR LEARNING WORKSPACE</p><h1>Keep building, {firstName}.</h1><p className="lead">Small steps. Clear understanding. A plan you can return to.</p></div><span className="badge">CKA · Starter curriculum</span></div>
             <div className="stats-row" aria-label="Saved progress">
