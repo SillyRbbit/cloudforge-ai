@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, openSync, closeSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, openSync, closeSync, readFileSync, rmSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import net from 'node:net';
@@ -17,6 +17,15 @@ async function occupied(port) {
 if (await occupied(3001) || await occupied(8001)) {
   console.error('Test ports 3001/8001 are in use. Stop the previous test server before running this command.');
   process.exit(1);
+}
+const builtWeb = process.env.CLOUDFORGE_TEST_BUILT_WEB_DIR;
+if (builtWeb) {
+  // Next.js freezes rewrites at build time. Never send fixture accounts to the personal API.
+  const manifest = JSON.parse(readFileSync(resolve(builtWeb, '.next/routes-manifest.json'), 'utf8'));
+  const apiRoute = manifest.rewrites.afterFiles.find(rule => rule.source === '/api/v1/:path*');
+  if (apiRoute?.destination !== 'http://127.0.0.1:8001/v1/:path*') {
+    throw new Error('Rebuild the test frontend with CLOUDFORGE_API_URL=http://127.0.0.1:8001.');
+  }
 }
 const directory = mkdtempSync(resolve(work, 'browser-test-'));
 const logPath = resolve(work, 'e2e-server.log');

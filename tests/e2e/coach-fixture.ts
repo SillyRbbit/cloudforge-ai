@@ -13,7 +13,7 @@ type LocalCoachApp = { url: string; restart: (daysLater?: number) => Promise<voi
 // Each device needs its own first-ever transfer result and a real process restart.
 // Forward the normal Next.js pages and the temporary owner’s API on one loopback origin.
 export const test = base.extend<{ coachApp: LocalCoachApp }>({
-  coachApp: async ({ baseURL }, use) => {
+  coachApp: async ({ baseURL }, use, testInfo) => {
     let frontend = new URL(baseURL!);
     const build = process.env.CLOUDFORGE_TEST_BUILT_WEB_DIR;
     let web: ChildProcess | undefined;
@@ -121,7 +121,7 @@ export const test = base.extend<{ coachApp: LocalCoachApp }>({
     try {
       execFileSync(python, ['-m', 'cloudforge', 'init-db'], { env, stdio: 'pipe' });
       await start();
-      await startWeb();
+      if (testInfo.tags.includes('@restart-web')) await startWeb();
       await use({
         url,
         restart: async (daysLater = offsetDays) => {
@@ -130,6 +130,7 @@ export const test = base.extend<{ coachApp: LocalCoachApp }>({
           await start();
         },
         restartApp: async () => {
+          if (build && !web) throw new Error('Mark full web restart tests with @restart-web.');
           await Promise.all([stop(child), stop(web)]);
           await Promise.all([start(), startWeb()]);
         },

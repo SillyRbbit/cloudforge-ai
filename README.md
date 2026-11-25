@@ -166,6 +166,17 @@ npm run test:e2e
 
 The browser-test launcher creates a fresh disposable database under `work/`, starts loopback test ports 3001/8001, runs the tests, stops those services and removes only its generated database directory. It never resets `.data/cloudforge.sqlite3`. Test reports/traces are ignored by Git; the fixtures use synthetic accounts. Read `IMPLEMENTATION_STATUS.md` for actual verified results and limitations.
 
+GitHub runs two independent jobs on pull requests and pushes to `main`. The `verify` job checks content, the API, upgrades, generated contracts and TypeScript. The `browser` job builds the production frontend once for the disposable API and tests it with two Playwright workers. The shared-account scenarios run in order. The isolated coach and Service scenarios can run concurrently, and the two full-restart scenarios also restart their own production web server.
+
+To reproduce the browser job in a test checkout after installing Chromium:
+
+```sh
+CLOUDFORGE_API_URL=http://127.0.0.1:8001 npm run build
+CLOUDFORGE_TEST_BUILT_WEB_DIR=apps/web npm run test:e2e
+```
+
+If the browser step fails, GitHub retains its Playwright trace, screenshot when available, and server log in the workflow run’s artifacts for seven days. Use **Re-run failed jobs** to repeat browser verification independently of a successful API job.
+
 The optional PostgreSQL backend suite accepts `CLOUDFORGE_TEST_DATABASE_URL` and **resets tables** in that explicitly named disposable database. Its name must begin `cloudforge_test`. Never set that variable to personal application data. `tests/integration/test_postgres.py` uses a separately named `CLOUDFORGE_TEST_POSTGRES_URL` and requires an empty database ending `_test`; it provides an additional concurrency/persistence smoke check.
 
 ## Optional local PostgreSQL

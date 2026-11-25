@@ -370,7 +370,7 @@ for (const device of ['desktop', 'mobile'] as const) {
       ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, userAgent: devices['Pixel 7'].userAgent }
       : { viewport: { width: 1440, height: 900 } });
 
-    test('Plan for later keeps the chosen date, exact outage evidence and activity across restart and a newer miss', async ({ page, coachApp }) => {
+    test('Plan for later keeps the chosen date, exact outage evidence and activity across restart and a newer miss', { tag: '@restart-web' }, async ({ page, coachApp }) => {
       test.setTimeout(90_000);
       await setupOwner(page, coachApp.url);
       const { read, save } = account(page, coachApp.url);
