@@ -1490,3 +1490,44 @@ class EnrollmentAttemptResponse(AttemptResponse):
 
 class EnrollmentSubmit(StrictInput):
     revision: int = Field(ge=0, strict=True)
+
+
+class CompetencyEvidence(BaseModel):
+    result_id: str
+    run_id: str
+    href: str
+    title: str
+    checked_at: str | None
+    case_id: str
+    case_revision: int
+    grader_revision: int
+    observation_passed: bool
+    assistance: str
+    score: int
+    total: int
+    outcome: OutageOutcome
+
+
+class CompetencyPractice(BaseModel):
+    lesson_id: str
+    title: str
+    href: str
+
+
+class CompetencyConnection(BaseModel):
+    id: str
+    revision: int
+    relationship: Literal["supporting-overlap"]
+    rationale: str
+    source_course_title: str
+    source_objective_id: str
+    source_curriculum_revision: str
+    destination_objective_id: str
+    destination_curriculum_revision: str
+    destination_package_revision: int
+    evidence: CompetencyEvidence
+    practice: CompetencyPractice
+
+
+class CompetencyConnections(BaseModel):
+    connections: list[CompetencyConnection]

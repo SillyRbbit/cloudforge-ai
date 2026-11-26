@@ -136,7 +136,7 @@ export default function Home() {
 
   const loadLearning = useCallback(async (signal?: AbortSignal, expectedEpoch?: number) => {
     // Other workspace reads settle overdue attempts. Opening evidence only reads the projection.
-    if (evidenceRoute(window.location.hash) || courseLocation(window.location.hash)) return;
+    if (evidenceRoute(window.location.hash) || courseLocation(window.location.hash, window.location.search)) return;
     const [nextCatalog, nextProgress, nextObjectives, nextPlan, nextHistory] = await Promise.all([
       request<LessonCatalog>("/lessons", { signal }), request<Progress>("/progress", { signal }),
       request<ObjectiveMap>("/objectives", { signal }), request<StudyPlanResponse>("/study-plan", { signal }),
@@ -231,7 +231,7 @@ export default function Home() {
     let controller = new AbortController();
     function restoreLocation() {
       const [hash, lessonId, attemptId, followupResult, handoff, focusPod] = window.location.hash.slice(1).split("/");
-      setEnrollmentRoute(courseLocation(window.location.hash));
+      setEnrollmentRoute(courseLocation(window.location.hash, window.location.search));
       const evidence = evidenceRoute(window.location.hash);
       setEvidenceId(evidence);
       setMapFocus(hash === "objectives" && !evidence && hasObjectiveEvidence(lessonId) ? lessonId : null);
@@ -321,7 +321,7 @@ export default function Home() {
       const route = hash.slice(1).split("/")[0];
       // In-page anchors such as the skip link keep the current workspace.
       if (!["certifications", "enrollments", "", "dashboard", "course", "lessons", "lesson", "practice", "history", "objectives", "plan", "coach", "exercise", "coach-review", "checkpoint", "coach-block", "notes", "note-practice", "overlay", "live-lab", "storage-lab", "live-practical"].includes(route)) return;
-      if (unsavedManifest.current && (courseLocation(hash) || courseLocation(new URL(event.oldURL).hash))) {
+      if (unsavedManifest.current && (courseLocation(hash, window.location.search) || courseLocation(new URL(event.oldURL).hash, new URL(event.oldURL).search))) {
         window.history.replaceState(window.history.state, "", event.oldURL);
         setSwitchError("");
         setSwitchTo(event.newURL);
@@ -744,7 +744,7 @@ export default function Home() {
       acceptSession(next);
       const currentEpoch = ++epoch.current;
       await loadLearning(undefined, currentEpoch);
-      if (courseLocation(window.location.hash) || /^#(?:lesson|practice|history)\//.test(window.location.hash)) return;
+      if (courseLocation(window.location.hash, window.location.search) || /^#(?:lesson|practice|history)\//.test(window.location.hash)) return;
       const returningToLab = view === "live-practical" || view === "storage-lab" || view === "live-lab";
       if (!evidenceRoute(window.location.hash) && !returnObjective && !returningToLab && view !== "course" && !courseLinked && view !== "notes" && view !== "coach-block" && !new URLSearchParams(window.location.search).has("block") && view !== "coach-review" && view !== "coach" && view !== "checkpoint" && !(view === "exercise" && exerciseRoute) && !new URLSearchParams(window.location.search).has("coach")) navigate("dashboard");
     } catch (error) {

@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { request } from "../lib/api";
 import { useSavedMutation, useSavedRecord } from "../lib/use-saved-record";
+import { ArchivedCheckpoint } from "./checkpoint";
+import { CompetencyConnections } from "./competency-connections";
 import { EnrollmentPlan } from "./enrollment-plan";
 import { EnrollmentPractice } from "./enrollment-practice";
 
@@ -13,7 +15,15 @@ export type CourseLocation = { id: string; page: "overview" | "resume" | "lesson
 export const catalogHref = "#certifications";
 const encode = encodeURIComponent;
 
-export function courseLocation(hash: string): "catalog" | "invalid" | CourseLocation | null {
+type SourceResultLocation = { page: "source-result"; id: string; runId: string; resultId: string };
+
+export function courseLocation(hash: string, search: string): "catalog" | "invalid" | CourseLocation | SourceResultLocation | null {
+  const referringEnrollment = new URLSearchParams(search).get("fromEnrollment");
+  if (referringEnrollment && hash.startsWith("#checkpoint/")) {
+    const source = /^#checkpoint\/([^/]+)\/result\/([^/]+)$/.exec(hash);
+    if (!source) return "invalid";
+    return { page: "source-result", id: referringEnrollment, runId: source[1], resultId: source[2] };
+  }
   if (hash === catalogHref) return "catalog";
   if (!/^#enrollments(?:\/|$)/.test(hash)) return null;
   try {
@@ -121,6 +131,7 @@ function EnrollmentWorkspace({ route, csrf, onSessionError, onDirty }: Controls 
             {course.is_cka && <a className="text-button" href="/?course=cka#course">Open CKA course</a>}</div>
         </section>
         {mutation.error && <p role="alert" className="notice error">{mutation.error}</p>}
+        <CompetencyConnections enrollmentId={route.id} onSessionError={onSessionError} />
         <section aria-label="Course lessons"><h2>Lessons</h2><div className="cert-grid">{lessons.map(l=><article key={l.id} className="cert-card" aria-label={l.title}>
           <h3>{l.title}</h3><p>{l.completed ? "Studied · " : ""}{l.question_count} practice questions</p>
           <button className="button secondary" disabled={mutation.pending} onClick={()=>openLesson(l.id)}>{l.practice_only ? "Open practice" : "Open lesson"}</button>
@@ -164,5 +175,12 @@ export function CertificationPanel({ location, ...controls }: Controls & {
   location: NonNullable<ReturnType<typeof courseLocation>>; onDirty: (dirty:boolean)=>void;
 }) {
   if (location === "invalid") return <><h1>Course link unavailable</h1><a href={catalogHref}>Certification catalog</a></>;
-  return location === "catalog" ? <CourseCatalog {...controls} /> : <EnrollmentWorkspace route={location} {...controls} />;
+  if (location === "catalog") return <CourseCatalog {...controls} />;
+  if (location.page === "source-result") return <>
+    <nav className="course-tools" aria-label="Course navigation">
+      <a className="text-button" href={"/#enrollments/" + encode(location.id)}>Return to course overview</a>
+    </nav>
+    <ArchivedCheckpoint runId={location.runId} resultId={location.resultId} onSessionError={controls.onSessionError} />
+  </>;
+  return <EnrollmentWorkspace route={location} {...controls} />;
 }

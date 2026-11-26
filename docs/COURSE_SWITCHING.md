@@ -11,6 +11,14 @@ Open **Certification catalog** in the signed-in workspace. Each card shows the v
 
 Portable releases support reading, single-select knowledge practice and exact-set multi-select practice. Lesson completion is learner-reported. Opening an earlier result reads its frozen form and original score. The AI-103 pilot uses the same portable course and assessment routes.
 
+## Related practice across courses
+
+In the CKA dashboard, open **Diagnose the outage**. Inspect a snapshot, choose a supporting observation and submit a check. A saved check from the original Service-selector case qualifies even if the repair missed. If you are enrolled in AI-103 release 2, open its course overview. **Related practice from another course** shows how your latest qualifying CKA observation was graded, the overall checkpoint score, the assistance recorded at submission and the source versions. An older record with no recorded submission time keeps its date unknown.
+
+**Open original checkpoint result** reopens the exact saved evidence. **Preview related practice** opens the AI-103 worked example. Both are read-only. Choose **Start practice** when ready for the AI-103 assessment. Starting or resuming follows that course’s usual attempt and deadline rules. Only an AI-103 submission or its existing expiry rules determine its score.
+
+The reviewed overlap is checking whether a statement follows from supplied evidence. The source is a Kubernetes snapshot and the destination uses a passage and an AI reply. The recommendation requires the approved versions on both sides and a saved observation from the same account. Prior course releases, the NetworkPolicy variant and delayed outage rechecks each keep their own scope. [Review record](../packages/competencies/cka-outage-observation-to-ai103-claims-v1-reviews.json)
+
 ## HTTP contract
 
 All routes use the existing local owner session. Mutations also check Origin and CSRF. Root-scoped lookups require the requested record and its parent enrollment to belong to the account. Foreign enrollment or attempt IDs return 404. Personal responses are uncached. The generated [OpenAPI document](../packages/contracts/openapi.json) defines request and response fields.
@@ -20,6 +28,7 @@ All routes use the existing local owner session. Mutations also check Origin and
 | `GET /v1/certifications` | Lists selectable active editions and the owner’s enrollment where present. An existing enrollment’s coverage uses its pinned revision. |
 | `POST /v1/enrollments` | Checks the selected vendor, certification, exam version, package revision and activation generation. Repeated acceptance of the same enrollment returns its existing ID. A stale choice returns 409. |
 | `POST /v1/enrollments/{id}/upgrade` | Applies the selected default release and generation to the current portable enrollment after checking lesson compatibility. Repeated requests for that release reuse the enrollment. |
+| `GET /v1/enrollments/{id}/competency-connections` | Returns reviewed practice suggestions for this enrollment and account. The result includes the exact source result and destination preview. An ineligible enrollment or missing qualifying result gets an empty list. |
 | `GET /v1/enrollments/{id}/progress` | Projects completion, attempt summaries and the course’s resume target. |
 | `GET /v1/enrollments/{id}/lessons/{lesson_id}` | Loads the lesson inside the bound edition. Explicitly opening a lesson from the outline saves the position with `PUT /position`. `PUT /lessons/{lesson_id}/completion` records its study checkbox. |
 | `GET` or `PUT /v1/enrollments/{id}/study-plan` | Reads or saves portable lesson dates. A new plan starts at revision zero. Saves compare revisions and preserve the stable per-enrollment lesson entry ID. Existing CKA plan endpoints retain budget, coach and review behavior. |

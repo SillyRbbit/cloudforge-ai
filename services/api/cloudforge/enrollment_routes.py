@@ -6,11 +6,11 @@ from fastapi import Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import course, enrolled_courses as courses
+from . import competency_connections, course, enrolled_courses as courses
 from .catalog import CURRICULUM, get_pack
 from .database import write_session
 from .models import Attempt, Completion, CourseFinal, CoursePosition, Enrollment, IdempotencyRecord, User
-from .schemas import (CertificationCatalog, CompletionInput, CompletionResponse, EnrolledLessonView, EnrollmentAttemptResponse,
+from .schemas import (CertificationCatalog, CompetencyConnections, CompletionInput, CompletionResponse, EnrolledLessonView, EnrollmentAttemptResponse,
                       EnrollmentCreated, EnrollmentInput, EnrollmentLessonInput, EnrollmentProgress, EnrollmentSubmit,
                       EnrollmentUpgrade, MultiSelectAnswer, ResponseInput)
 
@@ -152,6 +152,11 @@ def attach_enrollment_routes(api):
                     raise legacy.APIError(409, "incompatible_release", "This revision replaces an existing lesson. Your saved release is still available.")
                 enrollment.package_revision = payload.package_revision
             return {"enrollment_id": enrollment.id}
+
+    @api.get(base + "/competency-connections", response_model=CompetencyConnections)
+    def connections(enrollment_id: str, request: Request):
+        with scoped_session(request, enrollment_id) as (db, enrollment):
+            return {"connections": competency_connections.for_enrollment(db, enrollment)}
 
     @api.get(base + "/progress", response_model=EnrollmentProgress)
     def progress(enrollment_id: str, request: Request):
