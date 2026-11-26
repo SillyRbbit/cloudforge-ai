@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import event, func, select, text
 
 from cloudforge import coach, live_lab, live_practical, main, policy_practice
-from cloudforge.database import initialize, write_session
+from cloudforge.database import SCHEMA_VERSION, initialize, write_session
 from cloudforge.models import (AuthSession, CoachSession, Enrollment, ExerciseResult, FollowupReview,
                               LiveLabEvent, LiveLabRun, LivePractical, PolicyPracticeCheck, PolicyPracticeLink,
                               SchemaVersion, User)
@@ -211,7 +211,7 @@ def test_schema21_upgrade_is_additive_and_does_not_link_prior_results(app, clien
     assert client.get(URL).json()["draft"] == draft
     assert client.get("/v1/exercise-results/" + prior["id"]).json() == prior
     with engine.connect() as db:
-        assert db.scalar(select(SchemaVersion.version)) == 22
+        assert db.scalar(select(SchemaVersion.version)) == SCHEMA_VERSION
         assert db.scalar(select(func.count()).select_from(PolicyPracticeLink)) == 0
         assert db.scalar(select(func.count()).select_from(PolicyPracticeCheck)) == 0
     assert not client.get(path(source)).json()["accepted"]

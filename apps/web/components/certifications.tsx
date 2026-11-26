@@ -5,6 +5,7 @@ import { request } from "../lib/api";
 import { useSavedMutation, useSavedRecord } from "../lib/use-saved-record";
 import { ArchivedCheckpoint } from "./checkpoint";
 import { CompetencyConnections } from "./competency-connections";
+import { FoundryEntry, FoundryLab } from "./foundry-lab";
 import { EnrollmentPlan } from "./enrollment-plan";
 import { EnrollmentPractice } from "./enrollment-practice";
 
@@ -15,9 +16,11 @@ export type CourseLocation = { id: string; page: "overview" | "resume" | "lesson
 export const catalogHref = "#certifications";
 const encode = encodeURIComponent;
 
+type FoundryLocation = { page: "foundry-lab"; id: string; target: string; cleanup: boolean };
+
 type SourceResultLocation = { page: "source-result"; id: string; runId: string; resultId: string };
 
-export function courseLocation(hash: string, search: string): "catalog" | "invalid" | CourseLocation | SourceResultLocation | null {
+export function courseLocation(hash: string, search: string): "catalog" | "invalid" | CourseLocation | SourceResultLocation | FoundryLocation | null {
   const referringEnrollment = new URLSearchParams(search).get("fromEnrollment");
   if (referringEnrollment && hash.startsWith("#checkpoint/")) {
     const source = /^#checkpoint\/([^/]+)\/result\/([^/]+)$/.exec(hash);
@@ -28,7 +31,11 @@ export function courseLocation(hash: string, search: string): "catalog" | "inval
   if (!/^#enrollments(?:\/|$)/.test(hash)) return null;
   try {
     const [, id, page, target, ...more] = hash.slice(1).split("/").map(decodeURIComponent);
-    if (!id || more.length) return "invalid";
+    if (!id) return "invalid";
+    if (page === "foundry-lab" && (more.length === 0 || (target && more.length === 1 && more[0] === "cleanup"))) {
+      return { id, page, target: target ?? "", cleanup: more.length === 1 };
+    }
+    if (more.length) return "invalid";
     if (!page && !target) return { id, page: "overview", target: "" };
     if (page === "resume" && !target) return { id, page, target: "" };
     if ((page === "lessons" || page === "attempts") && target) return { id, page, target };
@@ -138,6 +145,8 @@ function EnrollmentWorkspace({ route, csrf, onSessionError, onDirty }: Controls 
             {course.is_cka && <a className="text-button" href="/?course=cka#course">Open CKA course</a>}</div>
         </section>
         {mutation.error && <p role="alert" className="notice error">{mutation.error}</p>}
+        {course.vendor_id === "microsoft" && course.certification_id === "ai-103" && course.exam_version === "2026-04-16" && course.enrolled_revision === 3 &&
+          <FoundryEntry enrollmentId={route.id} onSessionError={onSessionError} />}
         <CompetencyConnections enrollmentId={route.id} onSessionError={onSessionError} />
         <section aria-label="Course lessons"><h2>{studyPath ? "Study path" : "Lessons"}</h2><div className="cert-grid">{lessons.map(l=><article key={l.id} className="cert-card" aria-label={l.title}>
           {studyPath && <p className="eyebrow">{studyPath.includes(l.id) ? `Step ${studyPath.indexOf(l.id) + 1} of ${studyPath.length}` : "Supplementary practice"}</p>}
@@ -195,6 +204,8 @@ export function CertificationPanel({ location, ...controls }: Controls & {
 }) {
   if (location === "invalid") return <><h1>Course link unavailable</h1><a href={catalogHref}>Certification catalog</a></>;
   if (location === "catalog") return <CourseCatalog {...controls} />;
+  if (location.page === "foundry-lab") return <FoundryLab enrollmentId={location.id} attemptId={location.target}
+    cleanup={location.cleanup} csrf={controls.csrf} onSessionError={controls.onSessionError} />;
   if (location.page === "source-result") return <>
     <nav className="course-tools" aria-label="Course navigation">
       <a className="text-button" href={"/#enrollments/" + encode(location.id)}>Return to course overview</a>

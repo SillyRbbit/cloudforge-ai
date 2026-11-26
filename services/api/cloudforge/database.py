@@ -8,9 +8,9 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
 
 from . import enrollment_migration, followups
-from .models import PolicyPracticeCheck, PolicyPracticeLink, StoragePracticeLink, LivePractical, LiveLabBacking, LiveLabPreparation, LiveLabRun, LiveLabEvent, OverlayRun, OverlayResult, CourseFinal, CoursePosition, PolicyConnectionComparison, FollowupReview, Base, CoachBlock, CoachSession, ExerciseDraft, ExerciseResult, SchemaVersion, ServiceCaseProgress, StudyPlan, SelectorNote, NotePractice, NotePracticeResult, NoteSuggestionDismissal, OutageRun, OutageCheckedResult, OutageReview
+from .models import FoundryLabRun, PolicyPracticeCheck, PolicyPracticeLink, StoragePracticeLink, LivePractical, LiveLabBacking, LiveLabPreparation, LiveLabRun, LiveLabEvent, OverlayRun, OverlayResult, CourseFinal, CoursePosition, PolicyConnectionComparison, FollowupReview, Base, CoachBlock, CoachSession, ExerciseDraft, ExerciseResult, SchemaVersion, ServiceCaseProgress, StudyPlan, SelectorNote, NotePractice, NotePracticeResult, NoteSuggestionDismissal, OutageRun, OutageCheckedResult, OutageReview
 
-SCHEMA_VERSION = 22
+SCHEMA_VERSION = 23
 
 
 def make_engine(url: str):
@@ -130,6 +130,8 @@ def initialize(engine) -> None:
                 if version < 22:
                     PolicyPracticeLink.__table__.create(connection, checkfirst=True)
                     PolicyPracticeCheck.__table__.create(connection, checkfirst=True)
+                if version < 23:
+                    FoundryLabRun.__table__.create(connection, checkfirst=True)
                     connection.execute(SchemaVersion.__table__.update().where(SchemaVersion.id == 1).values(version=SCHEMA_VERSION))
             connection.commit()
         except Exception:

@@ -3865,6 +3865,548 @@
         "title": "FollowupView",
         "type": "object"
       },
+      "FoundryAnswer": {
+        "properties": {
+          "answer": {
+            "title": "Answer",
+            "type": "string"
+          },
+          "input_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Input Tokens"
+          },
+          "output_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output Tokens"
+          },
+          "question_id": {
+            "enum": [
+              "count",
+              "restock"
+            ],
+            "title": "Question Id",
+            "type": "string"
+          },
+          "recorded_at": {
+            "title": "Recorded At",
+            "type": "string"
+          },
+          "response_id": {
+            "title": "Response Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question_id",
+          "response_id",
+          "answer",
+          "input_tokens",
+          "output_tokens",
+          "recorded_at"
+        ],
+        "title": "FoundryAnswer",
+        "type": "object"
+      },
+      "FoundryInventory": {
+        "properties": {
+          "agent_id": {
+            "title": "Agent Id",
+            "type": "string"
+          },
+          "agent_version": {
+            "title": "Agent Version",
+            "type": "string"
+          },
+          "resource_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Resource Ids",
+            "type": "array"
+          },
+          "verified_at": {
+            "title": "Verified At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "resource_ids",
+          "agent_id",
+          "agent_version",
+          "verified_at"
+        ],
+        "title": "FoundryInventory",
+        "type": "object"
+      },
+      "FoundryLabApproval": {
+        "additionalProperties": false,
+        "properties": {
+          "allow_deletion": {
+            "title": "Allow Deletion",
+            "type": "boolean"
+          },
+          "credits_confirmed": {
+            "default": false,
+            "title": "Credits Confirmed",
+            "type": "boolean"
+          },
+          "deployment_type": {
+            "const": "GlobalStandard",
+            "title": "Deployment Type",
+            "type": "string"
+          },
+          "max_spend_usd_cents": {
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Max Spend Usd Cents",
+            "type": "integer"
+          },
+          "model": {
+            "const": "gpt-4.1-mini",
+            "title": "Model",
+            "type": "string"
+          },
+          "region": {
+            "const": "eastus2",
+            "title": "Region",
+            "type": "string"
+          },
+          "subscription_id": {
+            "anyOf": [
+              {
+                "maxLength": 36,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subscription Id"
+          }
+        },
+        "required": [
+          "subscription_id",
+          "region",
+          "model",
+          "deployment_type",
+          "max_spend_usd_cents",
+          "allow_deletion"
+        ],
+        "title": "FoundryLabApproval",
+        "type": "object"
+      },
+      "FoundryLabAttempt": {
+        "properties": {
+          "account": {
+            "title": "Account",
+            "type": "string"
+          },
+          "agent": {
+            "title": "Agent",
+            "type": "string"
+          },
+          "agent_version": {
+            "title": "Agent Version",
+            "type": "string"
+          },
+          "answers": {
+            "items": {
+              "$ref": "#/components/schemas/FoundryAnswer"
+            },
+            "title": "Answers",
+            "type": "array"
+          },
+          "approval": {
+            "$ref": "#/components/schemas/FoundryLabApproval"
+          },
+          "cleanup_issue": {
+            "anyOf": [
+              {
+                "enum": [
+                  "group_present",
+                  "soft_deleted_account",
+                  "ownership_uncertain",
+                  "scope_mismatch",
+                  "provider_error",
+                  "evidence_incomplete"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cleanup Issue"
+          },
+          "cleanup_state": {
+            "enum": [
+              "pending",
+              "verified"
+            ],
+            "title": "Cleanup State",
+            "type": "string"
+          },
+          "cleanup_verified_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cleanup Verified At"
+          },
+          "deadline_at": {
+            "title": "Deadline At",
+            "type": "string"
+          },
+          "deployment": {
+            "title": "Deployment",
+            "type": "string"
+          },
+          "document": {
+            "title": "Document",
+            "type": "string"
+          },
+          "evidence_label": {
+            "title": "Evidence Label",
+            "type": "string"
+          },
+          "failure_reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "scope_mismatch",
+                  "ownership_uncertain",
+                  "provider_error",
+                  "evidence_incomplete",
+                  "operator_stopped"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure Reason"
+          },
+          "fixture_revision": {
+            "title": "Fixture Revision",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "instructions": {
+            "title": "Instructions",
+            "type": "string"
+          },
+          "inventory": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FoundryInventory"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "mode": {
+            "enum": [
+              "live",
+              "rehearsal"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "package_digest": {
+            "title": "Package Digest",
+            "type": "string"
+          },
+          "package_revision": {
+            "title": "Package Revision",
+            "type": "integer"
+          },
+          "preflight_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preflight At"
+          },
+          "project": {
+            "title": "Project",
+            "type": "string"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/FoundryQuestion"
+            },
+            "title": "Questions",
+            "type": "array"
+          },
+          "resource_group": {
+            "title": "Resource Group",
+            "type": "string"
+          },
+          "review": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FoundryLabReview"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reviewed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewed At"
+          },
+          "started_at": {
+            "title": "Started At",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "ready",
+              "running",
+              "awaiting_review",
+              "passed",
+              "failed",
+              "cancelled",
+              "expired"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "tag": {
+            "title": "Tag",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "mode",
+          "status",
+          "started_at",
+          "deadline_at",
+          "approval",
+          "fixture_revision",
+          "package_revision",
+          "package_digest",
+          "evidence_label",
+          "resource_group",
+          "account",
+          "project",
+          "deployment",
+          "agent",
+          "agent_version",
+          "tag",
+          "instructions",
+          "document",
+          "questions",
+          "preflight_at",
+          "inventory",
+          "answers",
+          "review",
+          "reviewed_at",
+          "failure_reason",
+          "cleanup_state",
+          "cleanup_issue",
+          "cleanup_verified_at"
+        ],
+        "title": "FoundryLabAttempt",
+        "type": "object"
+      },
+      "FoundryLabCollection": {
+        "properties": {
+          "attempts": {
+            "items": {
+              "$ref": "#/components/schemas/FoundryLabAttempt"
+            },
+            "title": "Attempts",
+            "type": "array"
+          },
+          "document": {
+            "title": "Document",
+            "type": "string"
+          },
+          "fixture_revision": {
+            "title": "Fixture Revision",
+            "type": "integer"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/FoundryQuestion"
+            },
+            "title": "Questions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "fixture_revision",
+          "document",
+          "questions",
+          "attempts"
+        ],
+        "title": "FoundryLabCollection",
+        "type": "object"
+      },
+      "FoundryLabReview": {
+        "additionalProperties": false,
+        "properties": {
+          "missing_answer": {
+            "enum": [
+              "unknown",
+              "unsupported"
+            ],
+            "title": "Missing Answer",
+            "type": "string"
+          },
+          "supported_answer": {
+            "enum": [
+              "grounded",
+              "unsupported"
+            ],
+            "title": "Supported Answer",
+            "type": "string"
+          }
+        },
+        "required": [
+          "supported_answer",
+          "missing_answer"
+        ],
+        "title": "FoundryLabReview",
+        "type": "object"
+      },
+      "FoundryLabStart": {
+        "additionalProperties": false,
+        "properties": {
+          "allow_deletion": {
+            "title": "Allow Deletion",
+            "type": "boolean"
+          },
+          "credits_confirmed": {
+            "default": false,
+            "title": "Credits Confirmed",
+            "type": "boolean"
+          },
+          "deployment_type": {
+            "const": "GlobalStandard",
+            "title": "Deployment Type",
+            "type": "string"
+          },
+          "max_spend_usd_cents": {
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Max Spend Usd Cents",
+            "type": "integer"
+          },
+          "mode": {
+            "enum": [
+              "live",
+              "rehearsal"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "model": {
+            "const": "gpt-4.1-mini",
+            "title": "Model",
+            "type": "string"
+          },
+          "previous_attempt_id": {
+            "anyOf": [
+              {
+                "maxLength": 36,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Attempt Id"
+          },
+          "region": {
+            "const": "eastus2",
+            "title": "Region",
+            "type": "string"
+          },
+          "subscription_id": {
+            "anyOf": [
+              {
+                "maxLength": 36,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subscription Id"
+          }
+        },
+        "required": [
+          "subscription_id",
+          "region",
+          "model",
+          "deployment_type",
+          "max_spend_usd_cents",
+          "allow_deletion",
+          "mode"
+        ],
+        "title": "FoundryLabStart",
+        "type": "object"
+      },
+      "FoundryQuestion": {
+        "properties": {
+          "id": {
+            "enum": [
+              "count",
+              "restock"
+            ],
+            "title": "Id",
+            "type": "string"
+          },
+          "prompt": {
+            "title": "Prompt",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "prompt"
+        ],
+        "title": "FoundryQuestion",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -11408,6 +11950,256 @@
           }
         },
         "summary": "Connections"
+      }
+    },
+    "/v1/enrollments/{enrollment_id}/foundry-lab/attempts": {
+      "get": {
+        "operationId": "list_foundry_attempts_v1_enrollments__enrollment_id__foundry_lab_attempts_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "enrollment_id",
+            "required": true,
+            "schema": {
+              "title": "Enrollment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FoundryLabCollection"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Foundry Attempts"
+      },
+      "post": {
+        "operationId": "start_foundry_attempt_v1_enrollments__enrollment_id__foundry_lab_attempts_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "enrollment_id",
+            "required": true,
+            "schema": {
+              "title": "Enrollment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FoundryLabStart"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FoundryLabAttempt"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Foundry Attempt"
+      }
+    },
+    "/v1/enrollments/{enrollment_id}/foundry-lab/attempts/{attempt_id}": {
+      "get": {
+        "operationId": "read_foundry_attempt_v1_enrollments__enrollment_id__foundry_lab_attempts__attempt_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "enrollment_id",
+            "required": true,
+            "schema": {
+              "title": "Enrollment Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "attempt_id",
+            "required": true,
+            "schema": {
+              "title": "Attempt Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FoundryLabAttempt"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Foundry Attempt"
+      }
+    },
+    "/v1/enrollments/{enrollment_id}/foundry-lab/attempts/{attempt_id}/cancel": {
+      "post": {
+        "operationId": "cancel_foundry_attempt_v1_enrollments__enrollment_id__foundry_lab_attempts__attempt_id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "enrollment_id",
+            "required": true,
+            "schema": {
+              "title": "Enrollment Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "attempt_id",
+            "required": true,
+            "schema": {
+              "title": "Attempt Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmptyInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FoundryLabAttempt"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cancel Foundry Attempt"
+      }
+    },
+    "/v1/enrollments/{enrollment_id}/foundry-lab/attempts/{attempt_id}/review": {
+      "post": {
+        "operationId": "review_foundry_attempt_v1_enrollments__enrollment_id__foundry_lab_attempts__attempt_id__review_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "enrollment_id",
+            "required": true,
+            "schema": {
+              "title": "Enrollment Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "attempt_id",
+            "required": true,
+            "schema": {
+              "title": "Attempt Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FoundryLabReview"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FoundryLabAttempt"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Review Foundry Attempt"
       }
     },
     "/v1/enrollments/{enrollment_id}/lessons/{lesson_id}": {
