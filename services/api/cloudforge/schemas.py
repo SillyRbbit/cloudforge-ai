@@ -1381,6 +1381,11 @@ class EnrollmentInput(StrictInput):
     generation: int | None = Field(ge=0, strict=True)
 
 
+class EnrollmentUpgrade(StrictInput):
+    package_revision: int = Field(gt=0, strict=True)
+    generation: int = Field(ge=1, strict=True)
+
+
 class EnrollmentCreated(BaseModel):
     enrollment_id: str
 
@@ -1447,7 +1452,36 @@ class EnrollmentLessonInput(StrictInput):
     lesson_id: str = Field(min_length=1, max_length=80)
 
 
+class MultiSelectQuestion(QuestionView):
+    strategy_id: Literal["multi-select-v1"]
+    source_passage: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    ai_reply: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    selected_option_id: None
+    selected_option_ids: list[str]
+
+
+class MultiSelectAnswer(StrictInput):
+    option_ids: list[str] = Field(max_length=12)
+    revision: int = Field(ge=0, strict=True)
+
+
+class OptionFeedback(BaseModel):
+    option_id: str
+    selected: bool
+    supported: bool
+    explanation: str
+
+
+class MultiSelectReview(BaseModel):
+    item_id: str
+    correct: bool
+    correct_option_ids: list[str]
+    option_feedback: list[OptionFeedback]
+
+
 class EnrollmentAttemptResponse(AttemptResponse):
+    questions: list[MultiSelectQuestion | QuestionView]
+    review: list[MultiSelectReview | ReviewItem] | None
     total: int
 
 

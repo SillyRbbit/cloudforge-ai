@@ -806,6 +806,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/enrollments/{enrollment_id}/upgrade": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Upgrade */
+        post: operations["upgrade_v1_enrollments__enrollment_id__upgrade_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/exercise-results/{result_id}": {
         parameters: {
             query?: never;
@@ -2178,9 +2195,9 @@ export interface components {
             /** Pack Revision */
             pack_revision?: number | null;
             /** Questions */
-            questions: components["schemas"]["QuestionView"][];
+            questions: (components["schemas"]["MultiSelectQuestion"] | components["schemas"]["QuestionView"])[];
             /** Review */
-            review: components["schemas"]["ReviewItem"][] | null;
+            review: (components["schemas"]["MultiSelectReview"] | components["schemas"]["ReviewItem"])[] | null;
             /** Revision */
             revision: number;
             /** Score */
@@ -2274,6 +2291,13 @@ export interface components {
         EnrollmentSubmit: {
             /** Revision */
             revision: number;
+        };
+        /** EnrollmentUpgrade */
+        EnrollmentUpgrade: {
+            /** Generation */
+            generation: number;
+            /** Package Revision */
+            package_revision: number;
         };
         /** ExerciseDetail */
         ExerciseDetail: {
@@ -2895,6 +2919,50 @@ export interface components {
             /** Password */
             password: string;
         };
+        /** MultiSelectAnswer */
+        MultiSelectAnswer: {
+            /** Option Ids */
+            option_ids: string[];
+            /** Revision */
+            revision: number;
+        };
+        /** MultiSelectQuestion */
+        MultiSelectQuestion: {
+            /** Ai Reply */
+            ai_reply?: string | null;
+            /** Id */
+            id: string;
+            /** Item Id */
+            item_id?: string | null;
+            /** Item Revision */
+            item_revision?: number | null;
+            /** Options */
+            options: components["schemas"]["OptionView"][];
+            /** Prompt */
+            prompt: string;
+            /** Selected Option Id */
+            selected_option_id: null;
+            /** Selected Option Ids */
+            selected_option_ids: string[];
+            /** Source Passage */
+            source_passage?: string | null;
+            /**
+             * Strategy Id
+             * @constant
+             */
+            strategy_id: "multi-select-v1";
+        };
+        /** MultiSelectReview */
+        MultiSelectReview: {
+            /** Correct */
+            correct: boolean;
+            /** Correct Option Ids */
+            correct_option_ids: string[];
+            /** Item Id */
+            item_id: string;
+            /** Option Feedback */
+            option_feedback: components["schemas"]["OptionFeedback"][];
+        };
         /** NetworkOutcome */
         NetworkOutcome: {
             /**
@@ -3208,6 +3276,17 @@ export interface components {
             title: string;
             /** Total Lessons */
             total_lessons: number;
+        };
+        /** OptionFeedback */
+        OptionFeedback: {
+            /** Explanation */
+            explanation: string;
+            /** Option Id */
+            option_id: string;
+            /** Selected */
+            selected: boolean;
+            /** Supported */
+            supported: boolean;
         };
         /** OptionView */
         OptionView: {
@@ -5416,7 +5495,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ResponseInput"];
+                "application/json": components["schemas"]["ResponseInput"] | components["schemas"]["MultiSelectAnswer"];
             };
         };
         responses: {
@@ -5663,6 +5742,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EnrollmentPlan"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upgrade_v1_enrollments__enrollment_id__upgrade_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                enrollment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnrollmentUpgrade"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnrollmentCreated"];
                 };
             };
             /** @description Validation Error */

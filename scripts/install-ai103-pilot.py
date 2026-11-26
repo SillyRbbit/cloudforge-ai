@@ -16,13 +16,14 @@ SOURCE = ROOT / "packages/certifications/microsoft/ai-103/2026-04-16"
 POLICY = {"microsoft": ["learn.microsoft.com"]}
 
 
-def install(path):
+def install(path, revision=1):
+    if revision not in (1, 2):
+        raise ValueError("Choose a reviewed AI-103 package revision (1 or 2).")
     # The attestations belong to this checked-in release. A submitted descriptor
     # cannot supply reviewers or choose the source policy.
-    record = json.loads((SOURCE / "r1-reviews.json").read_text(encoding="utf-8"))
+    record = json.loads((SOURCE / f"r{revision}-reviews.json").read_text(encoding="utf-8"))
     store = PackageStore(path, POLICY)
-    stage = store.stage(SOURCE / "r1")
-    revision = 1
+    stage = store.stage(SOURCE / f"r{revision}")
     expected = record["manifest_sha256"]
     validated = store.validate(stage)
     if (validated["vendor_id"], validated["certification_id"], validated["exam_version"],
@@ -34,12 +35,12 @@ def install(path):
     release = store.publish(stage)
     current = next((row for row in store.list_active()
                     if (row["vendor_id"], row["certification_id"], row["exam_version"]) == EDITION), None)
-    if current is None:
+    if current is None or current["package_revision"] < revision:
+        generation = current["generation"] if current else 0
         try:
-            current = store.activate(*EDITION, revision, expected_generation=0)
+            current = store.activate(*EDITION, revision, expected_generation=generation)
         except ValueError:
-            # Concurrent initial installs may both see no default. Accept only a
-            # demonstrated winner of this exact race; preserve other errors.
+            # Another installer may have activated the same reviewed release.
             current = next((row for row in store.list_active()
                             if (row["vendor_id"], row["certification_id"], row["exam_version"]) == EDITION
                             and row["digest"] == release["digest"]), None)
@@ -51,7 +52,10 @@ def install(path):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--registry", type=Path, default=registry_path())
+    parser.add_argument("--revision", type=int, choices=(1, 2), default=1,
+                        help="Install this reviewed release and advance an older edition default.")
+    args = parser.parse_args()
     try:
-        print(json.dumps(install(parser.parse_args().registry), ensure_ascii=False))
+        print(json.dumps(install(args.registry, args.revision), ensure_ascii=False))
     except (OSError, ValueError, KeyError, sqlite3.Error) as error:
         sys.exit(f"AI-103 installation failed: {error}")

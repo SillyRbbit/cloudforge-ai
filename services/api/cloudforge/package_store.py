@@ -362,6 +362,8 @@ class PackageStore:
                 public = {field: spec[field] for field in (
                     "kind", "revision", "prerequisite_ids", "direct_objective_ids", "supporting_objective_ids",
                 )}
+                if spec["kind"] == "question":
+                    public.update(strategy_id=spec["strategy_id"], validator_id=spec["validator_id"])
                 activities[key] = {**public, "content": payloads[digest]}
             return {"metadata": _public(release), "curriculum": manifest["curriculum"], "activities": activities}
 

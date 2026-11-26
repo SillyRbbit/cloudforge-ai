@@ -33,7 +33,7 @@ from .schemas import (
     CourseView, CourseResumeInput, CourseFinalView, FinalStart, FinalDraft, FinalSubmit,
     CoachBlockAccept, CoachBlockAttempt, CoachBlockList, CoachBlockProposal, CoachBlockRevision, CoachBlockSwitch, CoachBlockView,
     FollowupCommand, FollowupList, FollowupView, CoachResponse, CoachCommand, CoachStart, CoachScope, AttemptResponse, CompletionInput, CompletionResponse, EmptyInput,
-    HealthResponse, LessonResponse, LoginInput, ProgressResponse, ResponseInput,
+    HealthResponse, LessonResponse, LoginInput, MultiSelectAnswer, ProgressResponse, ResponseInput,
     SessionResponse, SetupInput, CreateAttemptInput, LessonCatalogResponse,
     CertificationReleaseCatalog, ObjectiveEvidenceView, ObjectiveMapResponse, PlanInput, PlanEntryInput, StudyPlanResponse,
     PracticeHistoryResponse, ScheduleReviewInput,
@@ -155,6 +155,32 @@ def expire_if_due(attempt, timestamp: float):
         finalize(attempt, "expired", attempt.deadline_at)
 
 
+def question_view(item, answer):
+    public = {
+        "id": item["id"], "item_id": item.get("item_id"), "item_revision": item.get("item_revision"),
+        "prompt": item["prompt"], "options": [{"id": o["id"], "text": o["text"]} for o in item["options"]],
+    }
+    if item.get("strategy_id") == "multi-select-v1":
+        if "source_passage" in item:
+            public.update(source_passage=item["source_passage"], ai_reply=item["ai_reply"])
+        return {**public, "strategy_id": item["strategy_id"], "selected_option_id": None, "selected_option_ids": answer or []}
+    return {**public, "selected_option_id": answer}
+
+
+def review_view(item, responses):
+    result = {"item_id": item["id"], "correct": answer_is_correct(responses, item)}
+    if item.get("strategy_id") == "multi-select-v1":
+        selected = set(responses.get(item["id"], []))
+        correct = set(item["correct_option_ids"])
+        feedback = []
+        for option in item["options"]:
+            key = option["id"]
+            feedback.append({"option_id": key, "selected": key in selected, "supported": key in correct,
+                             "explanation": item["option_explanations"][key]})
+        return {**result, "correct_option_ids": item["correct_option_ids"], "option_feedback": feedback}
+    return {**result, "correct_option_id": item["correct_option_id"], "explanation": item["explanation"]}
+
+
 def attempt_view(attempt, timestamp: float, *, total=5):
     # Read-only scoped views can display deadline expiry without changing the row.
     elapsed = attempt.status == "in_progress" and timestamp >= attempt.deadline_at
@@ -169,19 +195,10 @@ def attempt_view(attempt, timestamp: float, *, total=5):
         "lesson_revision": attempt.lesson_revision,
         "started_at": iso(attempt.started_at), "deadline_at": iso(attempt.deadline_at),
         "server_now": iso(timestamp), "submitted_at": iso(attempt.deadline_at if elapsed else attempt.submitted_at),
-        "questions": [{
-            "id": item["id"], "item_id": item.get("item_id"), "item_revision": item.get("item_revision"), "prompt": item["prompt"],
-            "options": [{"id": option["id"], "text": option["text"]} for option in item["options"]],
-            "selected_option_id": attempt.responses.get(item["id"]),
-        } for item in attempt.snapshot],
+        "questions": [question_view(item, attempt.responses.get(item["id"])) for item in attempt.snapshot],
         "score": sum(answer_is_correct(attempt.responses, q) for q in attempt.snapshot) if elapsed else attempt.score if closed else None,
         "total": total,
-        "review": [{
-            "item_id": item["id"],
-            "correct": answer_is_correct(attempt.responses, item),
-            "correct_option_id": item["correct_option_id"],
-            "explanation": item["explanation"],
-        } for item in attempt.snapshot] if closed else None,
+        "review": [review_view(item, attempt.responses) for item in attempt.snapshot] if closed else None,
     }
 
 
@@ -196,9 +213,20 @@ def update_answer(attempt, item_id, payload):
     if payload.revision != attempt.revision:
         raise APIError(409, "stale_revision", "Answers changed. Reload this attempt before saving.")
     item = next((q for q in attempt.snapshot if q["id"] == item_id), None)
-    if item is None or (payload.option_id is not None and payload.option_id not in {o["id"] for o in item["options"]}):
-        raise APIError(422, "invalid_answer", "Select an option belonging to this question.")
-    attempt.responses = {**attempt.responses, item_id: payload.option_id}
+    if item is None:
+        raise APIError(422, "invalid_answer", "This question does not belong to the attempt.")
+    options = {option["id"] for option in item["options"]}
+    if isinstance(payload, MultiSelectAnswer):
+        ids = set(payload.option_ids)
+        if item.get("strategy_id") != "multi-select-v1" or len(ids) != len(payload.option_ids) or not ids <= options:
+            raise APIError(422, "invalid_answer", "Select distinct options belonging to this multi-select question.")
+        # Stable even if the client sends the same set in a different order.
+        answer = [option["id"] for option in item["options"] if option["id"] in ids]
+    else:
+        if item.get("strategy_id") == "multi-select-v1" or (payload.option_id is not None and payload.option_id not in options):
+            raise APIError(422, "invalid_answer", "Select an option belonging to this single-select question.")
+        answer = payload.option_id
+    attempt.responses = {**attempt.responses, item_id: answer}
     attempt.revision += 1
 
 

@@ -1,0 +1,197 @@
+{
+  "descriptor_version": 1,
+  "manifest": {
+    "purpose": "release-candidate",
+    "vendor_id": "microsoft",
+    "certification_id": "ai-103",
+    "exam_version": "2026-04-16",
+    "package_revision": 2,
+    "title": "Microsoft AI-103 · Grounded answers pilot",
+    "attribution": "Original CloudForge AI instruction, fictional cases and practice items. Skill alignment and evaluator terminology draw on the cited Microsoft Learn sources. Independent pilot course.",
+    "sources": {
+      "exam-outline": {
+        "url": "https://learn.microsoft.com/en-us/credentials/certifications/resources/study-guides/ai-103",
+        "revision": "f443a368528dc3b16b6496319af301ffd4b04bca",
+        "sha256": "1b1a855f7605ca24ca2af8b20fcd654e1c782d8da92e5b0e0d8cdeb71621b6ca"
+      },
+      "rag-evaluators": {
+        "url": "https://learn.microsoft.com/en-us/azure/foundry/concepts/evaluation-evaluators/rag-evaluators?view=foundry",
+        "revision": "dd51407505f3b7ad6e90a9c8c73423ae0fe975b9",
+        "sha256": "aabdaa2486bf5cd4c70f5f372bbe2a6ee5ef811773bbaf7c154dab54e3022333"
+      }
+    },
+    "curriculum": {
+      "revision": "2026-04-16-pilot-1",
+      "source_ids": [
+        "exam-outline"
+      ],
+      "domains": {
+        "generative-and-agentic": {
+          "title": "Generative AI and agentic solutions",
+          "weight_percent_range": {
+            "min": 30,
+            "max": 35
+          },
+          "objectives": {
+            "assess-response-grounding-and-relevance": "Evaluate response support and relevance within the model and application evaluation skill."
+          }
+        }
+      }
+    },
+    "activities": {
+      "evaluate-grounded-answers": {
+        "kind": "lesson",
+        "revision": 1,
+        "source_ids": [
+          "exam-outline",
+          "rag-evaluators"
+        ],
+        "direct_objective_ids": [
+          "assess-response-grounding-and-relevance"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Practises claim-level evidence checks and response relevance within the AI-103 model and app evaluation skill.",
+        "prerequisite_ids": [],
+        "content_sha256": "013193aa515f2d3877a8daaba4dca1acb80b287d113b5570f95451c65cf8ba8e"
+      },
+      "check-claim": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "exam-outline",
+          "rag-evaluators"
+        ],
+        "direct_objective_ids": [
+          "assess-response-grounding-and-relevance"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Practises claim-level evidence checks and response relevance within the AI-103 model and app evaluation skill.",
+        "prerequisite_ids": [
+          "evaluate-grounded-answers"
+        ],
+        "content_sha256": "a4878aa30472878b270f143581279ea3b639a4c860c81e9d1069866e1af51bf4",
+        "private_grading_sha256": "d50c35e830619301edb16943dbfde051de0c2aecd64aae295b8865c7734e891c",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "check-relevance": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "exam-outline",
+          "rag-evaluators"
+        ],
+        "direct_objective_ids": [
+          "assess-response-grounding-and-relevance"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Practises claim-level evidence checks and response relevance within the AI-103 model and app evaluation skill.",
+        "prerequisite_ids": [
+          "evaluate-grounded-answers"
+        ],
+        "content_sha256": "dd79743c9977fb5a9e6e0890e32a700000fdfbbf8546594cebb803f72011504f",
+        "private_grading_sha256": "1f334e32f3f541390e27f67da83ccfa7fe264f18848efd556c5e68b532704780",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "check-repair": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "exam-outline",
+          "rag-evaluators"
+        ],
+        "direct_objective_ids": [
+          "assess-response-grounding-and-relevance"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Practises claim-level evidence checks and response relevance within the AI-103 model and app evaluation skill.",
+        "prerequisite_ids": [
+          "evaluate-grounded-answers"
+        ],
+        "content_sha256": "d70d2fdf992ae88bdc3ad01440d87a7d41f763ce10ddd4290d3f5260c8d6b563",
+        "private_grading_sha256": "4748f151048109c41ca73663f9d41231f22989d4b621742b1cfbe555e91cacb6",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "check-diagnose": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "exam-outline",
+          "rag-evaluators"
+        ],
+        "direct_objective_ids": [
+          "assess-response-grounding-and-relevance"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Practises claim-level evidence checks and response relevance within the AI-103 model and app evaluation skill.",
+        "prerequisite_ids": [
+          "evaluate-grounded-answers"
+        ],
+        "content_sha256": "60593d73285a4070262cc4e6048aec9399a524c167c82b5da3a29a163d0ffc88",
+        "private_grading_sha256": "b2fd1550bde8576302f418630289550ee615c623c1c72f3ecef49c632fd7cb51",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "supported-claims": {
+        "kind": "lesson",
+        "revision": 1,
+        "source_ids": [
+          "exam-outline",
+          "rag-evaluators"
+        ],
+        "direct_objective_ids": [
+          "assess-response-grounding-and-relevance"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Checks whether individual claims in a generated response are grounded in supplied evidence.",
+        "prerequisite_ids": [
+          "evaluate-grounded-answers"
+        ],
+        "content_sha256": "09c2f0ef67af83c0fc1071f77dea402b2a7e7a293b700ff30f410c71084bbbf0"
+      },
+      "archive-claims": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "exam-outline",
+          "rag-evaluators"
+        ],
+        "direct_objective_ids": [
+          "assess-response-grounding-and-relevance"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Checks whether individual claims in a generated response are grounded in supplied evidence.",
+        "prerequisite_ids": [
+          "supported-claims"
+        ],
+        "content_sha256": "9020db4ba4e065b8b8256a9ae40bbbc76508a0425e9ad0b0f1e0e6f3bd19beb6",
+        "private_grading_sha256": "ca89ac70242e75e012d0ecc1c1b2097c215ee546bb2e1f1b7dcb0299c924f524",
+        "strategy_id": "multi-select-v1",
+        "validator_id": "exact-set-v1"
+      },
+      "ferry-claims": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "exam-outline",
+          "rag-evaluators"
+        ],
+        "direct_objective_ids": [
+          "assess-response-grounding-and-relevance"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Checks whether individual claims in a generated response are grounded in supplied evidence.",
+        "prerequisite_ids": [
+          "supported-claims"
+        ],
+        "content_sha256": "0a26687950cdde9df04d4343e144bbc171f8ce1710d6b019befafa218a9b8a35",
+        "private_grading_sha256": "2f84eeba746eba14bba2044848be57a48650e2390d4777d56d32af28bdcfea89",
+        "strategy_id": "multi-select-v1",
+        "validator_id": "exact-set-v1"
+      }
+    }
+  },
+  "review_refs": {}
+}

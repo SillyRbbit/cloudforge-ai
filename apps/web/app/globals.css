@@ -368,3 +368,15 @@ select{font:inherit;color:var(--text);background:var(--side);border:1px solid va
 .switch-dialog::backdrop {background:rgb(0 0 0 / 65%)}
 .switch-dialog h2 {margin:0}
 @media(max-width:650px){.topbar:has(.catalog-entry){height:auto;min-height:58px;flex-wrap:wrap;gap:8px}.topbar .catalog-entry{font-size:12px}.cert-attempts li{flex-wrap:wrap}}
+
+.course-update {margin-top:1rem;border-top:1px solid var(--line);padding-top:1rem}
+.course-update p {margin-bottom:.7rem}
+.claim-evidence {margin:0 0 1.25rem}
+.claim-evidence div {padding:.75rem 1rem;background:var(--bg);border-left:2px solid var(--line)}
+.claim-evidence div+div {margin-top:.5rem}
+.claim-evidence dt {font-weight:600;color:var(--muted)}
+.claim-evidence dd {margin:.25rem 0 0;white-space:pre-line}
+.cert-question label:has(input[type=checkbox]) {min-height:44px;align-items:center}
+.cert-question input[type=checkbox] {flex:none;width:1rem;height:1rem}
+.claim-feedback {margin:0 0 .75rem 2rem;color:var(--muted)}
+.claim-feedback strong {color:var(--text)}

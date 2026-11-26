@@ -25,8 +25,10 @@ Supply a directory containing only `descriptor.json` and a `blobs` directory of 
 | Manifest | Version 1, scoped identity, title, original attribution, versioned curriculum graph, pinned primary sources, activities, direct/supporting objective mappings and prerequisites. |
 | Source | Retain a nonblank UTF-8 text capture. An initial BOM, tabs and line endings are allowed. Other C0/C1 controls, executable shebangs and PDF headers are rejected. The digest covers the original bytes. Declare an HTTPS locator and its revision. The operator maintains an independent allowlist of exact hostnames per vendor. The technical reviewer verifies that the bytes and locator correspond to the official source. |
 | Lesson public blob | UTF-8 JSON with nonempty string fields `title`, `body`, `learning_outcome` and `worked_example`. |
-| Question public blob | UTF-8 JSON with `prompt` and `options`, with 2–12 distinct choices of the form `{"id":"choice-a","text":"…"}`. |
-| Question private blob | UTF-8 JSON with `correct_option_id` and `explanation`. Use `single-select-v1` and `answer-key-v1`. Public activity reads return only the validated public blob. |
+| Single-select public blob | UTF-8 JSON with `prompt` and `options`, with 2–12 distinct choices of the form `{"id":"choice-a","text":"…"}`. |
+| Single-select private blob | UTF-8 JSON with `correct_option_id` and `explanation`. Use `single-select-v1` and `answer-key-v1`. Public activity reads return only the validated public blob. |
+| Multi-select public blob | Use `multi-select-v1` and `exact-set-v1`. Supply `prompt` and 2–12 distinct options with stable IDs and display text. Evidence scenarios also supply the pair `source_passage` and `ai_reply`. |
+| Multi-select private blob | `correct_option_ids` is a nonempty set encoded as an array of distinct option IDs. `option_explanations` maps every option ID to a nonempty rationale. The server awards one point for exact set equality, independent of selection order. |
 
 The importer snapshots files into private storage. Validation checks schema, graph closure, source hosts, byte digests, choice references and complete separation of public and private blobs. Limits are 512 KiB per descriptor, 256 blobs, 2 MiB per blob and 16 MiB total. Imported data cannot select host code, request an adapter or execute a command. Use `npm run test:packages` for a disposable end-to-end example with synthetic content.
 

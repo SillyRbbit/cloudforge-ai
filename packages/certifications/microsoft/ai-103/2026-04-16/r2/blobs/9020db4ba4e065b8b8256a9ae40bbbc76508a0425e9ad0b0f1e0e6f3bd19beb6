@@ -1,0 +1,23 @@
+{
+  "prompt": "Which claims about the archive does the source passage support?",
+  "source_passage": "The reading room opens at 10:00 on Saturdays. Visitors must request a map folder at the desk before handling it. Personal photography is allowed only with the flash turned off.",
+  "ai_reply": "On Saturdays you can enter the reading room at 10:00. Ask at the desk before handling a map folder. You can photograph it with the flash on. Staff will email you a scan the same day.",
+  "options": [
+    {
+      "id": "room",
+      "text": "The reading room opens at 10:00 on Saturdays."
+    },
+    {
+      "id": "folder",
+      "text": "Visitors must ask at the desk before handling a map folder."
+    },
+    {
+      "id": "flash",
+      "text": "Visitors may use flash when photographing a map folder."
+    },
+    {
+      "id": "scan",
+      "text": "Staff will email a scan the same day."
+    }
+  ]
+}

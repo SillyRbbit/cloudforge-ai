@@ -2004,7 +2004,14 @@
           },
           "questions": {
             "items": {
-              "$ref": "#/components/schemas/QuestionView"
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/MultiSelectQuestion"
+                },
+                {
+                  "$ref": "#/components/schemas/QuestionView"
+                }
+              ]
             },
             "title": "Questions",
             "type": "array"
@@ -2013,7 +2020,14 @@
             "anyOf": [
               {
                 "items": {
-                  "$ref": "#/components/schemas/ReviewItem"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/MultiSelectReview"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ReviewItem"
+                    }
+                  ]
                 },
                 "type": "array"
               },
@@ -2333,6 +2347,27 @@
           "revision"
         ],
         "title": "EnrollmentSubmit",
+        "type": "object"
+      },
+      "EnrollmentUpgrade": {
+        "additionalProperties": false,
+        "properties": {
+          "generation": {
+            "minimum": 1.0,
+            "title": "Generation",
+            "type": "integer"
+          },
+          "package_revision": {
+            "exclusiveMinimum": 0.0,
+            "title": "Package Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "package_revision",
+          "generation"
+        ],
+        "title": "EnrollmentUpgrade",
         "type": "object"
       },
       "ExerciseDetail": {
@@ -4604,6 +4639,153 @@
         "title": "LoginInput",
         "type": "object"
       },
+      "MultiSelectAnswer": {
+        "additionalProperties": false,
+        "properties": {
+          "option_ids": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 12,
+            "title": "Option Ids",
+            "type": "array"
+          },
+          "revision": {
+            "minimum": 0.0,
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "option_ids",
+          "revision"
+        ],
+        "title": "MultiSelectAnswer",
+        "type": "object"
+      },
+      "MultiSelectQuestion": {
+        "properties": {
+          "ai_reply": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai Reply"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "item_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Id"
+          },
+          "item_revision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Revision"
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/OptionView"
+            },
+            "title": "Options",
+            "type": "array"
+          },
+          "prompt": {
+            "title": "Prompt",
+            "type": "string"
+          },
+          "selected_option_id": {
+            "title": "Selected Option Id",
+            "type": "null"
+          },
+          "selected_option_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Selected Option Ids",
+            "type": "array"
+          },
+          "source_passage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Passage"
+          },
+          "strategy_id": {
+            "const": "multi-select-v1",
+            "title": "Strategy Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "prompt",
+          "options",
+          "selected_option_id",
+          "strategy_id",
+          "selected_option_ids"
+        ],
+        "title": "MultiSelectQuestion",
+        "type": "object"
+      },
+      "MultiSelectReview": {
+        "properties": {
+          "correct": {
+            "title": "Correct",
+            "type": "boolean"
+          },
+          "correct_option_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Correct Option Ids",
+            "type": "array"
+          },
+          "item_id": {
+            "title": "Item Id",
+            "type": "string"
+          },
+          "option_feedback": {
+            "items": {
+              "$ref": "#/components/schemas/OptionFeedback"
+            },
+            "title": "Option Feedback",
+            "type": "array"
+          }
+        },
+        "required": [
+          "item_id",
+          "correct",
+          "correct_option_ids",
+          "option_feedback"
+        ],
+        "title": "MultiSelectReview",
+        "type": "object"
+      },
       "NetworkOutcome": {
         "properties": {
           "outcome": {
@@ -5560,6 +5742,34 @@
           "total_lessons"
         ],
         "title": "ObjectiveOutcome",
+        "type": "object"
+      },
+      "OptionFeedback": {
+        "properties": {
+          "explanation": {
+            "title": "Explanation",
+            "type": "string"
+          },
+          "option_id": {
+            "title": "Option Id",
+            "type": "string"
+          },
+          "selected": {
+            "title": "Selected",
+            "type": "boolean"
+          },
+          "supported": {
+            "title": "Supported",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "option_id",
+          "selected",
+          "supported",
+          "explanation"
+        ],
+        "title": "OptionFeedback",
         "type": "object"
       },
       "OptionView": {
@@ -10002,7 +10212,15 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ResponseInput"
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ResponseInput"
+                  },
+                  {
+                    "$ref": "#/components/schemas/MultiSelectAnswer"
+                  }
+                ],
+                "title": "Payload"
               }
             }
           },
@@ -10369,6 +10587,55 @@
           }
         },
         "summary": "Schedule Lesson"
+      }
+    },
+    "/v1/enrollments/{enrollment_id}/upgrade": {
+      "post": {
+        "operationId": "upgrade_v1_enrollments__enrollment_id__upgrade_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "enrollment_id",
+            "required": true,
+            "schema": {
+              "title": "Enrollment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnrollmentUpgrade"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnrollmentCreated"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upgrade"
       }
     },
     "/v1/exercise-results/{result_id}": {

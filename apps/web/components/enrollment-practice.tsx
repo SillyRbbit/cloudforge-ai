@@ -10,6 +10,62 @@ type Props = {
   path: string; csrf: string; courseTitle: string;
   onSessionError: (error: unknown) => Promise<boolean>; onDirty: (dirty: boolean) => void;
 };
+type Question = EnrollmentAttempt["questions"][number];
+type Review = NonNullable<EnrollmentAttempt["review"]>[number];
+type Selection = string | string[];
+
+function savedSelection(question: Question): Selection | null {
+  return "selected_option_ids" in question ? question.selected_option_ids : question.selected_option_id;
+}
+
+function sameSelection(value: Selection, saved: Selection | null) {
+  if (typeof value === "string" || !Array.isArray(saved)) return value === saved;
+  return value.length === saved.length && value.every(id => saved.includes(id));
+}
+
+function findingLabel(selected: boolean, supported: boolean, hasEvidence: boolean) {
+  if (supported && !selected) return hasEvidence ? "Missed supported claim" : "Missed correct option";
+  if (supported) return "Correct selection";
+  return selected ? "Extra selection" : "Correctly left unselected";
+}
+
+function PracticeQuestion({ question, review, value, disabled, change }: {
+  question: Question; review?: Review; value: Selection | null; disabled: boolean;
+  change: (value: Selection) => void;
+}) {
+  const multi = "selected_option_ids" in question;
+  const hasEvidence = multi && !!question.source_passage && !!question.ai_reply;
+  const selected = Array.isArray(value) ? value : [];
+  return <fieldset className="cert-question" disabled={disabled}>
+    <legend>{question.prompt}</legend>
+    {multi && <>
+      {hasEvidence && <dl className="claim-evidence">
+        <div><dt>Source passage</dt><dd>{question.source_passage}</dd></div>
+        <div><dt>AI reply</dt><dd>{question.ai_reply}</dd></div>
+      </dl>}
+      {review ? <p>{review.correct ? "1 / 1 point" : "0 / 1 point"}</p> :
+        <p>{hasEvidence ? "Select every claim the passage supports." : "Select every correct option."} An exact match earns one point.</p>}
+    </>}
+    {question.options.map(option => {
+      const feedback = review && "option_feedback" in review
+        ? review.option_feedback.find(item => item.option_id === option.id) : undefined;
+      return <div key={option.id}>
+        <label>{multi
+          ? <input type="checkbox" name={question.id} checked={selected.includes(option.id)}
+              onChange={event => change(event.target.checked
+                ? [...selected, option.id] : selected.filter(id => id !== option.id))} />
+          : <input type="radio" name={question.id} checked={value === option.id} onChange={() => change(option.id)} />}
+          {option.text}
+        </label>
+        {feedback && <p className="claim-feedback">
+          <strong>{findingLabel(feedback.selected, feedback.supported, hasEvidence)}.</strong> {feedback.explanation}
+        </p>}
+      </div>;
+    })}
+    {review && "correct_option_id" in review && <p><strong>{review.correct ? "Correct." : "Correct answer: " +
+      (question.options.find(o => o.id === review.correct_option_id)?.text ?? review.correct_option_id) + "."}</strong> <span>{review.explanation}</span></p>}
+  </fieldset>;
+}
 
 export function EnrollmentPractice(props: Props) {
   const record = useSavedRecord<EnrollmentAttempt>(props.path, props.onSessionError);
@@ -20,7 +76,7 @@ export function EnrollmentPractice(props: Props) {
 
 function PracticeEditor({ path, csrf, onDirty, onSessionError, courseTitle, initial, reload }: Props & { initial: EnrollmentAttempt; reload: () => void }) {
   const [attempt, setAttempt] = useState(initial);
-  const [edits, setEdits] = useState<Record<string,string>>({});
+  const [edits, setEdits] = useState<Record<string, Selection>>({});
   const [status, setStatus] = useState("");
   const mutation = useSavedMutation(onSessionError);
   const dirty = Object.keys(edits).length > 0;
@@ -31,20 +87,32 @@ function PracticeEditor({ path, csrf, onDirty, onSessionError, courseTitle, init
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
     window.addEventListener("beforeunload", warn);
     return () => { window.removeEventListener("beforeunload", warn); onDirty(false); };
-  }, [dirty,onDirty]);
+  }, [dirty, onDirty]);
+
+  function change(question: Question, value: Selection) {
+    setStatus("");
+    setEdits(prior => {
+      const next = { ...prior };
+      if (sameSelection(value, savedSelection(question))) delete next[question.id];
+      else next[question.id] = value;
+      return next;
+    });
+  }
+
   function save(submit: boolean) {
-    return mutation.run(async signal=>{
+    return mutation.run(async signal => {
       let latest = attempt;
-      for (const [id, option] of Object.entries(edits)) {
+      for (const [id, selection] of Object.entries(edits)) {
+        const answer = Array.isArray(selection) ? { option_ids: selection } : { option_id: selection };
         latest = await request<EnrollmentAttempt>(path + "/responses/" + encodeURIComponent(id), {
-          method: "PUT", csrf, signal, body: {option_id:option, revision:latest.revision},
+          method: "PUT", csrf, signal, body: { ...answer, revision: latest.revision },
         });
         if (signal.aborted) return;
         setAttempt(latest);
-        setEdits(prior=>{ const rest={...prior}; delete rest[id]; return rest; });
+        setEdits(prior => { const rest = { ...prior }; delete rest[id]; return rest; });
       }
       if (submit && latest.status === "in_progress") {
-        latest = await request<EnrollmentAttempt>(path + "/submit", {method:"POST",csrf,signal,body:{revision:latest.revision}});
+        latest = await request<EnrollmentAttempt>(path + "/submit", { method: "POST", csrf, signal, body: { revision: latest.revision } });
         if (signal.aborted) return;
         setAttempt(latest);
       }
@@ -53,22 +121,18 @@ function PracticeEditor({ path, csrf, onDirty, onSessionError, courseTitle, init
     });
   }
   useCourseDraftSave(dirty && active && !mutation.pending && !mutation.conflict ? () => save(false) : null);
-  return <section aria-label="Course practice"><div className="page-heading"><div><p className="eyebrow">{courseTitle} · {attempt.lesson_title}</p>
+  return <section aria-label="Course practice"><div className="page-heading"><div><p className="eyebrow">{courseTitle} · {attempt.lesson_title} · Release {attempt.pack_revision}</p>
     <h1>{active ? "Knowledge practice" : "Practice result"}</h1></div></div>
     {active ? <p>Deadline <time dateTime={attempt.deadline_at}>{new Date(attempt.deadline_at).toLocaleString()}</time></p>
       : <div className="course-start"><h2>{attempt.score} / {attempt.total}</h2><p>{attempt.status === "expired" ? "Time expired" : "Submitted"} · Knowledge check</p></div>}
-    {attempt.questions.map(q=>{
-      const review=attempt.review?.find(r=>r.item_id===q.id);
-      return <fieldset key={q.id} className="cert-question" disabled={!active || mutation.pending || mutation.conflict}><legend>{q.prompt}</legend>
-        {q.options.map(option=><label key={option.id}><input type="radio" name={q.id} checked={(edits[q.id] ?? q.selected_option_id)===option.id}
-          onChange={()=>{setStatus(""); setEdits(prev=>{const next={...prev}; if(option.id===q.selected_option_id) delete next[q.id]; else next[q.id]=option.id; return next;});}} />{option.text}</label>)}
-        {review && <p><strong>{review.correct ? "Correct." : "Correct answer: " + (q.options.find(o=>o.id===review.correct_option_id)?.text ?? review.correct_option_id) + "."}</strong> <span>{review.explanation}</span></p>}
-      </fieldset>;
-    })}
-    {active && <div className="button-row"><button className="button secondary" disabled={!dirty || mutation.pending || mutation.conflict} onClick={()=>void save(false)}>Save answers</button>
-      <button className="button primary" disabled={mutation.pending || mutation.conflict} onClick={()=>void save(true)}>Submit practice</button></div>}
+    {attempt.questions.map(question =>
+      <PracticeQuestion key={question.id} question={question} review={attempt.review?.find(r => r.item_id === question.id)}
+        value={edits[question.id] ?? savedSelection(question)} disabled={!active || mutation.pending || mutation.conflict}
+        change={value => change(question, value)} />)}
+    {active && <div className="button-row"><button className="button secondary" disabled={!dirty || mutation.pending || mutation.conflict} onClick={() => void save(false)}>Save answers</button>
+      <button className="button primary" disabled={mutation.pending || mutation.conflict} onClick={() => void save(true)}>Submit practice</button></div>}
     {mutation.error && <div role="alert" className="notice error"><p>{mutation.error}</p>
-      <button className="text-button" onClick={()=>{if(!dirty || window.confirm("Replace your unsaved selections with the latest saved answers?")) reload();}}>Refresh saved answers</button></div>}
+      <button className="text-button" onClick={() => { if (!dirty || window.confirm("Replace your unsaved selections with the latest saved answers?")) reload(); }}>Refresh saved answers</button></div>}
     {(status || dirty) && <p role="status">{dirty ? "Unsaved answers" : status}</p>}
   </section>;
 }
