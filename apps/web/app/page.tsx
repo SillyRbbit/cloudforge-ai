@@ -225,7 +225,7 @@ export default function Home() {
       if (hash === "live-lab" || hash === "storage-lab" || hash === "live-practical") {
         try {
           setLiveLab(lessonId ? { labId: decodeURIComponent(lessonId), eventId: attemptId ? decodeURIComponent(attemptId) : null,
-            coaching: hash === "live-practical" && !!attemptId && followupResult === "coach" } : null);
+            practicalPage: hash === "live-practical" && attemptId && (followupResult === "coach" || followupResult === "storage-practice") ? followupResult : undefined } : null);
           setView(hash);
         } catch { setView("course"); }
       }
@@ -561,7 +561,7 @@ export default function Home() {
       : route;
     if (labTarget) destination = `#${next}/${encodeURIComponent(labTarget.labId)}`
       + (labTarget.eventId ? `/${encodeURIComponent(labTarget.eventId)}` : "")
-      + (next === "live-practical" && labTarget.eventId && labTarget.coaching ? "/coach" : "");
+      + (next === "live-practical" && labTarget.eventId && labTarget.practicalPage ? "/" + labTarget.practicalPage : "");
     if (overlayTarget) destination = `#overlay/${encodeURIComponent(overlayTarget.overlayId)}`
       + (overlayTarget.resultId ? `/${encodeURIComponent(overlayTarget.resultId)}` : "");
     if (courseTarget) destination = `#course/final/${encodeURIComponent(courseTarget.courseFinalId)}`;

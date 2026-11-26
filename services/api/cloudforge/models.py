@@ -364,3 +364,10 @@ class LiveLabEvent(Base):
     reason: Mapped[str | None] = mapped_column(String(20))
     fields: Mapped[dict] = mapped_column(JSON)
     created_at: Mapped[float] = mapped_column(Float)
+
+
+class StoragePracticeLink(Base):
+    """Each immutable timed storage miss can link to one guided run."""
+    __tablename__ = "storage_practice_links"
+    source_event_id: Mapped[str] = mapped_column(ForeignKey("live_lab_events.id"), primary_key=True)
+    storage_run_id: Mapped[str] = mapped_column(ForeignKey("live_lab_runs.id"), index=True)

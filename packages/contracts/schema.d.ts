@@ -994,6 +994,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/live-lab/runs/{run_id}/results/{event_id}/storage-practice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Storage Practice */
+        get: operations["get_storage_practice_v1_live_lab_runs__run_id__results__event_id__storage_practice_get"];
+        put?: never;
+        /** Link Storage Practice */
+        post: operations["link_storage_practice_v1_live_lab_runs__run_id__results__event_id__storage_practice_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/note-practices/{practice_id}": {
         parameters: {
             query?: never;
@@ -2409,6 +2427,8 @@ export interface components {
              * @enum {string}
              */
             status: "active" | "passed" | "abandoned" | "failed" | "expired";
+            /** Storage Practice Sources */
+            storage_practice_sources?: components["schemas"]["PracticalEvidenceRef"][];
         };
         /** LoginInput */
         LoginInput: {
@@ -3489,6 +3509,30 @@ export interface components {
             title: string;
             /** Url */
             url: string;
+        };
+        /** StoragePracticeAccept */
+        StoragePracticeAccept: {
+            /** Expected Storage Run Id */
+            expected_storage_run_id: string | null;
+        };
+        /** StoragePracticeView */
+        StoragePracticeView: {
+            /** Cleanup Event Id */
+            cleanup_event_id: string | null;
+            latest_result: components["schemas"]["PracticalEvidenceRef"];
+            /** Replacement Event Id */
+            replacement_event_id: string | null;
+            resolving_result: components["schemas"]["PracticalEvidenceRef"] | null;
+            source: components["schemas"]["PracticalEvidenceRef"];
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "available" | "resume" | "cleanup" | "complete" | "abandoned" | "resolved" | "superseded";
+            /** Storage Run Id */
+            storage_run_id: string | null;
+            /** Unfinished */
+            unfinished: components["schemas"]["PracticalUnfinished"][];
         };
         /** StudyPlan */
         StudyPlan: {
@@ -5458,6 +5502,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LiveLabView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_storage_practice_v1_live_lab_runs__run_id__results__event_id__storage_practice_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+                event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoragePracticeView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    link_storage_practice_v1_live_lab_runs__run_id__results__event_id__storage_practice_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+                event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StoragePracticeAccept"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoragePracticeView"];
                 };
             };
             /** @description Validation Error */

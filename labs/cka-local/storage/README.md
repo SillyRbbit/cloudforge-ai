@@ -13,6 +13,8 @@ Open the [storage lab on the verification Mac](http://127.0.0.1:3014/#storage-la
 
 The result applies to replacement of the consumer Pod on this node. Node loss and backup restoration are separate storage behaviors. A failed check keeps the stage open. Inspect the recorded reason, address the prerequisite or observation, then retry the same command. Only verified replacement and verified cleanup following a successful write can complete this run. Ending early leaves an incomplete result.
 
+If you linked this run from a timed storage miss, choose **Return to linked storage practice** on the run or any saved observation. That page shows your original grade, the verified replacement and cleanup evidence as they arrive, and a choice to revisit the timed practical.
+
 ## Operator prerequisites
 
 Use the [Service lab operator profile](../runtime/README.md#configure-the-operator-terminal-once) for the dedicated local cluster and owner database. Add **both** optional fields `storage_class` and `storage_class_uid` using independently confirmed values for an existing class. In explicit terminal mode, supply `LAB_STORAGE_CLASS` and `LAB_STORAGE_CLASS_UID` alongside the complete existing target settings. The owner web services have no cluster execution endpoint.

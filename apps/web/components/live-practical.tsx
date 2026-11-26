@@ -5,6 +5,8 @@ import { useSavedMutation, useSavedRecord } from "../lib/use-saved-record";
 import type { LiveLabRoute } from "./live-lab";
 import { PracticalCoaching, practicalOutcomes, practicalRequirements } from "./practical-coach";
 
+import { StoragePracticePanel } from "./storage-practice";
+
 type Open = (route: LiveLabRoute | null) => void;
 type SessionError = (error: unknown) => Promise<boolean>;
 type Practical = NonNullable<LiveLabRun["practical"]>;
@@ -122,13 +124,19 @@ function Saved({route, csrf, onOpen, onLesson, onSessionError}: {route: LiveLabR
   if (run.lab_type !== "practical" || !p) return <p role="alert">Open this record from its lab in History.</p>;
   const event = route.eventId ? run.events.find(e => e.id === route.eventId) : null;
   const coachEvent = event && (p.result?.event_id === event.id || event.status === "expired");
-  if (route.coaching && coachEvent) return <PracticalCoaching runId={run.id} eventId={event.id} practical={p} onSessionError={onSessionError} />;
+  const storageMiss = event && p.result?.event_id === event.id && p.result.requirements.some(r => r.id === "volume" && !r.passed);
+  if (route.practicalPage === "storage-practice") {
+    return storageMiss ? <StoragePracticePanel runId={run.id} eventId={event.id} csrf={csrf} onSessionError={onSessionError} />
+      : <p role="alert">This record has no graded storage miss.</p>;
+  }
+  if (route.practicalPage === "coach" && coachEvent) return <PracticalCoaching runId={run.id} eventId={event.id} practical={p} onSessionError={onSessionError} />;
   if (route.eventId) return <><button className="text-button" onClick={() => onOpen({labId: run.id, eventId: null})}>← Back to attempt</button>
     {event ? <article className="live-lab-card" aria-label="Saved practical record">
       <p>Attempt {p.attempt_number} · Scenario {p.variant} · Fixture revision {run.fixture_revision}</p>
       {p.result?.event_id === event.id && <><p>{p.assisted ? "Submitted with a requested hint." : "Submitted without a hint."}</p>
         <Grade result={p.result} onLesson={onLesson} /></>}
-      {coachEvent && <button className="button secondary" onClick={() => onOpen({labId: run.id, eventId: event.id, coaching: true})}>Coach me from my live practical</button>}
+      {coachEvent && <button className="button secondary" onClick={() => onOpen({labId: run.id, eventId: event.id, practicalPage: "coach"})}>Coach me from my live practical</button>}
+      {storageMiss && <button className="text-button" onClick={() => onOpen({labId: run.id, eventId: event.id, practicalPage: "storage-practice"})}>Practice this storage miss, then retry</button>}
       <Evidence event={event} /></article> : <p role="alert">This record is unavailable in this attempt.</p>}</>;
   const stage = run.preparation_status === "needed" && run.next_stage === "preflight" ? "prepare" : run.next_stage;
   function hint() {

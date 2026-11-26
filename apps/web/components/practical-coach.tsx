@@ -21,18 +21,18 @@ export const practicalRequirements = {
 const actions: Record<Activity, string> = {
   "service-lab": "Open guided Service repair lab",
   "network-policy": "Open NetworkPolicy exercise",
-  "storage-lab": "Open storage persistence lab",
+  "storage-lab": "Practice this storage miss, then retry",
   practical: "View timed practical attempts",
 };
 
 const labRoutes = { "service-lab": "#live-lab", "storage-lab": "#storage-lab", practical: "#live-practical" };
 
-function attemptLabel(number: number) {
+export function attemptLabel(number: number) {
   const kind = number === 1 ? "first attempt" : number === 2 ? "retry" : "repeat";
   return `Attempt ${number} · ${kind}`;
 }
 
-function resultHref(runId: string, eventId: string) {
+export function resultHref(runId: string, eventId: string) {
   return `#live-practical/${encodeURIComponent(runId)}/${encodeURIComponent(eventId)}`;
 }
 
@@ -54,12 +54,12 @@ function EvidenceLinks({ coach }: {coach: PracticalCoach}) {
   })}</ul>;
 }
 
-function workHref(work: Unfinished) {
+export function workHref(work: Unfinished) {
   if (work.kind === "coach") return `?coach=${encodeURIComponent(work.id)}#coach`;
   return `${labRoutes[work.kind]}/${encodeURIComponent(work.id)}`;
 }
 
-function workLabel(work: Unfinished) {
+export function workLabel(work: Unfinished) {
   if (work.kind === "coach") return `Resume coach session · ${work.scope ?? "workloads-02"}`;
   return { "service-lab": "Resume guided Service repair lab", "storage-lab": "Resume storage persistence lab", practical: "Resume timed practical" }[work.kind];
 }
@@ -96,6 +96,10 @@ export function PracticalCoaching({runId, eventId, practical, onSessionError}: {
         return;
       }
       setNotice("");
+      if (activity === "storage-lab" && fresh.evidence) {
+        window.location.assign(resultHref(fresh.evidence.run_id, fresh.evidence.event_id) + "/storage-practice");
+        return;
+      }
       if (!confirmSwitch && fresh.unfinished.some(work => work.kind !== activity)) setSwitchTo(activity);
       else window.location.assign(activityHref(activity, fresh.unfinished));
     });
@@ -114,6 +118,9 @@ export function PracticalCoaching({runId, eventId, practical, onSessionError}: {
       {activity && <button className="button primary" disabled={check.pending} onClick={() => choose(activity)}>{actions[activity]}</button>}
       <button className="button secondary" disabled={check.pending} onClick={() => choose("practical")}>{actions.practical}</button>
     </div>
+    {practical.result?.requirements.some(r => r.id === "volume" && !r.passed) &&
+      (activity !== "storage-lab" || coach.evidence?.event_id !== eventId) &&
+      <p><a href={resultHref(runId, eventId) + "/storage-practice"}>View storage practice for this result</a></p>}
     {coach.unfinished.length > 0 && <aside className="coach-activity" aria-label="Unfinished work">
       <h3>Your unfinished work</h3>
       <ul>{coach.unfinished.map(work => <li key={work.id}><a href={workHref(work)}>{workLabel(work)}</a></li>)}</ul>

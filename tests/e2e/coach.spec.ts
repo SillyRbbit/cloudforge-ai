@@ -2,7 +2,7 @@ import { devices, type Page } from '@playwright/test';
 import type { StudyPlan } from '../../apps/web/lib/types';
 import { mkdir } from 'node:fs/promises';
 import { test, expect } from './coach-fixture';
-import { preflightWithoutCluster, seedPracticalObservations, type PracticalRequirement } from './live-lab-operator';
+import { preflightWithoutCluster, seedPracticalObservations, seedStorageObservations, type PracticalRequirement } from './live-lab-operator';
 
 const original = 'cka-secret-deployment';
 const variation = 'cka-secret-deployment-transfer';
@@ -225,11 +225,15 @@ function expectPlanWithReservations(actual: StudyPlan, original: StudyPlan, date
   });
 }
 
-async function signInAfterTimeAdvance(page: Page, url: string) {
-  await page.goto(url);
+async function signInSavedOwner(page: Page) {
   await page.getByLabel('Email', { exact: true }).fill('coach@cloudforge.test');
   await page.getByLabel('Password', { exact: true }).fill('Local-coach-fixture-only!');
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+}
+
+async function signInAfterTimeAdvance(page: Page, url: string) {
+  await page.goto(url);
+  await signInSavedOwner(page);
   await expect(page.getByTestId('dashboard-coach')).toBeEnabled();
 }
 
@@ -396,75 +400,172 @@ for (const device of ['desktop', 'mobile'] as const) {
       ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, userAgent: devices['Pixel 7'].userAgent }
       : { viewport: { width: 1440, height: 900 } });
 
-    test('live practical coaching traces the Harbor storage miss to the exact Orchard retry after restart', { tag: '@restart-web' }, async ({ page, coachApp }) => {
-      await setupOwner(page, coachApp.url);
-      const { read } = account(page, coachApp.url);
+    test('linked storage practice keeps Harbor’s grade while the learner verifies readback, cleans up and chooses a timed retry', { tag: '@restart-web' }, async ({ page, coachApp }) => {
+      test.setTimeout(90_000);
+      const { url, databasePath } = coachApp;
+      await setupOwner(page, url);
+      const { read, save } = account(page, url);
+      const runs = '/live-lab/runs';
       const harbor = await gradedPractical(page, coachApp, ['volume'], undefined, true);
+      const source = await read(runs + '/' + harbor.id);
+      const path = runs + '/' + harbor.id + '/results/' + harbor.result.event_id + '/storage-practice';
+      const bookmark = harbor.url + '/storage-practice';
       await coachFromResult(page, harbor.url);
       const card = practicalCoach(page);
-      const decision = await read('/live-lab/runs/' + harbor.id + '/coach');
-      expect(decision).toMatchObject({ state: 'recommended', requirement: 'volume', activity: 'storage-lab' });
-      await expect(card).toContainText(decision.reason);
-      await expect(card).toContainText(/emptyDir|pod.local/i);
-      await expect(card).toContainText(/hint|assisted/i);
-      await expect(card.locator('a[href="' + harbor.hash + '"]').first()).toBeVisible();
-
-      const unscheduled = await read('/live-lab/runs?lab_type=storage-03');
-      await card.getByRole('button', { name: 'Open storage persistence lab' }).click();
-      await expect(page).toHaveURL(coachApp.url + '/#storage-lab');
-      await expect(page.getByRole('button', { name: 'Start live lab' })).toBeVisible();
-      expect(await read('/live-lab/runs?lab_type=storage-03')).toEqual(unscheduled);
-      await coachApp.restartApp();
-      await page.goto(harbor.url + '/coach');
-      await expect(card).toContainText(decision.reason);
-      expect(await read('/live-lab/runs/' + harbor.id + '/coach')).toEqual(decision);
-
-      await card.getByRole('button', { name: 'Open storage persistence lab' }).click();
-      await page.getByRole('button', { name: 'Start live lab' }).click();
+      const start = card.getByRole('button', { name: 'Practice this storage miss, then retry', exact: true });
+      await expect(card).toContainText(/emptyDir/);
+      await expect(card).toContainText(/hint requested/i);
+      await start.click();
+      await expect(page).toHaveURL(bookmark);
+      const practice = page.getByRole('region', { name: 'Linked storage practice', exact: true });
+      expect((await read(runs + '?lab_type=storage-03')).runs).toHaveLength(0);
+      expect(await read(path)).toMatchObject({ state: 'available', storage_run_id: null,
+        source: { run_id: harbor.id, event_id: harbor.result.event_id, score: 2, assisted: true } });
+      await practice.getByRole('button', { name: 'Link and start storage practice', exact: true }).click();
       await expect(page).toHaveURL(/#storage-lab\/[a-f0-9-]+$/);
-      const storageUrl = page.url();
-      const storageId = storageUrl.split('/').at(-1)!;
-      const storage = await read('/live-lab/runs/' + storageId);
-      await coachApp.restartApp();
-      await page.goto(harbor.url + '/coach');
-      await card.getByRole('button', { name: 'Open storage persistence lab' }).click();
-      await expect(page).toHaveURL(storageUrl);
-      expect(await read('/live-lab/runs/' + storageId)).toEqual(storage);
+      const runUrl = page.url(), storageId = runUrl.split('/').at(-1)!;
+      const linked = await read(path);
+      expect(linked).toMatchObject({ state: 'resume', storage_run_id: storageId, replacement_event_id: null });
+      expect(await save('post', path, { expected_storage_run_id: null })).toEqual(linked);
+      expect((await read(runs + '?lab_type=storage-03')).runs).toHaveLength(1);
 
-      await page.goto(harbor.url + '/coach');
-      await card.getByRole('button', { name: 'View timed practical attempts' }).click();
-      await card.getByRole('button', { name: 'Switch activity', exact: true }).click();
-      await expect(page).toHaveURL(coachApp.url + '/#live-practical');
-      await expect(page.getByRole('button', { name: 'Start another practical' })).toBeVisible();
-      expect((await read('/live-lab/runs?lab_type=practical')).runs).toHaveLength(1);
-      expect(await read('/live-lab/runs/' + storageId)).toEqual(storage);
-      // The learner leaves Harbor's decision open while the terminal records the Orchard retry.
-      await page.goto(harbor.url + '/coach');
-      const storageAction = card.getByRole('button', { name: 'Open storage persistence lab' });
-      await expect(storageAction).toBeVisible();
-      const orchard = await gradedPractical(page, coachApp, [], harbor.id);
-      expect(orchard.result.outcome).toBe('retry_pass');
-      await storageAction.click();
-      await expect(page).toHaveURL(harbor.url + '/coach');
-      const resolved = await read('/live-lab/runs/' + harbor.id + '/coach');
-      expect(resolved).toMatchObject({ state: 'resolved', activity: null,
-        evidence: { run_id: orchard.id, event_id: orchard.result.event_id, assisted: false } });
-      await expect(card).toContainText(resolved.reason);
-      await expect(card).toContainText(/retry/i);
-      await expect(card.getByRole('button', { name: 'Open storage persistence lab' })).toHaveCount(0);
+      seedStorageObservations(databasePath, storageId, ['preflight', 'write', 'missing_backing']);
       await coachApp.restartApp();
       await page.reload();
-      await expect(card).toContainText(resolved.reason);
-      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-      await card.locator('a[href="' + orchard.hash + '"]').first().click();
-      await expect(page).toHaveURL(orchard.url);
+      await expect(page).toHaveURL(runUrl);
+      await expect(page.getByLabel('Current lab step')).toContainText(storageId + ' replace');
+      const returnToSource = page.getByRole('link', { name: 'Return to linked storage practice', exact: true });
+      await expect(returnToSource).toHaveAttribute('href', harbor.hash + '/storage-practice');
+      await expect(page.getByRole('link', { name: 'Open source practical result', exact: true })).toHaveAttribute('href', harbor.hash);
+      await returnToSource.click();
+      await expect(page).toHaveURL(bookmark);
+      await practice.getByText('Resume linked storage practice', { exact: true }).click();
+      await expect(page).toHaveURL(runUrl);
+
+      seedStorageObservations(databasePath, storageId, ['replace']);
+      await returnToSource.click();
+      const pending = await read(path);
+      expect(pending).toMatchObject({ state: 'cleanup', storage_run_id: storageId, cleanup_event_id: null });
+      await practice.getByText('Finish storage cleanup', { exact: true }).click();
+      await expect(page).toHaveURL(runUrl);
+      await expect(page.getByLabel('Current lab step')).toContainText(storageId + ' cleanup');
+      seedStorageObservations(databasePath, storageId, ['cleanup']);
+      await coachApp.restartApp();
+      await page.goto(bookmark);
+      await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+      await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
+      await page.goto(bookmark);
+      await signInSavedOwner(page);
+      await expect(practice).toBeVisible();
+      await expect(page).toHaveURL(bookmark);
+      const completed = await read(path);
+      const storage = await read(runs + '/' + storageId);
+      expect(storage.status).toBe('passed');
+      const replacement = storage.events.find((e: {stage: string; status: string}) => e.stage === 'replace' && e.status === 'verified');
+      const cleanup = storage.events.at(-1);
+      expect(completed).toMatchObject({ state: 'complete', replacement_event_id: replacement.id,
+        cleanup_event_id: cleanup.id, storage_run_id: storageId, resolving_result: null });
+      expect(cleanup.fields).toMatchObject({ owned_objects_remaining: 0, backing_disposition: 'removed' });
+      const markerUrl = runUrl + '/' + replacement.id;
+      await practice.getByRole('link', { name: 'Review verified marker readback' }).click();
+      await expect(page).toHaveURL(markerUrl);
+      await expect(page.getByRole('article', { name: 'Saved lab record' })).toContainText(replacement.fields.marker);
+      await returnToSource.click();
+      await practice.getByRole('link', { name: 'Review cleanup evidence' }).click();
+      await expect(page).toHaveURL(runUrl + '/' + cleanup.id);
+      await expect(page.getByRole('article', { name: 'Saved lab record' })).toContainText('removed');
+      await returnToSource.click();
+      expect(await read(runs + '/' + harbor.id)).toEqual(source);
+      expect((await read(runs + '?lab_type=practical')).runs).toHaveLength(1);
+
+      await practice.getByRole('button', { name: 'View timed practical attempts' }).click();
+      await expect(page).toHaveURL(url + '/#live-practical');
+      expect((await read(runs + '?lab_type=practical')).runs).toHaveLength(1);
+      await page.getByRole('button', { name: 'Start another practical' }).click();
+      await expect(page).toHaveURL(/#live-practical\/[a-f0-9-]+$/);
+      const retryUrl = page.url(), retryId = retryUrl.split('/').at(-1)!;
+      const retry = await read(runs + '/' + retryId);
+      expect(retry.practical).toMatchObject({ variant: 'orchard', result: null, assisted: false, deadline_at: null });
+      seedPracticalObservations(databasePath, retryId, ['preflight', 'setup', 'submit', 'cleanup']);
+      const outcome = (await read(runs + '/' + retryId)).practical.result;
+      expect(outcome).toMatchObject({ outcome: 'retry_pass', score: 3 });
+      await coachApp.restartApp();
+      await page.goto(bookmark);
+      const resolved = await read(path);
+      expect(resolved).toMatchObject({ state: 'resolved', storage_run_id: storageId,
+        replacement_event_id: replacement.id, resolving_result: { run_id: retryId, event_id: outcome.event_id } });
+      const resolvingHash = '#live-practical/' + retryId + '/' + outcome.event_id;
+      await practice.locator('a[href="' + resolvingHash + '"]').first().click();
+      await expect(page).toHaveURL(retryUrl + '/' + outcome.event_id);
       await expect(page.getByRole('region', { name: 'Practical assessment result' })).toContainText('Retry pass');
-      await page.goto(harbor.url + '/coach');
-      await card.locator('a[href="' + harbor.hash + '"]').first().click();
-      await expect(page).toHaveURL(harbor.url);
+      await page.goto(bookmark);
+      await practice.locator('a[href="' + harbor.hash + '"]').first().click();
       await expect(page.getByRole('region', { name: 'Practical assessment result' })).toContainText('2 / 3');
-      expect((await read('/live-lab/runs/' + harbor.id)).practical.result).toEqual(harbor.result);
-      expect((await read('/live-lab/runs?lab_type=practical')).runs).toHaveLength(2);
+      expect(await read(runs + '/' + harbor.id)).toEqual(source);
+      expect(await read(runs + '/' + storageId)).toEqual(storage);
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    });
+
+    test('linked storage practice reuses unfinished work and rechecks a stale proposal before creating a link', { tag: '@restart-web' }, async ({ page, coachApp }) => {
+      test.setTimeout(90_000);
+      const { url, databasePath } = coachApp;
+      await setupOwner(page, url);
+      const { read, save } = account(page, url);
+      const runs = '/live-lab/runs';
+      const harbor = await gradedPractical(page, coachApp, ['volume']);
+      const active = await save('post', runs, { lab_type: 'storage-03' });
+      seedStorageObservations(databasePath, active.id, ['preflight', 'write']);
+      const initial = await read(runs + '/' + active.id);
+      const { offer } = await seedPolicyRepair(page, url, true);
+      const due = await save('post', '/coach/followups/' + offer.id, {
+        command: 'accept', scheduled_date: daysAfter(offer.suggested_date, -3), revision: offer.revision,
+      });
+      const { session } = await save('post', '/coach/start', { scope: 'dashboard' });
+      expect(session).toMatchObject({ action: 'followup', target_id: due.id });
+      const priorSession = await read(dashboardSession);
+      const priorReview = await read('/coach/followups/' + due.id);
+      await coachFromResult(page, harbor.url);
+      const card = practicalCoach(page);
+      const action = card.getByRole('button', { name: 'Practice this storage miss, then retry' });
+      await action.click();
+      const practice = page.getByRole('region', { name: 'Linked storage practice', exact: true });
+      const link = practice.getByRole('button', { name: 'Link and resume storage practice' });
+      await link.click();
+      await practice.getByRole('button', { name: 'Keep my current work' }).click();
+      const path = runs + '/' + harbor.id + '/results/' + harbor.result.event_id + '/storage-practice';
+      expect(await read(path)).toMatchObject({ state: 'available', storage_run_id: null });
+      await link.click();
+      await practice.getByRole('button', { name: 'Switch activity', exact: true }).click();
+      await expect(page).toHaveURL(url + '/#storage-lab/' + active.id);
+      expect((await read(runs + '/' + active.id)).events).toEqual(initial.events);
+      expect(await read(dashboardSession)).toEqual(priorSession);
+      expect(await read('/coach/followups/' + due.id)).toEqual(priorReview);
+      expect((await read(runs + '?lab_type=storage-03')).runs.map((r: {id: string}) => r.id)).toEqual([active.id]);
+
+      // An unlinked newer miss has its own exact source even if the learner already practiced the older miss.
+      seedStorageObservations(databasePath, active.id, ['replace', 'cleanup']);
+      const orchard = await gradedPractical(page, coachApp, ['volume'], harbor.id);
+      await coachFromResult(page, orchard.url);
+      await action.click();
+      const accept = practice.getByRole('button', { name: 'Link and start storage practice', exact: true });
+      await expect(accept).toBeVisible();
+      // One tab still shows the old coach choice, another its unaccepted practice proposal.
+      const coachTab = await page.context().newPage();
+      await coachTab.goto(orchard.url + '/coach');
+      const oldChoice = practicalCoach(coachTab).getByRole('button', { name: 'Practice this storage miss, then retry' });
+      await expect(oldChoice).toBeVisible();
+      const repeat = await gradedPractical(page, coachApp, [], orchard.id);
+      await oldChoice.click();
+      await expect(coachTab).toHaveURL(orchard.url + '/coach');
+      await expect(practicalCoach(coachTab).locator('a[href="' + repeat.hash + '"]').first()).toBeVisible();
+      await coachTab.close();
+      await accept.click();
+      await expect(page).toHaveURL(orchard.url + '/storage-practice');
+      await expect(practice.getByRole('link', { name: 'Open resolving timed result' })).toHaveAttribute('href', repeat.hash);
+      expect(await read(runs + '/' + orchard.id + '/results/' + orchard.result.event_id + '/storage-practice')).toMatchObject({
+        state: 'resolved', storage_run_id: null, resolving_result: { event_id: repeat.result.event_id, outcome: 'repeat_pass' },
+      });
+      expect((await read(runs + '?lab_type=storage-03')).runs).toHaveLength(1);
     });
 
     test('live practical coaching prioritizes multiple misses and requires a switch while the oldest review stays due', { tag: '@restart-web' }, async ({ page, coachApp }) => {

@@ -13,13 +13,6 @@ PASS_OBSERVATIONS = {
 }
 
 
-def evidence_ref(exam):
-    result = exam.result
-    return dict(run_id=exam.run_id, event_id=result["event_id"], variant=exam.variant,
-                attempt_number=exam.attempt_number, assisted=exam.hint_at is not None,
-                outcome=result["outcome"], score=result["score"], total=result["total"])
-
-
 def miss_reason(requirement, variant, fields):
     if requirement == "service":
         count = fields["ready_endpoints"]
@@ -49,20 +42,7 @@ def unfinished_work(db, owner):
     return work
 
 
-def recommendation(db, owner, run_id):
-    run = live_lab.owned(db, owner, run_id)
-    if run.lab_type != live_practical.TYPE:
-        raise live_lab.LiveLabError(404, "practical_not_found", "The timed practical was not found.")
-    source = db.get(LivePractical, run_id)
-    view = dict(state="ungraded", source=None, evidence=None, requirement=None, activity=None, resolutions=[],
-                unfinished=unfinished_work(db, owner),
-                reason="This attempt has no graded submission to use for coaching.")
-    if not source.result:
-        if source.expired_at is not None or (source.deadline is not None and run.next_stage == "submit"
-                                            and live_practical.now() >= source.deadline):
-            view["reason"] = "This attempt expired before a graded submission, so it contributes no evidence about any requirement."
-        return view
-
+def graded_evidence(db, owner, run, source):
     # A checked event and its result are recorded together. Blocked stages, hints, expiry and cleanup
     # cannot supersede a grade. The owner has at most one active timed run and run numbers are unique.
     graded = db.execute(select(LivePractical, LiveLabEvent)
@@ -80,13 +60,31 @@ def recommendation(db, owner, run_id):
             if key in source_misses:
                 if finding["passed"]:
                     if key not in resolved:
-                        resolved[key] = evidence_ref(exam)
+                        resolved[key] = live_practical.evidence_ref(exam)
                 else:
                     resolved.pop(key, None)
 
     latest, event = graded[-1]
-    latest_ref = evidence_ref(latest)
-    view.update(source=evidence_ref(source), evidence=latest_ref,
+    return latest, event, resolved
+
+
+def recommendation(db, owner, run_id):
+    run = live_lab.owned(db, owner, run_id)
+    if run.lab_type != live_practical.TYPE:
+        raise live_lab.LiveLabError(404, "practical_not_found", "The timed practical was not found.")
+    source = db.get(LivePractical, run_id)
+    view = dict(state="ungraded", source=None, evidence=None, requirement=None, activity=None, resolutions=[],
+                unfinished=unfinished_work(db, owner),
+                reason="This attempt has no graded submission to use for coaching.")
+    if not source.result:
+        if source.expired_at is not None or (source.deadline is not None and run.next_stage == "submit"
+                                            and live_practical.now() >= source.deadline):
+            view["reason"] = "This attempt expired before a graded submission, so it contributes no evidence about any requirement."
+        return view
+
+    latest, event, resolved = graded_evidence(db, owner, run, source)
+    latest_ref = live_practical.evidence_ref(latest)
+    view.update(source=live_practical.evidence_ref(source), evidence=latest_ref,
                 resolutions=[dict(requirement=key, evidence=resolved[key]) for key in ACTIVITIES if key in resolved])
     misses = {r["id"] for r in latest.result["requirements"] if not r["passed"]}
     for key, activity in ACTIVITIES.items():

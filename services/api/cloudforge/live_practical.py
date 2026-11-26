@@ -52,6 +52,13 @@ def state(run, exam):
     return "running" if exam.started_at is not None else "preparing"
 
 
+def evidence_ref(exam):
+    result = exam.result
+    return dict(run_id=exam.run_id, event_id=result["event_id"], variant=exam.variant,
+                attempt_number=exam.attempt_number, assisted=exam.hint_at is not None,
+                outcome=result["outcome"], score=result["score"], total=result["total"])
+
+
 def view(run, exam):
     current = state(run, exam)
     return dict(variant=exam.variant, attempt_number=exam.attempt_number, ticket=TICKETS[exam.variant],

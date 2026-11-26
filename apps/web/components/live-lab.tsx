@@ -1,13 +1,14 @@
 import { useState } from "react";
 import { request } from "../lib/api";
 import type { LiveLabRun } from "../lib/types";
+import { resultHref } from "./practical-coach";
 import { useSavedMutation, useSavedRecord } from "../lib/use-saved-record";
 
 export const liveLabEntry = "Open live Kubernetes lab";
 export const liveLabLessonIds = ["cka-service-selectors", "cka-application-configuration", "cka-network-policy"];
 export const storageLabEntry = "Open live storage lab";
 export const storageLabTitle = "Prove data survives Pod replacement";
-export type LiveLabRoute = { labId: string; eventId: string | null; lab?: "storage-lab" | "live-practical"; coaching?: boolean };
+export type LiveLabRoute = { labId: string; eventId: string | null; lab?: "storage-lab" | "live-practical"; practicalPage?: "coach" | "storage-practice" };
 type OpenLab = (route: LiveLabRoute | null) => void;
 type SessionError = (error: unknown) => Promise<boolean>;
 type LabEvent = LiveLabRun["events"][number];
@@ -199,13 +200,24 @@ function SavedLab({ route, csrf, onOpen, onSessionError, storage }: {
   if (!saved.data) return saved.error ? <ReadError message={saved.error} retry={saved.retry} /> : <p role="status">Opening saved lab run…</p>;
   const run = saved.data;
   if (run.lab_type === "practical" || storage !== storageRun(run)) return <p role="alert">Open this record from its matching lab in History.</p>;
+  const sources = run.storage_practice_sources ?? [];
+  const sourceLinks = sources.length > 0 && <section className="live-lab-card" aria-label="Linked practical results">
+    <h2>Practice for a timed storage miss</h2>
+    {sources.map(source => <div key={source.event_id}>
+      <p>Attempt {source.attempt_number} · {source.variant} · {source.score}/{source.total} on the timed practical</p>
+      <div className="button-row">
+        <a href={resultHref(source.run_id, source.event_id) + "/storage-practice"}>Return to linked storage practice</a>
+        <a href={resultHref(source.run_id, source.event_id)}>Open source practical result</a>
+      </div>
+    </div>)}
+  </section>;
   if (route.eventId) {
     const event = run.events.find(item => item.id === route.eventId);
     return <><button className="text-button" onClick={() => onOpen({labId: run.id, eventId: null})}>← Back to saved run</button>
-      {event ? <EventRecord event={event} run={run} /> : <p className="notice error" role="alert">This record is unavailable in this run.</p>}</>;
+      {event ? <EventRecord event={event} run={run} /> : <p className="notice error" role="alert">This record is unavailable in this run.</p>}{sourceLinks}</>;
   }
-  return <RunSteps key={run.id} initial={run} path={path} csrf={csrf} onOpen={onOpen}
-    onSessionError={onSessionError} refresh={saved.retry} />;
+  return <>{sourceLinks}<RunSteps key={run.id} initial={run} path={path} csrf={csrf} onOpen={onOpen}
+    onSessionError={onSessionError} refresh={saved.retry} /></>;
 }
 
 function needsPreparation(run: LiveLabRun) {
