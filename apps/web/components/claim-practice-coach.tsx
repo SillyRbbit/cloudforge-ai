@@ -2,9 +2,10 @@ import { useEffect, useRef } from "react";
 import { request } from "../lib/api";
 import { useSavedMutation, useSavedRecord } from "../lib/use-saved-record";
 import type { EnrollmentAttempt, FoundryClaimCoach } from "../lib/types";
+import { FreshClaimPractice } from "./fresh-claim-practice";
 import { LinkedFoundryReviews } from "./foundry-claim-practice";
 
-export type ClaimCoachLocation = { page: "claim-coach"; id: string; attempt: string; claim?: { question: string; option: string } };
+export type ClaimCoachLocation = { page: "claim-coach"; id: string; attempt: string; claim?: { question: string; option: string }; fresh?: boolean; check?: number };
 type Controls = { csrf: string; onSessionError: (error: unknown) => Promise<boolean> };
 
 const encode = encodeURIComponent;
@@ -60,26 +61,31 @@ export function ClaimPracticeCoach({ location, csrf, onSessionError }: Controls 
   const finding = data?.finding;
   const detail = location.claim;
   const exact = detail && finding && detail.question === finding.question_id && detail.option === finding.option_id;
+  const suffix = detail ? "/claims/" + encode(detail.question) + "/" + encode(detail.option) : "";
+  const claimHref = coachHref + suffix;
   return <div className="foundry-lab">
     <nav className="course-tools button-row" aria-label="Practice navigation"><a href={resultHref}>Open submitted practice result</a>
+      {location.fresh && <a href={claimHref}>Open original scored claim</a>}
       <a href={root}>Course overview</a></nav>
     {!data ? <LoadStatus {...saved} /> : <>
       <section className="cert-card" aria-label="Claim-practice coaching">
         <p className="eyebrow">AI-103 · Submitted knowledge check · {data.score} / {data.total}</p>
-        <h1 ref={heading} tabIndex={-1}>{detail ? "Review the scored claim" : "Coach me from my claim-practice result"}</h1>
+        <h1 ref={heading} tabIndex={-1}>{location.fresh ? "Fresh claim practice" : detail ? "Review the scored claim" : "Coach me from my claim-practice result"}</h1>
         {detail && !exact ? <p role="alert">This claim does not match the saved recommendation. <a href={coachHref}>Open saved coaching</a></p>
-          : <><p>{data.action}</p>
+          : <>{!location.fresh && <p>{data.action}</p>}
             {data.outcome === "complete" ? <a className="button primary" href={resultHref}>Finish</a>
               : finding && (!exact ? <>
                 <a className="button primary" href={coachHref + "/claims/" + encode(finding.question_id) + "/" + encode(finding.option_id)}>Review this claim</a>
                 {data.retry_attempt_id && <Retry data={data} path={path} root={root} csrf={csrf} refresh={saved.retry} onSessionError={onSessionError} />}
               </> : <>
-                <section aria-label="Saved claim evidence" className="foundry-answer">
+                {!location.fresh && <section aria-label="Saved claim evidence" className="foundry-answer">
                   <h2>{data.outcome === "extra_unsupported" ? "Extra unsupported selection" : "Missed supported claim"}</h2>
                   <dl className="foundry-fields"><div><dt>Original passage</dt><dd>{finding.passage}</dd></div>
                     <div><dt>Scored claim</dt><dd>{finding.claim}</dd></div>
                     <div><dt>Saved feedback</dt><dd>{finding.feedback}</dd></div></dl>
-                </section>
+                </section>}
+                <FreshClaimPractice path={path + suffix + "/fresh-practice"} href={claimHref + "/fresh-practice"}
+                  offer={!location.fresh} checkNumber={location.check} outcome={data.outcome} csrf={csrf} onSessionError={onSessionError} />
                 <Retry data={data} path={path} root={root} csrf={csrf} refresh={saved.retry} onSessionError={onSessionError} />
               </>)}
           </>}

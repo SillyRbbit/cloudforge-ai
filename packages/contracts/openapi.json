@@ -4814,6 +4814,144 @@
         "title": "FoundryQuestion",
         "type": "object"
       },
+      "FreshClaimAnswer": {
+        "additionalProperties": false,
+        "properties": {
+          "answer": {
+            "title": "Answer",
+            "type": "boolean"
+          },
+          "expected_checks": {
+            "minimum": 0.0,
+            "title": "Expected Checks",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "expected_checks",
+          "answer"
+        ],
+        "title": "FreshClaimAnswer",
+        "type": "object"
+      },
+      "FreshClaimCheckView": {
+        "properties": {
+          "answer": {
+            "title": "Answer",
+            "type": "boolean"
+          },
+          "correct": {
+            "title": "Correct",
+            "type": "boolean"
+          },
+          "explanation": {
+            "title": "Explanation",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "outcome": {
+            "enum": [
+              "first_unassisted",
+              "correction",
+              "repeat",
+              "incorrect"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          }
+        },
+        "required": [
+          "number",
+          "answer",
+          "correct",
+          "outcome",
+          "explanation"
+        ],
+        "title": "FreshClaimCheckView",
+        "type": "object"
+      },
+      "FreshClaimItem": {
+        "properties": {
+          "claim": {
+            "title": "Claim",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "passage": {
+            "title": "Passage",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "revision",
+          "passage",
+          "claim"
+        ],
+        "title": "FreshClaimItem",
+        "type": "object"
+      },
+      "FreshClaimPracticeView": {
+        "properties": {
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/FreshClaimCheckView"
+            },
+            "title": "Checks",
+            "type": "array"
+          },
+          "item": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FreshClaimItem"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "practice_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Practice Id"
+          },
+          "prior_exposure": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prior Exposure"
+          }
+        },
+        "required": [
+          "practice_id",
+          "item",
+          "prior_exposure",
+          "checks"
+        ],
+        "title": "FreshClaimPracticeView",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -12233,6 +12371,222 @@
           }
         },
         "summary": "Read Foundry Claim Coach"
+      }
+    },
+    "/v1/enrollments/{enrollment_id}/attempts/{attempt_id}/claim-practice-coach/claims/{question_id}/{option_id}/fresh-practice": {
+      "get": {
+        "operationId": "read_fresh_claim_v1_enrollments__enrollment_id__attempts__attempt_id__claim_practice_coach_claims__question_id___option_id__fresh_practice_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "enrollment_id",
+            "required": true,
+            "schema": {
+              "title": "Enrollment Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "attempt_id",
+            "required": true,
+            "schema": {
+              "title": "Attempt Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "question_id",
+            "required": true,
+            "schema": {
+              "title": "Question Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "option_id",
+            "required": true,
+            "schema": {
+              "title": "Option Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FreshClaimPracticeView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Fresh Claim"
+      },
+      "post": {
+        "operationId": "start_fresh_claim_v1_enrollments__enrollment_id__attempts__attempt_id__claim_practice_coach_claims__question_id___option_id__fresh_practice_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "enrollment_id",
+            "required": true,
+            "schema": {
+              "title": "Enrollment Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "attempt_id",
+            "required": true,
+            "schema": {
+              "title": "Attempt Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "question_id",
+            "required": true,
+            "schema": {
+              "title": "Question Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "option_id",
+            "required": true,
+            "schema": {
+              "title": "Option Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmptyInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FreshClaimPracticeView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Fresh Claim"
+      }
+    },
+    "/v1/enrollments/{enrollment_id}/attempts/{attempt_id}/claim-practice-coach/claims/{question_id}/{option_id}/fresh-practice/checks": {
+      "post": {
+        "operationId": "check_fresh_claim_v1_enrollments__enrollment_id__attempts__attempt_id__claim_practice_coach_claims__question_id___option_id__fresh_practice_checks_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "enrollment_id",
+            "required": true,
+            "schema": {
+              "title": "Enrollment Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "attempt_id",
+            "required": true,
+            "schema": {
+              "title": "Attempt Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "question_id",
+            "required": true,
+            "schema": {
+              "title": "Question Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "option_id",
+            "required": true,
+            "schema": {
+              "title": "Option Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FreshClaimAnswer"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FreshClaimPracticeView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check Fresh Claim"
       }
     },
     "/v1/enrollments/{enrollment_id}/attempts/{attempt_id}/claim-practice-coach/retry": {

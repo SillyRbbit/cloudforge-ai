@@ -2,9 +2,9 @@
 from fastapi import Request
 from fastapi.responses import JSONResponse
 
-from . import foundry_claim_coach, foundry_claim_practice, foundry_lab as lab
+from . import fresh_claim, foundry_claim_coach, foundry_claim_practice, foundry_lab as lab
 from .enrollment_routes import scoped_session
-from .foundry_schemas import FoundryClaimCoachView, FoundryClaimPracticeAccept, FoundryClaimPracticeView, FoundryLabAttempt, FoundryLabCollection, FoundryLabReview, FoundryLabStart
+from .foundry_schemas import FreshClaimAnswer, FreshClaimPracticeView, FoundryClaimCoachView, FoundryClaimPracticeAccept, FoundryClaimPracticeView, FoundryLabAttempt, FoundryLabCollection, FoundryLabReview, FoundryLabStart
 from .schemas import EmptyInput
 
 
@@ -66,3 +66,23 @@ def attach_foundry_routes(api):
     def accept_foundry_claim_retry(enrollment_id: str, attempt_id: str, payload: FoundryClaimPracticeAccept, request: Request):
         with scoped_session(request, enrollment_id, mutate=True) as (db, enrollment):
             return foundry_claim_coach.project(db, enrollment, attempt_id, accept=payload)
+
+
+    fresh = coach + "/claims/{question_id}/{option_id}/fresh-practice"
+
+    @api.get(fresh, response_model=FreshClaimPracticeView)
+    def read_fresh_claim(enrollment_id: str, attempt_id: str, question_id: str, option_id: str, request: Request):
+        with scoped_session(request, enrollment_id) as (db, enrollment):
+            return fresh_claim.practice(db, enrollment, attempt_id, question_id, option_id)
+
+    @api.post(fresh, response_model=FreshClaimPracticeView)
+    def start_fresh_claim(enrollment_id: str, attempt_id: str, question_id: str, option_id: str,
+                          payload: EmptyInput, request: Request):
+        with scoped_session(request, enrollment_id, mutate=True) as (db, enrollment):
+            return fresh_claim.practice(db, enrollment, attempt_id, question_id, option_id, start=True)
+
+    @api.post(fresh + "/checks", response_model=FreshClaimPracticeView)
+    def check_fresh_claim(enrollment_id: str, attempt_id: str, question_id: str, option_id: str,
+                          payload: FreshClaimAnswer, request: Request):
+        with scoped_session(request, enrollment_id, mutate=True) as (db, enrollment):
+            return fresh_claim.practice(db, enrollment, attempt_id, question_id, option_id, answer=payload)

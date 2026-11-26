@@ -1,4 +1,4 @@
-"""Read-only Phase 1 inventory of the CKA catalog and optional schema-19 through schema-25 SQLite copies."""
+"""Read-only Phase 1 inventory of the CKA catalog and optional schema-19 through schema-26 SQLite copies."""
 import argparse
 from collections import Counter
 import json
@@ -26,8 +26,8 @@ def inventory(path, packs):
         db.execute("PRAGMA query_only=ON")
         db.execute("BEGIN")
         version = db.execute("SELECT version FROM schema_version WHERE id=1").fetchone()
-        if version not in ((19,), (20,), (21,), (22,), (23,), (24,), (25,)):
-            raise ValueError("Supply a schema-19 through schema-25 database copy.")
+        if version not in ((19,), (20,), (21,), (22,), (23,), (24,), (25,), (26,)):
+            raise ValueError("Supply a schema-19 through schema-26 database copy.")
         if db.execute("PRAGMA integrity_check").fetchone() != ("ok",) or db.execute("PRAGMA foreign_key_check").fetchone():
             raise ValueError("SQLite integrity or foreign-key check failed.")
         quiz_query = "SELECT snapshot FROM attempts"
