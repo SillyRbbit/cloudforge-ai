@@ -1,0 +1,17 @@
+{
+  "prompt": "The query “E19” needs an exact error code, while “water leak” should match “coolant seepage.” Which experiment addresses both?",
+  "options": [
+    {
+      "id": "choice-a",
+      "text": "Only evaluate the grammar of generated answers"
+    },
+    {
+      "id": "choice-b",
+      "text": "Drop literal codes and use only a thesaurus"
+    },
+    {
+      "id": "choice-c",
+      "text": "Run hybrid retrieval and assess ranked relevant hits for both query families"
+    }
+  ]
+}

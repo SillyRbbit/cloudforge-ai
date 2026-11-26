@@ -2065,6 +2065,13 @@
             "title": "Completed",
             "type": "boolean"
           },
+          "domains": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Domains",
+            "type": "array"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -2102,6 +2109,13 @@
             "title": "Completed",
             "type": "boolean"
           },
+          "domains": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Domains",
+            "type": "array"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -2114,9 +2128,23 @@
             "title": "Practice Only",
             "type": "boolean"
           },
+          "prerequisites": {
+            "items": {
+              "$ref": "#/components/schemas/LessonReference"
+            },
+            "title": "Prerequisites",
+            "type": "array"
+          },
           "question_count": {
             "title": "Question Count",
             "type": "integer"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/LessonSource"
+            },
+            "title": "Sources",
+            "type": "array"
           },
           "title": {
             "title": "Title",
@@ -2218,7 +2246,7 @@
                       "$ref": "#/components/schemas/MultiSelectReview"
                     },
                     {
-                      "$ref": "#/components/schemas/ReviewItem"
+                      "$ref": "#/components/schemas/PortableSingleSelectReview"
                     }
                   ]
                 },
@@ -2471,6 +2499,13 @@
           },
           "resume": {
             "$ref": "#/components/schemas/EnrollmentResume"
+          },
+          "study_path": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Study Path",
+            "type": "array"
           }
         },
         "required": [
@@ -3550,6 +3585,24 @@
         "title": "LessonDate",
         "type": "object"
       },
+      "LessonReference": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title"
+        ],
+        "title": "LessonReference",
+        "type": "object"
+      },
       "LessonResponse": {
         "properties": {
           "completed": {
@@ -3693,6 +3746,29 @@
           "paragraphs"
         ],
         "title": "LessonSection",
+        "type": "object"
+      },
+      "LessonSource": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "url",
+          "revision"
+        ],
+        "title": "LessonSource",
         "type": "object"
       },
       "LessonSummary": {
@@ -4967,6 +5043,13 @@
               "$ref": "#/components/schemas/OptionFeedback"
             },
             "title": "Option Feedback",
+            "type": "array"
+          },
+          "review_lessons": {
+            "items": {
+              "$ref": "#/components/schemas/LessonReference"
+            },
+            "title": "Review Lessons",
             "type": "array"
           }
         },
@@ -7114,6 +7197,41 @@
           "submitted"
         ],
         "title": "PolicyConnection",
+        "type": "object"
+      },
+      "PortableSingleSelectReview": {
+        "properties": {
+          "correct": {
+            "title": "Correct",
+            "type": "boolean"
+          },
+          "correct_option_id": {
+            "title": "Correct Option Id",
+            "type": "string"
+          },
+          "explanation": {
+            "title": "Explanation",
+            "type": "string"
+          },
+          "item_id": {
+            "title": "Item Id",
+            "type": "string"
+          },
+          "review_lessons": {
+            "items": {
+              "$ref": "#/components/schemas/LessonReference"
+            },
+            "title": "Review Lessons",
+            "type": "array"
+          }
+        },
+        "required": [
+          "item_id",
+          "correct",
+          "correct_option_id",
+          "explanation"
+        ],
+        "title": "PortableSingleSelectReview",
         "type": "object"
       },
       "PracticalCoachView": {

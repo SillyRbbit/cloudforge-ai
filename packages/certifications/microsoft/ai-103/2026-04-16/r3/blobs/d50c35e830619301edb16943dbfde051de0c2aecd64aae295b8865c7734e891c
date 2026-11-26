@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "c",
+  "explanation": "The notice makes the email a condition for collection. It gives no delivery interval for that email, so the two-hour promise is unsupported."
+}

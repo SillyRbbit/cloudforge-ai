@@ -1,0 +1,17 @@
+{
+  "prompt": "A spoken order for fifteen units transcribes as fifty. Which handling is appropriate before a costly order tool runs?",
+  "options": [
+    {
+      "id": "choice-a",
+      "text": "Use the same unconfirmed number in a more fluent synthesized response"
+    },
+    {
+      "id": "choice-b",
+      "text": "Confirm the critical quantity with the user before executing; synthesize the confirmed response"
+    },
+    {
+      "id": "choice-c",
+      "text": "Execute fifty because the synthesis voice sounds natural"
+    }
+  ]
+}

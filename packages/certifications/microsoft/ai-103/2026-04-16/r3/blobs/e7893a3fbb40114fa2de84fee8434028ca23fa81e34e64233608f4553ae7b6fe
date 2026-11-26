@@ -1,0 +1,17 @@
+{
+  "prompt": "The approved bilingual glossary preserves product ID AX-7. A fluent translated notice changes it to AX-9. What should validation do?",
+  "options": [
+    {
+      "id": "choice-a",
+      "text": "Reject the changed identifier and request a corrected translation"
+    },
+    {
+      "id": "choice-b",
+      "text": "Publish because fluency establishes accuracy"
+    },
+    {
+      "id": "choice-c",
+      "text": "Translate all numbers to nearby values for readability"
+    }
+  ]
+}

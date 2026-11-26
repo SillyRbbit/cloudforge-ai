@@ -4,7 +4,7 @@ CloudForge AI is a private, local certification training app. Content pack 4 cov
 
 Open **Objective map → View objective evidence** for Service troubleshooting, NetworkPolicy or persistent storage to compare what you studied with your saved practical findings. [Evidence guide and roadmap](docs/OBJECTIVE_EVIDENCE.md)
 
-The reviewed Microsoft AI-103 pilot teaches grounded-answer evaluation. Release 2 retains the four original practice questions and adds **Which claims does the evidence support?**, a second lesson with two exact-set scenarios. Current learners can choose **Use release 2** from the certification catalog. [AI-103 installation and learner guide](docs/AI103_PILOT.md)
+Microsoft AI-103 release 3 covers all five domains and 64 skills in the pinned English outline. The ordered local course includes guided scenarios, domain checks, cumulative practice and an integrated capstone. Open the certification catalog to enroll or explicitly upgrade a pilot enrollment. [AI-103 course guide and rollback runbook](docs/AI103_COURSE.md) · [Objective coverage](docs/AI103_COVERAGE.md)
 
 Open **Certification catalog** after sign-in to resume CKA or enroll in another activated course edition. Each enrollment keeps its own study dates, saved answers, server deadline and results. A second browser tab can work in a different course. [Catalog and course switching](docs/COURSE_SWITCHING.md)
 

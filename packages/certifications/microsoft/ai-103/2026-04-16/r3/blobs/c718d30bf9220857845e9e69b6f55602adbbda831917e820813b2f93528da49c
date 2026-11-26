@@ -1,0 +1,17 @@
+{
+  "prompt": "A ticket says “Pump 4 rattles in Bay B.” The schema requires asset, location and optional cause. Which JSON-like result is supported?",
+  "options": [
+    {
+      "id": "choice-a",
+      "text": "asset=Bay B, location=Pump 4, cause=bearing failure"
+    },
+    {
+      "id": "choice-b",
+      "text": "asset=Pump 4, location=Bay B, cause=operator error"
+    },
+    {
+      "id": "choice-c",
+      "text": "asset=Pump 4, location=Bay B, cause=null"
+    }
+  ]
+}

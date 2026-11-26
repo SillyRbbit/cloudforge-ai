@@ -1,0 +1,17 @@
+{
+  "prompt": "The catalog model is listed as model-x and exposed in this project as invoice-blue. Which value should a request expecting the deployment name carry?",
+  "options": [
+    {
+      "id": "choice-a",
+      "text": "The subscription owner’s email"
+    },
+    {
+      "id": "choice-b",
+      "text": "invoice-blue"
+    },
+    {
+      "id": "choice-c",
+      "text": "The project's display label"
+    }
+  ]
+}

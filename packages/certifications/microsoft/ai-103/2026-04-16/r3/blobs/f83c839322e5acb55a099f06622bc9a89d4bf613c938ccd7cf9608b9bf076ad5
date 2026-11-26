@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-b",
+  "explanation": "Sampling does not establish the state between observations. Timestamped segments make that limitation explicit."
+}

@@ -1,0 +1,17 @@
+{
+  "prompt": "End-to-end p95 is 2,300 ms; retrieval p95 is 1,900 ms and generation p95 is 250 ms. Where should investigation start?",
+  "options": [
+    {
+      "id": "choice-a",
+      "text": "Inspect slow retrieval traces and index/query behavior on the slow requests"
+    },
+    {
+      "id": "choice-b",
+      "text": "Assume token generation is the bottleneck for all requests"
+    },
+    {
+      "id": "choice-c",
+      "text": "Add the percentiles to derive an exact total for every request"
+    }
+  ]
+}

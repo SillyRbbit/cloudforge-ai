@@ -1,0 +1,17 @@
+{
+  "prompt": "A prompt revision and a model change shipped together, and the exact-match rate fell. What comparison best attributes the regression?",
+  "options": [
+    {
+      "id": "choice-a",
+      "text": "Increase every sampling parameter together"
+    },
+    {
+      "id": "choice-b",
+      "text": "Judge a single attractive answer from the new configuration"
+    },
+    {
+      "id": "choice-c",
+      "text": "Evaluate each change separately against the same baseline and fixed test cases"
+    }
+  ]
+}

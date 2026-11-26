@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-a",
+  "explanation": "The endpoint selects the project. Restricting the identity also makes future misrouting observable as an authorization failure."
+}

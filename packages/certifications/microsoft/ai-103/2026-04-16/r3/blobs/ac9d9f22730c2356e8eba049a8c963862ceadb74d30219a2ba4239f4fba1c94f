@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-b",
+  "explanation": "The probe follows the missing representation through OCR, chunking and indexing rather than stopping at ingestion."
+}

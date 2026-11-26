@@ -1,0 +1,17 @@
+{
+  "prompt": "The only retrieved passage gives opening hours. A user asks about cancellation fees. Which response policy fits this RAG result?",
+  "options": [
+    {
+      "id": "choice-a",
+      "text": "State that the supplied passage has no fee terms and retrieve an appropriate policy or abstain"
+    },
+    {
+      "id": "choice-b",
+      "text": "Increase confidence in the unsupported answer because retrieval succeeded"
+    },
+    {
+      "id": "choice-c",
+      "text": "Infer a typical fee and cite the opening-hours passage"
+    }
+  ]
+}

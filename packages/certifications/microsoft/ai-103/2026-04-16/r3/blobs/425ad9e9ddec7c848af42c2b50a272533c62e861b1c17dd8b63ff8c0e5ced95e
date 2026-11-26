@@ -1,0 +1,17 @@
+{
+  "prompt": "A baseline clip was accepted for camera motion. A revision changes the sign color and introduces a jump cut. The ticket authorizes only a sign color change. Which decision meets the brief?",
+  "options": [
+    {
+      "id": "choice-a",
+      "text": "Approve because the requested color now appears"
+    },
+    {
+      "id": "choice-b",
+      "text": "Discard the baseline and review a single still from the revision"
+    },
+    {
+      "id": "choice-c",
+      "text": "Hold the revision and compare the affected frames against the retained baseline"
+    }
+  ]
+}

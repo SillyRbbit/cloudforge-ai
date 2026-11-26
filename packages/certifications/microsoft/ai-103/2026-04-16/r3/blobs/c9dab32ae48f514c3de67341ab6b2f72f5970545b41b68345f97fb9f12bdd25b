@@ -1,0 +1,17 @@
+{
+  "prompt": "A private endpoint resolves correctly from the app. Its managed identity receives a 403 reading search documents. Which repair is indicated by the evidence?",
+  "options": [
+    {
+      "id": "choice-a",
+      "text": "Open the endpoint to the public internet"
+    },
+    {
+      "id": "choice-b",
+      "text": "Check the app identity's scoped data-reader assignment on the intended search service"
+    },
+    {
+      "id": "choice-c",
+      "text": "Give all project users subscription Owner"
+    }
+  ]
+}

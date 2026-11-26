@@ -1,0 +1,17 @@
+{
+  "prompt": "A 1000-by-500 image contains a box with normalized left=0.2 and top=0.4. What pixel position anchors it?",
+  "options": [
+    {
+      "id": "choice-a",
+      "text": "x=200 and y=200"
+    },
+    {
+      "id": "choice-b",
+      "text": "x=0.2 and y=0.4 pixels"
+    },
+    {
+      "id": "choice-c",
+      "text": "x=400 and y=100"
+    }
+  ]
+}

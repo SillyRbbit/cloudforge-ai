@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-a",
+  "explanation": "Throttling is a transient service condition. Preserving its meaning prevents the app from claiming that documents do not exist."
+}

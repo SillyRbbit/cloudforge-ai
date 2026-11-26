@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-a",
+  "explanation": "A present upstream output can still be invisible to the next skill when path or context mappings disagree."
+}

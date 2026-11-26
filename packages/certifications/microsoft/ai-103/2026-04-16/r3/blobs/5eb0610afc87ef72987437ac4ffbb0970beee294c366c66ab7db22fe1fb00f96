@@ -1,0 +1,17 @@
+{
+  "prompt": "A fixture has 40 requests/minute with 800 input and 200 output tokens each. A 30,000-token/minute limit applies. What is the first sound conclusion?",
+  "options": [
+    {
+      "id": "choice-a",
+      "text": "Retry every rejected request immediately without a limit"
+    },
+    {
+      "id": "choice-b",
+      "text": "Demand is only 8,000 tokens/minute because only output counts in this estimate"
+    },
+    {
+      "id": "choice-c",
+      "text": "Demand is about 40,000 tokens/minute; queue, reduce load or obtain capacity"
+    }
+  ]
+}

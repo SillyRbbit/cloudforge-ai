@@ -66,6 +66,17 @@ def load(edition, revision):
         data = store.read_course(*edition, revision)
     activities = data["activities"]
     lessons = {k: {**v["content"], "revision": v["revision"]} for k, v in activities.items() if v["kind"] == "lesson"}
+    study_path = data.get("study_path", [])
+    if study_path:
+        domains = data["curriculum"]["domains"].values()
+        lessons = {key: lessons[key] for key in dict.fromkeys([*study_path, *lessons])}
+        for key, lesson in lessons.items():
+            activity = activities[key]
+            lesson["sources"] = activity["sources"]
+            lesson["prerequisites"] = [{"id": p, "title": lessons[p]["title"]}
+                                       for p in activity["prerequisite_ids"] if p in lessons]
+            lesson["domains"] = [d["title"] for d in domains
+                                 if set(activity["direct_objective_ids"]).intersection(d["objectives"])]
     groups = {key: [] for key in lessons}
     questions = {k: v for k, v in activities.items() if v["kind"] == "question"}
     for key, question in questions.items():
@@ -81,7 +92,7 @@ def load(edition, revision):
     elif revision > MAX_LEARNER_REVISION or any(l["revision"] > MAX_LEARNER_REVISION for l in lessons.values()):
         reason = "This release uses a revision outside the learner database’s supported range."
     mapped = {o for v in activities.values() for o in v["direct_objective_ids"]}
-    return dict(edition=edition, revision=revision, title=data["metadata"]["title"], lessons=lessons, groups=groups,
+    return dict(edition=edition, revision=revision, title=data["metadata"]["title"], lessons=lessons, groups=groups, study_path=study_path,
                 question_count=len(questions), questions=questions, curriculum=data["metadata"]["curriculum_revision"],
                 objectives=sum(len(d["objectives"]) for d in data["curriculum"]["domains"].values()),
                 covered=len(mapped), unavailable_reason=reason)
@@ -115,6 +126,11 @@ def snapshot(data, lesson_id):
                 frozen_grading.update(source_passage=content["source_passage"], ai_reply=content["ai_reply"])
         else:
             frozen_grading = dict(correct_option_id=ids[grade["correct_option_id"]], explanation=grade["explanation"])
+        if data["study_path"]:
+            review_lessons = [{"id": k, "title": data["lessons"][k]["title"]} for k in item["prerequisite_ids"]
+                              if k in data["lessons"] and k != lesson_id]
+            if review_lessons:
+                frozen_grading["review_lessons"] = review_lessons
         secrets.SystemRandom().shuffle(options)
         frozen.append(dict(id=str(uuid.uuid4()), item_id=key, item_revision=item["revision"], prompt=item["content"]["prompt"],
                            options=options, **frozen_grading,

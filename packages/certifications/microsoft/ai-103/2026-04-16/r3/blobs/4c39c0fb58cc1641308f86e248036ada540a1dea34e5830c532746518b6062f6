@@ -1,0 +1,17 @@
+{
+  "prompt": "A staging app returns data from production. The identity has access to both, and the injected project endpoint points to production. Which change addresses the observed route?",
+  "options": [
+    {
+      "id": "choice-a",
+      "text": "Correct the configured endpoint and narrow the staging identity's access"
+    },
+    {
+      "id": "choice-b",
+      "text": "Rename the staging deployment only in its UI"
+    },
+    {
+      "id": "choice-c",
+      "text": "Change the model response format to JSON"
+    }
+  ]
+}

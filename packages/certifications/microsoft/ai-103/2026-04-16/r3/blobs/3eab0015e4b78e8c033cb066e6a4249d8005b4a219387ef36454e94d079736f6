@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-a",
+  "explanation": "A queued job establishes acceptance, not completion or quality. Tracking its ID avoids duplicate paid work in a real deployment."
+}

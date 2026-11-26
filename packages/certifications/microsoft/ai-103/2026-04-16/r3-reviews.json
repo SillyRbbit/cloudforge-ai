@@ -1,0 +1,11 @@
+{
+  "manifest_sha256": "767763b7f41c28c1f4c575201a7def55036e8f5c49e82b93786504bd99a017db",
+  "editorial": {
+    "reviewer": "Codex independent AI-103 course editorial reviewer",
+    "evidence": "Independently reviewed the final 21-step sequence, 14 group lessons and local guided problems against the English five-domain outline, including all 64 mapped skills. Inspected the five two-item domain checks, eight cumulative decisions and five one-point Kestrel criteria for distinct evidence, an intelligible decision and actionable feedback linked to its teaching group. Confirmed all eight legacy activities are unchanged, and checked the revised same-subsystem distractors, evidence labels and bounds on live and exam claims. Verified the original snapshot finding has the same meaning in the preserved supported-claims lesson. All referenced blobs matched their digests and the exact canonical release digest was independently recomputed."
+  },
+  "technical": {
+    "reviewer": "Codex AI-103 independent technical reviewer",
+    "evidence": "Independently solved 93/93 shuffled public questions against the keys. Reviewed instruction, worked examples and feedback across all domains, checked each retained Microsoft capture and revision, and verified the 64 source positions against 14 instructional modules and 64 scored scenarios. Checked all five domain forms, eight cumulative decisions and five capstone criteria with linked remediation. The registry rejected stale release 2 approval, single-role approval, a substituted staged rubric and a private asset routed to the public side. The public course omitted all 100 distinct rationales and 93 private digests. These exercises establish local scenario evidence."
+  }
+}

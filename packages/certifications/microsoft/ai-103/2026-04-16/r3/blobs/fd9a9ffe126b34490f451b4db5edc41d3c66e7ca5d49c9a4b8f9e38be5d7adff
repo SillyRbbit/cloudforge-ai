@@ -1,0 +1,17 @@
+{
+  "prompt": "A semantic ranker consistently reorders available chunks well, but the known relevant chunk never appears in its input candidates. Where should the investigation start?",
+  "options": [
+    {
+      "id": "choice-a",
+      "text": "Increase the generated answer's length"
+    },
+    {
+      "id": "choice-b",
+      "text": "Tune only the last-stage ranking weights"
+    },
+    {
+      "id": "choice-c",
+      "text": "Inspect indexing, filters and first-stage lexical/vector recall for the missing chunk"
+    }
+  ]
+}

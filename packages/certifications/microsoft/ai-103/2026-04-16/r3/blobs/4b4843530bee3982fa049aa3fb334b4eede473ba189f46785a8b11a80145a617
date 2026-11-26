@@ -1,0 +1,17 @@
+{
+  "prompt": "A planner and reviewer keep handing the same claim back without new evidence. What should the orchestrator do?",
+  "options": [
+    {
+      "id": "choice-a",
+      "text": "Create a fresh reviewer indefinitely"
+    },
+    {
+      "id": "choice-b",
+      "text": "Discard task IDs so repeated work is harder to detect"
+    },
+    {
+      "id": "choice-c",
+      "text": "Enforce a handoff limit and surface the unresolved claim with its evidence"
+    }
+  ]
+}

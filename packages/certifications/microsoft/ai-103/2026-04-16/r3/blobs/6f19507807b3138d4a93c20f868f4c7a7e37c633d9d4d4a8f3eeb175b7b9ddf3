@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-b",
+  "explanation": "A held-out quality gate measures behavior beyond a successful build. Retaining the prior version keeps rollback possible."
+}

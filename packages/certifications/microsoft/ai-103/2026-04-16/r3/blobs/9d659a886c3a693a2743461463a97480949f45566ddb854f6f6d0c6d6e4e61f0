@@ -1,0 +1,17 @@
+{
+  "prompt": "A response fabricated a shipment date. Trace A shows zero retrieved chunks; trace B shows a verified date in a chunk the generator received but contradicted. Which comparison is valid?",
+  "options": [
+    {
+      "id": "choice-a",
+      "text": "Investigate missing retrieval in A and generation faithfulness in B"
+    },
+    {
+      "id": "choice-b",
+      "text": "Fix the search index in both because every fabrication starts at ingestion"
+    },
+    {
+      "id": "choice-c",
+      "text": "Increase the output budget in both because the date is short"
+    }
+  ]
+}

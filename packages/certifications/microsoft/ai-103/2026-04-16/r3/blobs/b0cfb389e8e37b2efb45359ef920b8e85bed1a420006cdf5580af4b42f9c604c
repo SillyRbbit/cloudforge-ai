@@ -1,0 +1,17 @@
+{
+  "prompt": "A generated eight-second clip is approved except for background color. The model supports remix by prior clip ID. What gives the best controlled comparison?",
+  "options": [
+    {
+      "id": "choice-a",
+      "text": "Replace the approved clip before reviewing the edit"
+    },
+    {
+      "id": "choice-b",
+      "text": "Use the approved clip ID and a narrow color-change instruction, then compare both versions"
+    },
+    {
+      "id": "choice-c",
+      "text": "Change subject, frame rate and background in a new unrelated prompt"
+    }
+  ]
+}

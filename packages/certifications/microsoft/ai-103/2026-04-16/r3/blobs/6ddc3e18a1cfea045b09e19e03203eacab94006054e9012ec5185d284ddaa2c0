@@ -1,0 +1,17 @@
+{
+  "prompt": "A retriever returns text from a training video but users cannot find the source moment. Which metadata should be indexed alongside the chunk?",
+  "options": [
+    {
+      "id": "choice-a",
+      "text": "Only the uploader's favorite display color"
+    },
+    {
+      "id": "choice-b",
+      "text": "Video ID, revision, time interval and access scope"
+    },
+    {
+      "id": "choice-c",
+      "text": "Only the embedding dimension"
+    }
+  ]
+}

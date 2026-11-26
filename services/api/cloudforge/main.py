@@ -169,6 +169,8 @@ def question_view(item, answer):
 
 def review_view(item, responses):
     result = {"item_id": item["id"], "correct": answer_is_correct(responses, item)}
+    if item.get("review_lessons"):
+        result["review_lessons"] = item["review_lessons"]
     if item.get("strategy_id") == "multi-select-v1":
         selected = set(responses.get(item["id"], []))
         correct = set(item["correct_option_ids"])

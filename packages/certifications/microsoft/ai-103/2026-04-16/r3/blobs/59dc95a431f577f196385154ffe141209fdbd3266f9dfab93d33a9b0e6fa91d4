@@ -1,0 +1,17 @@
+{
+  "prompt": "A staging smoke test uses a deployment name that exists only in production. It gets 404 on the staging endpoint. What is the next bounded diagnostic?",
+  "options": [
+    {
+      "id": "choice-a",
+      "text": "Compare the configured staging endpoint and deployed names before changing credentials"
+    },
+    {
+      "id": "choice-b",
+      "text": "Grant subscription Owner to every test identity"
+    },
+    {
+      "id": "choice-c",
+      "text": "Treat 404 as a content filter decision"
+    }
+  ]
+}

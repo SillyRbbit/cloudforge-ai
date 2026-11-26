@@ -1,0 +1,17 @@
+{
+  "prompt": "Criterion 3 — Visual limits. The two K17 gate frames at 08:00 and 08:06 show an empty lane. The incident asks whether a truck crossed between frames. What belongs in the evidence report?",
+  "options": [
+    {
+      "id": "choice-a",
+      "text": "No truck crossed during the six-minute gap"
+    },
+    {
+      "id": "choice-b",
+      "text": "A truck crossed exactly once because the gate is a delivery lane"
+    },
+    {
+      "id": "choice-c",
+      "text": "The frames show an empty lane at their capture times; the crossing remains unknown"
+    }
+  ]
+}

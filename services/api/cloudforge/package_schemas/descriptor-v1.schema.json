@@ -19,6 +19,7 @@
         "package_revision": { "$ref": "#/$defs/revision" },
         "title": { "$ref": "#/$defs/text" },
         "attribution": { "$ref": "#/$defs/text" },
+        "study_path": { "$ref": "#/$defs/nonemptyIds" },
         "sources": {
           "type": "object", "minProperties": 1, "propertyNames": { "$ref": "#/$defs/id" },
           "additionalProperties": { "$ref": "#/$defs/source" }

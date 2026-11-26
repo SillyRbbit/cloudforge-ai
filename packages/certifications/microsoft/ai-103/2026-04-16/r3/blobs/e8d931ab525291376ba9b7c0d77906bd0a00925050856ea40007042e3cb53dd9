@@ -1,0 +1,17 @@
+{
+  "prompt": "A policy denies requests above 100 units and free-form notes sometimes need classification. Which design preserves the exact hard limit?",
+  "options": [
+    {
+      "id": "choice-a",
+      "text": "Let the model rewrite the limit after reading each note"
+    },
+    {
+      "id": "choice-b",
+      "text": "Apply a deterministic quantity rule and classify only the unstructured notes with a model"
+    },
+    {
+      "id": "choice-c",
+      "text": "Ask a large model to decide every numeric limit without validation"
+    }
+  ]
+}

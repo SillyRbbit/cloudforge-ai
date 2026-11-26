@@ -1,0 +1,17 @@
+{
+  "prompt": "A reply accurately repeats a supplied bus timetable when asked how to replace a lost pass. Which pair of findings best fits?",
+  "options": [
+    {
+      "id": "choice-a",
+      "text": "Relevant because it cited the supplied timetable"
+    },
+    {
+      "id": "choice-b",
+      "text": "Supported by the passage, but irrelevant to the requested procedure"
+    },
+    {
+      "id": "choice-c",
+      "text": "Fabricated because it is irrelevant"
+    }
+  ]
+}

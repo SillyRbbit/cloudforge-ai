@@ -1414,7 +1414,13 @@ class CertificationCatalog(BaseModel):
     courses: list[CertificationCard]
 
 
+class LessonReference(BaseModel):
+    id: str
+    title: str
+
+
 class EnrolledLessonSummary(BaseModel):
+    domains: list[str] = Field(default_factory=list, exclude_if=lambda value: not value)
     id: str
     title: str
     completed: bool
@@ -1422,7 +1428,15 @@ class EnrolledLessonSummary(BaseModel):
     practice_only: bool
 
 
+class LessonSource(BaseModel):
+    id: str
+    url: str
+    revision: str
+
+
 class EnrolledLessonView(EnrolledLessonSummary):
+    sources: list[LessonSource] = Field(default_factory=list, exclude_if=lambda value: not value)
+    prerequisites: list[LessonReference] = Field(default_factory=list, exclude_if=lambda value: not value)
     body: str
     worked_example: str
     learning_outcome: str
@@ -1444,6 +1458,7 @@ class EnrollmentAttemptSummary(BaseModel):
 
 
 class EnrollmentProgress(BaseModel):
+    study_path: list[str] = Field(default_factory=list, exclude_if=lambda value: not value)
     course: CertificationCard
     lessons: list[EnrolledLessonSummary]
     lessons_completed: int
@@ -1475,7 +1490,15 @@ class OptionFeedback(BaseModel):
     explanation: str
 
 
-class MultiSelectReview(BaseModel):
+class PortableReviewLinks(BaseModel):
+    review_lessons: list[LessonReference] = Field(default_factory=list, exclude_if=lambda value: not value)
+
+
+class PortableSingleSelectReview(ReviewItem, PortableReviewLinks):
+    pass
+
+
+class MultiSelectReview(PortableReviewLinks):
     item_id: str
     correct: bool
     correct_option_ids: list[str]
@@ -1484,7 +1507,7 @@ class MultiSelectReview(BaseModel):
 
 class EnrollmentAttemptResponse(AttemptResponse):
     questions: list[MultiSelectQuestion | QuestionView]
-    review: list[MultiSelectReview | ReviewItem] | None
+    review: list[MultiSelectReview | PortableSingleSelectReview] | None
     total: int
 
 

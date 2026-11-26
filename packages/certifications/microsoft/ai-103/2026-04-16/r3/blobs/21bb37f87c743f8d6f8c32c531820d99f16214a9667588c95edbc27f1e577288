@@ -1,0 +1,17 @@
+{
+  "prompt": "Baseline speech recognition misses 8 of 50 held-out local names; an adapted model misses 3. On 50 general phrases its errors rise from 1 to 9. Which release conclusion fits?",
+  "options": [
+    {
+      "id": "choice-a",
+      "text": "Release solely because local name errors decreased"
+    },
+    {
+      "id": "choice-b",
+      "text": "Report the trade-off and test against both acceptance limits before rollout"
+    },
+    {
+      "id": "choice-c",
+      "text": "Combine training and holdout examples to make the score larger"
+    }
+  ]
+}

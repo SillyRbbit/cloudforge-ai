@@ -1,0 +1,17 @@
+{
+  "prompt": "The recognized utterance says “do not open valve six,” but the translated transcript says “open valve six.” Where should release stop?",
+  "options": [
+    {
+      "id": "choice-a",
+      "text": "After increasing the speaker volume"
+    },
+    {
+      "id": "choice-b",
+      "text": "Only when the audio codec fails"
+    },
+    {
+      "id": "choice-c",
+      "text": "At semantic validation of the translated text, before target speech playback"
+    }
+  ]
+}

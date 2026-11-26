@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-a",
+  "explanation": "Multiply horizontal values by width and vertical values by height. The last two numbers are corners in this fixture rather than extents."
+}

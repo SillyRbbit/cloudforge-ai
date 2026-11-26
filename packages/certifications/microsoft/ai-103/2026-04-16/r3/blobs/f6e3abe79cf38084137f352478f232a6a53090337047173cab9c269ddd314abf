@@ -1,0 +1,17 @@
+{
+  "prompt": "A form contains subtotal and total in adjacent rows, both followed by a currency amount. What best supports correct field binding?",
+  "options": [
+    {
+      "id": "choice-a",
+      "text": "Choose the first number in reading order for both fields"
+    },
+    {
+      "id": "choice-b",
+      "text": "Use row/label associations and validate the selected amount against its page region"
+    },
+    {
+      "id": "choice-c",
+      "text": "Ignore layout after OCR has recognized the word total"
+    }
+  ]
+}

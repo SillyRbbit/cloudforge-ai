@@ -1,0 +1,17 @@
+{
+  "prompt": "A lookup returns an empty customer ID. The next step needs a valid customer ID to compute a quote. Which trace is valid?",
+  "options": [
+    {
+      "id": "choice-a",
+      "text": "Validate the lookup, stop or clarify, and omit the quote call until the ID is resolved"
+    },
+    {
+      "id": "choice-b",
+      "text": "Use the first customer in the database"
+    },
+    {
+      "id": "choice-c",
+      "text": "Pass the empty ID and ask the quote model to invent a customer"
+    }
+  ]
+}

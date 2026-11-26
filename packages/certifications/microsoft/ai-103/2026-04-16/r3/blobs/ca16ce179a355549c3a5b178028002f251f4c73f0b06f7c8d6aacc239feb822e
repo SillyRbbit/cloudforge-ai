@@ -1,0 +1,17 @@
+{
+  "prompt": "An app connector returns 429 with Retry-After during a document lookup. What belongs in the integration layer?",
+  "options": [
+    {
+      "id": "choice-a",
+      "text": "A bounded retry respecting the delay, then a recoverable lookup failure if still unavailable"
+    },
+    {
+      "id": "choice-b",
+      "text": "Treat HTTP 429 as an empty but successful evidence set"
+    },
+    {
+      "id": "choice-c",
+      "text": "Expose the connector credential to the browser for a direct retry"
+    }
+  ]
+}

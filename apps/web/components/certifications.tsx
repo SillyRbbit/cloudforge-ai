@@ -110,7 +110,11 @@ function EnrollmentWorkspace({ route, csrf, onSessionError, onDirty }: Controls 
   }, [route.page, resume]);
   if (!state.data) return <Loading {...state} />;
   if (route.page === "resume") return <p role="status">Opening your saved activity…</p>;
-  const {course, lessons, attempts} = state.data;
+  const {course, lessons, attempts, study_path: studyPath} = state.data;
+  const pathIndex = studyPath?.indexOf(route.target) ?? -1;
+  const nextId = pathIndex >= 0 ? studyPath?.[pathIndex + 1] : undefined;
+  const nextLesson = lessons.find(l => l.id === nextId);
+  const firstLesson = lessons.find(l => l.id === studyPath?.[0]);
   const context = course.vendor_id.toUpperCase() + " · " + course.exam_version + " · Release " + course.enrolled_revision;
   function openLesson(lessonId: string) {
     void mutation.run(async signal => {
@@ -121,19 +125,23 @@ function EnrollmentWorkspace({ route, csrf, onSessionError, onDirty }: Controls 
   return <>
     <nav aria-label="Course navigation" className="course-tools button-row">{route.page !== "overview" && <span className="small-note">{course.title} · {course.exam_version}</span>}{route.page !== "overview" && <a className="text-button" href={root}>Course overview</a>}
       <a className="text-button" href={catalogHref}>Switch course</a></nav>
-    {route.page === "lessons" ? <PortableLesson id={route.target} api={api} root={root} courseTitle={course.title} csrf={csrf} onSessionError={onSessionError} />
-      : route.page === "attempts" ? <EnrollmentPractice path={api + "/attempts/" + encode(route.target)} courseTitle={course.title} csrf={csrf} onDirty={onDirty} onSessionError={onSessionError} />
+    {route.page === "lessons" ? <PortableLesson id={route.target} nextLesson={nextLesson} openLesson={openLesson} api={api} root={root} courseTitle={course.title} csrf={csrf} onSessionError={onSessionError} />
+      : route.page === "attempts" ? <EnrollmentPractice root={root} path={api + "/attempts/" + encode(route.target)} courseTitle={course.title} csrf={csrf} onDirty={onDirty} onSessionError={onSessionError} />
       : <>
         <CourseHeading title={course.title} context={context} />
         <section className="course-start" aria-label="Course progress"><h2>Your progress</h2>
           <p>{state.data.lessons_completed} of {course.lesson_count} lessons studied · {attempts.filter(a=>a.status !== "in_progress").length} saved practice results</p>
-          <div className="button-row">{resume && resume !== root && <a className="button primary" href={resume}>Resume activity</a>}
+          {studyPath && <p>Lessons track self-reported study. Scenario checks score your decisions using supplied local evidence. Live service operations require separate verification.</p>}
+          <div className="button-row">{firstLesson && !attempts.length && !state.data.lessons_completed && state.data.resume.lesson_id === firstLesson.id
+            ? <button className="button primary" disabled={mutation.pending} onClick={() => openLesson(firstLesson.id)}>Start course</button>
+            : resume && resume !== root && <a className="button primary" href={resume}>Resume activity</a>}
             {course.is_cka && <a className="text-button" href="/?course=cka#course">Open CKA course</a>}</div>
         </section>
         {mutation.error && <p role="alert" className="notice error">{mutation.error}</p>}
         <CompetencyConnections enrollmentId={route.id} onSessionError={onSessionError} />
-        <section aria-label="Course lessons"><h2>Lessons</h2><div className="cert-grid">{lessons.map(l=><article key={l.id} className="cert-card" aria-label={l.title}>
-          <h3>{l.title}</h3><p>{l.completed ? "Studied · " : ""}{l.question_count} practice questions</p>
+        <section aria-label="Course lessons"><h2>{studyPath ? "Study path" : "Lessons"}</h2><div className="cert-grid">{lessons.map(l=><article key={l.id} className="cert-card" aria-label={l.title}>
+          {studyPath && <p className="eyebrow">{studyPath.includes(l.id) ? `Step ${studyPath.indexOf(l.id) + 1} of ${studyPath.length}` : "Supplementary practice"}</p>}
+          <h3>{l.title}</h3>{l.domains?.length === 1 && <p>{l.domains[0]}</p>}<p>{l.completed ? "Studied · " : ""}{l.question_count} practice questions</p>
           <button className="button secondary" disabled={mutation.pending} onClick={()=>openLesson(l.id)}>{l.practice_only ? "Open practice" : "Open lesson"}</button>
         </article>)}</div></section>
         {!course.is_cka && <EnrollmentPlan enrollmentId={route.id} csrf={csrf} onDirty={onDirty} onOpenLesson={openLesson} lessons={lessons.filter(l=>!l.practice_only)} />}
@@ -146,7 +154,10 @@ function EnrollmentWorkspace({ route, csrf, onSessionError, onDirty }: Controls 
   </>;
 }
 
-function PortableLesson({ id, api, root, courseTitle, csrf, onSessionError }: Controls & { id:string; api:string; root:string; courseTitle:string }) {
+function PortableLesson({ id, api, root, courseTitle, csrf, onSessionError, nextLesson, openLesson }: Controls & {
+  id: string; api: string; root: string; courseTitle: string;
+  nextLesson?: EnrollmentProgress["lessons"][number]; openLesson: (id: string) => void;
+}) {
   const path = api + "/lessons/" + encode(id);
   const record = useSavedRecord<EnrolledLesson>(path, onSessionError);
   const mutation = useSavedMutation(onSessionError);
@@ -162,11 +173,19 @@ function PortableLesson({ id, api, root, courseTitle, csrf, onSessionError }: Co
   }
   return <><CourseHeading title={lesson.title} context={courseTitle} />
     {!lesson.practice_only && <article className="portable-lesson"><p className="lead">{lesson.learning_outcome}</p>
-      <p>{lesson.body}</p><h2>Worked example</h2><p>{lesson.worked_example}</p></article>}
+      {lesson.prerequisites?.length && <nav aria-label="Prerequisite lessons"><h2>Before this lesson</h2><ul>
+        {lesson.prerequisites.map(p => <li key={p.id}><a href={root + "/lessons/" + encode(p.id)}>{p.title}</a></li>)}
+      </ul></nav>}
+      {lesson.sources ? lesson.body.split(/\n\s*\n/).map((text, i) => <p key={i}>{text}</p>) : <p>{lesson.body}</p>}
+      <h2>Worked example</h2>{lesson.sources ? lesson.worked_example.split(/\n\s*\n/).map((text, i) => <p key={i}>{text}</p>) : <p>{lesson.worked_example}</p>}
+      {!!lesson.sources?.length && <details><summary>Sources and revisions</summary><ul>{lesson.sources.map(source =>
+        <li key={source.id}><a href={source.url} target="_blank" rel="noreferrer">{source.id.replaceAll("-", " ")}</a>{" · "}<code>{source.revision}</code></li>
+      )}</ul></details>}</article>}
     <div className="button-row">{!lesson.practice_only && <button className="button secondary" disabled={mutation.pending}
       onClick={()=>void mutation.run(async signal=>{await request(path + "/completion",{method:"PUT",csrf,signal,body:{completed:!lesson.completed}}); if (!signal.aborted) record.retry();})}>
       {lesson.completed ? "Mark as unread" : "Mark as studied"}</button>}
       {lesson.question_count > 0 && <button className="button primary" disabled={mutation.pending} onClick={start}>Start practice</button>}</div>
+    {nextLesson && <p><button className="text-button" onClick={() => openLesson(nextLesson.id)}>Continue to {nextLesson.title}</button></p>}
     {mutation.error && <p className="notice error" role="alert">{mutation.error}</p>}
   </>;
 }

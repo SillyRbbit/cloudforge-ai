@@ -1,0 +1,17 @@
+{
+  "prompt": "A team must keep inference in an approved geography and wants burst capacity. Which evidence must precede its deployment choice?",
+  "options": [
+    {
+      "id": "choice-a",
+      "text": "The client-side latency measurement without checking processing location"
+    },
+    {
+      "id": "choice-b",
+      "text": "Storage residency for the training corpus alone"
+    },
+    {
+      "id": "choice-c",
+      "text": "Support for the model and deployment type in the allowed processing geography plus a measured load test"
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "prompt": "An agent may request a reorder once. Its trace shows approval for item L and a recorded successful order under key K. A retry contains the identical item, arguments and key. What response preserves the action contract?",
+  "options": [
+    {
+      "id": "choice-a",
+      "text": "Return the stored successful outcome without issuing a new order"
+    },
+    {
+      "id": "choice-b",
+      "text": "Generate a new key and repeat the write before answering"
+    },
+    {
+      "id": "choice-c",
+      "text": "Obtain another approval and always order a second unit"
+    }
+  ]
+}

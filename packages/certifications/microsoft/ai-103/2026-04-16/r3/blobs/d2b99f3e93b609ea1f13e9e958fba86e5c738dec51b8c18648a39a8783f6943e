@@ -1,0 +1,17 @@
+{
+  "prompt": "A policy change cuts unsafe misses from 6 to 2 on a labeled set, while false blocks rise from 1 to 18. Which finding is supportable?",
+  "options": [
+    {
+      "id": "choice-a",
+      "text": "The policy is better in every dimension"
+    },
+    {
+      "id": "choice-b",
+      "text": "False blocks need no review once any unsafe misses decrease"
+    },
+    {
+      "id": "choice-c",
+      "text": "Detection improved on these cases, with a measured increase in benign blocks that needs policy review"
+    }
+  ]
+}

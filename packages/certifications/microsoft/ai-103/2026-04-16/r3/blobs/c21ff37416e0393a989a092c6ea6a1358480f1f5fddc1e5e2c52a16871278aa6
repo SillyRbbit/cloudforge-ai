@@ -1,0 +1,17 @@
+{
+  "prompt": "Frames at seconds 0, 10 and 20 show a closed gate. A one-second opening could occur between samples. What should the report conclude?",
+  "options": [
+    {
+      "id": "choice-a",
+      "text": "The opening lasted exactly one second"
+    },
+    {
+      "id": "choice-b",
+      "text": "Only the sampled instants show a closed gate; inspect denser frames for continuous closure"
+    },
+    {
+      "id": "choice-c",
+      "text": "The gate was closed for all 20 seconds"
+    }
+  ]
+}

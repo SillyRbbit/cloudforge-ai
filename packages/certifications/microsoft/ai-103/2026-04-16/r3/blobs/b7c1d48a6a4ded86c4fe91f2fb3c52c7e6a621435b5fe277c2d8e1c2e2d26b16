@@ -1,0 +1,17 @@
+{
+  "prompt": "A safety camera sampled a doorway only at 10:00 and 10:05. Both frames are empty. A claim says nobody entered between them. Which annotation fits the evidence?",
+  "options": [
+    {
+      "id": "choice-a",
+      "text": "Supported if both frames exceed a confidence threshold"
+    },
+    {
+      "id": "choice-b",
+      "text": "Unsupported interval claim; only the two sampled instants were observed"
+    },
+    {
+      "id": "choice-c",
+      "text": "Supported because two frames agree"
+    }
+  ]
+}

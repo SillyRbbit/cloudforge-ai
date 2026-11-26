@@ -197,6 +197,16 @@ def check_graph(manifest):
             raise ValueError("Duplicate objective within the curriculum")
         objectives.update(domain["objectives"])
     activities = manifest["activities"]
+    path = manifest.get("study_path", [])
+    preceding = set()
+    for lesson_id in path:
+        lesson = activities.get(lesson_id)
+        if not lesson or lesson["kind"] != "lesson":
+            raise ValueError("Study path must reference lessons in this package")
+        prerequisites = {p for p in lesson["prerequisite_ids"] if activities.get(p, {}).get("kind") == "lesson"}
+        if not prerequisites <= preceding:
+            raise ValueError("Study path must include prerequisite lessons before their dependents")
+        preceding.add(lesson_id)
     graph = TopologicalSorter()
     for name, activity in activities.items():
         if not ID.fullmatch(name):

@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-b",
+  "explanation": "Authorization must be enforced before snippets enter context. Similarity is not a permission signal."
+}

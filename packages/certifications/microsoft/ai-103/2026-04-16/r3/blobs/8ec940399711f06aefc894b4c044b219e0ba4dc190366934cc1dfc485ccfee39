@@ -1,0 +1,17 @@
+{
+  "prompt": "A transcript contains “alarm” at 12 s, but the acoustic event label and machine log have no synchronized clock. What can the analyst safely infer?",
+  "options": [
+    {
+      "id": "choice-a",
+      "text": "The speaker caused an alarm"
+    },
+    {
+      "id": "choice-b",
+      "text": "The word was transcribed at 12 s; synchronizing clocks is needed before attributing a machine event"
+    },
+    {
+      "id": "choice-c",
+      "text": "The machine failed at exactly 12 s"
+    }
+  ]
+}

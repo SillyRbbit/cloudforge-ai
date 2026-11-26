@@ -1,0 +1,17 @@
+{
+  "prompt": "A fictional video deployment allows 4 or 8 seconds at the selected size. The brief requires exactly 12 seconds in a single generation. What should the app do?",
+  "options": [
+    {
+      "id": "choice-a",
+      "text": "Assume every video model accepts arbitrary durations"
+    },
+    {
+      "id": "choice-b",
+      "text": "Silently request 8 seconds and label it 12"
+    },
+    {
+      "id": "choice-c",
+      "text": "Reject or renegotiate the request and show the supported capability limits"
+    }
+  ]
+}

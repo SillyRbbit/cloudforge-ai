@@ -1,0 +1,17 @@
+{
+  "prompt": "A neutral-sounding complaint includes a private membership ID. Its safety classifier returns low risk. What should precede publication of a public summary?",
+  "options": [
+    {
+      "id": "choice-a",
+      "text": "Redact the identifier under the privacy policy and preserve the substantive complaint"
+    },
+    {
+      "id": "choice-b",
+      "text": "Change the sentiment label to negative as a substitute for redaction"
+    },
+    {
+      "id": "choice-c",
+      "text": "Publish all fields because neither tone nor safety is negative"
+    }
+  ]
+}

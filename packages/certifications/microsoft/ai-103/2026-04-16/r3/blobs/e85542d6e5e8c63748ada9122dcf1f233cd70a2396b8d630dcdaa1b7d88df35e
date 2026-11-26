@@ -1,0 +1,17 @@
+{
+  "prompt": "A dispatch assistant plans to process 18 calls/minute at 1,200 input plus 400 output tokens per call. Its combined fixture budget is 26,000 tokens/minute. Which adjustment brings demand under that cap?",
+  "options": [
+    {
+      "id": "choice-a",
+      "text": "Serve 18 calls because only 21,600 input tokens are counted by this combined cap"
+    },
+    {
+      "id": "choice-b",
+      "text": "Queue enough work to serve at most 16 such calls/minute"
+    },
+    {
+      "id": "choice-c",
+      "text": "Retry excess requests immediately while increasing concurrency"
+    }
+  ]
+}

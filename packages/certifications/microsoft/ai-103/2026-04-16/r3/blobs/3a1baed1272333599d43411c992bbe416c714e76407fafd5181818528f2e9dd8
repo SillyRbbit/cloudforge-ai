@@ -1,0 +1,17 @@
+{
+  "prompt": "A scan-only PDF yields zero text chunks and no search hits. What should change before further prompt tuning?",
+  "options": [
+    {
+      "id": "choice-a",
+      "text": "Silently mark the empty index successful"
+    },
+    {
+      "id": "choice-b",
+      "text": "Increase the generator's answer length"
+    },
+    {
+      "id": "choice-c",
+      "text": "Extract page text with OCR, verify a known line and index chunks with page references"
+    }
+  ]
+}

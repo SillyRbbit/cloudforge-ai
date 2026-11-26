@@ -1,0 +1,17 @@
+{
+  "prompt": "A purchaser needs both machine-checkable line values and passages for an agent to cite. Which extraction artifact best supports both?",
+  "options": [
+    {
+      "id": "choice-a",
+      "text": "One long answer without field names or sources"
+    },
+    {
+      "id": "choice-b",
+      "text": "Only a numeric grand total stored as a model prediction"
+    },
+    {
+      "id": "choice-c",
+      "text": "Typed validated line fields and section-aware text with page references"
+    }
+  ]
+}

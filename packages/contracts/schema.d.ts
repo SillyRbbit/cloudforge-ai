@@ -2239,6 +2239,8 @@ export interface components {
         EnrolledLessonSummary: {
             /** Completed */
             completed: boolean;
+            /** Domains */
+            domains?: string[];
             /** Id */
             id: string;
             /** Practice Only */
@@ -2254,14 +2256,20 @@ export interface components {
             body: string;
             /** Completed */
             completed: boolean;
+            /** Domains */
+            domains?: string[];
             /** Id */
             id: string;
             /** Learning Outcome */
             learning_outcome: string;
             /** Practice Only */
             practice_only: boolean;
+            /** Prerequisites */
+            prerequisites?: components["schemas"]["LessonReference"][];
             /** Question Count */
             question_count: number;
+            /** Sources */
+            sources?: components["schemas"]["LessonSource"][];
             /** Title */
             title: string;
             /** Worked Example */
@@ -2288,7 +2296,7 @@ export interface components {
             /** Questions */
             questions: (components["schemas"]["MultiSelectQuestion"] | components["schemas"]["QuestionView"])[];
             /** Review */
-            review: (components["schemas"]["MultiSelectReview"] | components["schemas"]["ReviewItem"])[] | null;
+            review: (components["schemas"]["MultiSelectReview"] | components["schemas"]["PortableSingleSelectReview"])[] | null;
             /** Revision */
             revision: number;
             /** Score */
@@ -2365,6 +2373,8 @@ export interface components {
             /** Lessons Completed */
             lessons_completed: number;
             resume: components["schemas"]["EnrollmentResume"];
+            /** Study Path */
+            study_path?: string[];
         };
         /** EnrollmentResume */
         EnrollmentResume: {
@@ -2714,6 +2724,13 @@ export interface components {
             /** Scheduled Date */
             scheduled_date: string;
         };
+        /** LessonReference */
+        LessonReference: {
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+        };
         /** LessonResponse */
         LessonResponse: {
             /** Completed */
@@ -2763,6 +2780,15 @@ export interface components {
             heading: string;
             /** Paragraphs */
             paragraphs: string[];
+        };
+        /** LessonSource */
+        LessonSource: {
+            /** Id */
+            id: string;
+            /** Revision */
+            revision: string;
+            /** Url */
+            url: string;
         };
         /** LessonSummary */
         LessonSummary: {
@@ -3053,6 +3079,8 @@ export interface components {
             item_id: string;
             /** Option Feedback */
             option_feedback: components["schemas"]["OptionFeedback"][];
+            /** Review Lessons */
+            review_lessons?: components["schemas"]["LessonReference"][];
         };
         /** NetworkOutcome */
         NetworkOutcome: {
@@ -3758,6 +3786,19 @@ export interface components {
              * @enum {string}
              */
             submitted: "allow" | "deny";
+        };
+        /** PortableSingleSelectReview */
+        PortableSingleSelectReview: {
+            /** Correct */
+            correct: boolean;
+            /** Correct Option Id */
+            correct_option_id: string;
+            /** Explanation */
+            explanation: string;
+            /** Item Id */
+            item_id: string;
+            /** Review Lessons */
+            review_lessons?: components["schemas"]["LessonReference"][];
         };
         /** PracticalCoachView */
         PracticalCoachView: {

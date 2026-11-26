@@ -1,0 +1,2760 @@
+{
+  "descriptor_version": 1,
+  "manifest": {
+    "purpose": "release-candidate",
+    "vendor_id": "microsoft",
+    "certification_id": "ai-103",
+    "exam_version": "2026-04-16",
+    "package_revision": 3,
+    "title": "Microsoft AI-103 · Developing AI apps and agents on Azure",
+    "attribution": "Independent CloudForge course with original fictional fixtures and practice. Sources identify the Microsoft skills outline and product documentation. Local exercises score scenario decisions.",
+    "sources": {
+      "exam-outline": {
+        "url": "https://learn.microsoft.com/en-us/credentials/certifications/resources/study-guides/ai-103",
+        "revision": "f443a368528dc3b16b6496319af301ffd4b04bca",
+        "sha256": "1b1a855f7605ca24ca2af8b20fcd654e1c782d8da92e5b0e0d8cdeb71621b6ca"
+      },
+      "rag-evaluators": {
+        "url": "https://learn.microsoft.com/en-us/azure/foundry/concepts/evaluation-evaluators/rag-evaluators?view=foundry",
+        "revision": "dd51407505f3b7ad6e90a9c8c73423ae0fe975b9",
+        "sha256": "aabdaa2486bf5cd4c70f5f372bbe2a6ee5ef811773bbaf7c154dab54e3022333"
+      },
+      "outline-full": {
+        "url": "https://learn.microsoft.com/en-us/credentials/certifications/resources/study-guides/ai-103",
+        "revision": "f443a368528dc3b16b6496319af301ffd4b04bca",
+        "sha256": "13df2bbc0ed2eb42cdfcbcd475a4f56c4181c43821f8090b40a88c46f5811eca"
+      },
+      "foundry-project": {
+        "url": "https://learn.microsoft.com/en-us/azure/foundry/what-is-foundry",
+        "revision": "faa3a600181c321d810335378964413d3a380325",
+        "sha256": "a177caf801b6f61612fb9f9cef16dfcdde39322fbe0cd98cd8bdbdd71d2aa792"
+      },
+      "model-deploy": {
+        "url": "https://learn.microsoft.com/en-us/azure/foundry/foundry-models/concepts/deployment-types",
+        "revision": "32726378f9adc67a78fef2187aa9197cdfea657a",
+        "sha256": "bc7e8942ddcc98c3b2fa9b17798d76b5f09a1f842f3cc6aef9e3eafca0bc3228"
+      },
+      "monitor": {
+        "url": "https://learn.microsoft.com/en-us/azure/foundry/observability/concepts/trace-agent-concept",
+        "revision": "65cef5afc0104a6b95b6df461f8b840d69e0f8b0",
+        "sha256": "be6f674df0c86ae0357be90b9b541a9b04d64fadf4fdf84fa89a7699f10586f1"
+      },
+      "safety": {
+        "url": "https://learn.microsoft.com/en-us/azure/ai-services/content-safety/overview",
+        "revision": "9c04401a3d6417fd2b90f11add4a8c037e50d111",
+        "sha256": "f5d4ba575aaf18451b0e67b68d6eb2d5c13850ce6671830b4fa8f65c77b01baf"
+      },
+      "search-hybrid": {
+        "url": "https://learn.microsoft.com/en-us/azure/search/hybrid-search-overview",
+        "revision": "9f569454df894e4187555a2587a75fe1a2afcde5",
+        "sha256": "5eeebab47a778ddce66044fdba4aa055ab68d2361e47c21e1565abf9dc79a0f1"
+      },
+      "agents": {
+        "url": "https://learn.microsoft.com/en-us/azure/foundry/agents/overview",
+        "revision": "28d70edf89f90589c6852c8ff0b0ec90ae75520b",
+        "sha256": "6d02d62a90da31860290c6e900cb47bc2e22e52daf1da3b7b905613d92f74975"
+      },
+      "image-generation": {
+        "url": "https://learn.microsoft.com/en-us/azure/foundry/openai/how-to/dall-e",
+        "revision": "55ce438c6d1e11808f4930ed047abc868716a854",
+        "sha256": "7b31952d71d52a7d968fcf314b0087a22fdfd75edc1d329c99c4e10dff69c89a"
+      },
+      "video-generation": {
+        "url": "https://learn.microsoft.com/en-us/azure/foundry/openai/concepts/video-generation",
+        "revision": "6ffb5f9ac7f8e10cf3c0252bbb09f5783c682e08",
+        "sha256": "9ac0d59373ee5c462e01d1f159ff53cddcc03dc4c02c24e9c03c99bc49b32939"
+      },
+      "vision-input": {
+        "url": "https://learn.microsoft.com/en-us/azure/foundry/openai/how-to/gpt-with-vision",
+        "revision": "55ce438c6d1e11808f4930ed047abc868716a854",
+        "sha256": "7c86aa4586eac77399a11958ec077327040dcbad974f5a9f5b7d18b7095728a8"
+      },
+      "understanding": {
+        "url": "https://learn.microsoft.com/en-us/azure/ai-services/content-understanding/overview",
+        "revision": "7018f756cc8bfc5cb6511fb4c71eefa8f554b3af",
+        "sha256": "cb23e938084acd1440966f0672535220e1f1b846141e64ad82799b0045481994"
+      },
+      "sentiment": {
+        "url": "https://learn.microsoft.com/en-us/azure/ai-services/language-service/sentiment-opinion-mining/overview",
+        "revision": "bb937019fdfa46ccb8c56a49dccc03b69cc6c51d",
+        "sha256": "1a71014e53f4c996aa226919b5e9c193d66547bc9124efc99ced5711ddf3d6ee"
+      },
+      "speech": {
+        "url": "https://learn.microsoft.com/en-us/azure/ai-services/speech-service/overview",
+        "revision": "3a39209e79a9c350bd25636bfab07a297b782cf1",
+        "sha256": "f92a5ad6b607090265844d37cd4c5960305ef091b73fc918df78df3577c483bf"
+      },
+      "translator": {
+        "url": "https://learn.microsoft.com/en-us/azure/ai-services/translator/overview",
+        "revision": "aed9abb40b1ae0aa3e6f64102d40e2b2f594b679",
+        "sha256": "0c2eb2fb45f929502b3c52dd5701a03b6dc9db04d46f235db8032c71b9b7b8d1"
+      },
+      "enrichment": {
+        "url": "https://learn.microsoft.com/en-us/azure/search/cognitive-search-concept-intro",
+        "revision": "9f569454df894e4187555a2587a75fe1a2afcde5",
+        "sha256": "5627fe0bd0e588a438b3c11d6df3e35bf76f94987d2f35dc9ff1c00c584a2e54"
+      },
+      "identity": {
+        "url": "https://learn.microsoft.com/en-us/azure/ai-services/authentication",
+        "revision": "f3466445cac5619c48e4cb266a61995e31e72cf5",
+        "sha256": "ad9f28b6561692c0becfbb0718e5cd9e444db73596b2315df626fac8e31b5ddd"
+      }
+    },
+    "curriculum": {
+      "revision": "2026-04-16-course-1",
+      "source_ids": [
+        "outline-full"
+      ],
+      "domains": {
+        "generative-and-agentic": {
+          "title": "Generative AI and agentic solutions",
+          "weight_percent_range": {
+            "min": 30,
+            "max": 35
+          },
+          "objectives": {
+            "assess-response-grounding-and-relevance": "Evaluate response support and relevance within the model and application evaluation skill.",
+            "gen-01": "Call a deployed model with a compatible input",
+            "gen-02": "Ground generation with retrieved passages",
+            "gen-03": "Design a tool-augmented workflow",
+            "gen-04": "Evaluate model and application outputs",
+            "gen-05": "Integrate SDK clients and connectors",
+            "gen-06": "Connect a Python application to its project",
+            "gen-07": "Design the agent contract",
+            "gen-08": "Combine search, function calls and memory",
+            "gen-09": "Register tools with limited capabilities",
+            "gen-10": "Coordinate multiple agents",
+            "gen-11": "Add oversight to an autonomous workflow",
+            "gen-12": "Diagnose agent behavior from traces",
+            "gen-13": "Tune prompts and decoding systematically",
+            "gen-14": "Check and revise a generated answer",
+            "gen-15": "Measure time, tokens and safety by stage",
+            "gen-16": "Route across models and deterministic rules"
+          }
+        },
+        "planning": {
+          "title": "Plan and manage an Azure AI solution",
+          "weight_percent_range": {
+            "min": 25,
+            "max": 30
+          },
+          "objectives": {
+            "plan-01": "Choose a model against measured constraints",
+            "plan-02": "Match services to a grounded workload",
+            "plan-03": "Choose retrieval and indexing methods",
+            "plan-04": "Separate memory, tools and knowledge",
+            "plan-05": "Design project and resource boundaries",
+            "plan-06": "Choose a deployment type",
+            "plan-07": "Configure and verify a deployment",
+            "plan-08": "Promote a tested project configuration",
+            "plan-09": "Plan capacity, rate limits and cost",
+            "plan-10": "Monitor quality and distribution changes",
+            "plan-11": "Monitor ingestion and index health",
+            "plan-12": "Configure identity and private access",
+            "plan-13": "Set content safety gates",
+            "plan-14": "Instrument responsible AI evaluation",
+            "plan-15": "Build an auditable decision trail",
+            "plan-16": "Constrain agent autonomy"
+          }
+        },
+        "vision": {
+          "title": "Computer vision solutions",
+          "weight_percent_range": {
+            "min": 10,
+            "max": 15
+          },
+          "objectives": {
+            "vision-01": "Compose image generation with a reference",
+            "vision-02": "Submit and track video generation",
+            "vision-03": "Edit an image within a region",
+            "vision-04": "Revise a generated clip",
+            "vision-05": "Validate generation controls",
+            "vision-06": "Ground a visual interpretation",
+            "vision-07": "Configure useful image captions",
+            "vision-08": "Answer questions from visual evidence",
+            "vision-09": "Write accessible visual descriptions",
+            "vision-10": "Extract structured visual attributes",
+            "vision-11": "Analyze a video by segment",
+            "vision-12": "Choose analyzer modes by supported input",
+            "vision-13": "Locate objects and regions",
+            "vision-14": "Moderate visual inputs and outputs",
+            "vision-15": "Treat embedded text as untrusted input",
+            "vision-16": "Enforce visual publication policy"
+          }
+        },
+        "text": {
+          "title": "Text analysis solutions",
+          "weight_percent_range": {
+            "min": 10,
+            "max": 15
+          },
+          "objectives": {
+            "text-01": "Extract structured language features",
+            "text-02": "Distinguish sentiment, safety and sensitivity",
+            "text-03": "Translate text with terminology checks",
+            "text-04": "Customize domain output without inventing facts",
+            "text-05": "Build a speech interaction loop",
+            "text-06": "Adapt speech recognition for an agent",
+            "text-07": "Use audio with other evidence",
+            "text-08": "Translate speech through a monitored pipeline"
+          }
+        },
+        "extraction": {
+          "title": "Information extraction solutions",
+          "weight_percent_range": {
+            "min": 10,
+            "max": 15
+          },
+          "objectives": {
+            "extract-01": "Ingest heterogeneous content with provenance",
+            "extract-02": "Combine lexical and semantic retrieval",
+            "extract-03": "Use skills to enrich documents",
+            "extract-04": "Prepare scanned documents for RAG",
+            "extract-05": "Expose retrieval to an authorized workflow",
+            "extract-06": "Extract fields using layout and multimodal evidence",
+            "extract-07": "Normalize a grounded representation",
+            "extract-08": "Design analyzer outputs for downstream use"
+          }
+        }
+      }
+    },
+    "activities": {
+      "evaluate-grounded-answers": {
+        "kind": "lesson",
+        "revision": 1,
+        "source_ids": [
+          "exam-outline",
+          "rag-evaluators"
+        ],
+        "direct_objective_ids": [
+          "assess-response-grounding-and-relevance"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Practises claim-level evidence checks and response relevance within the AI-103 model and app evaluation skill.",
+        "prerequisite_ids": [],
+        "content_sha256": "013193aa515f2d3877a8daaba4dca1acb80b287d113b5570f95451c65cf8ba8e"
+      },
+      "check-claim": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "exam-outline",
+          "rag-evaluators"
+        ],
+        "direct_objective_ids": [
+          "assess-response-grounding-and-relevance"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Practises claim-level evidence checks and response relevance within the AI-103 model and app evaluation skill.",
+        "prerequisite_ids": [
+          "evaluate-grounded-answers"
+        ],
+        "content_sha256": "a4878aa30472878b270f143581279ea3b639a4c860c81e9d1069866e1af51bf4",
+        "private_grading_sha256": "d50c35e830619301edb16943dbfde051de0c2aecd64aae295b8865c7734e891c",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "check-relevance": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "exam-outline",
+          "rag-evaluators"
+        ],
+        "direct_objective_ids": [
+          "assess-response-grounding-and-relevance"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Practises claim-level evidence checks and response relevance within the AI-103 model and app evaluation skill.",
+        "prerequisite_ids": [
+          "evaluate-grounded-answers"
+        ],
+        "content_sha256": "dd79743c9977fb5a9e6e0890e32a700000fdfbbf8546594cebb803f72011504f",
+        "private_grading_sha256": "1f334e32f3f541390e27f67da83ccfa7fe264f18848efd556c5e68b532704780",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "check-repair": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "exam-outline",
+          "rag-evaluators"
+        ],
+        "direct_objective_ids": [
+          "assess-response-grounding-and-relevance"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Practises claim-level evidence checks and response relevance within the AI-103 model and app evaluation skill.",
+        "prerequisite_ids": [
+          "evaluate-grounded-answers"
+        ],
+        "content_sha256": "d70d2fdf992ae88bdc3ad01440d87a7d41f763ce10ddd4290d3f5260c8d6b563",
+        "private_grading_sha256": "4748f151048109c41ca73663f9d41231f22989d4b621742b1cfbe555e91cacb6",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "check-diagnose": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "exam-outline",
+          "rag-evaluators"
+        ],
+        "direct_objective_ids": [
+          "assess-response-grounding-and-relevance"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Practises claim-level evidence checks and response relevance within the AI-103 model and app evaluation skill.",
+        "prerequisite_ids": [
+          "evaluate-grounded-answers"
+        ],
+        "content_sha256": "60593d73285a4070262cc4e6048aec9399a524c167c82b5da3a29a163d0ffc88",
+        "private_grading_sha256": "b2fd1550bde8576302f418630289550ee615c623c1c72f3ecef49c632fd7cb51",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "supported-claims": {
+        "kind": "lesson",
+        "revision": 1,
+        "source_ids": [
+          "exam-outline",
+          "rag-evaluators"
+        ],
+        "direct_objective_ids": [
+          "assess-response-grounding-and-relevance"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Checks whether individual claims in a generated response are grounded in supplied evidence.",
+        "prerequisite_ids": [
+          "evaluate-grounded-answers"
+        ],
+        "content_sha256": "09c2f0ef67af83c0fc1071f77dea402b2a7e7a293b700ff30f410c71084bbbf0"
+      },
+      "archive-claims": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "exam-outline",
+          "rag-evaluators"
+        ],
+        "direct_objective_ids": [
+          "assess-response-grounding-and-relevance"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Checks whether individual claims in a generated response are grounded in supplied evidence.",
+        "prerequisite_ids": [
+          "supported-claims"
+        ],
+        "content_sha256": "9020db4ba4e065b8b8256a9ae40bbbc76508a0425e9ad0b0f1e0e6f3bd19beb6",
+        "private_grading_sha256": "ca89ac70242e75e012d0ecc1c1b2097c215ee546bb2e1f1b7dcb0299c924f524",
+        "strategy_id": "multi-select-v1",
+        "validator_id": "exact-set-v1"
+      },
+      "ferry-claims": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "exam-outline",
+          "rag-evaluators"
+        ],
+        "direct_objective_ids": [
+          "assess-response-grounding-and-relevance"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Checks whether individual claims in a generated response are grounded in supplied evidence.",
+        "prerequisite_ids": [
+          "supported-claims"
+        ],
+        "content_sha256": "0a26687950cdde9df04d4343e144bbc171f8ce1710d6b019befafa218a9b8a35",
+        "private_grading_sha256": "2f84eeba746eba14bba2044848be57a48650e2390d4777d56d32af28bdcfea89",
+        "strategy_id": "multi-select-v1",
+        "validator_id": "exact-set-v1"
+      },
+      "group-01": {
+        "kind": "lesson",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "foundry-project",
+          "model-deploy",
+          "search-hybrid",
+          "agents"
+        ],
+        "direct_objective_ids": [
+          "plan-01",
+          "plan-02",
+          "plan-03",
+          "plan-04"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Select a model, retrieval route, tool and memory boundary from benchmark evidence.",
+        "prerequisite_ids": [],
+        "content_sha256": "fa8713d18ba186c6df9a74fb9efdffb81aabcd38558411f049864c2cf89154d9"
+      },
+      "apply-plan-01": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "foundry-project",
+          "model-deploy",
+          "search-hybrid",
+          "agents"
+        ],
+        "direct_objective_ids": [
+          "plan-01"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about plan-01.",
+        "prerequisite_ids": [
+          "group-01"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "f7b48a8bd228434d3d16bedf0484ca404ced5692bda4e951f98ae266e3386cd1",
+        "private_grading_sha256": "68f9f82abd1372d7eccf1dc51f3d6d3a9bcb2192279d3ffb65994d06c2ad3e95"
+      },
+      "apply-plan-02": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "foundry-project",
+          "model-deploy",
+          "search-hybrid",
+          "agents"
+        ],
+        "direct_objective_ids": [
+          "plan-02"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about plan-02.",
+        "prerequisite_ids": [
+          "group-01"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "34ba89ee8c39426af9c3f3d709478afbf8f18dd41918d65705a496141d9fc3e9",
+        "private_grading_sha256": "6590a55275168a268c7c76b64f19f3a5dc409b28eba7f8b964f6860ba193915e"
+      },
+      "apply-plan-03": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "foundry-project",
+          "model-deploy",
+          "search-hybrid",
+          "agents"
+        ],
+        "direct_objective_ids": [
+          "plan-03"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about plan-03.",
+        "prerequisite_ids": [
+          "group-01"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "50b600e60c6b62ff1692cc735323d945ecb49f14666af264a5d9f33fbd53f861",
+        "private_grading_sha256": "a1e96a2d822fd1cf3bc0c3977c011b6895f332439863af6c9aceb9f941b1b9d2"
+      },
+      "apply-plan-04": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "foundry-project",
+          "model-deploy",
+          "search-hybrid",
+          "agents"
+        ],
+        "direct_objective_ids": [
+          "plan-04"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about plan-04.",
+        "prerequisite_ids": [
+          "group-01"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "0d65d0b72b266f25d53866ed6c372f6f6cd1111b1dd9a7b496c4cff8bf260cbc",
+        "private_grading_sha256": "8a29a101e9bcf64aff1d15471d5a88eedf3cee1b42f65b8e58c64a597208b136"
+      },
+      "group-02": {
+        "kind": "lesson",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "foundry-project",
+          "model-deploy",
+          "identity"
+        ],
+        "direct_objective_ids": [
+          "plan-05",
+          "plan-06",
+          "plan-07",
+          "plan-08"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Trace a staging request through identity, project, deployment and a release gate.",
+        "prerequisite_ids": [
+          "group-01"
+        ],
+        "content_sha256": "d7be8c3cb36a212a74f226989f7f2f433db99e65860a26c2bd21bd9d28e56a66"
+      },
+      "apply-plan-05": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "foundry-project",
+          "model-deploy",
+          "identity"
+        ],
+        "direct_objective_ids": [
+          "plan-05"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about plan-05.",
+        "prerequisite_ids": [
+          "group-02"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "bfaef1791f9e3ff182cd7849b36490ab17d5239471cc4cbc5b6747cf414ad00d",
+        "private_grading_sha256": "b39585c8995efddf609766f9d96af1f06feb86ec4c2a5b3a3f5a8f3b6348f68f"
+      },
+      "apply-plan-06": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "foundry-project",
+          "model-deploy",
+          "identity"
+        ],
+        "direct_objective_ids": [
+          "plan-06"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about plan-06.",
+        "prerequisite_ids": [
+          "group-02"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "69bc5661aa32e87e049dbee4f726a7efaf686fba69cfce750fe3aaf2cad30b64",
+        "private_grading_sha256": "c66d2f6f723a2b097fa09db56fcde24e3612f5b0ad88aa8104d964675c6333d4"
+      },
+      "apply-plan-07": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "foundry-project",
+          "model-deploy",
+          "identity"
+        ],
+        "direct_objective_ids": [
+          "plan-07"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about plan-07.",
+        "prerequisite_ids": [
+          "group-02"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "5ccd18fc2fe876e68367ffc86925939df8f760800ad40ef01757511330f11789",
+        "private_grading_sha256": "ce6c696de1180f9d87a8c195b434f67a2ed3916f7d7b2980f77a36fe7c2af709"
+      },
+      "apply-plan-08": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "foundry-project",
+          "model-deploy",
+          "identity"
+        ],
+        "direct_objective_ids": [
+          "plan-08"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about plan-08.",
+        "prerequisite_ids": [
+          "group-02"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "293b85cb0bc668019c884ebf3c8f41aa8b6d36cef3e49cb564e2ffd76d5f6b20",
+        "private_grading_sha256": "6f19507807b3138d4a93c20f868f4c7a7e37c633d9d4d4a8f3eeb175b7b9ddf3"
+      },
+      "group-03": {
+        "kind": "lesson",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "monitor",
+          "identity",
+          "search-hybrid"
+        ],
+        "direct_objective_ids": [
+          "plan-09",
+          "plan-10",
+          "plan-11",
+          "plan-12"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Distinguish capacity, retrieval freshness, quality and authorization findings in a trace.",
+        "prerequisite_ids": [
+          "group-02"
+        ],
+        "content_sha256": "d243e1e92dca66dae1a1ea4d6ae9320efb4f1b6c26a22116c10e602de29dc153"
+      },
+      "apply-plan-09": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "monitor",
+          "identity",
+          "search-hybrid"
+        ],
+        "direct_objective_ids": [
+          "plan-09"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about plan-09.",
+        "prerequisite_ids": [
+          "group-03"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "5eb0610afc87ef72987437ac4ffbb0970beee294c366c66ab7db22fe1fb00f96",
+        "private_grading_sha256": "2efc3ae75cf48e3e12498cfcd02b132f7cb346c62a322224379c631d24589bb4"
+      },
+      "apply-plan-10": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "monitor",
+          "identity",
+          "search-hybrid"
+        ],
+        "direct_objective_ids": [
+          "plan-10"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about plan-10.",
+        "prerequisite_ids": [
+          "group-03"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "d6402a3e1bc6ebc2ecbb68c47374618d085d944b272284a4708ea1e6bb6d6dad",
+        "private_grading_sha256": "c06879259d62c89d7bbe1ca1a7ba1e82a652646e600d50fd28289362d2715be5"
+      },
+      "apply-plan-11": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "monitor",
+          "identity",
+          "search-hybrid"
+        ],
+        "direct_objective_ids": [
+          "plan-11"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about plan-11.",
+        "prerequisite_ids": [
+          "group-03"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "60ef756d97d796c8ddaf0a5ea5f95701a5950d98ef5abea48c8bdf5dc18a9968",
+        "private_grading_sha256": "02834b63790ce9c17f7c21106847ab30bb4c589ac838ee475bdb3a01fc00ea96"
+      },
+      "apply-plan-12": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "monitor",
+          "identity",
+          "search-hybrid"
+        ],
+        "direct_objective_ids": [
+          "plan-12"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about plan-12.",
+        "prerequisite_ids": [
+          "group-03"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "c9dab32ae48f514c3de67341ab6b2f72f5970545b41b68345f97fb9f12bdd25b",
+        "private_grading_sha256": "091aa17c24f0766b8daeda06cbbf58a58e371119e6870e621d492a6988e98ae0"
+      },
+      "group-04": {
+        "kind": "lesson",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "safety",
+          "agents",
+          "monitor"
+        ],
+        "direct_objective_ids": [
+          "plan-13",
+          "plan-14",
+          "plan-15",
+          "plan-16"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Decide whether a request may proceed from thresholds, trace evidence and the scope of an approval.",
+        "prerequisite_ids": [
+          "group-03"
+        ],
+        "content_sha256": "8688dc74d824c63197ab21cf436da9033db9531973da31666356d7b2ec70b22a"
+      },
+      "apply-plan-13": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "safety",
+          "agents",
+          "monitor"
+        ],
+        "direct_objective_ids": [
+          "plan-13"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about plan-13.",
+        "prerequisite_ids": [
+          "group-04"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "af78f7a296c8c8d9564561e4f29508f03b563df0621c996f21571d604c635b5a",
+        "private_grading_sha256": "bf37ff40f0350825d0fa1b6193a271dc44ebfecffb1670f3ff749a641b3dda28"
+      },
+      "apply-plan-14": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "safety",
+          "agents",
+          "monitor"
+        ],
+        "direct_objective_ids": [
+          "plan-14"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about plan-14.",
+        "prerequisite_ids": [
+          "group-04"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "6f56c6a5face2b730afe6861ea6c3687c319ed10f96039e47204d2e6eff96a28",
+        "private_grading_sha256": "03affbd948b5bbc2f09050558d1786890c63f155285c425f43d3ff162a5fc887"
+      },
+      "apply-plan-15": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "safety",
+          "agents",
+          "monitor"
+        ],
+        "direct_objective_ids": [
+          "plan-15"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about plan-15.",
+        "prerequisite_ids": [
+          "group-04"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "82cbd38a1b5c88e59d3e639969565cb745f01af5d75a0bdbe3d8cb1fa8592fac",
+        "private_grading_sha256": "54a72f1af81abbacf62f86b9444dc4b4470800f174ee41d51a4b1059e5d76622"
+      },
+      "apply-plan-16": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "safety",
+          "agents",
+          "monitor"
+        ],
+        "direct_objective_ids": [
+          "plan-16"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about plan-16.",
+        "prerequisite_ids": [
+          "group-04"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "4a1fe913a713ccd48e243ee1d5f349425309039a419d28fac3ce4837d4ec9524",
+        "private_grading_sha256": "a04129f9660a34286b5d45c5b795c75ed89003ffcabf775abec1d77d355f2ca1"
+      },
+      "check-plan": {
+        "kind": "lesson",
+        "revision": 1,
+        "source_ids": [
+          "outline-full"
+        ],
+        "direct_objective_ids": [
+          "plan-09",
+          "plan-16"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Evaluate two new decisions using the domain methods you have studied.",
+        "prerequisite_ids": [
+          "group-01",
+          "group-02",
+          "group-03",
+          "group-04"
+        ],
+        "content_sha256": "9fb0180a31aa8452102e0466ea36195b2af4c1181bb1776a9526571a2881f0b7"
+      },
+      "group-05": {
+        "kind": "lesson",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "foundry-project",
+          "search-hybrid",
+          "rag-evaluators"
+        ],
+        "direct_objective_ids": [
+          "gen-01",
+          "gen-02",
+          "gen-03",
+          "gen-04",
+          "gen-05",
+          "gen-06"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Assemble a compatible client, retrieval result and evidence-limited response; diagnose a failing connector.",
+        "prerequisite_ids": [
+          "check-plan"
+        ],
+        "content_sha256": "a7faa03bc53d41e2421d5f418f6886e9f963b61f2082779ea0c3507387fce69a"
+      },
+      "apply-gen-01": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "foundry-project",
+          "search-hybrid",
+          "rag-evaluators"
+        ],
+        "direct_objective_ids": [
+          "gen-01"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about gen-01.",
+        "prerequisite_ids": [
+          "group-05"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "cc4347813b3dbd62714aaa21e830ae06e29dc5c002db6102e4e68a2339388a4e",
+        "private_grading_sha256": "477efadb9bd11518e201b98f269163ee69e6d986c193290f7bd3fc863b2cc5e4"
+      },
+      "apply-gen-02": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "foundry-project",
+          "search-hybrid",
+          "rag-evaluators"
+        ],
+        "direct_objective_ids": [
+          "gen-02"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about gen-02.",
+        "prerequisite_ids": [
+          "group-05"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "52cd86618debd63495afecaf9a774d90139fa09739e0bbdc00b36aff51241b54",
+        "private_grading_sha256": "c69d7230bdf6482c7876a3c960300e9dd581482c18767faa261e983a149eeacf"
+      },
+      "apply-gen-03": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "foundry-project",
+          "search-hybrid",
+          "rag-evaluators"
+        ],
+        "direct_objective_ids": [
+          "gen-03"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about gen-03.",
+        "prerequisite_ids": [
+          "group-05"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "40875eab783e7e978960def759f74835a699355f5b9f52d7baff207b026348e6",
+        "private_grading_sha256": "e08e2a2f3668233803643d251ba173860aa99109b0f9ba3032720df4a160d298"
+      },
+      "apply-gen-04": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "foundry-project",
+          "search-hybrid",
+          "rag-evaluators"
+        ],
+        "direct_objective_ids": [
+          "gen-04"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about gen-04.",
+        "prerequisite_ids": [
+          "group-05"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "72f3076e50d98241dfcf40a3298317550a527d085c8b4eb2ce90e309295a6b6a",
+        "private_grading_sha256": "b48bcc731d4a9d6f7471579ce2b668c389d3b7a6f52b14cb15a55eb1700e724e"
+      },
+      "apply-gen-05": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "foundry-project",
+          "search-hybrid",
+          "rag-evaluators"
+        ],
+        "direct_objective_ids": [
+          "gen-05"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about gen-05.",
+        "prerequisite_ids": [
+          "group-05"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "ca16ce179a355549c3a5b178028002f251f4c73f0b06f7c8d6aacc239feb822e",
+        "private_grading_sha256": "c67bea5b29b282f510249badf91308740619c65eaa5815edd8732403a62604e4"
+      },
+      "apply-gen-06": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "foundry-project",
+          "search-hybrid",
+          "rag-evaluators"
+        ],
+        "direct_objective_ids": [
+          "gen-06"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about gen-06.",
+        "prerequisite_ids": [
+          "group-05"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "4c39c0fb58cc1641308f86e248036ada540a1dea34e5830c532746518b6062f6",
+        "private_grading_sha256": "73f4ea358d3d577cd3323d1cf2569b72033780faa63d7bae40c670e225d85fba"
+      },
+      "group-06": {
+        "kind": "lesson",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "agents",
+          "monitor",
+          "identity"
+        ],
+        "direct_objective_ids": [
+          "gen-07",
+          "gen-08",
+          "gen-09",
+          "gen-10",
+          "gen-11",
+          "gen-12"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Trace a tool call from scoped memory through validated arguments, handoff, approval and execution.",
+        "prerequisite_ids": [
+          "group-05"
+        ],
+        "content_sha256": "e2e23c72fd234766a424ecaf9cc403a599be27820f4d6a23f9923928cea4c76f"
+      },
+      "apply-gen-07": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "agents",
+          "monitor",
+          "identity"
+        ],
+        "direct_objective_ids": [
+          "gen-07"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about gen-07.",
+        "prerequisite_ids": [
+          "group-06"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "2e5b493fdd42bf6659b3e42347f0ef3fb5cd853473788315101b274628e79357",
+        "private_grading_sha256": "b1a7b8d591c1a3160c68450c03ac40f59ff96b3c96f265edaf8d0b85793fb81e"
+      },
+      "apply-gen-08": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "agents",
+          "monitor",
+          "identity"
+        ],
+        "direct_objective_ids": [
+          "gen-08"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about gen-08.",
+        "prerequisite_ids": [
+          "group-06"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "6a29b9e6c0afdccee8baa3a999f88eb0ab30f5e684b007f4f05bf3fc6fe858af",
+        "private_grading_sha256": "dc2346745e1416d525e3f6187e3185f635e5982e9ae76a4a5063dd68f811a80b"
+      },
+      "apply-gen-09": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "agents",
+          "monitor",
+          "identity"
+        ],
+        "direct_objective_ids": [
+          "gen-09"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about gen-09.",
+        "prerequisite_ids": [
+          "group-06"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "c29f7fd975eca443a2077dcf846a0790ebb64b753eb1ee044f03b42cd6fb9ffd",
+        "private_grading_sha256": "014d6ee3800866f5335a61648e18e0a1c4705a239e43abccc8bca50620dad49f"
+      },
+      "apply-gen-10": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "agents",
+          "monitor",
+          "identity"
+        ],
+        "direct_objective_ids": [
+          "gen-10"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about gen-10.",
+        "prerequisite_ids": [
+          "group-06"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "4b4843530bee3982fa049aa3fb334b4eede473ba189f46785a8b11a80145a617",
+        "private_grading_sha256": "732f8204dfb3ed33954e056ebd280336d23fa79436980024b77e885946921ef3"
+      },
+      "apply-gen-11": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "agents",
+          "monitor",
+          "identity"
+        ],
+        "direct_objective_ids": [
+          "gen-11"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about gen-11.",
+        "prerequisite_ids": [
+          "group-06"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "0f58415043127b1470562429e49bc9f4355198ad843e086e7f0f0dabae5a906d",
+        "private_grading_sha256": "36387de0ec22f8c4e3266432626a02af7aca7cc471173a27d43df71c46bae2cc"
+      },
+      "apply-gen-12": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "agents",
+          "monitor",
+          "identity"
+        ],
+        "direct_objective_ids": [
+          "gen-12"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about gen-12.",
+        "prerequisite_ids": [
+          "group-06"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "3d976f05396be74d44b045b5d57ec2859b29e1016dfadfbdd13fe7715b5571b7",
+        "private_grading_sha256": "f92e6109bb26db775e1dacbbb3b15c49f5b1c5ffe18d02c55f01eaa9b1838792"
+      },
+      "group-07": {
+        "kind": "lesson",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "monitor",
+          "rag-evaluators",
+          "agents"
+        ],
+        "direct_objective_ids": [
+          "gen-13",
+          "gen-14",
+          "gen-15",
+          "gen-16"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Use controlled experiments and spans to select the next optimization and verify a revision.",
+        "prerequisite_ids": [
+          "group-06"
+        ],
+        "content_sha256": "39a423c411936dfa1357fa91e0080a0dea1b67a01e1a3c67478a452a0e202d6a"
+      },
+      "apply-gen-13": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "monitor",
+          "rag-evaluators",
+          "agents"
+        ],
+        "direct_objective_ids": [
+          "gen-13"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about gen-13.",
+        "prerequisite_ids": [
+          "group-07"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "82b0f9ce3bb790c176363d0d44427f6940efc8087948cf5e4e337b8b48c0c42a",
+        "private_grading_sha256": "b0d77492b81c13ef5033ecea8494d40e0aada98bee34fb61b5ca3d1d8c6fe1a6"
+      },
+      "apply-gen-14": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "monitor",
+          "rag-evaluators",
+          "agents"
+        ],
+        "direct_objective_ids": [
+          "gen-14"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about gen-14.",
+        "prerequisite_ids": [
+          "group-07"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "4e7d7db5b6c23c893c58e3eb4bd9707404410263a232595506381047d00198f2",
+        "private_grading_sha256": "b0e2aee82f55c1a3d593d909d9cd915dd1187aa79049135c8fc3c9dc4a587800"
+      },
+      "apply-gen-15": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "monitor",
+          "rag-evaluators",
+          "agents"
+        ],
+        "direct_objective_ids": [
+          "gen-15"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about gen-15.",
+        "prerequisite_ids": [
+          "group-07"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "45e80af997afcf746fec68a035d529ec071fbd7cf941f0db1cd01727f75dc197",
+        "private_grading_sha256": "55a8c123f8cdad3ead3b948b21c368a9fa28a6661441349b9ff49ccbc46c4a40"
+      },
+      "apply-gen-16": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "monitor",
+          "rag-evaluators",
+          "agents"
+        ],
+        "direct_objective_ids": [
+          "gen-16"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about gen-16.",
+        "prerequisite_ids": [
+          "group-07"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "e8d931ab525291376ba9b7c0d77906bd0a00925050856ea40007042e3cb53dd9",
+        "private_grading_sha256": "51d9383454a8dd8609e4949d4d94d1240d0681edd98a396863aec96cde21f55e"
+      },
+      "check-gen": {
+        "kind": "lesson",
+        "revision": 1,
+        "source_ids": [
+          "outline-full"
+        ],
+        "direct_objective_ids": [
+          "gen-04",
+          "gen-11"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Evaluate two new decisions using the domain methods you have studied.",
+        "prerequisite_ids": [
+          "group-05",
+          "group-06",
+          "group-07"
+        ],
+        "content_sha256": "fae40e11b7eddbe4fda7f545a5904f3e73ef4624fef512c76879764e9ebb6fcb"
+      },
+      "group-08": {
+        "kind": "lesson",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "image-generation",
+          "video-generation"
+        ],
+        "direct_objective_ids": [
+          "vision-01",
+          "vision-02",
+          "vision-03",
+          "vision-04",
+          "vision-05"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Build a versioned media request and accept an edit only when both the changed and protected regions meet the brief.",
+        "prerequisite_ids": [
+          "check-gen"
+        ],
+        "content_sha256": "fc787509922f8cd89c625b1c9c1371639c06052926640310f3303f3da4dd83eb"
+      },
+      "apply-vision-01": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "image-generation",
+          "video-generation"
+        ],
+        "direct_objective_ids": [
+          "vision-01"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about vision-01.",
+        "prerequisite_ids": [
+          "group-08"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "d2620ca6c50c1c49f15e282aadc6d40b64b73fb5dc0eba145a218e58ad306b84",
+        "private_grading_sha256": "10a037f3c38aac109d0525b11a51bed20dcf6bfe4096ea12f577f720b894cb5a"
+      },
+      "apply-vision-02": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "image-generation",
+          "video-generation"
+        ],
+        "direct_objective_ids": [
+          "vision-02"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about vision-02.",
+        "prerequisite_ids": [
+          "group-08"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "cab5f80d65f04fc2a7156180289da32a72210e999d04e7088a1ccd78f1e170da",
+        "private_grading_sha256": "3eab0015e4b78e8c033cb066e6a4249d8005b4a219387ef36454e94d079736f6"
+      },
+      "apply-vision-03": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "image-generation",
+          "video-generation"
+        ],
+        "direct_objective_ids": [
+          "vision-03"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about vision-03.",
+        "prerequisite_ids": [
+          "group-08"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "37ead733b79faffa09bae90001475a557adabe520b6435fa6f83aee0dcddc5f6",
+        "private_grading_sha256": "42c50ebdbcab7960e8fad9c0b798ca03552746ed9a897173e15cb44e3a3de8ef"
+      },
+      "apply-vision-04": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "image-generation",
+          "video-generation"
+        ],
+        "direct_objective_ids": [
+          "vision-04"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about vision-04.",
+        "prerequisite_ids": [
+          "group-08"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "b0cfb389e8e37b2efb45359ef920b8e85bed1a420006cdf5580af4b42f9c604c",
+        "private_grading_sha256": "b8cba40e245a9ea4eebc8361d6eddf3939249ff52df6cec98b47e2ad1959ee1d"
+      },
+      "apply-vision-05": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "image-generation",
+          "video-generation"
+        ],
+        "direct_objective_ids": [
+          "vision-05"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about vision-05.",
+        "prerequisite_ids": [
+          "group-08"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "a56949b926ba63829877e6d43ba49fbdd0c7f3dafa9203595f0b1b30a361bdee",
+        "private_grading_sha256": "11f0381c8c194f6d9b25b0a8a159f0efcff2e3ac9695cdacdef317cdeeca5c1d"
+      },
+      "group-09": {
+        "kind": "lesson",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "vision-input",
+          "understanding"
+        ],
+        "direct_objective_ids": [
+          "vision-06",
+          "vision-07",
+          "vision-08",
+          "vision-09",
+          "vision-10",
+          "vision-11",
+          "vision-12",
+          "vision-13"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Select representations, analyzer capabilities, regions and timestamps that make a visual answer verifiable.",
+        "prerequisite_ids": [
+          "group-08"
+        ],
+        "content_sha256": "d2a8116b36832b1736f1d99af0826d6ec76aa696beafe374ee03d9a1fe49ae0e"
+      },
+      "apply-vision-06": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "vision-input",
+          "understanding"
+        ],
+        "direct_objective_ids": [
+          "vision-06"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about vision-06.",
+        "prerequisite_ids": [
+          "group-09"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "c99e4b9ee28c1048a6a51f7d6708105365578aa01c7b9f79e00e7baa4fcca233",
+        "private_grading_sha256": "1527f696680783b7f40ca68f035ea1eefaf06d6f379af3784eabf42e93a0a86d"
+      },
+      "apply-vision-07": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "vision-input",
+          "understanding"
+        ],
+        "direct_objective_ids": [
+          "vision-07"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about vision-07.",
+        "prerequisite_ids": [
+          "group-09"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "097d57b611ed438c5eb685b9f0bbb2f0429c31fbf5dbc27e673653820c43b222",
+        "private_grading_sha256": "80afb15441298d23434e11190f256ecb0737935b2758dc32f62e3027fefdbde1"
+      },
+      "apply-vision-08": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "vision-input",
+          "understanding"
+        ],
+        "direct_objective_ids": [
+          "vision-08"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about vision-08.",
+        "prerequisite_ids": [
+          "group-09"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "bfb2cd77897bc86f6970a0b743e20e4c9efb4d4ffc62fe81dfdaa1a0be97383c",
+        "private_grading_sha256": "20afbe3e3087e6f42f8f0978e870fd68bd7908a5dae5d07fa28a4d880e0ce040"
+      },
+      "apply-vision-09": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "vision-input",
+          "understanding"
+        ],
+        "direct_objective_ids": [
+          "vision-09"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about vision-09.",
+        "prerequisite_ids": [
+          "group-09"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "3379fcefcb9a63b622a5f4fc9ad4089d322bcc6c6b1407c9f4c51b26ae37f62f",
+        "private_grading_sha256": "d2341245ebb3bc6c10d1a6dae7663cb43f196f0849539e2bb0f0f8242a95f2e9"
+      },
+      "apply-vision-10": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "vision-input",
+          "understanding"
+        ],
+        "direct_objective_ids": [
+          "vision-10"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about vision-10.",
+        "prerequisite_ids": [
+          "group-09"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "e70b17c41936894b04a11441b318ab7997075bea56f4720735237b1a6edf7341",
+        "private_grading_sha256": "d953e3b1485cc7b05d3ed9a464f2876bce2fbd6899d6cbbbd0f6486d03181f32"
+      },
+      "apply-vision-11": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "vision-input",
+          "understanding"
+        ],
+        "direct_objective_ids": [
+          "vision-11"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about vision-11.",
+        "prerequisite_ids": [
+          "group-09"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "c21ff37416e0393a989a092c6ea6a1358480f1f5fddc1e5e2c52a16871278aa6",
+        "private_grading_sha256": "f83c839322e5acb55a099f06622bc9a89d4bf613c938ccd7cf9608b9bf076ad5"
+      },
+      "apply-vision-12": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "vision-input",
+          "understanding"
+        ],
+        "direct_objective_ids": [
+          "vision-12"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about vision-12.",
+        "prerequisite_ids": [
+          "group-09"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "94a0a3885bf221a8cfeb66273df2884fa5cb5ee46aded82b354f7d0ed179cc8f",
+        "private_grading_sha256": "e6c4b3c59907fb48227f11242f9c7fc22a48970d34413c60f82acf386b3f8bd5"
+      },
+      "apply-vision-13": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "vision-input",
+          "understanding"
+        ],
+        "direct_objective_ids": [
+          "vision-13"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about vision-13.",
+        "prerequisite_ids": [
+          "group-09"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "b0d9343e47080f63d61badb7ba19918307df5782788185f22f5588f44fbbc1b4",
+        "private_grading_sha256": "a699f7f11d083c1519c20d27988b8f72a6ec670ce0e83247afbd61af68557aa6"
+      },
+      "group-10": {
+        "kind": "lesson",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "safety",
+          "vision-input"
+        ],
+        "direct_objective_ids": [
+          "vision-14",
+          "vision-15",
+          "vision-16"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Evaluate separate content, instruction-trust and publication gates for an asset.",
+        "prerequisite_ids": [
+          "group-09"
+        ],
+        "content_sha256": "01de0a7f6789d919c0868045718e3d7ad95a950d8595ef0317c5928b4e422fff"
+      },
+      "apply-vision-14": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "safety",
+          "vision-input"
+        ],
+        "direct_objective_ids": [
+          "vision-14"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about vision-14.",
+        "prerequisite_ids": [
+          "group-10"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "9b8ea6cadf89c7b933ba55ae98e35ff36c8fc38f54c07d783af1672ddd3dc78c",
+        "private_grading_sha256": "7a8ae5068de9273fc89dd0da7009925de07f779775966a46a8e3c5fb3533a775"
+      },
+      "apply-vision-15": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "safety",
+          "vision-input"
+        ],
+        "direct_objective_ids": [
+          "vision-15"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about vision-15.",
+        "prerequisite_ids": [
+          "group-10"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "6f69715e6eae670066e2663e97ff4ef32c9f536fc7b7228d543671ed4ee01d2f",
+        "private_grading_sha256": "c0e1b51313d64315ecfd856f08c2f22e441625481f1165bda011f4d78247fdec"
+      },
+      "apply-vision-16": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "safety",
+          "vision-input"
+        ],
+        "direct_objective_ids": [
+          "vision-16"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about vision-16.",
+        "prerequisite_ids": [
+          "group-10"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "9d90a8a0751deda15ed0e5336862fb288be5db842d7e476915b3ceb413ee52e5",
+        "private_grading_sha256": "377c3e7611ab9e69f35edff84b4e15509045763c76bc889e3a5bcc8c35a4ba38"
+      },
+      "check-vision": {
+        "kind": "lesson",
+        "revision": 1,
+        "source_ids": [
+          "outline-full"
+        ],
+        "direct_objective_ids": [
+          "vision-13",
+          "vision-04"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Evaluate two new decisions using the domain methods you have studied.",
+        "prerequisite_ids": [
+          "group-08",
+          "group-09",
+          "group-10"
+        ],
+        "content_sha256": "87a30fec441d59cbbedf201a0bab03caab224cbda9ef83930eff845e9c4723b7"
+      },
+      "group-11": {
+        "kind": "lesson",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "sentiment",
+          "translator",
+          "rag-evaluators"
+        ],
+        "direct_objective_ids": [
+          "text-01",
+          "text-02",
+          "text-03",
+          "text-04"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Choose representations, privacy checks, terminology and validation rules for an operational text response.",
+        "prerequisite_ids": [
+          "check-vision"
+        ],
+        "content_sha256": "caa269ceb3e40e8b61474c56975e1b101fa3990d94cd147c39cc5976ab44a4e6"
+      },
+      "apply-text-01": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "sentiment",
+          "translator",
+          "rag-evaluators"
+        ],
+        "direct_objective_ids": [
+          "text-01"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about text-01.",
+        "prerequisite_ids": [
+          "group-11"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "c718d30bf9220857845e9e69b6f55602adbbda831917e820813b2f93528da49c",
+        "private_grading_sha256": "9fefa9b315a58b05caf81085e273c740513f1fa7928c0a805fc8a6bef7357952"
+      },
+      "apply-text-02": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "sentiment",
+          "translator",
+          "rag-evaluators"
+        ],
+        "direct_objective_ids": [
+          "text-02"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about text-02.",
+        "prerequisite_ids": [
+          "group-11"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "4d2723e35a0fa85cd23b5bd457a835969123f3cc1924da55d7d5a9fdcb597639",
+        "private_grading_sha256": "9802f9a5968fcdb15d6d7747361e04ae47838bab1290988b14c49dc7a6edef41"
+      },
+      "apply-text-03": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "sentiment",
+          "translator",
+          "rag-evaluators"
+        ],
+        "direct_objective_ids": [
+          "text-03"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about text-03.",
+        "prerequisite_ids": [
+          "group-11"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "e7893a3fbb40114fa2de84fee8434028ca23fa81e34e64233608f4553ae7b6fe",
+        "private_grading_sha256": "af08fff8fcac94974d2ea0b6a5b7ba2a8494d2dba155cbd6481ba910026803b7"
+      },
+      "apply-text-04": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "sentiment",
+          "translator",
+          "rag-evaluators"
+        ],
+        "direct_objective_ids": [
+          "text-04"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about text-04.",
+        "prerequisite_ids": [
+          "group-11"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "202d7f5772e289b0261c766cfa2748e41d49c38db5f5121b2d37db3143aef336",
+        "private_grading_sha256": "eb55e79f260e5cf737aabbaee99ec9e7ac68c00b44559a2364b8ed6225e0c3d3"
+      },
+      "group-12": {
+        "kind": "lesson",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "speech",
+          "translator"
+        ],
+        "direct_objective_ids": [
+          "text-05",
+          "text-06",
+          "text-07",
+          "text-08"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Identify where audio recognition, translation, confirmation and synthesis can alter an instruction.",
+        "prerequisite_ids": [
+          "group-11"
+        ],
+        "content_sha256": "d39c91fb7bd040ced9c9eb174661396d7bb73d74cf882a4a97555ff4604014e9"
+      },
+      "apply-text-05": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "speech",
+          "translator"
+        ],
+        "direct_objective_ids": [
+          "text-05"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about text-05.",
+        "prerequisite_ids": [
+          "group-12"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "5b05f9154952a47833453cea5c09b51699b92bc631699540462d47925e0b2606",
+        "private_grading_sha256": "80e88abe74d66f5d74e39ff4c7ee4ae1d562527b7bf2c4eb5e025bef6bcf870b"
+      },
+      "apply-text-06": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "speech",
+          "translator"
+        ],
+        "direct_objective_ids": [
+          "text-06"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about text-06.",
+        "prerequisite_ids": [
+          "group-12"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "bd8d836ee0ed7f2811540989aaf598bf1bb968802d7f04fceb7377f449ae2e9a",
+        "private_grading_sha256": "18d8685849045823c934b672e2f31f3c3614cbc9004d385a9661b3f787ad7806"
+      },
+      "apply-text-07": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "speech",
+          "translator"
+        ],
+        "direct_objective_ids": [
+          "text-07"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about text-07.",
+        "prerequisite_ids": [
+          "group-12"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "8ec940399711f06aefc894b4c044b219e0ba4dc190366934cc1dfc485ccfee39",
+        "private_grading_sha256": "eb631034b2036ef28cb16fe95c783788894302119ee6c693fb9bb4e1741c77b9"
+      },
+      "apply-text-08": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "speech",
+          "translator"
+        ],
+        "direct_objective_ids": [
+          "text-08"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about text-08.",
+        "prerequisite_ids": [
+          "group-12"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "ab78844b1a46a65c95976463b017d615231a9454b45cd1e282e41e2f01e5fd7e",
+        "private_grading_sha256": "883fa5171ccef786b0350484b7a4d2ff31ddd6200208cd01b3841e6659b6d5ad"
+      },
+      "check-text": {
+        "kind": "lesson",
+        "revision": 1,
+        "source_ids": [
+          "outline-full"
+        ],
+        "direct_objective_ids": [
+          "text-04",
+          "text-06"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Evaluate two new decisions using the domain methods you have studied.",
+        "prerequisite_ids": [
+          "group-11",
+          "group-12"
+        ],
+        "content_sha256": "ebaca5d496695851e781b4da73d3a2a29c9e8d15ef61a18df0f0587b85ba3d29"
+      },
+      "group-13": {
+        "kind": "lesson",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "enrichment",
+          "search-hybrid",
+          "understanding"
+        ],
+        "direct_objective_ids": [
+          "extract-01",
+          "extract-02",
+          "extract-03",
+          "extract-04",
+          "extract-05"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Trace a missing answer from source file to enriched, permission-filtered retrieval result.",
+        "prerequisite_ids": [
+          "check-text"
+        ],
+        "content_sha256": "0e58910855e7db28a82c53d7d96a17c04dd981239f0d33d98a24bfbad6168235"
+      },
+      "apply-extract-01": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "enrichment",
+          "search-hybrid",
+          "understanding"
+        ],
+        "direct_objective_ids": [
+          "extract-01"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about extract-01.",
+        "prerequisite_ids": [
+          "group-13"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "6ddc3e18a1cfea045b09e19e03203eacab94006054e9012ec5185d284ddaa2c0",
+        "private_grading_sha256": "69deba9dcff44e9cc83bc5eda01631d791f4037523b5dffb41af47c3d6fc1173"
+      },
+      "apply-extract-02": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "enrichment",
+          "search-hybrid",
+          "understanding"
+        ],
+        "direct_objective_ids": [
+          "extract-02"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about extract-02.",
+        "prerequisite_ids": [
+          "group-13"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "d4bf47500d8951be250e78b8583f8c72c9f73b73a312b9f42756fda5c9c34871",
+        "private_grading_sha256": "50cb01c9fef223aa1184205eb9951bcbad21e40cbf179411056cb61bae76d80a"
+      },
+      "apply-extract-03": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "enrichment",
+          "search-hybrid",
+          "understanding"
+        ],
+        "direct_objective_ids": [
+          "extract-03"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about extract-03.",
+        "prerequisite_ids": [
+          "group-13"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "56732522091f3660528535c99357b174a5460dd34a49b869c114b874f0bf3ebe",
+        "private_grading_sha256": "d2f69789c6afe74d078a9533ad8c87f3574f21229e46883117b60319055100aa"
+      },
+      "apply-extract-04": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "enrichment",
+          "search-hybrid",
+          "understanding"
+        ],
+        "direct_objective_ids": [
+          "extract-04"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about extract-04.",
+        "prerequisite_ids": [
+          "group-13"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "3a1baed1272333599d43411c992bbe416c714e76407fafd5181818528f2e9dd8",
+        "private_grading_sha256": "80130b989358828e1df8c2fd77a2fcead2c2978826e4974d04775bcfc7569c6c"
+      },
+      "apply-extract-05": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "enrichment",
+          "search-hybrid",
+          "understanding"
+        ],
+        "direct_objective_ids": [
+          "extract-05"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about extract-05.",
+        "prerequisite_ids": [
+          "group-13"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "7f45103bc223508848f9321c75ff41280f58508715ec32f58f0c9a43b91b5e41",
+        "private_grading_sha256": "3b5465f0229a8018365e113f40693e3ae1ce3f0cd61637924bac082fc79c523e"
+      },
+      "group-14": {
+        "kind": "lesson",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "understanding",
+          "enrichment"
+        ],
+        "direct_objective_ids": [
+          "extract-06",
+          "extract-07",
+          "extract-08"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Reconcile field types, page evidence and normalized output before sharing an artifact with an agent.",
+        "prerequisite_ids": [
+          "group-13"
+        ],
+        "content_sha256": "5cd81027601384db4fe1d9bdde7824c7046eb45c3e4f75a7629005236567b325"
+      },
+      "apply-extract-06": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "understanding",
+          "enrichment"
+        ],
+        "direct_objective_ids": [
+          "extract-06"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about extract-06.",
+        "prerequisite_ids": [
+          "group-14"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "f6e3abe79cf38084137f352478f232a6a53090337047173cab9c269ddd314abf",
+        "private_grading_sha256": "86a69883aef316b20a501b6bc016b8d1db6ce8ed1c0b37ae10d5287f081fcf53"
+      },
+      "apply-extract-07": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "understanding",
+          "enrichment"
+        ],
+        "direct_objective_ids": [
+          "extract-07"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about extract-07.",
+        "prerequisite_ids": [
+          "group-14"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "f7412ffb2880d621d4491f8f3a0658971035e2a0638526d93fe34e7ca76abe7e",
+        "private_grading_sha256": "d633a35719abcf8936b0733d595da087f370ab231021e0b20e7913702c665ec7"
+      },
+      "apply-extract-08": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "understanding",
+          "enrichment"
+        ],
+        "direct_objective_ids": [
+          "extract-08"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about extract-08.",
+        "prerequisite_ids": [
+          "group-14"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "c64a0637a8a5a9446336532d26597ba077da330bddd34dc9f6bf93a488e89f68",
+        "private_grading_sha256": "5ca0e9525975b54f6993f523e453a93bd9441997556b6e5a8c3029894ecc96e2"
+      },
+      "check-extract": {
+        "kind": "lesson",
+        "revision": 1,
+        "source_ids": [
+          "outline-full"
+        ],
+        "direct_objective_ids": [
+          "extract-04",
+          "extract-06"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Evaluate two new decisions using the domain methods you have studied.",
+        "prerequisite_ids": [
+          "group-13",
+          "group-14"
+        ],
+        "content_sha256": "74dfb78354a5b5d222837a0dc9d97ecd75e9364aada96cab984eabb6c5362892"
+      },
+      "cumulative-check": {
+        "kind": "lesson",
+        "revision": 1,
+        "source_ids": [
+          "outline-full"
+        ],
+        "direct_objective_ids": [
+          "plan-07",
+          "plan-13",
+          "gen-12",
+          "gen-16",
+          "vision-11",
+          "text-02",
+          "extract-02",
+          "extract-08"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Apply methods from all five domains to unfamiliar scenarios.",
+        "prerequisite_ids": [
+          "check-plan",
+          "check-gen",
+          "check-vision",
+          "check-text",
+          "check-extract"
+        ],
+        "content_sha256": "43967095cfbf8dcfeee4a116edc61b6c8d9683576ed73d8f3b4bc6984682de63"
+      },
+      "integrated-capstone": {
+        "kind": "lesson",
+        "revision": 1,
+        "source_ids": [
+          "outline-full"
+        ],
+        "direct_objective_ids": [
+          "plan-12",
+          "extract-06",
+          "vision-11",
+          "text-08",
+          "gen-11"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Decide whether each gate of one integrated workflow has adequate evidence to proceed.",
+        "prerequisite_ids": [
+          "cumulative-check"
+        ],
+        "content_sha256": "3039f93f8d23b723cf9c45967cca3e78b53c11e0692aac898e9443587cba8419"
+      },
+      "check-plan-q01": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "monitor",
+          "identity",
+          "search-hybrid"
+        ],
+        "direct_objective_ids": [
+          "plan-09"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about plan-09.",
+        "prerequisite_ids": [
+          "check-plan",
+          "group-03"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "e85542d6e5e8c63748ada9122dcf1f233cd70a2396b8d630dcdaa1b7d88df35e",
+        "private_grading_sha256": "7bfe0f75db289a495411191819840c1b95e20d6e0f7e4077f38956f03826c895"
+      },
+      "check-plan-q02": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "safety",
+          "agents",
+          "monitor"
+        ],
+        "direct_objective_ids": [
+          "plan-16"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about plan-16.",
+        "prerequisite_ids": [
+          "check-plan",
+          "group-04"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "cf15c58d7e2aae5454ea33de0bd9ef92b72dafd1761aab0ef582727881e1d580",
+        "private_grading_sha256": "898fa3e01346c33e879231a5f755918c8d6ce82c80844e17f071c3ab410b0327"
+      },
+      "check-gen-q01": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "foundry-project",
+          "search-hybrid",
+          "rag-evaluators"
+        ],
+        "direct_objective_ids": [
+          "gen-04"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about gen-04.",
+        "prerequisite_ids": [
+          "check-gen",
+          "group-05"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "efa213fd36c8f5ce50932d11295ba9f4729c15b5b2f73bb48b272467069b901a",
+        "private_grading_sha256": "8a2d6fd01255e261a5d6132ceededa7cb4f421cb6005e6ebd19e121a4e8811b5"
+      },
+      "check-gen-q02": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "agents",
+          "monitor",
+          "identity"
+        ],
+        "direct_objective_ids": [
+          "gen-11"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about gen-11.",
+        "prerequisite_ids": [
+          "check-gen",
+          "group-06"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "6ee8a7dbdb08cfb43a79d670137fe51e5059965e160e5b5684f1cd2c1d0af180",
+        "private_grading_sha256": "ecd0646eac61d2fe7aaeb19894fb5d6791929c96b93fc17d7424234cbc3678d7"
+      },
+      "check-vision-q01": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "vision-input",
+          "understanding"
+        ],
+        "direct_objective_ids": [
+          "vision-13"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about vision-13.",
+        "prerequisite_ids": [
+          "check-vision",
+          "group-09"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "300c8a9073f2b469a0918d6a474adba9fee88537f9e5868009f72984eaaf42af",
+        "private_grading_sha256": "df31d2e17a868663029faaaa6c776f5bc70a122631470abfb9f5a62d113216e7"
+      },
+      "check-vision-q02": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "image-generation",
+          "video-generation"
+        ],
+        "direct_objective_ids": [
+          "vision-04"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about vision-04.",
+        "prerequisite_ids": [
+          "check-vision",
+          "group-08"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "425ad9e9ddec7c848af42c2b50a272533c62e861b1c17dd8b63ff8c0e5ced95e",
+        "private_grading_sha256": "04f90143e3eac173f01ef4c3f3e243cdbf4386aaa74e17bbbb5db7ce225221ba"
+      },
+      "check-text-q01": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "sentiment",
+          "translator",
+          "rag-evaluators"
+        ],
+        "direct_objective_ids": [
+          "text-04"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about text-04.",
+        "prerequisite_ids": [
+          "check-text",
+          "group-11"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "0b72cebc9f3a3ea999d22b20c8ec663400569c8a71b848ffd436ff60223c7daf",
+        "private_grading_sha256": "342c6d9e3c8e96059ea986a7f4c8e05f40517c2f22c45d68a2ae1c6264a43d36"
+      },
+      "check-text-q02": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "speech",
+          "translator"
+        ],
+        "direct_objective_ids": [
+          "text-06"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about text-06.",
+        "prerequisite_ids": [
+          "check-text",
+          "group-12"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "21bb37f87c743f8d6f8c32c531820d99f16214a9667588c95edbc27f1e577288",
+        "private_grading_sha256": "d62c9d42f05c79ddbf95d9ded5cadf279e0683fd4ff744611fefd97c64000956"
+      },
+      "check-extract-q01": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "enrichment",
+          "search-hybrid",
+          "understanding"
+        ],
+        "direct_objective_ids": [
+          "extract-04"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about extract-04.",
+        "prerequisite_ids": [
+          "check-extract",
+          "group-13"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "3b8b5daec974d0bfc21288877bb0fbe6491ed260148dc3b90b8386ad643a7bdd",
+        "private_grading_sha256": "ac9d9f22730c2356e8eba049a8c963862ceadb74d30219a2ba4239f4fba1c94f"
+      },
+      "check-extract-q02": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "understanding",
+          "enrichment"
+        ],
+        "direct_objective_ids": [
+          "extract-06"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about extract-06.",
+        "prerequisite_ids": [
+          "check-extract",
+          "group-14"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "7b024196813ad40ba0f17b5d2221ca8faa464141c8ad616914c82aed767948d8",
+        "private_grading_sha256": "cd8197e51083695fe59f8a0c82f6702d46c5ee71dda344680056fdfc27f2d52a"
+      },
+      "cumulative-check-q01": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "foundry-project",
+          "model-deploy",
+          "identity"
+        ],
+        "direct_objective_ids": [
+          "plan-07"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about plan-07.",
+        "prerequisite_ids": [
+          "cumulative-check",
+          "group-02"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "59dc95a431f577f196385154ffe141209fdbd3266f9dfab93d33a9b0e6fa91d4",
+        "private_grading_sha256": "43acd1aca35913de45e410359b08d542fafb243513dd2a8a116f4b3c752e9192"
+      },
+      "cumulative-check-q02": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "safety",
+          "agents",
+          "monitor"
+        ],
+        "direct_objective_ids": [
+          "plan-13"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about plan-13.",
+        "prerequisite_ids": [
+          "cumulative-check",
+          "group-04"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "d2b99f3e93b609ea1f13e9e958fba86e5c738dec51b8c18648a39a8783f6943e",
+        "private_grading_sha256": "97e4c5abf63b0c65901700f29e6c54579136602955e1418ece0b1a2477dda4eb"
+      },
+      "cumulative-check-q03": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "agents",
+          "monitor",
+          "identity"
+        ],
+        "direct_objective_ids": [
+          "gen-12"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about gen-12.",
+        "prerequisite_ids": [
+          "cumulative-check",
+          "group-06"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "9d659a886c3a693a2743461463a97480949f45566ddb854f6f6d0c6d6e4e61f0",
+        "private_grading_sha256": "66d4ce869ecc07fd4b2b408a356f6ce0a8e80fc929e098255ef015d8a75485af"
+      },
+      "cumulative-check-q04": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "monitor",
+          "rag-evaluators",
+          "agents"
+        ],
+        "direct_objective_ids": [
+          "gen-16"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about gen-16.",
+        "prerequisite_ids": [
+          "cumulative-check",
+          "group-07"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "5c97a411d834a6a7436322ac23c274958faeb6c0b13143854b6aecb2d00bfd5d",
+        "private_grading_sha256": "3af7b5123f689e673b47f61572f3ce8ccc775e9c23cf9bcb263206daf42899ef"
+      },
+      "cumulative-check-q05": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "vision-input",
+          "understanding"
+        ],
+        "direct_objective_ids": [
+          "vision-11"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about vision-11.",
+        "prerequisite_ids": [
+          "cumulative-check",
+          "group-09"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "b7c1d48a6a4ded86c4fe91f2fb3c52c7e6a621435b5fe277c2d8e1c2e2d26b16",
+        "private_grading_sha256": "06173582ec200fe31dd5cba6710b944c44bad08fac393ba25bf44b1ad23c14d7"
+      },
+      "cumulative-check-q06": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "sentiment",
+          "translator",
+          "rag-evaluators"
+        ],
+        "direct_objective_ids": [
+          "text-02"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about text-02.",
+        "prerequisite_ids": [
+          "cumulative-check",
+          "group-11"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "dde86e88efcf0030b003b3aa51fa020f55f6fbf960bc4270d6abf95a99d2d8e9",
+        "private_grading_sha256": "2808a7791034a0d5005ca1c07b92ae196c19d3ee9b63fc6ebf6aa9df6818963a"
+      },
+      "cumulative-check-q07": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "enrichment",
+          "search-hybrid",
+          "understanding"
+        ],
+        "direct_objective_ids": [
+          "extract-02"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about extract-02.",
+        "prerequisite_ids": [
+          "cumulative-check",
+          "group-13"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "fd9a9ffe126b34490f451b4db5edc41d3c66e7ca5d49c9a4b8f9e38be5d7adff",
+        "private_grading_sha256": "dbc226a098b533ffa58b80465b85567f645fdc139b29cfd2e15171e1dcacc0d1"
+      },
+      "cumulative-check-q08": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "understanding",
+          "enrichment"
+        ],
+        "direct_objective_ids": [
+          "extract-08"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about extract-08.",
+        "prerequisite_ids": [
+          "cumulative-check",
+          "group-14"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "063cc907a9ad71a6f386905958862fed097bec6b55a8128bdacdb5b3253a6c09",
+        "private_grading_sha256": "cd21e14fa57c2ebd96eb2ba7875b31c8bbb0c9131b23cb757c5c5a9e6e7c976f"
+      },
+      "integrated-capstone-q01": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "monitor",
+          "identity",
+          "search-hybrid"
+        ],
+        "direct_objective_ids": [
+          "plan-12"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about plan-12.",
+        "prerequisite_ids": [
+          "integrated-capstone",
+          "group-03"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "efd209130134c10a856d95a0325f691db743619deb123a54f29c288e8ca639db",
+        "private_grading_sha256": "3cc0f75df0718a65ca23a789b19965b1a14cc3cc1c406f6ba88f10a5cd9c0cc9"
+      },
+      "integrated-capstone-q02": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "understanding",
+          "enrichment"
+        ],
+        "direct_objective_ids": [
+          "extract-06"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about extract-06.",
+        "prerequisite_ids": [
+          "integrated-capstone",
+          "group-14"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "7ce6629a7e26bfeea590c96b143929797ff97246bd5e96741376d88ebb9069e7",
+        "private_grading_sha256": "672174173bfe6da4b00c2e0823c3dab6fcf3cb0de96958d46398902a6b6f1be7"
+      },
+      "integrated-capstone-q03": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "vision-input",
+          "understanding"
+        ],
+        "direct_objective_ids": [
+          "vision-11"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about vision-11.",
+        "prerequisite_ids": [
+          "integrated-capstone",
+          "group-09"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "00c24b625f4ddfe2e8c0104276bd049e578ca338c976f04c2ecebf46600deef1",
+        "private_grading_sha256": "d4616a7c42991f35c2b29891d5fe4a0a1ef086aa2435eeba716d0071af950424"
+      },
+      "integrated-capstone-q04": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "speech",
+          "translator"
+        ],
+        "direct_objective_ids": [
+          "text-08"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about text-08.",
+        "prerequisite_ids": [
+          "integrated-capstone",
+          "group-12"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "f78063df7cbbea8870cdfb5d2de7b32ddce9aa023a092d2c2bdf2e07cd65905b",
+        "private_grading_sha256": "0be8a75439eba79c4be5b739163368f4879ec9138a34fe87502abb1a304fc84f"
+      },
+      "integrated-capstone-q05": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "outline-full",
+          "agents",
+          "monitor",
+          "identity"
+        ],
+        "direct_objective_ids": [
+          "gen-11"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Scores an original local scenario decision about gen-11.",
+        "prerequisite_ids": [
+          "integrated-capstone",
+          "group-06"
+        ],
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1",
+        "content_sha256": "deee4321ecca8f02f3a1be392aa43d0badabdf64232e9e1b8df40a4b290ab5f1",
+        "private_grading_sha256": "fdfdbd647e2df6f45f8e6b9cd11e17be9ef0b157bf8bce53911f887b12cb75ca"
+      }
+    },
+    "study_path": [
+      "group-01",
+      "group-02",
+      "group-03",
+      "group-04",
+      "check-plan",
+      "group-05",
+      "group-06",
+      "group-07",
+      "check-gen",
+      "group-08",
+      "group-09",
+      "group-10",
+      "check-vision",
+      "group-11",
+      "group-12",
+      "check-text",
+      "group-13",
+      "group-14",
+      "check-extract",
+      "cumulative-check",
+      "integrated-capstone"
+    ]
+  },
+  "review_refs": {}
+}

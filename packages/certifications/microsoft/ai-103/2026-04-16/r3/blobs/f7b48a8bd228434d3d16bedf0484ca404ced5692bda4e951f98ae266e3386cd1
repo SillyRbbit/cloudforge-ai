@@ -1,0 +1,17 @@
+{
+  "prompt": "A warehouse classifier needs 95% exact labels within 200 ms. A small text model scores 97% at 90 ms, a larger one scores 98% at 340 ms, and the inputs contain no images. Which deployment meets both gates?",
+  "options": [
+    {
+      "id": "choice-a",
+      "text": "A vision-only image detector"
+    },
+    {
+      "id": "choice-b",
+      "text": "The larger text model"
+    },
+    {
+      "id": "choice-c",
+      "text": "The small text model"
+    }
+  ]
+}

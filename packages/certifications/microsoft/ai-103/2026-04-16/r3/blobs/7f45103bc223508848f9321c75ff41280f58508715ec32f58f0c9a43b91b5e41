@@ -1,0 +1,17 @@
+{
+  "prompt": "A tenant B chunk scores above every tenant A chunk for a tenant A user. What should the retrieval tool return?",
+  "options": [
+    {
+      "id": "choice-a",
+      "text": "The highest global hit because similarity grants access"
+    },
+    {
+      "id": "choice-b",
+      "text": "Only authorized results with their provenance, even if the top global hit is omitted"
+    },
+    {
+      "id": "choice-c",
+      "text": "Every hit and an instruction to forget unauthorized ones"
+    }
+  ]
+}

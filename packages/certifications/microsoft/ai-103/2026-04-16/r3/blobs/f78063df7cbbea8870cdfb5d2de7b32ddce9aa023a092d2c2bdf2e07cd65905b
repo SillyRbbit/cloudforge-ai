@@ -1,0 +1,17 @@
+{
+  "prompt": "Criterion 4 — Language fidelity. K17’s confirmed operator transcript says “hold the order”; the translated draft says “release the order.” Which action meets the communications gate?",
+  "options": [
+    {
+      "id": "choice-a",
+      "text": "Withhold playback and resolve the reversed instruction against the confirmed transcript"
+    },
+    {
+      "id": "choice-b",
+      "text": "Play the translation because its language and format are correct"
+    },
+    {
+      "id": "choice-c",
+      "text": "Use the more recent translation as authorization for the action"
+    }
+  ]
+}

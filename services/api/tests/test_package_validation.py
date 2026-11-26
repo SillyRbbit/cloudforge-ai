@@ -203,3 +203,13 @@ def test_source_capture_preserves_original_utf8_bytes_and_line_endings():
     source["sha256"] = store(blobs, raw)
     accepted, _ = check(descriptor, blobs)
     assert accepted["sources"]["syllabus"]["sha256"] == hashlib.sha256(raw).hexdigest()
+
+
+@pytest.mark.parametrize("path", [["intro", "intro"], ["unknown"], ["check"], ["advanced", "intro"], ["advanced"]])
+def test_study_path_rejects_unresolved_or_out_of_order_lessons(path):
+    descriptor, blobs = bundle()
+    manifest = descriptor["manifest"]
+    manifest["activities"]["advanced"] = dict(manifest["activities"]["intro"], prerequisite_ids=["intro"])
+    manifest["study_path"] = path
+    with pytest.raises(ValueError):
+        check(descriptor, blobs)

@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-c",
+  "explanation": "The evidence points to missing current content upstream of generation. A generation setting cannot retrieve chunks that the index lacks."
+}

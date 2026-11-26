@@ -11,10 +11,18 @@ from .live_practical import timestamp
 from .models import Enrollment, OutageCheckedResult, OutageRun
 from .package_store import PackageStore
 
-EDGE = (Path(__file__).resolve().parents[3] / "packages" / "competencies"
-        / "cka-outage-observation-to-ai103-claims-v1.json")
-# Reviewed application capability, independent of a package's self-declared relationships.
-EDGE_SHA256 = "3f018f840cc00b6992c755aaf723b8ef78f54be1396340f4772ea7ef76e65b9b"
+EDGE_DIRECTORY = Path(__file__).resolve().parents[3] / "packages" / "competencies"
+# Each authorized destination release has its own reviewed mapping and exact digest.
+EDGES = {
+    ("microsoft", "ai-103", "2026-04-16", 2): (
+        "cka-outage-observation-to-ai103-claims-v1.json",
+        "3f018f840cc00b6992c755aaf723b8ef78f54be1396340f4772ea7ef76e65b9b",
+    ),
+    ("microsoft", "ai-103", "2026-04-16", 3): (
+        "cka-outage-observation-to-ai103-claims-v2.json",
+        "62a32337fb4872ed96b9392f2a614df416fdc705c5bd02139140aa8f448f27de",
+    ),
+}
 
 
 def _pinned_json(path, digest):
@@ -66,11 +74,15 @@ def _latest_evidence(db, owner_id, source):
 
 
 def for_enrollment(db, enrollment):
-    edge = _pinned_json(EDGE, EDGE_SHA256)
+    edition = enrolled_courses.enrollment_identity(enrollment)
+    pin = EDGES.get((*edition, enrollment.package_revision))
+    if not pin:
+        return []
+    filename, digest = pin
+    edge = _pinned_json(EDGE_DIRECTORY / filename, digest)
     if not edge:
         return []
     source, dest = edge["source"], edge["destination"]
-    edition = enrolled_courses.enrollment_identity(enrollment)
     if edition != enrolled_courses.identity(dest) or enrollment.package_revision != dest["package_revision"]:
         return []
     evidence = _latest_evidence(db, enrollment.owner_id, source)
