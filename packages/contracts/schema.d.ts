@@ -703,6 +703,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/enrollments/{enrollment_id}/attempts/{attempt_id}/claim-practice-coach/claims/{question_id}/{option_id}/fresh-practice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Fresh Claim */
+        get: operations["read_fresh_claim_v1_enrollments__enrollment_id__attempts__attempt_id__claim_practice_coach_claims__question_id___option_id__fresh_practice_get"];
+        put?: never;
+        /** Start Fresh Claim */
+        post: operations["start_fresh_claim_v1_enrollments__enrollment_id__attempts__attempt_id__claim_practice_coach_claims__question_id___option_id__fresh_practice_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/enrollments/{enrollment_id}/attempts/{attempt_id}/claim-practice-coach/claims/{question_id}/{option_id}/fresh-practice/checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check Fresh Claim */
+        post: operations["check_fresh_claim_v1_enrollments__enrollment_id__attempts__attempt_id__claim_practice_coach_claims__question_id___option_id__fresh_practice_checks_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/enrollments/{enrollment_id}/attempts/{attempt_id}/claim-practice-coach/retry": {
         parameters: {
             query?: never;
@@ -3269,6 +3304,50 @@ export interface components {
             id: "count" | "restock";
             /** Prompt */
             prompt: string;
+        };
+        /** FreshClaimAnswer */
+        FreshClaimAnswer: {
+            /** Answer */
+            answer: boolean;
+            /** Expected Checks */
+            expected_checks: number;
+        };
+        /** FreshClaimCheckView */
+        FreshClaimCheckView: {
+            /** Answer */
+            answer: boolean;
+            /** Correct */
+            correct: boolean;
+            /** Explanation */
+            explanation: string;
+            /** Number */
+            number: number;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "first_unassisted" | "correction" | "repeat" | "incorrect";
+        };
+        /** FreshClaimItem */
+        FreshClaimItem: {
+            /** Claim */
+            claim: string;
+            /** Id */
+            id: string;
+            /** Passage */
+            passage: string;
+            /** Revision */
+            revision: number;
+        };
+        /** FreshClaimPracticeView */
+        FreshClaimPracticeView: {
+            /** Checks */
+            checks: components["schemas"]["FreshClaimCheckView"][];
+            item: components["schemas"]["FreshClaimItem"] | null;
+            /** Practice Id */
+            practice_id: string | null;
+            /** Prior Exposure */
+            prior_exposure: boolean | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -6336,6 +6415,116 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FoundryClaimCoachView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_fresh_claim_v1_enrollments__enrollment_id__attempts__attempt_id__claim_practice_coach_claims__question_id___option_id__fresh_practice_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                enrollment_id: string;
+                attempt_id: string;
+                question_id: string;
+                option_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FreshClaimPracticeView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_fresh_claim_v1_enrollments__enrollment_id__attempts__attempt_id__claim_practice_coach_claims__question_id___option_id__fresh_practice_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                enrollment_id: string;
+                attempt_id: string;
+                question_id: string;
+                option_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmptyInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FreshClaimPracticeView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_fresh_claim_v1_enrollments__enrollment_id__attempts__attempt_id__claim_practice_coach_claims__question_id___option_id__fresh_practice_checks_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                enrollment_id: string;
+                attempt_id: string;
+                question_id: string;
+                option_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FreshClaimAnswer"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FreshClaimPracticeView"];
                 };
             };
             /** @description Validation Error */

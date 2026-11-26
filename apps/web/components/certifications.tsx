@@ -35,8 +35,15 @@ export function courseLocation(hash: string, search: string): "catalog" | "inval
     if (!id) return "invalid";
     if (page === "attempts" && target && more[0] === "coach") {
       if (more.length === 1) return { page: "claim-coach", id, attempt: target };
-      if (more.length === 4 && more[1] === "claims" && more[2] && more[3]) {
-        return { page: "claim-coach", id, attempt: target, claim: { question: more[2], option: more[3] } };
+      if (more[1] === "claims" && more[2] && more[3]) {
+        const detail = { page: "claim-coach" as const, id, attempt: target, claim: { question: more[2], option: more[3] } };
+        if (more.length === 4) return detail;
+        if (more[4] === "fresh-practice") {
+          if (more.length === 5) return { ...detail, fresh: true };
+          if (more.length === 7 && more[5] === "checks" && /^[1-9]\d*$/.test(more[6]) && Number.isSafeInteger(Number(more[6]))) {
+            return { ...detail, fresh: true, check: Number(more[6]) };
+          }
+        }
       }
       return "invalid";
     }

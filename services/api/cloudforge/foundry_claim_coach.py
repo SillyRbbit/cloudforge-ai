@@ -5,7 +5,7 @@ from . import enrolled_courses as courses, foundry_claim_practice as practice, f
 from .models import Attempt, FoundryClaimPracticeLink, FoundryClaimPracticeRetry as Retry
 
 
-def _finding(attempt):
+def saved_finding(attempt):
     from .main import review_view
     # Use the submitted review's own option decisions and explanations. Preserve both
     # frozen orders within each priority even when several scenarios have mistakes.
@@ -29,8 +29,7 @@ def _finding(attempt):
     raise lab._conflict("No saved claim finding is available for this submission.")
 
 
-def project(db, enrollment, attempt_id, *, accept=None):
-    from . import main
+def eligible_result(db, enrollment, attempt_id):
     if courses.enrollment_identity(enrollment) != lab.EDITION:
         raise lab._not_found()
     attempt = db.scalar(select(Attempt).where(Attempt.id == attempt_id, Attempt.enrollment_id == enrollment.id))
@@ -40,7 +39,13 @@ def project(db, enrollment, attempt_id, *, accept=None):
     if not practice.direct_sources(db, root):
         raise lab._not_found()
 
-    outcome, finding, action = _finding(attempt)
+    return attempt, root
+
+
+def project(db, enrollment, attempt_id, *, accept=None):
+    from . import main
+    attempt, root = eligible_result(db, enrollment, attempt_id)
+    outcome, finding, action = saved_finding(attempt)
     view = dict(attempt_id=attempt.id, score=attempt.score, total=len(attempt.snapshot), outcome=outcome,
                 action=action, finding=finding, resume_candidate_id=None, resume_candidate_deadline_at=None,
                 retry_attempt_id=None, retry_status=None, retry_deadline_at=None, retry_blocked_reason=None)

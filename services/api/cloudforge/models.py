@@ -461,6 +461,33 @@ class FoundryClaimPracticeRetry(Base):
     accepted_at: Mapped[float] = mapped_column(Float)
 
 
+class FoundryFreshClaimPractice(Base):
+    __tablename__ = "foundry_fresh_claim_practices"
+    __table_args__ = (UniqueConstraint("source_attempt_id", "question_id", "option_id"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    enrollment_id: Mapped[str] = mapped_column(ForeignKey("enrollments.id"), index=True)
+    source_attempt_id: Mapped[str] = mapped_column(ForeignKey("attempts.id"))
+    question_id: Mapped[str] = mapped_column(String(36))
+    option_id: Mapped[str] = mapped_column(String(36))
+    item_id: Mapped[str] = mapped_column(String(80))
+    item_revision: Mapped[int] = mapped_column(Integer)
+    snapshot: Mapped[dict] = mapped_column(JSON)
+    prior_exposure: Mapped[bool]
+    assigned_at: Mapped[float] = mapped_column(Float)
+
+
+class FoundryFreshClaimCheck(Base):
+    __tablename__ = "foundry_fresh_claim_checks"
+    __table_args__ = (CheckConstraint("number > 0"),)
+    practice_id: Mapped[str] = mapped_column(ForeignKey("foundry_fresh_claim_practices.id"), primary_key=True)
+    number: Mapped[int] = mapped_column(Integer, primary_key=True)
+    answer: Mapped[bool]
+    correct: Mapped[bool]
+    outcome: Mapped[str] = mapped_column(String(24))
+    explanation: Mapped[str] = mapped_column(Text)
+    checked_at: Mapped[float] = mapped_column(Float)
+
+
 class PolicyPracticeLink(Base):
     """One explicit practice choice for one immutable timed worker-isolation miss."""
     __tablename__ = "policy_practice_links"

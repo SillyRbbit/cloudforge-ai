@@ -23,6 +23,14 @@ Open the submitted **Which claims does the evidence support?** result linked to 
 
 After reviewing a miss, **Start or resume retry** opens a separate assessment. If you already have a compatible unfinished quiz available, the offer shows its deadline and keeps your saved choices. You can also leave after reading the claim. For a 2/2 score, **Finish** returns to your submitted result. **Open reviewed response** takes you back to your judgment of the Foundry agent. The lab’s cleanup reminder stays visible until cleanup is verified.
 
+## Try one fresh claim
+
+From the submitted assessment, choose **Coach me from my claim-practice result**, then **Review this claim**. Choose **Try one fresh claim** to start a short exercise on another passage. Read the passage and claim, answer **Does this passage support the claim?**, and select **Check answer**. Either answer is possible for either kind of original mistake.
+
+After checking, read the passage-specific explanation. If you missed the answer, choose **Correct my answer** to try the same item again. **Open check 1** always opens your first answer, even after a correction. Return to the scored claim to reopen the assigned exercise or choose a separate full-assessment retry.
+
+CloudForge counts an item as seen when you start it. A correct first check on an unseen item earns **Correct first unassisted answer**. A successful check following a miss is a **Corrected answer**. When both items in the relevant set have been assigned, a correct first check on a previously seen item earns **Correct on repeat practice**.
+
 ## Live prerequisites and price
 
 You need an Azure account and access to an active Azure subscription to run this live lab. If you don’t have one, you can create a free Azure account at https://azure.microsoft.com/en-us/pricing/purchase-options/azure-account. Eligible new users can use trial credits for eligible services. Azure resources can incur charges, so check the estimated lab cost and your available credits before starting.

@@ -1,0 +1,38 @@
+[
+  {
+    "id": "copper-labels",
+    "revision": 1,
+    "mistake": "extra_unsupported",
+    "passage": "The print log lists 40 copper labels. An inspector checked ten of them for smudges. All ten checked labels passed.",
+    "claim": "All 40 copper labels passed inspection for smudges.",
+    "supported": false,
+    "explanation": "The inspector checked ten of the 40 labels. The log gives no inspection result for the other 30."
+  },
+  {
+    "id": "map-folders",
+    "revision": 1,
+    "mistake": "extra_unsupported",
+    "passage": "A delivery slip lists six map folders for the east desk and four map folders for the west desk. The driver signed for both deliveries.",
+    "claim": "The signed delivery slip lists ten map folders across the two desks.",
+    "supported": true,
+    "explanation": "The slip lists six folders for the east desk and four for the west desk. Those two quantities total ten."
+  },
+  {
+    "id": "linen-rolls",
+    "revision": 1,
+    "mistake": "missed_supported",
+    "passage": "Three linen rolls were reserved for the blue room. The crew used two of the reserved rolls and returned the remaining roll to the storeroom.",
+    "claim": "One of the linen rolls reserved for the blue room went back to the storeroom.",
+    "supported": true,
+    "explanation": "The note explicitly says the crew returned the remaining roll after using two of the three reserved rolls."
+  },
+  {
+    "id": "tile-crates",
+    "revision": 1,
+    "mistake": "missed_supported",
+    "passage": "The tile ledger records five crates arriving on Monday. A separate entry records two crates sent to the gallery on Tuesday. The ledger does not identify which delivery supplied those two crates.",
+    "claim": "The two crates sent to the gallery came from Monday's delivery.",
+    "supported": false,
+    "explanation": "The ledger records both movements, but it does not identify the delivery that supplied the gallery crates."
+  }
+]

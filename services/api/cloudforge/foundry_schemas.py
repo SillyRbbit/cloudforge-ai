@@ -150,3 +150,30 @@ class FoundryClaimCoachView(BaseModel):
     retry_status: Literal["in_progress", "submitted", "expired"] | None
     retry_deadline_at: str | None
     retry_blocked_reason: str | None
+
+
+class FreshClaimAnswer(StrictInput):
+    expected_checks: int = Field(ge=0, strict=True)
+    answer: bool = Field(strict=True)
+
+
+class FreshClaimItem(BaseModel):
+    id: str
+    revision: int
+    passage: str
+    claim: str
+
+
+class FreshClaimCheckView(BaseModel):
+    number: int
+    answer: bool
+    correct: bool
+    outcome: Literal["first_unassisted", "correction", "repeat", "incorrect"]
+    explanation: str
+
+
+class FreshClaimPracticeView(BaseModel):
+    practice_id: str | None
+    item: FreshClaimItem | None
+    prior_exposure: bool | None
+    checks: list[FreshClaimCheckView]
