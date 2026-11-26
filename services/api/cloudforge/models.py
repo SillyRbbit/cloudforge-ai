@@ -415,6 +415,22 @@ class StoragePracticeLink(Base):
     storage_run_id: Mapped[str] = mapped_column(ForeignKey("live_lab_runs.id"), index=True)
 
 
+class PolicyPracticeLink(Base):
+    """One explicit practice choice for one immutable timed worker-isolation miss."""
+    __tablename__ = "policy_practice_links"
+    source_event_id: Mapped[str] = mapped_column(ForeignKey("live_lab_events.id"), primary_key=True)
+    accepted_at: Mapped[float] = mapped_column(Float)
+
+
+class PolicyPracticeCheck(Base):
+    """Only checks the learner explicitly attaches to this source are recorded."""
+    __tablename__ = "policy_practice_checks"
+    source_event_id: Mapped[str] = mapped_column(ForeignKey("policy_practice_links.source_event_id"), primary_key=True)
+    result_id: Mapped[str] = mapped_column(ForeignKey("exercise_results.id"), primary_key=True)
+    reused_result: Mapped[bool]
+    linked_at: Mapped[float] = mapped_column(Float)
+
+
 @event.listens_for(Attempt, "before_insert")
 def _bind_quiz_release(_mapper, connection, row):
     from .enrollment_provenance import quiz_release

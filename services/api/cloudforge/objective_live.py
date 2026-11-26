@@ -107,6 +107,16 @@ def requirement_status(result, key):
     return None
 
 
+def checked_timed_query(owner, *columns):
+    """Account-enrollment scoped graded events, in the original run order."""
+    return (select(*columns).select_from(LiveLabRun)
+            .join(LivePractical, LivePractical.run_id == LiveLabRun.id)
+            .join(LiveLabEvent, LiveLabEvent.run_id == LiveLabRun.id)
+            .where(LiveLabRun.enrollment_id == owner, LiveLabRun.lab_type == "practical",
+                   LivePractical.expired_at.is_(None), LiveLabEvent.stage == "submit", LiveLabEvent.status == "checked")
+            .order_by(LiveLabRun.number, LiveLabEvent.ordinal))
+
+
 def original_resolutions(ordered_findings):
     """The first later checked pass resolves every outstanding miss for this requirement."""
     pending = []

@@ -54,3 +54,40 @@ export async function gradedPractical(page: Page, app: {url: string; databasePat
   const hash = '#live-practical/' + attempt.id + '/' + result.event_id;
   return { id: attempt.id, result, hash, url: app.url + '/' + hash };
 }
+
+export const networkExercise = 'cka-network-policy-ingress';
+
+export const broadPolicy = validPolicy.replace('podSelector: {matchLabels: {role: client}}', 'podSelector: {}');
+
+export async function saveNetworkMiss(page: Page, url: string) {
+  const { read, save } = account(page, url);
+  const path = '/exercises/' + networkExercise;
+  const { draft: current } = await read(path);
+  const draft = await save('put', path + '/draft', { exercise_revision: 1, revision: current?.revision ?? 0, manifest: broadPolicy });
+  const miss = await save('post', path + '/check', { exercise_revision: 1, draft_revision: draft.revision });
+  expect(miss).toMatchObject({ label: 'manifest checked', score: 4, total: 5 });
+  expect(miss.feedback.filter((finding: {passed: boolean}) => !finding.passed)).toMatchObject([{ id: 'sources' }]);
+  const edited = broadPolicy + '# My saved edit since the failed check.\n';
+  await save('put', path + '/draft', { exercise_revision: 1, revision: draft.revision, manifest: edited });
+  return { miss, edited };
+}
+
+export async function seedPolicyRepair(page: Page, url: string, hinted: boolean) {
+  const { save, read } = account(page, url);
+  const { miss } = await saveNetworkMiss(page, url);
+  const { session } = await save('post', '/coach/start', { scope: 'networking-02' });
+  expect(session).toMatchObject({ action: 'repair', target_id: networkExercise });
+  if (hinted) {
+    await save('post', '/coach/session', { session_id: session.id, revision: session.revision, command: 'hint' });
+  }
+  const path = '/exercises/' + networkExercise;
+  const { draft } = await read(path);
+  const saved = await save('put', path + '/draft', { revision: draft.revision, exercise_revision: 1, manifest: validPolicy });
+  const repair = await save('post', path + '/check', { draft_revision: saved.revision, exercise_revision: 1 });
+  expect(repair).toMatchObject({ score: 5, total: 5, label: 'manifest checked' });
+  const offer = await read('/coach/followups/' + repair.id);
+  expect(offer).toMatchObject({ id: repair.id, status: 'offered', objective_id: 'networking-02' });
+  expect(offer.reason).toMatch(/source|peer/i);
+  expect(offer.reason).toMatch(hinted ? /with (?:a |the )?coach hint|after .*hint/i : /without .*hint|no .*hint/i);
+  return { miss, repair, offer };
+}

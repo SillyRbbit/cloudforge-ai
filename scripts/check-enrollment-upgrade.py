@@ -17,8 +17,8 @@ def verify(before, after, *, after_signin=False):
         db.execute("BEGIN")
         old = db.execute("SELECT version FROM legacy.schema_version WHERE id=1").fetchone()
         new = db.execute("SELECT version FROM main.schema_version WHERE id=1").fetchone()
-        if not old or not new or not (1 <= old[0] < new[0] and new[0] in (20, 21)):
-            raise ValueError("Expected an earlier SQLite backup and its schema-20 or schema-21 upgrade")
+        if not old or not new or not (1 <= old[0] < new[0] and new[0] in (20, 21, 22)):
+            raise ValueError("Expected an earlier SQLite backup and its schema-20 through schema-22 upgrade")
         if db.execute("PRAGMA main.integrity_check").fetchone() != ("ok",) or db.execute("PRAGMA main.foreign_key_check").fetchone():
             raise ValueError("Migrated database integrity or foreign-key check failed")
 
@@ -50,7 +50,7 @@ def verify(before, after, *, after_signin=False):
             AND certification_id='cka' AND exam_version='v1.37' LIMIT 1""").fetchone()
         if missing:
             raise ValueError("A pre-existing owner lacks the matching CKA enrollment")
-        if new == (21,) and db.execute("""
+        if old[0] < 21 <= new[0] and db.execute("""
             SELECT 1 FROM main.live_practicals WHERE adapter_id IS NOT 'cka-kubernetes-practical'
             OR adapter_revision IS NOT 1 LIMIT 1""").fetchone():
             raise ValueError("A pre-existing timed practical lacks its original adapter pin")

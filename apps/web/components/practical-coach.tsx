@@ -20,7 +20,7 @@ export const practicalRequirements = {
 
 const actions: Record<Activity, string> = {
   "service-lab": "Open guided Service repair lab",
-  "network-policy": "Open NetworkPolicy exercise",
+  "network-policy": "Practice this NetworkPolicy miss, then retry",
   "storage-lab": "Practice this storage miss, then retry",
   practical: "View timed practical attempts",
 };
@@ -96,6 +96,10 @@ export function PracticalCoaching({runId, eventId, practical, onSessionError}: {
         return;
       }
       setNotice("");
+      if (activity === "network-policy" && fresh.evidence) {
+        window.location.assign(resultHref(fresh.evidence.run_id, fresh.evidence.event_id) + "/policy-practice");
+        return;
+      }
       if (activity === "storage-lab" && fresh.evidence) {
         window.location.assign(resultHref(fresh.evidence.run_id, fresh.evidence.event_id) + "/storage-practice");
         return;
@@ -118,6 +122,9 @@ export function PracticalCoaching({runId, eventId, practical, onSessionError}: {
       {activity && <button className="button primary" disabled={check.pending} onClick={() => choose(activity)}>{actions[activity]}</button>}
       <button className="button secondary" disabled={check.pending} onClick={() => choose("practical")}>{actions.practical}</button>
     </div>
+    {practical.result?.requirements.some(r => r.id === "policy" && !r.passed) &&
+      (activity !== "network-policy" || coach.evidence?.event_id !== eventId) &&
+      <p><a href={resultHref(runId, eventId) + "/policy-practice"}>View NetworkPolicy practice for this result</a></p>}
     {practical.result?.requirements.some(r => r.id === "volume" && !r.passed) &&
       (activity !== "storage-lab" || coach.evidence?.event_id !== eventId) &&
       <p><a href={resultHref(runId, eventId) + "/storage-practice"}>View storage practice for this result</a></p>}

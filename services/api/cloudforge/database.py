@@ -8,9 +8,9 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
 
 from . import enrollment_migration, followups
-from .models import StoragePracticeLink, LivePractical, LiveLabBacking, LiveLabPreparation, LiveLabRun, LiveLabEvent, OverlayRun, OverlayResult, CourseFinal, CoursePosition, PolicyConnectionComparison, FollowupReview, Base, CoachBlock, CoachSession, ExerciseDraft, ExerciseResult, SchemaVersion, ServiceCaseProgress, StudyPlan, SelectorNote, NotePractice, NotePracticeResult, NoteSuggestionDismissal, OutageRun, OutageCheckedResult, OutageReview
+from .models import PolicyPracticeCheck, PolicyPracticeLink, StoragePracticeLink, LivePractical, LiveLabBacking, LiveLabPreparation, LiveLabRun, LiveLabEvent, OverlayRun, OverlayResult, CourseFinal, CoursePosition, PolicyConnectionComparison, FollowupReview, Base, CoachBlock, CoachSession, ExerciseDraft, ExerciseResult, SchemaVersion, ServiceCaseProgress, StudyPlan, SelectorNote, NotePractice, NotePracticeResult, NoteSuggestionDismissal, OutageRun, OutageCheckedResult, OutageReview
 
-SCHEMA_VERSION = 21
+SCHEMA_VERSION = 22
 
 
 def make_engine(url: str):
@@ -127,6 +127,9 @@ def initialize(engine) -> None:
                         connection.exec_driver_sql("ALTER TABLE live_practicals ADD COLUMN adapter_id VARCHAR(80) NOT NULL DEFAULT 'cka-kubernetes-practical'")
                     if "adapter_revision" not in columns:
                         connection.exec_driver_sql("ALTER TABLE live_practicals ADD COLUMN adapter_revision INTEGER NOT NULL DEFAULT 1")
+                if version < 22:
+                    PolicyPracticeLink.__table__.create(connection, checkfirst=True)
+                    PolicyPracticeCheck.__table__.create(connection, checkfirst=True)
                     connection.execute(SchemaVersion.__table__.update().where(SchemaVersion.id == 1).values(version=SCHEMA_VERSION))
             connection.commit()
         except Exception:
