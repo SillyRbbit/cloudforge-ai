@@ -737,6 +737,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/enrollments/{enrollment_id}/foundry-lab/attempts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Foundry Attempts */
+        get: operations["list_foundry_attempts_v1_enrollments__enrollment_id__foundry_lab_attempts_get"];
+        put?: never;
+        /** Start Foundry Attempt */
+        post: operations["start_foundry_attempt_v1_enrollments__enrollment_id__foundry_lab_attempts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/enrollments/{enrollment_id}/foundry-lab/attempts/{attempt_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Foundry Attempt */
+        get: operations["read_foundry_attempt_v1_enrollments__enrollment_id__foundry_lab_attempts__attempt_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/enrollments/{enrollment_id}/foundry-lab/attempts/{attempt_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel Foundry Attempt */
+        post: operations["cancel_foundry_attempt_v1_enrollments__enrollment_id__foundry_lab_attempts__attempt_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/enrollments/{enrollment_id}/foundry-lab/attempts/{attempt_id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Review Foundry Attempt */
+        post: operations["review_foundry_attempt_v1_enrollments__enrollment_id__foundry_lab_attempts__attempt_id__review_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/enrollments/{enrollment_id}/lessons/{lesson_id}": {
         parameters: {
             query?: never;
@@ -2832,6 +2901,201 @@ export interface components {
             status: "offered" | "skipped" | "scheduled" | "needs_repair" | "completed";
             /** Suggested Date */
             suggested_date: string;
+        };
+        /** FoundryAnswer */
+        FoundryAnswer: {
+            /** Answer */
+            answer: string;
+            /** Input Tokens */
+            input_tokens: number | null;
+            /** Output Tokens */
+            output_tokens: number | null;
+            /**
+             * Question Id
+             * @enum {string}
+             */
+            question_id: "count" | "restock";
+            /** Recorded At */
+            recorded_at: string;
+            /** Response Id */
+            response_id: string;
+        };
+        /** FoundryInventory */
+        FoundryInventory: {
+            /** Agent Id */
+            agent_id: string;
+            /** Agent Version */
+            agent_version: string;
+            /** Resource Ids */
+            resource_ids: string[];
+            /** Verified At */
+            verified_at: string;
+        };
+        /** FoundryLabApproval */
+        FoundryLabApproval: {
+            /** Allow Deletion */
+            allow_deletion: boolean;
+            /**
+             * Credits Confirmed
+             * @default false
+             */
+            credits_confirmed: boolean;
+            /**
+             * Deployment Type
+             * @constant
+             */
+            deployment_type: "GlobalStandard";
+            /** Max Spend Usd Cents */
+            max_spend_usd_cents: number;
+            /**
+             * Model
+             * @constant
+             */
+            model: "gpt-4.1-mini";
+            /**
+             * Region
+             * @constant
+             */
+            region: "eastus2";
+            /** Subscription Id */
+            subscription_id: string | null;
+        };
+        /** FoundryLabAttempt */
+        FoundryLabAttempt: {
+            /** Account */
+            account: string;
+            /** Agent */
+            agent: string;
+            /** Agent Version */
+            agent_version: string;
+            /** Answers */
+            answers: components["schemas"]["FoundryAnswer"][];
+            approval: components["schemas"]["FoundryLabApproval"];
+            /** Cleanup Issue */
+            cleanup_issue: ("group_present" | "soft_deleted_account" | "ownership_uncertain" | "scope_mismatch" | "provider_error" | "evidence_incomplete") | null;
+            /**
+             * Cleanup State
+             * @enum {string}
+             */
+            cleanup_state: "pending" | "verified";
+            /** Cleanup Verified At */
+            cleanup_verified_at: string | null;
+            /** Deadline At */
+            deadline_at: string;
+            /** Deployment */
+            deployment: string;
+            /** Document */
+            document: string;
+            /** Evidence Label */
+            evidence_label: string;
+            /** Failure Reason */
+            failure_reason: ("scope_mismatch" | "ownership_uncertain" | "provider_error" | "evidence_incomplete" | "operator_stopped") | null;
+            /** Fixture Revision */
+            fixture_revision: number;
+            /** Id */
+            id: string;
+            /** Instructions */
+            instructions: string;
+            inventory: components["schemas"]["FoundryInventory"] | null;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "live" | "rehearsal";
+            /** Package Digest */
+            package_digest: string;
+            /** Package Revision */
+            package_revision: number;
+            /** Preflight At */
+            preflight_at: string | null;
+            /** Project */
+            project: string;
+            /** Questions */
+            questions: components["schemas"]["FoundryQuestion"][];
+            /** Resource Group */
+            resource_group: string;
+            review: components["schemas"]["FoundryLabReview"] | null;
+            /** Reviewed At */
+            reviewed_at: string | null;
+            /** Started At */
+            started_at: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ready" | "running" | "awaiting_review" | "passed" | "failed" | "cancelled" | "expired";
+            /** Tag */
+            tag: string;
+        };
+        /** FoundryLabCollection */
+        FoundryLabCollection: {
+            /** Attempts */
+            attempts: components["schemas"]["FoundryLabAttempt"][];
+            /** Document */
+            document: string;
+            /** Fixture Revision */
+            fixture_revision: number;
+            /** Questions */
+            questions: components["schemas"]["FoundryQuestion"][];
+        };
+        /** FoundryLabReview */
+        FoundryLabReview: {
+            /**
+             * Missing Answer
+             * @enum {string}
+             */
+            missing_answer: "unknown" | "unsupported";
+            /**
+             * Supported Answer
+             * @enum {string}
+             */
+            supported_answer: "grounded" | "unsupported";
+        };
+        /** FoundryLabStart */
+        FoundryLabStart: {
+            /** Allow Deletion */
+            allow_deletion: boolean;
+            /**
+             * Credits Confirmed
+             * @default false
+             */
+            credits_confirmed: boolean;
+            /**
+             * Deployment Type
+             * @constant
+             */
+            deployment_type: "GlobalStandard";
+            /** Max Spend Usd Cents */
+            max_spend_usd_cents: number;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "live" | "rehearsal";
+            /**
+             * Model
+             * @constant
+             */
+            model: "gpt-4.1-mini";
+            /** Previous Attempt Id */
+            previous_attempt_id?: string | null;
+            /**
+             * Region
+             * @constant
+             */
+            region: "eastus2";
+            /** Subscription Id */
+            subscription_id: string | null;
+        };
+        /** FoundryQuestion */
+        FoundryQuestion: {
+            /**
+             * Id
+             * @enum {string}
+             */
+            id: "count" | "restock";
+            /** Prompt */
+            prompt: string;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -5971,6 +6235,176 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CompetencyConnections"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_foundry_attempts_v1_enrollments__enrollment_id__foundry_lab_attempts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                enrollment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FoundryLabCollection"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_foundry_attempt_v1_enrollments__enrollment_id__foundry_lab_attempts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                enrollment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FoundryLabStart"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FoundryLabAttempt"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_foundry_attempt_v1_enrollments__enrollment_id__foundry_lab_attempts__attempt_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                enrollment_id: string;
+                attempt_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FoundryLabAttempt"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_foundry_attempt_v1_enrollments__enrollment_id__foundry_lab_attempts__attempt_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                enrollment_id: string;
+                attempt_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmptyInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FoundryLabAttempt"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    review_foundry_attempt_v1_enrollments__enrollment_id__foundry_lab_attempts__attempt_id__review_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                enrollment_id: string;
+                attempt_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FoundryLabReview"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FoundryLabAttempt"];
                 };
             };
             /** @description Validation Error */

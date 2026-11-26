@@ -1700,9 +1700,11 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
                 raise APIError(404, "result_not_found", "Checkpoint result not found.")
             return result.snapshot
 
+    from .foundry_routes import attach_foundry_routes
     from .enrollment_routes import attach_enrollment_routes
     from .enrollment_plan import attach_plan_routes
     attach_enrollment_routes(api)
+    attach_foundry_routes(api)
     attach_plan_routes(api)
     return api
 

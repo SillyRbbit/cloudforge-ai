@@ -2,7 +2,7 @@
 
 from sqlalchemy import inspect, select, text, update
 
-from .models import Attempt, Base, CourseFinal, Enrollment, User, cka_enrollment_values
+from .models import Attempt, Base, CourseFinal, Enrollment, FoundryLabRun, User, cka_enrollment_values
 
 
 def prepare_legacy_enrollments(connection):
@@ -83,7 +83,8 @@ def transfer_legacy_records(connection):
     validate_legacy_edges(connection)
     inspector = inspect(connection)
     for table in Base.metadata.sorted_tables:
-        if "enrollment_id" not in table.c:
+        # The Foundry lab begins at schema 23. It has no pre-enrollment records.
+        if table is FoundryLabRun.__table__ or "enrollment_id" not in table.c:
             continue
         columns = {column["name"] for column in inspector.get_columns(table.name)}
         foreign_keys = inspector.get_foreign_keys(table.name)

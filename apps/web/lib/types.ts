@@ -60,3 +60,8 @@ export type EnrollmentProgress = components["schemas"]["EnrollmentProgress"];
 export type EnrolledLesson = components["schemas"]["EnrolledLessonView"];
 export type EnrolledLessonSummary = components["schemas"]["EnrolledLessonSummary"];
 export type EnrollmentAttempt = components["schemas"]["EnrollmentAttemptResponse"];
+
+export type FoundryAttempt = components["schemas"]["FoundryLabAttempt"];
+export type FoundryList = components["schemas"]["FoundryLabCollection"];
+export type FoundryStart = components["schemas"]["FoundryLabStart"];
+export type FoundryReview = components["schemas"]["FoundryLabReview"];

@@ -415,6 +415,32 @@ class StoragePracticeLink(Base):
     storage_run_id: Mapped[str] = mapped_column(ForeignKey("live_lab_runs.id"), index=True)
 
 
+class FoundryLabRun(Base):
+    """The optional AI-103 lab has independent approval, observations and review."""
+    __tablename__ = "foundry_lab_runs"
+    __table_args__ = (UniqueConstraint("enrollment_id", "number"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    enrollment_id: Mapped[str] = mapped_column(ForeignKey("enrollments.id"), index=True)
+    number: Mapped[int] = mapped_column(Integer)
+    previous_id: Mapped[str | None] = mapped_column(String(36))
+    package_revision: Mapped[int] = mapped_column(Integer)
+    package_digest: Mapped[str] = mapped_column(String(64))
+    fixture_revision: Mapped[int] = mapped_column(Integer)
+    mode: Mapped[str] = mapped_column(String(12))
+    approval: Mapped[dict] = mapped_column(JSON)
+    started_at: Mapped[float] = mapped_column(Float)
+    deadline: Mapped[float] = mapped_column(Float)
+    status: Mapped[str] = mapped_column(String(24))
+    preflight_at: Mapped[float | None] = mapped_column(Float)
+    inventory: Mapped[dict | None] = mapped_column(JSON(none_as_null=True))
+    answers: Mapped[list] = mapped_column(JSON, default=list)
+    review: Mapped[dict | None] = mapped_column(JSON(none_as_null=True))
+    reviewed_at: Mapped[float | None] = mapped_column(Float)
+    failure_reason: Mapped[str | None] = mapped_column(String(40))
+    cleanup_issue: Mapped[str | None] = mapped_column(String(40))
+    cleanup_verified_at: Mapped[float | None] = mapped_column(Float)
+
+
 class PolicyPracticeLink(Base):
     """One explicit practice choice for one immutable timed worker-isolation miss."""
     __tablename__ = "policy_practice_links"
