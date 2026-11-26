@@ -2180,6 +2180,17 @@
       },
       "EnrollmentAttemptResponse": {
         "properties": {
+          "claim_retry_of": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Claim Retry Of"
+          },
           "curriculum_revision": {
             "anyOf": [
               {
@@ -3926,6 +3937,170 @@
           "recorded_at"
         ],
         "title": "FoundryAnswer",
+        "type": "object"
+      },
+      "FoundryClaimCoachFinding": {
+        "properties": {
+          "claim": {
+            "title": "Claim",
+            "type": "string"
+          },
+          "feedback": {
+            "title": "Feedback",
+            "type": "string"
+          },
+          "option_id": {
+            "title": "Option Id",
+            "type": "string"
+          },
+          "passage": {
+            "title": "Passage",
+            "type": "string"
+          },
+          "question_id": {
+            "title": "Question Id",
+            "type": "string"
+          },
+          "scenario_id": {
+            "title": "Scenario Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "scenario_id",
+          "question_id",
+          "option_id",
+          "passage",
+          "claim",
+          "feedback"
+        ],
+        "title": "FoundryClaimCoachFinding",
+        "type": "object"
+      },
+      "FoundryClaimCoachView": {
+        "properties": {
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "attempt_id": {
+            "title": "Attempt Id",
+            "type": "string"
+          },
+          "finding": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FoundryClaimCoachFinding"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "outcome": {
+            "enum": [
+              "extra_unsupported",
+              "missed_supported",
+              "complete"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "resume_candidate_deadline_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resume Candidate Deadline At"
+          },
+          "resume_candidate_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resume Candidate Id"
+          },
+          "retry_attempt_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retry Attempt Id"
+          },
+          "retry_blocked_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retry Blocked Reason"
+          },
+          "retry_deadline_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retry Deadline At"
+          },
+          "retry_status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "in_progress",
+                  "submitted",
+                  "expired"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retry Status"
+          },
+          "score": {
+            "title": "Score",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "attempt_id",
+          "score",
+          "total",
+          "outcome",
+          "action",
+          "finding",
+          "resume_candidate_id",
+          "resume_candidate_deadline_at",
+          "retry_attempt_id",
+          "retry_status",
+          "retry_deadline_at",
+          "retry_blocked_reason"
+        ],
+        "title": "FoundryClaimCoachView",
         "type": "object"
       },
       "FoundryClaimPracticeAccept": {
@@ -12010,6 +12185,112 @@
           }
         },
         "summary": "Read Attempt"
+      }
+    },
+    "/v1/enrollments/{enrollment_id}/attempts/{attempt_id}/claim-practice-coach": {
+      "get": {
+        "operationId": "read_foundry_claim_coach_v1_enrollments__enrollment_id__attempts__attempt_id__claim_practice_coach_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "enrollment_id",
+            "required": true,
+            "schema": {
+              "title": "Enrollment Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "attempt_id",
+            "required": true,
+            "schema": {
+              "title": "Attempt Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FoundryClaimCoachView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Foundry Claim Coach"
+      }
+    },
+    "/v1/enrollments/{enrollment_id}/attempts/{attempt_id}/claim-practice-coach/retry": {
+      "post": {
+        "operationId": "accept_foundry_claim_retry_v1_enrollments__enrollment_id__attempts__attempt_id__claim_practice_coach_retry_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "enrollment_id",
+            "required": true,
+            "schema": {
+              "title": "Enrollment Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "attempt_id",
+            "required": true,
+            "schema": {
+              "title": "Attempt Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FoundryClaimPracticeAccept"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FoundryClaimCoachView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Accept Foundry Claim Retry"
       }
     },
     "/v1/enrollments/{enrollment_id}/attempts/{attempt_id}/responses/{item_id}": {

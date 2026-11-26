@@ -1630,6 +1630,7 @@ class FoundryClaimSource(BaseModel):
 
 
 class EnrollmentAttemptResponse(AttemptResponse):
+    claim_retry_of: str | None = None
     foundry_claim_sources: list[FoundryClaimSource] = Field(default_factory=list)
     questions: list[MultiSelectQuestion | QuestionView]
     review: list[MultiSelectReview | PortableSingleSelectReview] | None

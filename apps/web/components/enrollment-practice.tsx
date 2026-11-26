@@ -130,6 +130,9 @@ function PracticeEditor({ root, path, csrf, onDirty, onSessionError, courseTitle
     <h1>{active ? "Knowledge practice" : "Practice result"}</h1></div></div>
     {active ? <p>Deadline <time dateTime={attempt.deadline_at}>{new Date(attempt.deadline_at).toLocaleString()}</time></p>
       : <div className="course-start"><h2>{attempt.score} / {attempt.total}</h2><p>{attempt.status === "expired" ? "Time expired" : "Submitted"} · Knowledge check</p></div>}
+    {attempt.claim_retry_of && <p>Retry of a saved assessment · <a href={root + "/attempts/" + encodeURIComponent(attempt.claim_retry_of)}>Open original practice result</a></p>}
+    {attempt.status === "submitted" && attempt.lesson_id === "supported-claims" && attempt.pack_revision === 3 && !!attempt.foundry_claim_sources?.length &&
+      <p><a className="button secondary" href={root + "/attempts/" + encodeURIComponent(attempt.id) + "/coach"}>Coach me from my claim-practice result</a></p>}
     <LinkedFoundryReviews sources={attempt.foundry_claim_sources ?? []} courseRoot={root} />
     {attempt.review?.some(row => row.review_lessons?.length) && <h2>Scored criteria</h2>}
     {attempt.questions.map(question =>

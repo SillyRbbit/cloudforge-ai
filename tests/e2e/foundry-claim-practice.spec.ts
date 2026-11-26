@@ -1,16 +1,10 @@
 import { devices, type Page } from '@playwright/test';
 import { expect, test } from './coach-fixture';
-import { button, checkNoOverflow, enter, link, otherOwner, rehearse, saveResponse, startRehearsal } from './foundry-fixture';
+import { button, checkNoOverflow, enter, link, otherOwner, rehearse, saveResponse, startRehearsal, room, supported, reminder, friday } from './foundry-fixture';
 import { account } from './learner-fixture';
 import { learnerState } from './learner-database';
 
 type Question = { id: string; item_id: string; prompt: string; options: {id: string; text: string}[]; selected_option_ids: string[] };
-const room = 'The reading room opens at 10:00 on Saturdays.';
-const supported = [room, 'Visitors must ask at the desk before handling a map folder.',
-  'A bicycle travels free when space is available.', 'Tickets can be bought at the pier kiosk.',
-  'The last return time is printed on the ticket.'];
-const reminder = 'Delete the Azure resources you created for this lab to avoid ongoing charges.';
-const friday = 'The Alder depot will restock on Friday.';
 const sourceRegion = (page: Page) => page.getByRole('region', { name: 'Practice the claim I flagged' });
 const reverseRegion = (page: Page) => page.getByRole('region', { name: 'Linked Foundry reviews' });
 const gradeFeedback = (page: Page, score: string) => page.getByRole('heading', {name: score, exact: true});

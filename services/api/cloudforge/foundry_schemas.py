@@ -126,3 +126,27 @@ class FoundryClaimPracticeView(BaseModel):
     total: int | None
     resume_candidate_id: str | None
     resume_candidate_deadline_at: str | None
+
+
+class FoundryClaimCoachFinding(BaseModel):
+    scenario_id: str
+    question_id: str
+    option_id: str
+    passage: str
+    claim: str
+    feedback: str
+
+
+class FoundryClaimCoachView(BaseModel):
+    attempt_id: str
+    score: int
+    total: int
+    outcome: Literal["extra_unsupported", "missed_supported", "complete"]
+    action: str
+    finding: FoundryClaimCoachFinding | None
+    resume_candidate_id: str | None
+    resume_candidate_deadline_at: str | None
+    retry_attempt_id: str | None
+    retry_status: Literal["in_progress", "submitted", "expired"] | None
+    retry_deadline_at: str | None
+    retry_blocked_reason: str | None

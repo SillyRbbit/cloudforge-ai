@@ -67,3 +67,4 @@ export type FoundryStart = components["schemas"]["FoundryLabStart"];
 export type FoundryReview = components["schemas"]["FoundryLabReview"];
 export type FoundryClaimSource = components["schemas"]["FoundryClaimSource"];
 export type FoundryClaimView = components["schemas"]["FoundryClaimPracticeView"];
+export type FoundryClaimCoach = components["schemas"]["FoundryClaimCoachView"];
