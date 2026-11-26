@@ -3,6 +3,7 @@ import type { LiveLabRun } from "../lib/types";
 import { request } from "../lib/api";
 import { useSavedMutation, useSavedRecord } from "../lib/use-saved-record";
 import type { LiveLabRoute } from "./live-lab";
+import { PracticalCoaching, practicalOutcomes, practicalRequirements } from "./practical-coach";
 
 type Open = (route: LiveLabRoute | null) => void;
 type SessionError = (error: unknown) => Promise<boolean>;
@@ -11,13 +12,6 @@ type Result = NonNullable<Practical["result"]>;
 type LabEvent = LiveLabRun["events"][number];
 const collection = "/live-lab/runs";
 const listing = collection + "?lab_type=practical";
-const outcomeLabels: Record<Result["outcome"], string> = {
-  first_unassisted: "First unassisted pass", assisted_pass: "Assisted pass",
-  retry_pass: "Retry pass", repeat_pass: "Repeat pass", miss: "Requirements to revisit",
-};
-const requirementLabels = {
-  service: "Reporting client access", policy: "Worker isolation", volume: "Persistent data",
-};
 const stepTitles: Record<string, string> = {prepare: "Prepare the namespace", preflight: "Check prerequisites", setup: "Set up the practical", cleanup: "Verify cleanup"};
 const date = (iso: string) => new Date(iso).toLocaleString(undefined, {dateStyle: "medium", timeStyle: "medium"});
 const eventTitles: Record<string, string> = {preflight: "Cluster checks", setup: "Starting evidence", hint: "Hint requested", submit: "Submitted result", cleanup: "Cleanup evidence"};
@@ -27,7 +21,7 @@ function title(event: LabEvent) {
 }
 
 function stateLabel(p: Practical) {
-  if (p.result) return outcomeLabels[p.result.outcome];
+  if (p.result) return practicalOutcomes[p.result.outcome];
   return {preparing: "Awaiting setup", running: "In progress", submitted: "Submitted", expired: "Time expired", abandoned: "Closed early"}[p.state];
 }
 
@@ -98,10 +92,10 @@ function Clock({p, refresh}: {p: Practical; refresh: () => void}) {
 }
 
 function Grade({result, onLesson}: {result: Result; onLesson: (id: string) => void}) {
-  return <section aria-label="Practical assessment result"><h2>{outcomeLabels[result.outcome]}</h2>
+  return <section aria-label="Practical assessment result"><h2>{practicalOutcomes[result.outcome]}</h2>
     <p><strong>{result.score} / {result.total} requirements met</strong> · Checked {date(result.checked_at)}</p>
-    <ul>{result.requirements.map(row => <li key={row.id}><strong>{requirementLabels[row.id]} · {row.passed ? "Met" : "Missed"}</strong>
-      <p>{row.feedback}</p><button className="text-button" onClick={() => onLesson(row.review_lesson_id)}>Review {requirementLabels[row.id].toLowerCase()} lesson</button></li>)}</ul>
+    <ul>{result.requirements.map(row => <li key={row.id}><strong>{practicalRequirements[row.id]} · {row.passed ? "Met" : "Missed"}</strong>
+      <p>{row.feedback}</p><button className="text-button" onClick={() => onLesson(row.review_lesson_id)}>Review {practicalRequirements[row.id].toLowerCase()} lesson</button></li>)}</ul>
   </section>;
 }
 
@@ -127,11 +121,14 @@ function Saved({route, csrf, onOpen, onLesson, onSessionError}: {route: LiveLabR
   const p = run.practical;
   if (run.lab_type !== "practical" || !p) return <p role="alert">Open this record from its lab in History.</p>;
   const event = route.eventId ? run.events.find(e => e.id === route.eventId) : null;
+  const coachEvent = event && (p.result?.event_id === event.id || event.status === "expired");
+  if (route.coaching && coachEvent) return <PracticalCoaching runId={run.id} eventId={event.id} practical={p} onSessionError={onSessionError} />;
   if (route.eventId) return <><button className="text-button" onClick={() => onOpen({labId: run.id, eventId: null})}>← Back to attempt</button>
     {event ? <article className="live-lab-card" aria-label="Saved practical record">
       <p>Attempt {p.attempt_number} · Scenario {p.variant} · Fixture revision {run.fixture_revision}</p>
       {p.result?.event_id === event.id && <><p>{p.assisted ? "Submitted with a requested hint." : "Submitted without a hint."}</p>
         <Grade result={p.result} onLesson={onLesson} /></>}
+      {coachEvent && <button className="button secondary" onClick={() => onOpen({labId: run.id, eventId: event.id, coaching: true})}>Coach me from my live practical</button>}
       <Evidence event={event} /></article> : <p role="alert">This record is unavailable in this attempt.</p>}</>;
   const stage = run.preparation_status === "needed" && run.next_stage === "preflight" ? "prepare" : run.next_stage;
   function hint() {

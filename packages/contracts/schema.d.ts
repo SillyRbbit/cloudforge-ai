@@ -943,6 +943,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/live-lab/runs/{run_id}/coach": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Coach Live Practical */
+        get: operations["coach_live_practical_v1_live_lab_runs__run_id__coach_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/live-lab/runs/{run_id}/diagnosis": {
         parameters: {
             query?: never;
@@ -3019,6 +3036,26 @@ export interface components {
              */
             submitted: "allow" | "deny";
         };
+        /** PracticalCoachView */
+        PracticalCoachView: {
+            /** Activity */
+            activity: ("service-lab" | "network-policy" | "storage-lab") | null;
+            evidence: components["schemas"]["PracticalEvidenceRef"] | null;
+            /** Reason */
+            reason: string;
+            /** Requirement */
+            requirement: ("service" | "policy" | "volume") | null;
+            /** Resolutions */
+            resolutions: components["schemas"]["PracticalResolution"][];
+            source: components["schemas"]["PracticalEvidenceRef"] | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "recommended" | "resolved" | "passed" | "ungraded";
+            /** Unfinished */
+            unfinished: components["schemas"]["PracticalUnfinished"][];
+        };
         /** PracticalCriterion */
         PracticalCriterion: {
             /** Feedback */
@@ -3032,6 +3069,43 @@ export interface components {
             passed: boolean;
             /** Review Lesson Id */
             review_lesson_id: string;
+        };
+        /** PracticalEvidenceRef */
+        PracticalEvidenceRef: {
+            /** Assisted */
+            assisted: boolean;
+            /** Attempt Number */
+            attempt_number: number;
+            /** Event Id */
+            event_id: string;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "first_unassisted" | "assisted_pass" | "retry_pass" | "repeat_pass" | "miss";
+            /** Run Id */
+            run_id: string;
+            /** Score */
+            score: number;
+            /**
+             * Total
+             * @constant
+             */
+            total: 3;
+            /**
+             * Variant
+             * @enum {string}
+             */
+            variant: "harbor" | "orchard";
+        };
+        /** PracticalResolution */
+        PracticalResolution: {
+            evidence: components["schemas"]["PracticalEvidenceRef"];
+            /**
+             * Requirement
+             * @enum {string}
+             */
+            requirement: "service" | "policy" | "volume";
         };
         /** PracticalResult */
         PracticalResult: {
@@ -3053,6 +3127,18 @@ export interface components {
              * @constant
              */
             total: 3;
+        };
+        /** PracticalUnfinished */
+        PracticalUnfinished: {
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "coach" | "service-lab" | "storage-lab" | "practical";
+            /** Scope */
+            scope: ("dashboard" | "workloads-02" | "networking-02" | "troubleshooting-05") | null;
         };
         /** PracticalView */
         PracticalView: {
@@ -5271,6 +5357,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LiveLabView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    coach_live_practical_v1_live_lab_runs__run_id__coach_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticalCoachView"];
                 };
             };
             /** @description Validation Error */

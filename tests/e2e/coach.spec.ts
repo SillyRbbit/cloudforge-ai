@@ -2,7 +2,7 @@ import { devices, type Page } from '@playwright/test';
 import type { StudyPlan } from '../../apps/web/lib/types';
 import { mkdir } from 'node:fs/promises';
 import { test, expect } from './coach-fixture';
-import { preflightWithoutCluster } from './live-lab-operator';
+import { preflightWithoutCluster, seedPracticalObservations, type PracticalRequirement } from './live-lab-operator';
 
 const original = 'cka-secret-deployment';
 const variation = 'cka-secret-deployment-transfer';
@@ -365,11 +365,162 @@ async function seedOutageRepair(page: Page, url: string, resource: 'service' | '
   return { run, miss, repair };
 }
 
+// The terminal observation writer is restricted to this test's disposable database.
+async function gradedPractical(page: Page, app: {url: string; databasePath: string},
+  misses: PracticalRequirement[], previous?: string, assisted = false) {
+  const { read, save } = account(page, app.url);
+  const runs = '/live-lab/runs';
+  const attempt = await save('post', runs, { lab_type: 'practical', previous_run_id: previous });
+  seedPracticalObservations(app.databasePath, attempt.id, ['preflight', 'setup']);
+  if (assisted) await save('post', runs + '/' + attempt.id + '/hint', {});
+  seedPracticalObservations(app.databasePath, attempt.id, ['submit', 'cleanup'], misses);
+  const saved = await read(runs + '/' + attempt.id);
+  const result = saved.practical.result;
+  expect(result.score).toBe(3 - misses.length);
+  const hash = '#live-practical/' + attempt.id + '/' + result.event_id;
+  return { id: attempt.id, result, hash, url: app.url + '/' + hash };
+}
+
+const practicalCoach = (page: Page) => page.getByRole('region', { name: 'Practical coaching' });
+
+async function coachFromResult(page: Page, url: string) {
+  await page.goto(url);
+  await page.getByRole('button', { name: 'Coach me from my live practical', exact: true }).click();
+  await expect(page).toHaveURL(url + '/coach');
+  await expect(practicalCoach(page)).toBeVisible();
+}
+
 for (const device of ['desktop', 'mobile'] as const) {
   test.describe(`${device} coaching`, () => {
     test.use(device === 'mobile'
       ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, userAgent: devices['Pixel 7'].userAgent }
       : { viewport: { width: 1440, height: 900 } });
+
+    test('live practical coaching traces the Harbor storage miss to the exact Orchard retry after restart', { tag: '@restart-web' }, async ({ page, coachApp }) => {
+      await setupOwner(page, coachApp.url);
+      const { read } = account(page, coachApp.url);
+      const harbor = await gradedPractical(page, coachApp, ['volume'], undefined, true);
+      await coachFromResult(page, harbor.url);
+      const card = practicalCoach(page);
+      const decision = await read('/live-lab/runs/' + harbor.id + '/coach');
+      expect(decision).toMatchObject({ state: 'recommended', requirement: 'volume', activity: 'storage-lab' });
+      await expect(card).toContainText(decision.reason);
+      await expect(card).toContainText(/emptyDir|pod.local/i);
+      await expect(card).toContainText(/hint|assisted/i);
+      await expect(card.locator('a[href="' + harbor.hash + '"]').first()).toBeVisible();
+
+      const unscheduled = await read('/live-lab/runs?lab_type=storage-03');
+      await card.getByRole('button', { name: 'Open storage persistence lab' }).click();
+      await expect(page).toHaveURL(coachApp.url + '/#storage-lab');
+      await expect(page.getByRole('button', { name: 'Start live lab' })).toBeVisible();
+      expect(await read('/live-lab/runs?lab_type=storage-03')).toEqual(unscheduled);
+      await coachApp.restartApp();
+      await page.goto(harbor.url + '/coach');
+      await expect(card).toContainText(decision.reason);
+      expect(await read('/live-lab/runs/' + harbor.id + '/coach')).toEqual(decision);
+
+      await card.getByRole('button', { name: 'Open storage persistence lab' }).click();
+      await page.getByRole('button', { name: 'Start live lab' }).click();
+      await expect(page).toHaveURL(/#storage-lab\/[a-f0-9-]+$/);
+      const storageUrl = page.url();
+      const storageId = storageUrl.split('/').at(-1)!;
+      const storage = await read('/live-lab/runs/' + storageId);
+      await coachApp.restartApp();
+      await page.goto(harbor.url + '/coach');
+      await card.getByRole('button', { name: 'Open storage persistence lab' }).click();
+      await expect(page).toHaveURL(storageUrl);
+      expect(await read('/live-lab/runs/' + storageId)).toEqual(storage);
+
+      await page.goto(harbor.url + '/coach');
+      await card.getByRole('button', { name: 'View timed practical attempts' }).click();
+      await card.getByRole('button', { name: 'Switch activity', exact: true }).click();
+      await expect(page).toHaveURL(coachApp.url + '/#live-practical');
+      await expect(page.getByRole('button', { name: 'Start another practical' })).toBeVisible();
+      expect((await read('/live-lab/runs?lab_type=practical')).runs).toHaveLength(1);
+      expect(await read('/live-lab/runs/' + storageId)).toEqual(storage);
+      // The learner leaves Harbor's decision open while the terminal records the Orchard retry.
+      await page.goto(harbor.url + '/coach');
+      const storageAction = card.getByRole('button', { name: 'Open storage persistence lab' });
+      await expect(storageAction).toBeVisible();
+      const orchard = await gradedPractical(page, coachApp, [], harbor.id);
+      expect(orchard.result.outcome).toBe('retry_pass');
+      await storageAction.click();
+      await expect(page).toHaveURL(harbor.url + '/coach');
+      const resolved = await read('/live-lab/runs/' + harbor.id + '/coach');
+      expect(resolved).toMatchObject({ state: 'resolved', activity: null,
+        evidence: { run_id: orchard.id, event_id: orchard.result.event_id, assisted: false } });
+      await expect(card).toContainText(resolved.reason);
+      await expect(card).toContainText(/retry/i);
+      await expect(card.getByRole('button', { name: 'Open storage persistence lab' })).toHaveCount(0);
+      await coachApp.restartApp();
+      await page.reload();
+      await expect(card).toContainText(resolved.reason);
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      await card.locator('a[href="' + orchard.hash + '"]').first().click();
+      await expect(page).toHaveURL(orchard.url);
+      await expect(page.getByRole('region', { name: 'Practical assessment result' })).toContainText('Retry pass');
+      await page.goto(harbor.url + '/coach');
+      await card.locator('a[href="' + harbor.hash + '"]').first().click();
+      await expect(page).toHaveURL(harbor.url);
+      await expect(page.getByRole('region', { name: 'Practical assessment result' })).toContainText('2 / 3');
+      expect((await read('/live-lab/runs/' + harbor.id)).practical.result).toEqual(harbor.result);
+      expect((await read('/live-lab/runs?lab_type=practical')).runs).toHaveLength(2);
+    });
+
+    test('live practical coaching prioritizes multiple misses and requires a switch while the oldest review stays due', { tag: '@restart-web' }, async ({ page, coachApp }) => {
+      test.setTimeout(80_000);
+      await setupOwner(page, coachApp.url);
+      const { read, save } = account(page, coachApp.url);
+      const { offer } = await seedPolicyRepair(page, coachApp.url, true);
+      const due = await save('post', '/coach/followups/' + offer.id, {
+        command: 'accept', scheduled_date: daysAfter(offer.suggested_date, -3), revision: offer.revision,
+      });
+      const { session } = await save('post', '/coach/start', { scope: 'dashboard' });
+      expect(session).toMatchObject({ action: 'followup', target_id: due.id });
+      const initialReview = await read('/coach/followups/' + due.id);
+      const initialSession = await read(dashboardSession);
+      const first = await gradedPractical(page, coachApp, ['volume', 'policy', 'service']);
+      await coachFromResult(page, first.url);
+      const card = practicalCoach(page);
+      const decision = await read('/live-lab/runs/' + first.id + '/coach');
+      expect(decision).toMatchObject({ state: 'recommended', requirement: 'service', activity: 'service-lab' });
+      await expect(card).toContainText(decision.reason);
+      const service = card.getByRole('button', { name: 'Open guided Service repair lab' });
+      await service.click();
+      await expect(page).toHaveURL(first.url + '/coach');
+      await card.getByRole('button', { name: 'Keep my current work' }).click();
+      expect(await read(dashboardSession)).toEqual(initialSession);
+      const unfinishedCoach = card.getByRole('link', { name: 'Resume coach session · dashboard' });
+      await expect(unfinishedCoach).toHaveAttribute('href', '?coach=' + session.id + '#coach');
+      await unfinishedCoach.click();
+      await expect(page).toHaveURL(coachApp.url + '/?coach=' + session.id + '#coach');
+      await expect(page.getByRole('button', { name: 'Open due review' })).toBeVisible();
+      await page.goto(first.url + '/coach');
+      await service.click();
+      await card.getByRole('button', { name: 'Switch activity', exact: true }).click();
+      await expect(page).toHaveURL(coachApp.url + '/#live-lab');
+      expect((await read('/live-lab/runs')).runs).toHaveLength(0);
+      expect(await read(dashboardSession)).toEqual(initialSession);
+
+      const retry = await gradedPractical(page, coachApp, ['policy'], first.id);
+      await coachApp.restartApp();
+      await page.goto(first.url + '/coach');
+      const updated = await read('/live-lab/runs/' + first.id + '/coach');
+      expect(updated).toMatchObject({ requirement: 'policy', activity: 'network-policy',
+        evidence: { event_id: retry.result.event_id } });
+      await expect(card).toContainText(updated.reason);
+      await expect(card.locator('a[href="' + retry.hash + '"]').first()).toBeVisible();
+      const exercise = await read('/exercises/' + networkExercise);
+      await card.getByRole('button', { name: 'Open NetworkPolicy exercise' }).click();
+      await card.getByRole('button', { name: 'Switch activity', exact: true }).click();
+      await expect(page).toHaveURL(new RegExp('#exercise/' + networkExercise + '$'));
+      expect(await read('/exercises/' + networkExercise)).toEqual(exercise);
+      expect(await read('/coach/followups/' + due.id)).toEqual(initialReview);
+      expect(await read(dashboardSession)).toEqual(initialSession);
+      await page.getByRole('button', { name: 'Dashboard', exact: true }).click();
+      await page.getByTestId('dashboard-coach').click();
+      await expect(page.getByRole('button', { name: 'Open due review' })).toBeVisible();
+    });
 
     test('Plan for later keeps the chosen date, exact outage evidence and activity across restart and a newer miss', { tag: '@restart-web' }, async ({ page, coachApp }) => {
       test.setTimeout(90_000);

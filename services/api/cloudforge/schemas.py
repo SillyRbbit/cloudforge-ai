@@ -1209,8 +1209,12 @@ class LiveLabEventView(BaseModel):
     at: str
 
 
+PracticalRequirement = Literal["service", "policy", "volume"]
+PracticalOutcome = Literal["first_unassisted", "assisted_pass", "retry_pass", "repeat_pass", "miss"]
+
+
 class PracticalCriterion(BaseModel):
-    id: Literal["service", "policy", "volume"]
+    id: PracticalRequirement
     passed: bool
     feedback: str
     review_lesson_id: str
@@ -1221,8 +1225,41 @@ class PracticalResult(BaseModel):
     checked_at: str
     score: int
     total: Literal[3]
-    outcome: Literal["first_unassisted", "assisted_pass", "retry_pass", "repeat_pass", "miss"]
+    outcome: PracticalOutcome
     requirements: list[PracticalCriterion]
+
+
+class PracticalEvidenceRef(BaseModel):
+    run_id: str
+    event_id: str
+    variant: Literal["harbor", "orchard"]
+    attempt_number: int
+    assisted: bool
+    outcome: PracticalOutcome
+    score: int
+    total: Literal[3]
+
+
+class PracticalResolution(BaseModel):
+    requirement: PracticalRequirement
+    evidence: PracticalEvidenceRef
+
+
+class PracticalUnfinished(BaseModel):
+    kind: Literal["coach", "service-lab", "storage-lab", "practical"]
+    id: str
+    scope: CoachScope | None
+
+
+class PracticalCoachView(BaseModel):
+    state: Literal["recommended", "resolved", "passed", "ungraded"]
+    reason: str
+    source: PracticalEvidenceRef | None
+    evidence: PracticalEvidenceRef | None
+    requirement: PracticalRequirement | None
+    activity: Literal["service-lab", "network-policy", "storage-lab"] | None
+    resolutions: list[PracticalResolution]
+    unfinished: list[PracticalUnfinished]
 
 
 class PracticalView(BaseModel):

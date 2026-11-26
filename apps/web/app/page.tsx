@@ -224,7 +224,8 @@ export default function Home() {
       setCourseLinked(new URLSearchParams(window.location.search).get("course") === "cka");
       if (hash === "live-lab" || hash === "storage-lab" || hash === "live-practical") {
         try {
-          setLiveLab(lessonId ? { labId: decodeURIComponent(lessonId), eventId: attemptId ? decodeURIComponent(attemptId) : null } : null);
+          setLiveLab(lessonId ? { labId: decodeURIComponent(lessonId), eventId: attemptId ? decodeURIComponent(attemptId) : null,
+            coaching: hash === "live-practical" && !!attemptId && followupResult === "coach" } : null);
           setView(hash);
         } catch { setView("course"); }
       }
@@ -559,7 +560,8 @@ export default function Home() {
       ? `#exercise/${encodeURIComponent(nextExercise.id)}${nextExercise.resultId ? "/" + encodeURIComponent(nextExercise.resultId) : ""}${nextExercise.draft === "submitted" ? "/draft" : nextExercise.draft === "connection" ? "/connection-draft" : ""}`
       : route;
     if (labTarget) destination = `#${next}/${encodeURIComponent(labTarget.labId)}`
-      + (labTarget.eventId ? `/${encodeURIComponent(labTarget.eventId)}` : "");
+      + (labTarget.eventId ? `/${encodeURIComponent(labTarget.eventId)}` : "")
+      + (next === "live-practical" && labTarget.eventId && labTarget.coaching ? "/coach" : "");
     if (overlayTarget) destination = `#overlay/${encodeURIComponent(overlayTarget.overlayId)}`
       + (overlayTarget.resultId ? `/${encodeURIComponent(overlayTarget.resultId)}` : "");
     if (courseTarget) destination = `#course/final/${encodeURIComponent(courseTarget.courseFinalId)}`;
@@ -713,7 +715,8 @@ export default function Home() {
       acceptSession(next);
       const currentEpoch = ++epoch.current;
       await loadLearning(undefined, currentEpoch);
-      if (view !== "course" && !courseLinked && view !== "notes" && view !== "coach-block" && !new URLSearchParams(window.location.search).has("block") && view !== "coach-review" && view !== "coach" && view !== "checkpoint" && !(view === "exercise" && exerciseRoute) && !new URLSearchParams(window.location.search).has("coach")) navigate("dashboard");
+      const returningToLab = view === "live-practical" || view === "storage-lab" || view === "live-lab";
+      if (!returningToLab && view !== "course" && !courseLinked && view !== "notes" && view !== "coach-block" && !new URLSearchParams(window.location.search).has("block") && view !== "coach-review" && view !== "coach" && view !== "checkpoint" && !(view === "exercise" && exerciseRoute) && !new URLSearchParams(window.location.search).has("coach")) navigate("dashboard");
     } catch (error) {
       setNotice({ text: error instanceof Error ? error.message : "Sign-in failed. Please try again.", error: true });
     } finally { busyRef.current = false; setBusy(null); }

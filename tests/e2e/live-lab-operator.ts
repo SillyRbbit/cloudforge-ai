@@ -60,19 +60,23 @@ export function seedStorageObservations(databasePath: string, runId: string, sta
   });
 }
 
+export type PracticalRequirement = 'service' | 'policy' | 'volume';
+
 // Generate terminal records only inside the temporary account database.
-export function seedPracticalObservations(databasePath: string, runId: string, stages: string[], miss?: 'service' | 'policy' | 'volume') {
+export function seedPracticalObservations(databasePath: string, runId: string, stages: string[],
+  miss?: PracticalRequirement | PracticalRequirement[]) {
   const env = isolatedEnvironment(databasePath);
   const script = [
-    'import os,sys',
+    'import json,os,sys',
     'from cloudforge.database import make_engine',
     'from test_live_practical import practical_success',
     'engine = make_engine(os.environ["CLOUDFORGE_DATABASE_URL"])',
+    'miss = json.loads(sys.argv[2])',
     'for stage in sys.argv[3:]:',
-    '    practical_success(engine, sys.argv[1], stage, miss=(sys.argv[2] or None) if stage == "submit" else None)',
+    '    practical_success(engine, sys.argv[1], stage, miss=miss if stage == "submit" else None)',
     'engine.dispose()',
   ].join('\n');
-  execFileSync(python, ['-c', script, runId, miss ?? '', ...stages], {
+  execFileSync(python, ['-c', script, runId, JSON.stringify(miss ?? null), ...stages], {
     env: { ...env, PYTHONPATH: env.PYTHONPATH + ':' + resolve('services/api/tests') }, timeout: 15_000, stdio: 'pipe',
   });
 }

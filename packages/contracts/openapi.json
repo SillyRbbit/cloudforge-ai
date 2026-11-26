@@ -5697,6 +5697,102 @@
         "title": "PolicyConnection",
         "type": "object"
       },
+      "PracticalCoachView": {
+        "properties": {
+          "activity": {
+            "anyOf": [
+              {
+                "enum": [
+                  "service-lab",
+                  "network-policy",
+                  "storage-lab"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Activity"
+          },
+          "evidence": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PracticalEvidenceRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "requirement": {
+            "anyOf": [
+              {
+                "enum": [
+                  "service",
+                  "policy",
+                  "volume"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requirement"
+          },
+          "resolutions": {
+            "items": {
+              "$ref": "#/components/schemas/PracticalResolution"
+            },
+            "title": "Resolutions",
+            "type": "array"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PracticalEvidenceRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state": {
+            "enum": [
+              "recommended",
+              "resolved",
+              "passed",
+              "ungraded"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "unfinished": {
+            "items": {
+              "$ref": "#/components/schemas/PracticalUnfinished"
+            },
+            "title": "Unfinished",
+            "type": "array"
+          }
+        },
+        "required": [
+          "state",
+          "reason",
+          "source",
+          "evidence",
+          "requirement",
+          "activity",
+          "resolutions",
+          "unfinished"
+        ],
+        "title": "PracticalCoachView",
+        "type": "object"
+      },
       "PracticalCriterion": {
         "properties": {
           "feedback": {
@@ -5728,6 +5824,88 @@
           "review_lesson_id"
         ],
         "title": "PracticalCriterion",
+        "type": "object"
+      },
+      "PracticalEvidenceRef": {
+        "properties": {
+          "assisted": {
+            "title": "Assisted",
+            "type": "boolean"
+          },
+          "attempt_number": {
+            "title": "Attempt Number",
+            "type": "integer"
+          },
+          "event_id": {
+            "title": "Event Id",
+            "type": "string"
+          },
+          "outcome": {
+            "enum": [
+              "first_unassisted",
+              "assisted_pass",
+              "retry_pass",
+              "repeat_pass",
+              "miss"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "score": {
+            "title": "Score",
+            "type": "integer"
+          },
+          "total": {
+            "const": 3,
+            "title": "Total",
+            "type": "integer"
+          },
+          "variant": {
+            "enum": [
+              "harbor",
+              "orchard"
+            ],
+            "title": "Variant",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "event_id",
+          "variant",
+          "attempt_number",
+          "assisted",
+          "outcome",
+          "score",
+          "total"
+        ],
+        "title": "PracticalEvidenceRef",
+        "type": "object"
+      },
+      "PracticalResolution": {
+        "properties": {
+          "evidence": {
+            "$ref": "#/components/schemas/PracticalEvidenceRef"
+          },
+          "requirement": {
+            "enum": [
+              "service",
+              "policy",
+              "volume"
+            ],
+            "title": "Requirement",
+            "type": "string"
+          }
+        },
+        "required": [
+          "requirement",
+          "evidence"
+        ],
+        "title": "PracticalResolution",
         "type": "object"
       },
       "PracticalResult": {
@@ -5777,6 +5955,48 @@
           "requirements"
         ],
         "title": "PracticalResult",
+        "type": "object"
+      },
+      "PracticalUnfinished": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "coach",
+              "service-lab",
+              "storage-lab",
+              "practical"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "scope": {
+            "anyOf": [
+              {
+                "enum": [
+                  "dashboard",
+                  "workloads-02",
+                  "networking-02",
+                  "troubleshooting-05"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scope"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "scope"
+        ],
+        "title": "PracticalUnfinished",
         "type": "object"
       },
       "PracticalView": {
@@ -9350,6 +9570,45 @@
           }
         },
         "summary": "Get Live Lab"
+      }
+    },
+    "/v1/live-lab/runs/{run_id}/coach": {
+      "get": {
+        "operationId": "coach_live_practical_v1_live_lab_runs__run_id__coach_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PracticalCoachView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Coach Live Practical"
       }
     },
     "/v1/live-lab/runs/{run_id}/diagnosis": {

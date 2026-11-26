@@ -1,3 +1,23 @@
+# Coach me from my live practical
+
+Open the [saved Harbor coaching view](http://127.0.0.1:3014/#live-practical/10ac4926-7c5c-4078-809b-08e05a88e942/4c283ec5-931f-4c29-ad25-ffc512241723/coach) on the verification Mac, or choose **Coach me from my live practical** on a saved timed result. The optional handoff runs locally on branch `feature/live-practical-coach`, based on PR #29 at `5ccd18ea08aa5ef6a826072b963346a954993d5d`. The database remains at schema 18.
+
+**How the coach chooses.** Each timed submission grades all three requirements. The coach uses the newest submitted grade for each one and recommends a single existing activity. When several requirements are still failing, Service routing comes first, worker isolation second, and volume persistence third. Checking the Service targets first helps the learner interpret the traffic observations. Each recommendation cites one saved observation and links to its exact event. A former miss links to the first result in its current streak of passing checks. A later repeat retains that link, and a newer miss becomes actionable again. Expiry carries no grade. Source and resolving results display their own scores, attempt or retry labels, and hint histories.
+
+**Learner control.** Opening a handoff reads saved evidence. Each activity choice rechecks that evidence and current work. If another tab or terminal has submitted a result, the updated recommendation is shown before navigation. Existing coach sessions and unfinished runs have exact resume links. Changing to another activity requires an explicit switch. Viewing timed attempts leaves the decision to start or resume with the learner. The dashboard retains its due-review ordering.
+
+| Retained live evidence | Verification on this candidate |
+| --- | --- |
+| Harbor, hinted first attempt, 2/3 | In a disposable copy containing the original Harbor record before the Orchard retry, the storage recommendation cited the replacement's emptyDir and absent marker. The source link opened graded event `4c283ec5-931f-4c29-ad25-ffc512241723`. |
+| Orchard, unassisted retry, 3/3 | With the later submission present, the same Harbor coaching link explained that the replacement read the exact marker from its original claim and bound volume. The [resolving result](http://127.0.0.1:3014/#live-practical/a2df09b5-fc01-4c95-95ea-40ea587b0b3f/e1bd2900-4319-482d-a553-582cb039e6cd) reopened the distinct 3/3 retry. Desktop Chromium (1440 × 900) and Pixel 7 touch emulation (390 × 844) followed the source and resolving links, refreshed the handoff, signed in from its bookmark, and reopened it after both production services restarted. The private demo on port 3014 also reopened the same history on both screen sizes. |
+| Previously expired Harbor attempt | The saved natural-expiry event `7b3ce358-4098-4331-89cf-3ffb8ea8f934` remained ungraded with no suggested repair. The original attempt and cleanup record matched after accessing its handoff. |
+
+The real Kubernetes observations above were retained from the timed practical milestone. This change reads those observations. Disposable browser tests supplied additional multiple-miss, due-review, explicit-switch, stale-tab and expiry scenarios. Both device sizes reopened the exact unfinished storage run and saved results after restart. A before-and-after comparison of the verification account found all 29 tables outside sign-in bookkeeping identical, including all 39 live events. SQLite integrity and foreign-key checks passed.
+
+**Checks passed.** All 110 production browser scenarios passed in 3.4 minutes. All six focused desktop/mobile scenarios also passed separately. The full API suite passed 570/570 using the SQLite test configuration and 570/570 using the disposable PostgreSQL 17 configuration. Terminal-only test fixtures retain their own local storage. The 52 verifier tests, seven CI workflow tests, content validation and content upgrade suite passed. Generated OpenAPI matched the API, TypeScript passed, and the production build succeeded. Final full-suite web build `vgn4Oepumxrd3bNE50cDM` and private demo build `lVlzP52sus-g7yYK8GwFN` used matching application sources with separate loopback API destinations. The changes are local for review.
+
+---
+
 # First timed live CKA practical
 
 **Optional live assessment, verified locally.** Open the [timed practical on the verification Mac](http://127.0.0.1:3014/#live-practical). Choose **Start another practical** on this verification account, or **Start timed practical** on a new account. Read the ticket before running the displayed preparation command in the SSD checkout. This assessment has its own History entries. The existing course final still determines course completion.

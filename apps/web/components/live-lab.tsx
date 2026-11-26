@@ -7,7 +7,7 @@ export const liveLabEntry = "Open live Kubernetes lab";
 export const liveLabLessonIds = ["cka-service-selectors", "cka-application-configuration", "cka-network-policy"];
 export const storageLabEntry = "Open live storage lab";
 export const storageLabTitle = "Prove data survives Pod replacement";
-export type LiveLabRoute = { labId: string; eventId: string | null; lab?: "storage-lab" | "live-practical" };
+export type LiveLabRoute = { labId: string; eventId: string | null; lab?: "storage-lab" | "live-practical"; coaching?: boolean };
 type OpenLab = (route: LiveLabRoute | null) => void;
 type SessionError = (error: unknown) => Promise<boolean>;
 type LabEvent = LiveLabRun["events"][number];
