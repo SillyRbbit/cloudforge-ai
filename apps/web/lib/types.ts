@@ -46,6 +46,9 @@ export type OverlayView = components["schemas"]["OverlayView"];
 export type LiveLabRun = components["schemas"]["LiveLabView"];
 export type PracticalCoach = components["schemas"]["PracticalCoachView"];
 export type StoragePractice = components["schemas"]["StoragePracticeView"];
+export type ObjectiveExportSelection = components["schemas"]["ObjectiveExportSelection"];
+export type ObjectiveExportDownload = components["schemas"]["ObjectiveExportDownload"];
+export type ObjectiveExportPreview = components["schemas"]["ObjectiveExportPreview"];
 export type ObjectiveEvidence = components["schemas"]["ObjectiveEvidenceView"];
 
 export type CertificationCatalog = components["schemas"]["CertificationCatalog"];

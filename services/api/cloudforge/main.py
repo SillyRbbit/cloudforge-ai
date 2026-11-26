@@ -19,7 +19,7 @@ from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.orm import Session, defer
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import objective_evidence, packages
+from . import evidence_export, objective_evidence, packages
 from . import storage_practice, practical_coach, live_lab, overlay, course, course_final, config, coach, coach_blocks, followups, outage, outage_reviews, service_case, result_explanations, selector_questions, selector_notes, note_practice, connection_comparisons
 from .enrollment_scope import cka_edition_filter
 from .exercise_registry import COACH_EXERCISE_IDS, GRADERS, load_exercises
@@ -36,6 +36,7 @@ from .schemas import (
     HealthResponse, LessonResponse, LoginInput, MultiSelectAnswer, ProgressResponse, ResponseInput,
     SessionResponse, SetupInput, CreateAttemptInput, LessonCatalogResponse,
     CertificationReleaseCatalog, ObjectiveEvidenceView, ObjectiveMapResponse, PlanInput, PlanEntryInput, StudyPlanResponse,
+    ObjectiveExportSelection, ObjectiveExportDownload, ObjectiveExportPreview, ObjectiveExportDocument,
     PracticeHistoryResponse, ScheduleReviewInput,
     ExerciseWorkspaceResponse, ExerciseDraftView, SaveExerciseDraft, CheckExerciseDraft, ExerciseResultView,
     ServiceCaseView, InspectCase, RequestCaseHint, SavedResultExplanation, SelectorAnswer, SelectorQuestion,
@@ -293,6 +294,7 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
     catalog_lessons = selected_pack["lessons"]
     lesson_by_id = {lesson["id"]: lesson for lesson in catalog_lessons}
     api = FastAPI(title="CloudForge AI local learning API", version="0.5.0")
+    export_signing_key = secrets.token_bytes(32)
     api.state.content_pack = selected_pack
     api.state.engine = make_engine(url or config.database_url())
     api.state.allowed_origins = origins if origins is not None else config.allowed_origins()
@@ -317,7 +319,9 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
     @api.middleware("http")
     async def private_responses(request, call_next):
         response = await call_next(request)
-        response.headers["Cache-Control"] = "no-store"
+        response.headers["Cache-Control"] = (
+            "private, no-store" if "/evidence/export/" in request.url.path else "no-store"
+        )
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "no-referrer"
         return response
@@ -811,6 +815,33 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
             if objective_id not in objective_evidence.OBJECTIVES:
                 raise APIError(404, "objective_evidence_not_found", "Evidence detail is unavailable for this objective.")
             return objective_evidence.project(db, enrollment_id, objective_id, selected_pack, catalog_exercises, now())
+
+    def selected_export(objective_id, payload, request):
+        with Session(api.state.engine) as db:
+            # Both requests are explicit owner actions and require same-origin
+            # CSRF protection. Resolution and preview binding are read-only.
+            enrollment_id = request_cka_enrollment(db, request, mutate=True)
+            enrollment = db.get(Enrollment, enrollment_id)
+            if enrollment is None:
+                raise APIError(404, "export_pair_unavailable", "This evidence pair is unavailable.")
+            try:
+                text = evidence_export.selected_text(db, enrollment, objective_id, payload)
+            except evidence_export.PairUnavailable:
+                raise APIError(404, "export_pair_unavailable", "This evidence pair is unavailable.") from None
+            return text, evidence_export.token(export_signing_key, enrollment, objective_id, payload, text)
+
+    @api.post("/v1/objectives/{objective_id}/evidence/export/preview", response_model=ObjectiveExportPreview)
+    def preview_objective_export(objective_id: str, payload: ObjectiveExportSelection, request: Request):
+        text, token = selected_export(objective_id, payload, request)
+        return {"json_text": text, "preview_token": token}
+
+    @api.post("/v1/objectives/{objective_id}/evidence/export/download", response_model=ObjectiveExportDocument)
+    def download_objective_export(objective_id: str, payload: ObjectiveExportDownload, request: Request):
+        text, token = selected_export(objective_id, payload, request)
+        if not payload.preview_token.isascii() or not secrets.compare_digest(payload.preview_token, token):
+            raise APIError(409, "export_preview_changed", "Preview the selected evidence again before downloading.")
+        return Response(content=text.encode(), media_type="application/json",
+                        headers={"Content-Disposition": f'attachment; filename="{evidence_export.FILENAME}"'})
 
     def owned_followup(db, owner, review_id):
         row = db.get(FollowupReview, review_id)
