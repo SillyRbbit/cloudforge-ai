@@ -185,7 +185,30 @@ for (const mobile of [false, true]) {
         await expect(page.getByText('Time expired', { exact: true })).toBeVisible();
         await expect(page.getByRole('region', {name: 'Current practical step'})).toContainText(id + ' cleanup');
         await expect(button(page, 'Review submitted result')).toHaveCount(0);
-        expect((await readRun(page, url, id)).practical.result).toBeNull();
+        const expired = await readRun(page, url, id);
+        expect(expired.practical.result).toBeNull();
+        const expiry = expired.events.find((event: {status: string}) => event.status === 'expired');
+        await button(page, 'Open deadline reached').click();
+        await expect(page).toHaveURL(retryUrl + '/' + expiry.id);
+        await button(page, 'Coach me from my live practical').click();
+        const bookmark = retryUrl + '/' + expiry.id + '/coach';
+        await expect(page).toHaveURL(bookmark);
+        const coaching = page.getByRole('region', { name: 'Practical coaching' });
+        await expect(coaching).toContainText(/ungraded|no grad/i);
+        await expect(coaching.getByRole('button', { name: /Open (guided Service|storage persistence|NetworkPolicy)/ })).toHaveCount(0);
+        await coachApp.restartApp();
+        await page.goto(bookmark);
+        await expect(coaching).toContainText(/ungraded|no grad/i);
+        expect(await readRun(page, url, id)).toEqual(expired);
+        expect((await readRun(page, url, firstId)).practical.result.outcome).toBe('first_unassisted');
+        await button(page, 'Sign out').click();
+        await expect(button(page, 'Sign in')).toBeVisible();
+        await page.goto(bookmark);
+        await page.getByLabel('Email', { exact: true }).fill('lab@example.test');
+        await page.getByLabel('Password', { exact: true }).fill('Private-lab-fixture-only!');
+        await button(page, 'Sign in').click();
+        await expect(coaching).toContainText(/ungraded|no grad/i);
+        await expect(page).toHaveURL(bookmark);
       });
 
     test('opens the storage lab from the course, lesson and map and preserves a synthetic replacement miss through a repaired retry',

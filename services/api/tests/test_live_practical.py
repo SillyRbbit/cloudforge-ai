@@ -22,11 +22,12 @@ def practical_fields(stage, run_id, *, miss=None):
                     client_ready=True, worker_ready=True)
     if stage == "cleanup":
         return storage_fields("cleanup", run_id)
-    assert stage == "submit" and miss in (None, "volume", "service", "policy")
-    fields = dict(ready_endpoints=0 if miss == "service" else 2, api_targets_only=miss != "service",
-                  client_access=miss != "service", worker_denied=miss != "policy", api_listeners_verified=2,
-                  worker_denied_count=0 if miss == "policy" else 2, marker_recovered=miss != "volume")
-    if miss == "volume":
+    misses = {miss} if isinstance(miss, str) else set(miss or ())
+    assert stage == "submit" and misses <= {"volume", "service", "policy"}
+    fields = dict(ready_endpoints=0 if "service" in misses else 2, api_targets_only="service" not in misses,
+                  client_access="service" not in misses, worker_denied="policy" not in misses, api_listeners_verified=2,
+                  worker_denied_count=0 if "policy" in misses else 2, marker_recovered="volume" not in misses)
+    if "volume" in misses:
         return dict(fields, replacement_uid=ident(run_id, "scratch"), replacement_mount="emptyDir",
                     marker_present=False, writer_removed=True)
     return dict(fields, **storage_fields("replace", run_id))
@@ -49,7 +50,7 @@ def practical_success(engine, run_id, stage, *, miss=None):
             op.bind_backing(binding(run_id, "Delete"))
         if stage == "submit":
             op.assert_open()
-            key = "Pod/marker-scratch" if miss == "volume" else storage.READER
+            key = storage.READER if fields["marker_recovered"] else "Pod/marker-scratch"
             op.prepare_create(key)
             op.bind_resource(key, fields.get("reader_uid") or fields["replacement_uid"])
         if stage == "cleanup":
@@ -245,13 +246,103 @@ def test_optional_practical_account_scope_and_concurrent_expiry(app, client):
         db.get(LiveLabRun, run_id).next_stage = "submit"
     with TestClient(app) as other:
         assert other.get(path).status_code == 401
+        assert other.get(path + "/coach").status_code == 401
         other.cookies.set(main.COOKIE, "second-user-session")
         other.headers.update({"Origin": ORIGIN, "X-CSRF-Token": "other"})
         assert other.get(URL + "?lab_type=practical").json() == {"runs": []}
         assert other.get(path).status_code == 404
+        assert other.get(path + "/coach").status_code == 404
         assert other.post(path + "/hint", json={}).status_code == 404
     with ThreadPoolExecutor(3) as pool:
         snapshots = list(pool.map(lambda _: current(client, run_id), range(3)))
     assert snapshots[0] == snapshots[1] == snapshots[2]
     assert snapshots[0]["next_stage"] == "cleanup" and snapshots[0]["practical"]["result"] is None
     assert [ev["status"] for ev in snapshots[0]["events"]] == ["expired"]
+
+
+def handoff(browser, run_id):
+    return browser.get(f"{URL}/{run_id}/coach").raise_for_status().json()
+
+
+def graded_retry(engine, browser, previous, miss=None):
+    practical_success(engine, previous, "cleanup")
+    run_id = browser.post(URL, json={"lab_type": "practical", "previous_run_id": previous}).raise_for_status().json()["id"]
+    for stage in ("preflight", "setup", "submit"):
+        practical_success(engine, run_id, stage, miss=miss)
+    return run_id
+
+
+def test_practical_coach_storage_resolution_is_exact_and_repeat_preserves_resolver(ready):
+    engine, browser, service, harbor = ready
+    active_coach = browser.post("/v1/coach/start", json={"scope": "networking-02"}).raise_for_status().json()["session"]
+    browser.post(f"{URL}/{harbor}/hint", json={}).raise_for_status()
+    practical_success(engine, harbor, "submit", miss="volume")
+    assert browser.get(f"{URL}/{service}/coach").status_code == 404
+    original = current(browser, harbor)
+    source = handoff(browser, harbor)
+    assert (source["state"], source["activity"], source["requirement"]) == ("recommended", "storage-lab", "volume")
+    assert "emptyDir" in source["reason"] and "marker was absent" in source["reason"]
+    assert source["source"] == source["evidence"] == dict(
+        run_id=harbor, event_id=original["practical"]["result"]["event_id"], variant="harbor",
+        attempt_number=1, assisted=True, score=2, total=3, outcome="miss")
+    assert source["unfinished"] == [
+        {"kind": "coach", "id": active_coach["id"], "scope": "networking-02"},
+        {"kind": "service-lab", "id": service, "scope": None},
+        {"kind": "practical", "id": harbor, "scope": None}]
+    assert current(browser, harbor) == original
+    assert browser.get("/v1/coach?scope=networking-02").json()["session"] == active_coach
+
+    orchard = graded_retry(engine, browser, harbor)
+    resolving = current(browser, orchard)["practical"]["result"]
+    resolved = handoff(browser, harbor)
+    assert (resolved["state"], resolved["activity"], resolved["requirement"]) == ("resolved", None, "volume")
+    assert resolved["source"] == source["source"]
+    assert resolved["evidence"] == dict(run_id=orchard, event_id=resolving["event_id"], variant="orchard",
+                                       attempt_number=2, assisted=False, score=3, total=3, outcome="retry_pass")
+    assert resolved["resolutions"] == [{"requirement": "volume", "evidence": resolved["evidence"]}]
+    assert "replacement Pod read the exact marker" in resolved["reason"]
+    assert handoff(browser, orchard)["state"] == "passed"
+    repeat = graded_retry(engine, browser, orchard)
+    assert handoff(browser, repeat)["source"]["outcome"] == "repeat_pass"
+    assert handoff(browser, harbor)["resolutions"] == resolved["resolutions"]
+    restarted = main.create_app(engine.url.render_as_string(hide_password=False), {ORIGIN})
+    with TestClient(restarted) as connected:
+        connected.cookies.update(browser.cookies)
+        assert handoff(connected, harbor) == handoff(browser, harbor)
+    restarted.state.engine.dispose()
+
+
+def test_practical_coach_newer_miss_and_multiple_miss_priority(ready):
+    engine, browser, _, harbor = ready
+    practical_success(engine, harbor, "submit", miss={"service", "volume", "policy"})
+    first = handoff(browser, harbor)
+    assert first["activity"] == "service-lab" and "0 ready targets" in first["reason"] and first["resolutions"] == []
+    orchard = graded_retry(engine, browser, harbor, miss={"volume", "policy"})
+    second = handoff(browser, harbor)
+    assert second["evidence"]["run_id"] == orchard and second["source"] == first["source"]
+    assert second["activity"] == "network-policy" and "2 of 2 healthy API listeners" in second["reason"]
+    assert second["resolutions"] == [{"requirement": "service", "evidence": second["evidence"]}]
+    repeat = graded_retry(engine, browser, orchard, miss="service")
+    third = handoff(browser, harbor)
+    assert third["activity"] == "service-lab" and third["evidence"]["run_id"] == repeat
+    assert [item["requirement"] for item in third["resolutions"]] == ["policy", "volume"]
+    assert all(item["evidence"] == third["evidence"] for item in third["resolutions"])
+
+
+def test_practical_coach_expiry_is_ungraded_and_reading_never_settles_clock(ready, monkeypatch):
+    engine, browser, _, harbor = ready
+    practical_success(engine, harbor, "submit", miss="policy")
+    practical_success(engine, harbor, "cleanup")
+    first = handoff(browser, harbor)
+    orchard = browser.post(URL, json={"lab_type": "practical", "previous_run_id": harbor}).json()["id"]
+    for stage in ("preflight", "setup"):
+        practical_success(engine, orchard, stage)
+    monkeypatch.setattr(practical, "now", lambda: 10000000000)
+    expired = handoff(browser, orchard)
+    assert expired["state"] == "ungraded" and expired["source"] is expired["evidence"] is expired["activity"] is None
+    assert "expired" in expired["reason"] and not expired["resolutions"]
+    with engine.connect() as db:
+        assert db.scalar(text("SELECT next_stage FROM live_lab_runs WHERE id=:id"), {"id": orchard}) == "submit"
+    assert current(browser, orchard)["practical"]["state"] == "expired"
+    practical_success(engine, orchard, "cleanup")
+    assert handoff(browser, harbor) == first
