@@ -383,6 +383,8 @@ class LiveLabBacking(Base):
 class LivePractical(Base):
     """Independent timed assessment state. The release of a rubric is tied to a saved submission."""
     __tablename__ = "live_practicals"
+    adapter_id: Mapped[str] = mapped_column(String(80))
+    adapter_revision: Mapped[int] = mapped_column(Integer)
     run_id: Mapped[str] = mapped_column(ForeignKey("live_lab_runs.id"), primary_key=True)
     attempt_number: Mapped[int] = mapped_column(Integer)
     variant: Mapped[str] = mapped_column(String(16))

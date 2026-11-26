@@ -7227,6 +7227,18 @@
       },
       "PracticalView": {
         "properties": {
+          "adapter_available": {
+            "title": "Adapter Available",
+            "type": "boolean"
+          },
+          "adapter_id": {
+            "title": "Adapter Id",
+            "type": "string"
+          },
+          "adapter_revision": {
+            "title": "Adapter Revision",
+            "type": "integer"
+          },
           "assisted": {
             "title": "Assisted",
             "type": "boolean"
@@ -7326,6 +7338,9 @@
           }
         },
         "required": [
+          "adapter_id",
+          "adapter_revision",
+          "adapter_available",
           "variant",
           "attempt_number",
           "ticket",

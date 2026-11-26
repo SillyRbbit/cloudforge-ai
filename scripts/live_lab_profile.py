@@ -19,10 +19,7 @@ TARGET_ENV = {
 STORAGE_ENV = {"storage_class": "LAB_STORAGE_CLASS", "storage_class_uid": "LAB_STORAGE_CLASS_UID"}
 
 
-def load_operator_profile(root):
-    # Explicit terminal or test settings always stand alone, even if incomplete.
-    if any(key in os.environ for key in (*TARGET_ENV.values(), *STORAGE_ENV.values(), "LAB_APPROVED_RUN")):
-        return
+def read_operator_profile(root):
     path = root / ".data" / "live-lab-operator.json"
     try:
         fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
@@ -55,4 +52,27 @@ def load_operator_profile(root):
     if os.pathsep in target["kubeconfig"] or "?" in target["sqlite_database"]:
         raise ValueError("Specify one kubeconfig file and one SQLite filename with no query string.")
     target["sqlite_database"] = "sqlite:///" + target["sqlite_database"]
-    os.environ.update({setting: target[field] for field, setting in (TARGET_ENV | STORAGE_ENV).items() if field in target})
+    return {setting: target[field] for field, setting in (TARGET_ENV | STORAGE_ENV).items() if field in target}
+
+
+def load_operator_profile(root):
+    # Explicit terminal or test settings always stand alone, even if incomplete.
+    if any(key in os.environ for key in (*TARGET_ENV.values(), *STORAGE_ENV.values(), "LAB_APPROVED_RUN")):
+        return
+    settings = read_operator_profile(root)
+    if settings:
+        os.environ.update(settings)
+
+
+def verify_practical_grant(root):
+    """A terminal override can select a run database but cannot authorize another cluster."""
+    from cka_lab_common import Blocked
+    try:
+        settings = read_operator_profile(root)
+    except ValueError as exc:
+        raise Blocked("prerequisites", message=str(exc)) from exc
+    if not settings or not set(STORAGE_ENV.values()) <= settings.keys():
+        raise Blocked("prerequisites", message="The timed practical needs the private operator profile with both approved StorageClass pins.")
+    for field, name in (TARGET_ENV | STORAGE_ENV).items():
+        if field != "sqlite_database" and os.environ.get(name) != settings[name]:
+            raise Blocked("identity", message=f"The terminal {field} differs from the timed practical’s approved operator profile.")

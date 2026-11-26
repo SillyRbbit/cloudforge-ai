@@ -29,12 +29,12 @@ class PracticalTerminalTests(unittest.TestCase):
             "LAB_WITNESS_NAMESPACE": "witness"}, clear=False))
         self.op = SimpleNamespace(run={"id": RUN, "namespace": lab.managed_namespace(RUN),
                                       "practical": {"variant": "harbor"}}, preparation={})
-        self.target = lab.PracticalTarget(self.op)
+        self.target = lab.PracticalTargetV1(self.op)
 
     def test_distinct_initial_faults_and_equivalent_available_labels(self):
         harbor = self.target.fixture
         self.op.run["practical"]["variant"] = "orchard"
-        orchard = lab.PracticalTarget(self.op).fixture
+        orchard = lab.PracticalTargetV1(self.op).fixture
         def selected_by(service, pod_key, fixture):
             return lab.contains(fixture[pod_key]["metadata"]["labels"], service["spec"]["selector"])
         self.assertFalse(selected_by(harbor[practical.SERVICE], "Pod/worker", harbor))

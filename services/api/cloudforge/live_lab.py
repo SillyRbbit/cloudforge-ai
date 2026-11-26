@@ -12,7 +12,7 @@ from uuid import UUID, uuid4
 from pydantic import ValidationError
 from sqlalchemy import func, select
 
-from . import live_practical as practical, live_storage as storage
+from . import lab_adapters, live_practical as practical, live_storage as storage
 from .database import lock_owner, write_session
 from .enrollment_scope import cka_edition_filter
 from .models import Enrollment, LiveLabBacking, LiveLabEvent, LiveLabPreparation, LiveLabRun, LivePractical, StoragePracticeLink, User
@@ -74,15 +74,15 @@ def valid_endpoint(value):
         return False
 
 
-def stage_fields(lab_type):
+def stage_fields(lab_type, adapter):
     if lab_type == practical.TYPE:
-        return practical.FIELDS
+        return adapter.FIELDS
     return storage.STAGE_FIELDS if lab_type == storage.TYPE else STAGE_FIELDS
 
 
-def observation_fields(stage, fields, *, blocked, lab_type="service"):
+def observation_fields(stage, fields, *, blocked, lab_type="service", adapter=None):
     storage_lab = lab_type in (storage.TYPE, practical.TYPE)
-    required = stage_fields(lab_type)[stage]
+    required = stage_fields(lab_type, adapter)[stage]
     allowed = required | storage.BLOCKED_FIELDS if storage_lab and blocked else required
     if not isinstance(fields, dict) or set(fields) - allowed:
         raise invalid_fields()
@@ -90,11 +90,11 @@ def observation_fields(stage, fields, *, blocked, lab_type="service"):
         if storage_lab and stage == "cleanup" and fields.get("pv_disposition") == "never_bound":
             required = storage.CLEANUP
         if lab_type == practical.TYPE and stage == "submit":
-            required = practical.SUBMIT
+            required = adapter.SUBMIT
             if fields.get("marker_recovered"):
                 required |= storage.STAGE_FIELDS["replace"]
-            elif set(fields) & practical.SCRATCH_FIELDS:
-                required |= practical.SCRATCH_FIELDS
+            elif set(fields) & adapter.SCRATCH_FIELDS:
+                required |= adapter.SCRATCH_FIELDS
         if set(fields) != required:
             raise invalid_fields()
     try:
@@ -170,7 +170,11 @@ def view(db, row):
     if row.lab_type != "service":
         result["lab_type"] = row.lab_type
     if row.lab_type == practical.TYPE:
-        result["practical"] = practical.view(row, db.get(LivePractical, row.id))
+        exam = db.get(LivePractical, row.id)
+        handler = lab_adapters.resolve(exam.adapter_id, exam.adapter_revision, row.fixture_revision)
+        # Even an unavailable executor leaves saved events and the original score readable.
+        result["practical"] = {**(handler or practical).view(row, exam), "adapter_id": exam.adapter_id,
+                               "adapter_revision": exam.adapter_revision, "adapter_available": handler is not None}
     if row.lab_type == storage.TYPE:
         sources = db.scalars(select(LivePractical)
                              .join(LiveLabRun, LiveLabRun.id == LivePractical.run_id)
@@ -208,6 +212,10 @@ def start(db, owner, previous_id, lab_type="service"):
         return latest
     if previous_id != (latest.id if latest else None):
         raise LiveLabError(409, "live_lab_changed", "Reopen the latest run before starting another.")
+    if lab_type == practical.TYPE:
+        adapter_id, adapter_revision = lab_adapters.CURRENT_PRACTICAL
+        if lab_adapters.resolve(adapter_id, adapter_revision, FIXTURE_REVISION) is None:
+            raise LiveLabError(503, "live_lab_adapter", "The configured practical adapter is unavailable for a new attempt.")
     number = (db.scalar(select(func.max(LiveLabRun.number)).where(LiveLabRun.owner_id == owner)) or 0) + 1
     row = LiveLabRun(id=str(uuid4()), owner_id=owner, number=number, lab_type=lab_type, revision=0,
                      created_at=time.time(), fixture_revision=FIXTURE_REVISION, status="active", next_stage="preflight",
@@ -218,7 +226,9 @@ def start(db, owner, previous_id, lab_type="service"):
     if lab_type == practical.TYPE:
         index = db.scalar(select(func.count()).select_from(LiveLabRun).where(
             LiveLabRun.owner_id == owner, LiveLabRun.lab_type == practical.TYPE))
-        db.add(LivePractical(run_id=row.id, variant="harbor" if index % 2 else "orchard", attempt_number=index))
+        exam = LivePractical(run_id=row.id, adapter_id=adapter_id, adapter_revision=adapter_revision,
+                             variant="harbor" if index % 2 else "orchard", attempt_number=index)
+        db.add(exam)
     return row
 
 
@@ -234,6 +244,8 @@ def settle_expiry(db, row, at=None):
     if row.lab_type != practical.TYPE:
         return False
     exam = db.get(LivePractical, row.id)
+    if lab_adapters.resolve(exam.adapter_id, exam.adapter_revision, row.fixture_revision) is None:
+        return False
     if row.next_stage == "submit" and exam.deadline is not None and (practical.now() if at is None else at) >= exam.deadline:
         exam.expired_at = exam.deadline
         append(db, row, "submit", "expired", {}, at=exam.deadline)
@@ -249,6 +261,7 @@ def current_view(db, row):
 def hint(db, owner, run_id):
     lock_owner(db, owner)
     row = owned(db, owner, run_id)
+    resolve_operator_adapter(db, row)
     at = practical.now()
     if settle_expiry(db, row, at):
         return view(db, row)
@@ -281,6 +294,16 @@ def diagnose(db, owner, run_id, payload):
     return row
 
 
+def resolve_operator_adapter(db, row):
+    if row.lab_type != practical.TYPE:
+        return None
+    exam = db.get(LivePractical, row.id)
+    adapter = lab_adapters.resolve(exam.adapter_id, exam.adapter_revision, row.fixture_revision)
+    if adapter is None:
+        raise LiveLabError(409, "live_lab_adapter", "The trusted adapter for this saved practical is unavailable.")
+    return adapter
+
+
 def operator_row(db, run_id):
     row = db.scalar(select(LiveLabRun)
                     .join(Enrollment, Enrollment.id == LiveLabRun.enrollment_id)
@@ -288,6 +311,7 @@ def operator_row(db, run_id):
                     .where(LiveLabRun.id == run_id, User.owner_slot == 1, *cka_edition_filter()))
     if row is None:
         raise LiveLabError(404, "live_lab_not_found", "Start the run in the owner account first.")
+    resolve_operator_adapter(db, row)
     if row.fixture_revision != FIXTURE_REVISION:
         raise LiveLabError(409, "live_lab_revision", "This operator requires its matching lab revision.")
     return row
@@ -305,7 +329,7 @@ def record_block(db, row, stage, reason, fields):
 
 
 class OperatorStage:
-    def __init__(self, engine, run, stage, namespace_uid, resource_uids, create_tokens, already_done, preparation, backing):
+    def __init__(self, engine, run, stage, namespace_uid, resource_uids, create_tokens, already_done, preparation, backing, adapter):
         self._engine = engine
         self._active = True
         self._recorded = False
@@ -315,6 +339,7 @@ class OperatorStage:
         self.already_done = already_done
         self.preparation = preparation_snapshot(preparation)
         self.backing = backing
+        self.adapter = adapter
 
     def _check(self, db, *, allow_early_cleanup=False):
         if not self._active or self._recorded or self.already_done:
@@ -338,8 +363,8 @@ class OperatorStage:
     def _keys(self):
         lab_type = self.run.get("lab_type")
         if lab_type == practical.TYPE:
-            return {"setup": practical.SETUP_KEYS, "submit": practical.REPLACEMENTS,
-                    "cleanup": practical.SETUP_KEYS | practical.REPLACEMENTS}.get(self.stage, ())
+            return {"setup": self.adapter.SETUP_KEYS, "submit": self.adapter.REPLACEMENTS,
+                    "cleanup": self.adapter.SETUP_KEYS | self.adapter.REPLACEMENTS}.get(self.stage, ())
         if lab_type == storage.TYPE:
             return storage.RESOURCE_KEYS if self.stage == "cleanup" else storage.CREATES.get(self.stage, ())
         return RESOURCE_KEYS if self.stage in ("deploy", "cleanup") else ()
@@ -426,7 +451,7 @@ class OperatorStage:
         lab_type = self.run.get("lab_type", "service")
         if reason not in REASONS and not (lab_type in (storage.TYPE, practical.TYPE) and reason == "storage_unavailable"):
             raise invalid_fields()
-        clean = observation_fields(self.stage, fields if fields is not None else {}, blocked=True, lab_type=lab_type)
+        clean = observation_fields(self.stage, fields if fields is not None else {}, blocked=True, lab_type=lab_type, adapter=self.adapter)
         with write_session(self._engine) as db:
             row = operator_row(db, self.run["id"])
             expired = self.stage == "submit" and settle_expiry(db, row)
@@ -439,8 +464,8 @@ class OperatorStage:
 
     def finish(self, fields):
         lab_type = self.run.get("lab_type", "service")
-        stages = {practical.TYPE: practical.STAGES, storage.TYPE: storage.STAGES}.get(lab_type, STAGES)
-        clean = observation_fields(self.stage, fields, blocked=False, lab_type=lab_type)
+        stages = self.adapter.STAGES if self.adapter else storage.STAGES if lab_type == storage.TYPE else STAGES
+        clean = observation_fields(self.stage, fields, blocked=False, lab_type=lab_type, adapter=self.adapter)
         if lab_type == practical.TYPE and self.stage == "submit":
             with write_session(self._engine) as db:
                 row = operator_row(db, self.run["id"])
@@ -448,11 +473,11 @@ class OperatorStage:
                 expired = settle_expiry(db, row, at)
                 if not expired:
                     self._check(db)
-                    if not practical.satisfied("submit", clean, row, backing_snapshot(db, row.id)):
+                    if not self.adapter.satisfied("submit", clean, row, backing_snapshot(db, row.id)):
                         raise LiveLabError(422, "live_lab_unverified", "The submitted observations do not establish their recorded identities.")
                     exam = db.get(LivePractical, row.id)
                     ev = append(db, row, "submit", "checked", clean, at=at)
-                    exam.result = practical.result(exam, clean, ev.id, at)
+                    exam.result = self.adapter.result(exam, clean, ev.id, at)
                     row.next_stage = "cleanup"
             self._recorded = True
             if expired:
@@ -461,7 +486,7 @@ class OperatorStage:
         with write_session(self._engine) as db:
             row = self._check(db)
             if lab_type in (practical.TYPE, storage.TYPE):
-                rubric = practical if lab_type == practical.TYPE else storage
+                rubric = self.adapter or storage
                 satisfied = rubric.satisfied(self.stage, clean, row, backing_snapshot(db, row.id))
             else:
                 satisfied = stage_satisfied(self.stage, clean, row)
@@ -478,7 +503,7 @@ class OperatorStage:
             if self.stage == "setup":
                 exam = db.get(LivePractical, row.id)
                 exam.started_at = practical.now()
-                exam.deadline = exam.started_at + practical.DURATION
+                exam.deadline = exam.started_at + self.adapter.DURATION
             if self.stage == "cleanup" and lab_type == practical.TYPE:
                 exam = db.get(LivePractical, row.id)
                 if exam.result:
@@ -525,7 +550,8 @@ def operator_stage(engine, run_id, stage):
             raise expired_error()
         with write_session(engine) as db:
             row = operator_row(db, run_id)
-            if stage not in stage_fields(row.lab_type):
+            adapter = resolve_operator_adapter(db, row)
+            if stage not in stage_fields(row.lab_type, adapter):
                 raise LiveLabError(422, "live_lab_invalid_stage", "Use a supported operator stage for this lab.")
             already_done = any(ev.stage == stage and ev.status in ("verified", "checked") for ev in history(db, row.id))
             if not already_done and stage != row.next_stage:
@@ -533,7 +559,7 @@ def operator_stage(engine, run_id, stage):
                     raise LiveLabError(409, "live_lab_sequence", "Complete the current lab stage first.")
             op = OperatorStage(engine, view(db, row), stage, row.namespace_uid, row.resource_uids, row.create_tokens,
                                already_done, db.get(LiveLabPreparation, row.id),
-                               backing_snapshot(db, row.id) if row.lab_type in (storage.TYPE, practical.TYPE) else None)
+                               backing_snapshot(db, row.id) if row.lab_type in (storage.TYPE, practical.TYPE) else None, adapter)
         try:
             yield op
             if not op.already_done and not op._recorded:
@@ -584,7 +610,8 @@ class OperatorPreparation:
             raise invalid_fields()
         with write_session(self._engine) as db:
             row, _ = self._current(db)
-            clean = observation_fields(row.next_stage, fields, blocked=True, lab_type=row.lab_type)
+            clean = observation_fields(row.next_stage, fields, blocked=True, lab_type=row.lab_type,
+                                       adapter=resolve_operator_adapter(db, row))
             record_block(db, row, row.next_stage, reason, clean)
 
     def reserve(self, context, api_endpoint, cluster_uid, witness_uid):

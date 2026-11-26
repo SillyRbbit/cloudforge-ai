@@ -3774,6 +3774,12 @@ export interface components {
         };
         /** PracticalView */
         PracticalView: {
+            /** Adapter Available */
+            adapter_available: boolean;
+            /** Adapter Id */
+            adapter_id: string;
+            /** Adapter Revision */
+            adapter_revision: number;
             /** Assisted */
             assisted: boolean;
             /** Attempt Number */

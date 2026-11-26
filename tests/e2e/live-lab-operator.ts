@@ -80,3 +80,15 @@ export function seedPracticalObservations(databasePath: string, runId: string, s
     env: { ...env, PYTHONPATH: env.PYTHONPATH + ':' + resolve('services/api/tests') }, timeout: 15_000, stdio: 'pipe',
   });
 }
+
+// Simulate opening a future adapter revision on an older installation. This
+// touches only the practical pin in coachApp's disposable browser database.
+export function seedUnavailablePracticalAdapter(databasePath: string, runId: string) {
+  const script = [
+    'import sqlite3,sys',
+    'with sqlite3.connect(sys.argv[1]) as db:',
+    '    updated = db.execute("UPDATE live_practicals SET adapter_revision=999 WHERE run_id=? AND adapter_revision=1", (sys.argv[2],))',
+    '    assert updated.rowcount == 1',
+  ].join('\n');
+  execFileSync(python, ['-c', script, databasePath, runId], { env: isolatedEnvironment(databasePath) });
+}
