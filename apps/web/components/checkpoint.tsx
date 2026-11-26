@@ -9,7 +9,7 @@ import { useSavedRecord } from "../lib/use-saved-record";
 const checkpointPath = "/checkpoints/outage";
 const manifestLimit = 16_384;
 const resourceLabels = { service: "Service", policy: "NetworkPolicy" };
-const outcomeLabels = {
+export const checkpointOutcomes = {
   miss: "Repair still needed",
   first_unassisted: "First unassisted solution",
   hinted_repair: "Passed after repair with a hint",
@@ -292,7 +292,7 @@ function CheckpointEditor({ initial, csrf, onOpen, onSessionError, onDraftChange
       </section>
     </div>
     {workspace.results.length > 0 && <section className="exercise-history" aria-labelledby="checkpoint-history"><h2 id="checkpoint-history">Saved checks</h2>
-      <ul>{workspace.results.map((result) => <li key={result.id}><div><strong>{outcomeLabels[result.outcome]}</strong>
+      <ul>{workspace.results.map((result) => <li key={result.id}><div><strong>{checkpointOutcomes[result.outcome]}</strong>
         <p>{result.score} / {result.total} requirements met</p></div>
         <button className="text-button" data-testid={`checkpoint-result-${result.id}`}
           onClick={() => onOpen({ runId: workspace.id, resultId: result.id })}>Open saved check →</button></li>)}</ul>
@@ -303,24 +303,38 @@ function CheckpointEditor({ initial, csrf, onOpen, onSessionError, onDraftChange
 function ResultPage({ result, ...props }: PanelProps & { result: OutageResult }) {
   const { data: history } = useSavedRecord<OutageHistory>(checkpointPath, props.onSessionError);
   const latest = history?.runs[0];
-  const submitted = result.draft;
-  return <section data-testid="checkpoint-result">
-    <div className="page-heading"><div><p className="eyebrow">{result.review_id ? "Saved outage recheck" : "Saved checkpoint"} · Case revision {result.case_revision} · Grader revision {result.grader_revision}</p>
-      <h1>{result.title}</h1><p className="lead">{result.ticket}</p></div><span className="badge teal">{result.label}</span></div>
-    <div className="exercise-score"><strong>{result.score}<small> / {result.total}</small></strong>
-      <div><h2 data-testid="checkpoint-outcome" data-outcome={result.outcome}>{outcomeLabels[result.outcome]}</h2>
-        <p>Diagnosis, supporting observation, and manifest repair</p></div></div>
-    <section className="exercise-feedback" aria-labelledby="checkpoint-feedback"><h2 id="checkpoint-feedback">Check feedback</h2>
-      <ul>{result.feedback.map((item) => <li key={item.id} data-testid={`checkpoint-feedback-${item.id}`}>
-        <div><span className={`badge ${item.passed ? "teal" : "amber"}`}>{item.passed ? "Met" : "Needs attention"}</span>
-          <h3>{feedbackLabels[item.id]}</h3></div><p>{item.message}</p></li>)}</ul></section>
-    {result.recommendation && <aside className="coach-step" data-testid="checkpoint-next-action"><h2>Next action</h2><p>{result.recommendation}</p></aside>}
+  return <CheckpointRecord result={result} actions={<>
     {!result.review_id && (result.outcome === "hinted_repair" || result.outcome === "unassisted_repair") && props.resultFollowup}
     <div className="button-row"><button className="button secondary" data-testid="checkpoint-reopen"
       onClick={() => props.onOpen({ runId: result.run_id, resultId: null })}>{result.outcome === "miss" ? "Reopen saved draft" : "Review saved checkpoint"}</button>
       {props.onCoach && <button className="button secondary" data-testid="checkpoint-open-coach" disabled={props.coachBusy}
         onClick={props.onCoach}>Coach my next 15 minutes →</button>}
       {!result.review_id && history?.can_assign && latest?.id === result.run_id && latest.status === "completed" && latest.latest_result_id === result.id && <StartButton {...props} after={result.run_id} />}</div>
+  </>} />;
+}
+
+export function ArchivedCheckpoint({ runId, resultId, onSessionError }: {
+  runId: string; resultId: string; onSessionError: PanelProps["onSessionError"];
+}) {
+  const path = runPath(runId) + "/results/" + encodeURIComponent(resultId);
+  const saved = useSavedRecord<OutageResult>(path, onSessionError);
+  return saved.data ? <CheckpointRecord result={saved.data} /> : <ReadStatus {...saved} />;
+}
+
+function CheckpointRecord({ result, actions }: { result: OutageResult; actions?: ReactNode }) {
+  const submitted = result.draft;
+  return <section data-testid="checkpoint-result">
+    <div className="page-heading"><div><p className="eyebrow">{result.review_id ? "Saved outage recheck" : "Saved checkpoint"} · Case revision {result.case_revision} · Grader revision {result.grader_revision}</p>
+      <h1>{result.title}</h1><p className="lead">{result.ticket}</p></div><span className="badge teal">{result.label}</span></div>
+    <div className="exercise-score"><strong>{result.score}<small> / {result.total}</small></strong>
+      <div><h2 data-testid="checkpoint-outcome" data-outcome={result.outcome}>{checkpointOutcomes[result.outcome]}</h2>
+        <p>Diagnosis, supporting observation, and manifest repair</p></div></div>
+    <section className="exercise-feedback" aria-labelledby="checkpoint-feedback"><h2 id="checkpoint-feedback">Check feedback</h2>
+      <ul>{result.feedback.map((item) => <li key={item.id} data-testid={`checkpoint-feedback-${item.id}`}>
+        <div><span className={`badge ${item.passed ? "teal" : "amber"}`}>{item.passed ? "Met" : "Needs attention"}</span>
+          <h3>{feedbackLabels[item.id]}</h3></div><p>{item.message}</p></li>)}</ul></section>
+    {result.recommendation && <aside className="coach-step" data-testid="checkpoint-next-action"><h2>Next action</h2><p>{result.recommendation}</p></aside>}
+    {actions}
     <section className="case-record" aria-label="Submitted evidence"><h2>Submitted response</h2>
       <dl><div><dt>Diagnosis</dt><dd>{result.diagnoses.find((item) => item.id === submitted.diagnosis)?.label ?? "None"}</dd></div>
         <div><dt>Supporting observation</dt><dd>{result.observations.find((item) => item.id === submitted.observation)?.label ?? "None"}</dd></div>

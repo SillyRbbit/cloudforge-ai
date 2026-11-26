@@ -1335,6 +1335,199 @@
         "title": "CoachStart",
         "type": "object"
       },
+      "CompetencyConnection": {
+        "properties": {
+          "destination_curriculum_revision": {
+            "title": "Destination Curriculum Revision",
+            "type": "string"
+          },
+          "destination_objective_id": {
+            "title": "Destination Objective Id",
+            "type": "string"
+          },
+          "destination_package_revision": {
+            "title": "Destination Package Revision",
+            "type": "integer"
+          },
+          "evidence": {
+            "$ref": "#/components/schemas/CompetencyEvidence"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "practice": {
+            "$ref": "#/components/schemas/CompetencyPractice"
+          },
+          "rationale": {
+            "title": "Rationale",
+            "type": "string"
+          },
+          "relationship": {
+            "const": "supporting-overlap",
+            "title": "Relationship",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "source_course_title": {
+            "title": "Source Course Title",
+            "type": "string"
+          },
+          "source_curriculum_revision": {
+            "title": "Source Curriculum Revision",
+            "type": "string"
+          },
+          "source_objective_id": {
+            "title": "Source Objective Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "revision",
+          "relationship",
+          "rationale",
+          "source_course_title",
+          "source_objective_id",
+          "source_curriculum_revision",
+          "destination_objective_id",
+          "destination_curriculum_revision",
+          "destination_package_revision",
+          "evidence",
+          "practice"
+        ],
+        "title": "CompetencyConnection",
+        "type": "object"
+      },
+      "CompetencyConnections": {
+        "properties": {
+          "connections": {
+            "items": {
+              "$ref": "#/components/schemas/CompetencyConnection"
+            },
+            "title": "Connections",
+            "type": "array"
+          }
+        },
+        "required": [
+          "connections"
+        ],
+        "title": "CompetencyConnections",
+        "type": "object"
+      },
+      "CompetencyEvidence": {
+        "properties": {
+          "assistance": {
+            "title": "Assistance",
+            "type": "string"
+          },
+          "case_id": {
+            "title": "Case Id",
+            "type": "string"
+          },
+          "case_revision": {
+            "title": "Case Revision",
+            "type": "integer"
+          },
+          "checked_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked At"
+          },
+          "grader_revision": {
+            "title": "Grader Revision",
+            "type": "integer"
+          },
+          "href": {
+            "title": "Href",
+            "type": "string"
+          },
+          "observation_passed": {
+            "title": "Observation Passed",
+            "type": "boolean"
+          },
+          "outcome": {
+            "enum": [
+              "miss",
+              "first_unassisted",
+              "unassisted_repair",
+              "hinted_repair",
+              "practice_pass"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "result_id": {
+            "title": "Result Id",
+            "type": "string"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "score": {
+            "title": "Score",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "result_id",
+          "run_id",
+          "href",
+          "title",
+          "checked_at",
+          "case_id",
+          "case_revision",
+          "grader_revision",
+          "observation_passed",
+          "assistance",
+          "score",
+          "total",
+          "outcome"
+        ],
+        "title": "CompetencyEvidence",
+        "type": "object"
+      },
+      "CompetencyPractice": {
+        "properties": {
+          "href": {
+            "title": "Href",
+            "type": "string"
+          },
+          "lesson_id": {
+            "title": "Lesson Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "lesson_id",
+          "title",
+          "href"
+        ],
+        "title": "CompetencyPractice",
+        "type": "object"
+      },
       "CompletionInput": {
         "additionalProperties": false,
         "properties": {
@@ -10322,6 +10515,45 @@
           }
         },
         "summary": "Submit"
+      }
+    },
+    "/v1/enrollments/{enrollment_id}/competency-connections": {
+      "get": {
+        "operationId": "connections_v1_enrollments__enrollment_id__competency_connections_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "enrollment_id",
+            "required": true,
+            "schema": {
+              "title": "Enrollment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompetencyConnections"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Connections"
       }
     },
     "/v1/enrollments/{enrollment_id}/lessons/{lesson_id}": {

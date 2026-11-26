@@ -148,6 +148,7 @@ for (const mobile of [false, true]) {
         const retryUrl = page.url();
         const retry = await readRun(page, url, retryUrl.split('/').at(-1)!);
         expect(retry.practical.variant).not.toBe(original.practical.variant);
+        await expect(button(page, 'Refresh observations')).toBeVisible();
         seedPracticalObservations(databasePath, retry.id, ['preflight', 'setup', 'submit', 'cleanup']);
         await button(page, 'Refresh observations').click();
         await button(page, 'Review submitted result').click();
@@ -203,6 +204,7 @@ for (const mobile of [false, true]) {
         await button(page, 'Start timed practical').click();
         await expect(page).toHaveURL(/#live-practical\/[a-f0-9-]+$/);
         const firstId = page.url().split('/').at(-1)!;
+        await expect(button(page, 'Refresh observations')).toBeVisible();
         seedPracticalObservations(databasePath, firstId, ['preflight', 'setup', 'submit', 'cleanup']);
         await button(page, 'Refresh observations').click();
         await button(page, 'Review submitted result').click();

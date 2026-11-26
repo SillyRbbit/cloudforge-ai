@@ -1,6 +1,5 @@
 import { devices, type Page } from '@playwright/test';
-import { execFileSync } from 'node:child_process';
-import { basename, dirname, resolve } from 'node:path';
+import { fixtureSql, learnerState } from './learner-database';
 import { test, expect } from './coach-fixture';
 import { account, gradedPractical, setupOwner, validPolicy } from './learner-fixture';
 import { seedPracticalObservations, seedStorageObservations } from './live-lab-operator';
@@ -16,27 +15,6 @@ const evidenceRoute = (objective: string) => '#objectives/' + objective + '/evid
 const region = (page: Page) => page.getByRole('region', { name: 'Objective evidence', exact: true });
 const evidence = (page: Page, url: string, objective: string): Promise<Evidence> =>
   account(page, url).read('/objectives/' + objective + '/evidence');
-
-// All fixture edits are limited to the private account.sqlite3 created by coach-fixture.
-function fixtureSql(database: string, script: string, ...args: string[]) {
-  expect(basename(dirname(database))).toMatch(/^cloudforge-coach-e2e-/);
-  expect(basename(database)).toBe('account.sqlite3');
-  return execFileSync(resolve('.venv/bin/python'), ['-c', [
-    'import hashlib,json,sqlite3,sys', 'db=sqlite3.connect(sys.argv[1])', script,
-  ].join('\n'), database, ...args], { encoding: 'utf8' }).trim();
-}
-
-function learnerState(database: string) {
-  return fixtureSql(database, [
-    'db.execute("PRAGMA query_only=ON")',
-    'digest=hashlib.sha256()',
-    'for (name,) in db.execute("SELECT name FROM sqlite_master WHERE type=\'table\' ORDER BY name"):',
-    '    if name in ("auth_sessions","login_limits"): continue',
-    '    rows=db.execute(\'SELECT * FROM "\'+name+\'" ORDER BY rowid\').fetchall()',
-    '    digest.update(json.dumps([name,rows],default=str).encode())',
-    'print(digest.hexdigest())',
-  ].join('\n'));
-}
 
 async function login(page: Page, email = 'coach@cloudforge.test', password = 'Local-coach-fixture-only!') {
   await page.getByLabel('Email', { exact: true }).fill(email);

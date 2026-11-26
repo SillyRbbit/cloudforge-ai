@@ -1,0 +1,11 @@
+{
+  "edge_sha256": "3f018f840cc00b6992c755aaf723b8ef78f54be1396340f4772ea7ef76e65b9b",
+  "technical": {
+    "reviewer": "Codex Phase 7 mapping reviewer",
+    "evidence": "Verified the retained CNCF curriculum PDF against its published SHA-256 and read the pinned Kubernetes Service passage. Compared the original case's ready EndpointSlice target with its API Pod identities. Exercised four combinations of snapshot inspection and observation choice with an incorrect diagnosis and unchanged manifest. Only the supported observation with the required inspection earned the evidence finding. Verified both release digests, reviewed the archived Microsoft Learn excerpts and independently solved the two destination scenarios. All 48 possible selection sets agreed with the exact-set grader. The overlap is checking statements against supplied evidence."
+  },
+  "editorial": {
+    "reviewer": "Codex Phase 7 milestone lead",
+    "evidence": "Reviewed both destination scenarios against their passages, the Microsoft Learn grounding and relevance excerpt, CKA objective and Kubernetes citation, source EndpointSlice and the separate finding in the original grader. The wording applies to a missed or passed observation and offers practice only in judging the support for a claim. Each course retains its own evidence and scoring."
+  }
+}

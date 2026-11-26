@@ -380,3 +380,6 @@ select{font:inherit;color:var(--text);background:var(--side);border:1px solid va
 .cert-question input[type=checkbox] {flex:none;width:1rem;height:1rem}
 .claim-feedback {margin:0 0 .75rem 2rem;color:var(--muted)}
 .claim-feedback strong {color:var(--text)}
+.related-practice { margin: 24px 0; }
+.related-practice .cert-card { margin-top: 12px; }
+.related-practice details summary { cursor: pointer; }

@@ -720,6 +720,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/enrollments/{enrollment_id}/competency-connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Connections */
+        get: operations["connections_v1_enrollments__enrollment_id__competency_connections_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/enrollments/{enrollment_id}/lessons/{lesson_id}": {
         parameters: {
             query?: never;
@@ -1967,6 +1984,80 @@ export interface components {
              * @enum {string}
              */
             scope: "dashboard" | "workloads-02" | "networking-02" | "troubleshooting-05";
+        };
+        /** CompetencyConnection */
+        CompetencyConnection: {
+            /** Destination Curriculum Revision */
+            destination_curriculum_revision: string;
+            /** Destination Objective Id */
+            destination_objective_id: string;
+            /** Destination Package Revision */
+            destination_package_revision: number;
+            evidence: components["schemas"]["CompetencyEvidence"];
+            /** Id */
+            id: string;
+            practice: components["schemas"]["CompetencyPractice"];
+            /** Rationale */
+            rationale: string;
+            /**
+             * Relationship
+             * @constant
+             */
+            relationship: "supporting-overlap";
+            /** Revision */
+            revision: number;
+            /** Source Course Title */
+            source_course_title: string;
+            /** Source Curriculum Revision */
+            source_curriculum_revision: string;
+            /** Source Objective Id */
+            source_objective_id: string;
+        };
+        /** CompetencyConnections */
+        CompetencyConnections: {
+            /** Connections */
+            connections: components["schemas"]["CompetencyConnection"][];
+        };
+        /** CompetencyEvidence */
+        CompetencyEvidence: {
+            /** Assistance */
+            assistance: string;
+            /** Case Id */
+            case_id: string;
+            /** Case Revision */
+            case_revision: number;
+            /** Checked At */
+            checked_at: string | null;
+            /** Grader Revision */
+            grader_revision: number;
+            /** Href */
+            href: string;
+            /** Observation Passed */
+            observation_passed: boolean;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "miss" | "first_unassisted" | "unassisted_repair" | "hinted_repair" | "practice_pass";
+            /** Result Id */
+            result_id: string;
+            /** Run Id */
+            run_id: string;
+            /** Score */
+            score: number;
+            /** Title */
+            title: string;
+            /** Total */
+            total: number;
+        };
+        /** CompetencyPractice */
+        CompetencyPractice: {
+            /** Href */
+            href: string;
+            /** Lesson Id */
+            lesson_id: string;
+            /** Title */
+            title: string;
         };
         /** CompletionInput */
         CompletionInput: {
@@ -5548,6 +5639,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EnrollmentAttemptResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    connections_v1_enrollments__enrollment_id__competency_connections_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                enrollment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompetencyConnections"];
                 };
             };
             /** @description Validation Error */
