@@ -87,3 +87,10 @@ export async function startRehearsal(page: Page, api: string, pagePath: string) 
   await expect(page).toHaveURL(pagePath + '/' + attempt.id);
   return attempt;
 }
+
+export const room = 'The reading room opens at 10:00 on Saturdays.';
+export const supported = [room, 'Visitors must ask at the desk before handling a map folder.',
+  'A bicycle travels free when space is available.', 'Tickets can be bought at the pier kiosk.',
+  'The last return time is printed on the ticket.'];
+export const reminder = 'Delete the Azure resources you created for this lab to avoid ongoing charges.';
+export const friday = 'The Alder depot will restock on Friday.';

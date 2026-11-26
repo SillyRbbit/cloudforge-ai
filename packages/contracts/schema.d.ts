@@ -686,6 +686,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/enrollments/{enrollment_id}/attempts/{attempt_id}/claim-practice-coach": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Foundry Claim Coach */
+        get: operations["read_foundry_claim_coach_v1_enrollments__enrollment_id__attempts__attempt_id__claim_practice_coach_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/enrollments/{enrollment_id}/attempts/{attempt_id}/claim-practice-coach/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Accept Foundry Claim Retry */
+        post: operations["accept_foundry_claim_retry_v1_enrollments__enrollment_id__attempts__attempt_id__claim_practice_coach_retry_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/enrollments/{enrollment_id}/attempts/{attempt_id}/responses/{item_id}": {
         parameters: {
             query?: never;
@@ -2417,6 +2451,8 @@ export interface components {
         };
         /** EnrollmentAttemptResponse */
         EnrollmentAttemptResponse: {
+            /** Claim Retry Of */
+            claim_retry_of?: string | null;
             /** Curriculum Revision */
             curriculum_revision?: string | null;
             /** Deadline At */
@@ -2939,6 +2975,50 @@ export interface components {
             recorded_at: string;
             /** Response Id */
             response_id: string;
+        };
+        /** FoundryClaimCoachFinding */
+        FoundryClaimCoachFinding: {
+            /** Claim */
+            claim: string;
+            /** Feedback */
+            feedback: string;
+            /** Option Id */
+            option_id: string;
+            /** Passage */
+            passage: string;
+            /** Question Id */
+            question_id: string;
+            /** Scenario Id */
+            scenario_id: string;
+        };
+        /** FoundryClaimCoachView */
+        FoundryClaimCoachView: {
+            /** Action */
+            action: string;
+            /** Attempt Id */
+            attempt_id: string;
+            finding: components["schemas"]["FoundryClaimCoachFinding"] | null;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "extra_unsupported" | "missed_supported" | "complete";
+            /** Resume Candidate Deadline At */
+            resume_candidate_deadline_at: string | null;
+            /** Resume Candidate Id */
+            resume_candidate_id: string | null;
+            /** Retry Attempt Id */
+            retry_attempt_id: string | null;
+            /** Retry Blocked Reason */
+            retry_blocked_reason: string | null;
+            /** Retry Deadline At */
+            retry_deadline_at: string | null;
+            /** Retry Status */
+            retry_status: ("in_progress" | "submitted" | "expired") | null;
+            /** Score */
+            score: number;
+            /** Total */
+            total: number;
         };
         /** FoundryClaimPracticeAccept */
         FoundryClaimPracticeAccept: {
@@ -6224,6 +6304,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EnrollmentAttemptResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_foundry_claim_coach_v1_enrollments__enrollment_id__attempts__attempt_id__claim_practice_coach_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                enrollment_id: string;
+                attempt_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FoundryClaimCoachView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    accept_foundry_claim_retry_v1_enrollments__enrollment_id__attempts__attempt_id__claim_practice_coach_retry_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                enrollment_id: string;
+                attempt_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FoundryClaimPracticeAccept"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FoundryClaimCoachView"];
                 };
             };
             /** @description Validation Error */

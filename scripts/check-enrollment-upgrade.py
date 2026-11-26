@@ -17,8 +17,8 @@ def verify(before, after, *, after_signin=False):
         db.execute("BEGIN")
         old = db.execute("SELECT version FROM legacy.schema_version WHERE id=1").fetchone()
         new = db.execute("SELECT version FROM main.schema_version WHERE id=1").fetchone()
-        if not old or not new or not (1 <= old[0] < new[0] and new[0] in (20, 21, 22, 23, 24)):
-            raise ValueError("Expected an earlier SQLite backup and its schema-20 through schema-24 upgrade")
+        if not old or not new or not (1 <= old[0] < new[0] and new[0] in (20, 21, 22, 23, 24, 25)):
+            raise ValueError("Expected an earlier SQLite backup and its schema-20 through schema-25 upgrade")
         if db.execute("PRAGMA main.integrity_check").fetchone() != ("ok",) or db.execute("PRAGMA main.foreign_key_check").fetchone():
             raise ValueError("Migrated database integrity or foreign-key check failed")
 

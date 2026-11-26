@@ -48,7 +48,7 @@ def _summary(data, key, completed):
 def _view(db, attempt, timestamp):
     from .main import attempt_view
     view = attempt_view(attempt, timestamp, total=len(attempt.snapshot))
-    view["foundry_claim_sources"] = foundry_claim_practice.sources_for_attempt(db, attempt)
+    view.update(foundry_claim_practice.associations(db, attempt))
     return view
 
 

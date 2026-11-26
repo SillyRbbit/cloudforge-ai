@@ -2,7 +2,7 @@
 from sqlalchemy import select
 
 from . import enrolled_courses as courses, foundry_lab as lab
-from .models import Attempt, FoundryClaimPracticeLink as Link, FoundryLabRun
+from .models import Attempt, FoundryClaimPracticeLink as Link, FoundryClaimPracticeRetry as Retry, FoundryLabRun
 
 LESSON = "supported-claims"
 DECISIONS = {"count": "supported_answer", "restock": "missing_answer"}
@@ -36,14 +36,55 @@ def compatible(attempt):
                     and item.get("strategy_id") == "multi-select-v1" for item in attempt.snapshot))
 
 
-def sources_for_attempt(db, attempt):
-    if not compatible(attempt):
-        return []
+def direct_sources(db, attempt):
     pairs = db.execute(select(FoundryLabRun, Link.question_id)
                        .join(Link, Link.foundry_attempt_id == FoundryLabRun.id)
                        .where(Link.practice_attempt_id == attempt.id, FoundryLabRun.enrollment_id == attempt.enrollment_id)
                        .order_by(FoundryLabRun.number, Link.question_id))
     return [source(row, question_id) for row, question_id in pairs]
+
+
+def origin(db, attempt):
+    """Return the immutable parent association and its enrollment-owned root."""
+    edge = db.scalar(select(Retry).where(Retry.retry_id == attempt.id))
+    if edge is None:
+        return None, attempt
+    root = db.scalar(select(Attempt).where(Attempt.id == edge.root_id, Attempt.enrollment_id == attempt.enrollment_id))
+    parent = db.scalar(select(Attempt).where(Attempt.id == edge.parent_id, Attempt.enrollment_id == attempt.enrollment_id))
+    if root is None or parent is None or not compatible(root) or not compatible(parent):
+        raise lab._not_found()
+    return edge, root
+
+
+def associations(db, attempt):
+    if not compatible(attempt):
+        return {}
+    edge, root = origin(db, attempt)
+    return dict(foundry_claim_sources=direct_sources(db, root), claim_retry_of=edge.parent_id if edge else None)
+
+
+def resume_candidate(db, enrollment, at):
+    # Scoped writes serialize ordinary practice starts, handoffs and submissions on this enrollment.
+    open_quizzes = db.scalars(select(Attempt).where(Attempt.enrollment_id == enrollment.id, Attempt.lesson_id == LESSON,
+                                                    Attempt.status == "in_progress", Attempt.deadline_at > at)).all()
+    if len(open_quizzes) > 1 or any(not compatible(quiz) for quiz in open_quizzes):
+        raise lab._conflict("An unfinished supported-claims assessment has different provenance. Reopen that assessment first.")
+    return next(iter(open_quizzes), None)
+
+
+def start_or_resume(db, enrollment, candidate, expected_resume_id, at):
+    from . import main
+    if expected_resume_id != (candidate.id if candidate else None):
+        raise lab._conflict("Available practice changed. Reopen the offer before accepting.")
+    if candidate:
+        return candidate
+    data = courses.load(lab.EDITION, lab.PACKAGE_REVISION)
+    # The enrollment is locked. An elapsed earlier quiz retains its original stored evidence.
+    created = main.new_lesson_attempt(db, enrollment.id, LESSON, data["lessons"][LESSON]["revision"], at,
+                                      lambda: courses.snapshot(data, LESSON))
+    if not compatible(created):
+        raise lab._conflict("The assessment differs from the reviewed release.")
+    return created
 
 
 def practice(db, enrollment, run_id, question_id, *, accept=None):
@@ -63,25 +104,13 @@ def practice(db, enrollment, run_id, question_id, *, accept=None):
         if enrollment.package_revision != lab.PACKAGE_REVISION:
             raise lab._conflict("This activity requires the original release 3 enrollment.")
         lab.require_reviewed_release()
-        open_quizzes = db.scalars(select(Attempt).where(Attempt.enrollment_id == enrollment.id, Attempt.lesson_id == LESSON,
-                                                        Attempt.status == "in_progress", Attempt.deadline_at > at)).all()
-        if len(open_quizzes) > 1 or any(not compatible(quiz) for quiz in open_quizzes):
-            raise lab._conflict("An unfinished supported-claims assessment has different provenance. Reopen that assessment first.")
-        candidate = next(iter(open_quizzes), None)
-        candidate_id = candidate.id if candidate else None
+        candidate = resume_candidate(db, enrollment, at)
+        if candidate and db.scalar(select(Retry.parent_id).where(Retry.retry_id == candidate.id)):
+            raise lab._conflict("The open assessment is an accepted retry. Finish it before linking another reviewed answer.")
         if accept is None:
-            return {**view, "resume_candidate_id": candidate_id,
+            return {**view, "resume_candidate_id": candidate.id if candidate else None,
                     "resume_candidate_deadline_at": main.iso(candidate.deadline_at) if candidate else None}
-        if accept.expected_resume_id != candidate_id:
-            raise lab._conflict("Available practice changed. Reopen the offer before accepting.")
-        attempt = candidate
-        if attempt is None:
-            data = courses.load(lab.EDITION, lab.PACKAGE_REVISION)
-            # The enrollment is locked. An elapsed earlier quiz retains its original stored evidence.
-            attempt = main.new_lesson_attempt(db, enrollment.id, LESSON, data["lessons"][LESSON]["revision"], at,
-                                                lambda: courses.snapshot(data, LESSON))
-        if not compatible(attempt):
-            raise lab._conflict("The assessment differs from the reviewed release.")
+        attempt = start_or_resume(db, enrollment, candidate, accept.expected_resume_id, at)
         db.add(Link(foundry_attempt_id=row.id, question_id=question_id, practice_attempt_id=attempt.id, accepted_at=at))
         db.flush()
     result = main.attempt_view(attempt, at, total=len(attempt.snapshot))

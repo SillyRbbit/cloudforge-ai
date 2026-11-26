@@ -17,6 +17,12 @@ Choose whether to open **Which claims does the evidence support?** The release 3
 
 Submit through the normal assessment screen. The score measures your selections on those two passages. Follow its source link to revisit your judgment of the original agent response. The lab bookmark leads back to the same linked quiz even after another lab or quiz. Cleanup has its own checklist and status.
 
+## Coach me from my claim-practice result
+
+Open the submitted **Which claims does the evidence support?** result linked to your Foundry review and choose **Coach me from my claim-practice result**. Choose **Review this claim** to read the exact option beside its original passage and saved feedback. The coach picks an unsupported claim you selected first. If you selected no extras, it picks a supported claim you missed. Within each group it follows the scenario and option order saved with your submission.
+
+After reviewing a miss, **Start or resume retry** opens a separate assessment. If you already have a compatible unfinished quiz available, the offer shows its deadline and keeps your saved choices. You can also leave after reading the claim. For a 2/2 score, **Finish** returns to your submitted result. **Open reviewed response** takes you back to your judgment of the Foundry agent. The lab’s cleanup reminder stays visible until cleanup is verified.
+
 ## Live prerequisites and price
 
 You need an Azure account and access to an active Azure subscription to run this live lab. If you don’t have one, you can create a free Azure account at https://azure.microsoft.com/en-us/pricing/purchase-options/azure-account. Eligible new users can use trial credits for eligible services. Azure resources can incur charges, so check the estimated lab cost and your available credits before starting.

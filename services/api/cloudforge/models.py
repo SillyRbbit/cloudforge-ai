@@ -451,6 +451,16 @@ class FoundryClaimPracticeLink(Base):
     accepted_at: Mapped[float] = mapped_column(Float)
 
 
+class FoundryClaimPracticeRetry(Base):
+    """An accepted retry has one parent result and inherits its original reviewed sources."""
+    __tablename__ = "foundry_claim_practice_retries"
+    __table_args__ = (CheckConstraint("parent_id <> retry_id AND root_id <> retry_id"),)
+    parent_id: Mapped[str] = mapped_column(ForeignKey("attempts.id"), primary_key=True)
+    retry_id: Mapped[str] = mapped_column(ForeignKey("attempts.id"), unique=True)
+    root_id: Mapped[str] = mapped_column(ForeignKey("attempts.id"))
+    accepted_at: Mapped[float] = mapped_column(Float)
+
+
 class PolicyPracticeLink(Base):
     """One explicit practice choice for one immutable timed worker-isolation miss."""
     __tablename__ = "policy_practice_links"

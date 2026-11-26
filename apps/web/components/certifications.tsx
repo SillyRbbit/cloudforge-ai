@@ -7,6 +7,7 @@ import { ArchivedCheckpoint } from "./checkpoint";
 import { CompetencyConnections } from "./competency-connections";
 import { FoundryEntry, FoundryLab } from "./foundry-lab";
 import { EnrollmentPlan } from "./enrollment-plan";
+import { ClaimPracticeCoach, type ClaimCoachLocation } from "./claim-practice-coach";
 import { EnrollmentPractice } from "./enrollment-practice";
 
 import type { CertificationCatalog, CertificationCard, EnrollmentCreated, EnrollmentProgress,
@@ -20,7 +21,7 @@ type FoundryLocation = { page: "foundry-lab"; id: string; target: string; cleanu
 
 type SourceResultLocation = { page: "source-result"; id: string; runId: string; resultId: string };
 
-export function courseLocation(hash: string, search: string): "catalog" | "invalid" | CourseLocation | SourceResultLocation | FoundryLocation | null {
+export function courseLocation(hash: string, search: string): "catalog" | "invalid" | CourseLocation | SourceResultLocation | FoundryLocation | ClaimCoachLocation | null {
   const referringEnrollment = new URLSearchParams(search).get("fromEnrollment");
   if (referringEnrollment && hash.startsWith("#checkpoint/")) {
     const source = /^#checkpoint\/([^/]+)\/result\/([^/]+)$/.exec(hash);
@@ -32,6 +33,13 @@ export function courseLocation(hash: string, search: string): "catalog" | "inval
   try {
     const [, id, page, target, ...more] = hash.slice(1).split("/").map(decodeURIComponent);
     if (!id) return "invalid";
+    if (page === "attempts" && target && more[0] === "coach") {
+      if (more.length === 1) return { page: "claim-coach", id, attempt: target };
+      if (more.length === 4 && more[1] === "claims" && more[2] && more[3]) {
+        return { page: "claim-coach", id, attempt: target, claim: { question: more[2], option: more[3] } };
+      }
+      return "invalid";
+    }
     if (page === "foundry-lab" && target && more.length === 2 && more[0] === "claims" && (more[1] === "count" || more[1] === "restock")) {
       return { id, page, target, claim: more[1], cleanup: false };
     }
@@ -207,6 +215,7 @@ export function CertificationPanel({ location, ...controls }: Controls & {
 }) {
   if (location === "invalid") return <><h1>Course link unavailable</h1><a href={catalogHref}>Certification catalog</a></>;
   if (location === "catalog") return <CourseCatalog {...controls} />;
+  if (location.page === "claim-coach") return <ClaimPracticeCoach location={location} csrf={controls.csrf} onSessionError={controls.onSessionError} />;
   if (location.page === "foundry-lab") return <FoundryLab enrollmentId={location.id} attemptId={location.target}
     cleanup={location.cleanup} claim={location.claim} csrf={controls.csrf} onSessionError={controls.onSessionError} />;
   if (location.page === "source-result") return <>
