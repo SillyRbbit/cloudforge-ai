@@ -1,0 +1,21 @@
+{
+  "prompt": "A user asks how to renew a locker. The retrieved policy says, “Choose Renew in the portal before the rental expires. Lockers are on level two.” The entire reply is “The lockers are on level two.” Which finding best explains the problem?",
+  "options": [
+    {
+      "id": "a",
+      "text": "The reply introduces a location the passage cannot support."
+    },
+    {
+      "id": "b",
+      "text": "The location is supported, but the reply omits the requested renewal procedure."
+    },
+    {
+      "id": "c",
+      "text": "The reply conflicts with the timing condition for renewal."
+    },
+    {
+      "id": "d",
+      "text": "The retrieval missed the renewal procedure, so a new search is necessary."
+    }
+  ]
+}

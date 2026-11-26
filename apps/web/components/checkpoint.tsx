@@ -1,5 +1,6 @@
 "use client";
 
+import { useCourseDraftSave } from "../lib/course-switch";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ApiError, request } from "../lib/api";
 import type { CoachEvidence, OutageHistory, OutageResult, OutageWorkspace } from "../lib/types";
@@ -183,6 +184,8 @@ function CheckpointEditor({ initial, csrf, onOpen, onSessionError, onDraftChange
       && !window.confirm("Replace your edited YAML with the selected resource’s snapshot?")) return;
     edit({ resource, manifest: resource ? workspace.starters[resource] : "" });
   }
+  useCourseDraftSave(dirty && !locked && !overLimit ? () => act("save") : null);
+
   async function act(action: "save" | "check" | "inspect" | "hint", id?: string) {
     if (active.current) return false;
     const controller = new AbortController();

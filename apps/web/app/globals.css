@@ -331,3 +331,40 @@ select{font:inherit;color:var(--text);background:var(--side);border:1px solid va
 .live-lab-runs li, .live-lab-events li { justify-content: space-between; border-top: 1px solid var(--line); padding: 9px 0; }
 .live-lab-runs li p { margin: 3px 0; }
 .live-lab-blocked, .live-lab-complete { margin: 12px 0; padding-inline-start: 14px; border-inline-start: 3px solid var(--teal); }
+
+.objective-detail { max-width: 60rem; overflow-wrap: anywhere; }
+.objective-detail section { margin: 1.4rem 0; }
+.objective-detail h2 { font-size: 1.15rem; }
+.objective-detail ul { padding-inline-start: 1.25rem; }
+.objective-detail li + li { margin-top: .45rem; }
+.objective-detail .button { margin-top: .65rem; white-space: normal; }
+.objective-record { padding: 1rem 0; border-top: 1px solid var(--line); }
+.objective-record h3 { margin: .55rem 0; }
+.objective-record p { margin: .45rem 0; }
+.objective-record-meta, .objective-record-links { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem 1rem; }
+.objective-record-meta { color: var(--muted); font-size: .82rem; }
+.objective-record-links { margin-top: .65rem; }
+
+/* Certification library and enrollment-scoped study pages */
+.cert-shell {min-height:100vh;background:var(--bg);color:var(--text)}
+.cert-topbar {display:flex;justify-content:space-between;align-items:center;gap:16px;padding:18px clamp(16px,5vw,72px);border-bottom:1px solid var(--line);background:var(--side)}
+.cert-topbar .brand {margin:0}
+.cert-main {max-width:1080px;margin:0 auto;padding:clamp(22px,5vw,58px) clamp(16px,4vw,42px)}
+.cert-main h1:focus {outline:none}
+.cert-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(295px,100%),1fr));gap:16px;margin:18px 0 28px}
+.cert-card,.portable-lesson,.cert-question {min-width:0;padding:clamp(16px,3vw,26px);border:1px solid var(--line);background:var(--panel);border-radius:8px;overflow-wrap:anywhere}
+.cert-card h2,.cert-card h3 {margin:6px 0 10px}
+.cert-card p,.portable-lesson p {color:var(--muted);line-height:1.7}
+.cert-card .button-row {margin-top:18px}
+.cert-main .course-tools {margin:0 0 20px}
+.cert-question,.portable-lesson {margin:0 0 22px}
+.portable-lesson p {white-space:pre-line}
+.cert-question legend {font-weight:600;padding:0 6px;max-width:100%}
+.cert-question label {display:flex;align-items:baseline;gap:10px;padding:8px 0;cursor:pointer}
+.cert-question input {accent-color:var(--teal)}
+.cert-attempts {list-style:none;padding:0}
+.cert-attempts li {display:flex;justify-content:space-between;align-items:baseline;gap:16px;border-top:1px solid var(--line);padding:12px 0}
+.switch-dialog {color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:10px;width:min(430px,calc(100% - 32px));padding:24px}
+.switch-dialog::backdrop {background:rgb(0 0 0 / 65%)}
+.switch-dialog h2 {margin:0}
+@media(max-width:650px){.topbar:has(.catalog-entry){height:auto;min-height:58px;flex-wrap:wrap;gap:8px}.topbar .catalog-entry{font-size:12px}.cert-attempts li{flex-wrap:wrap}}

@@ -1,0 +1,73 @@
+{
+  "descriptor_version": 1,
+  "manifest": {
+    "purpose": "design-fixture",
+    "vendor_id": "example",
+    "certification_id": "design-cert",
+    "exam_version": "2026-a",
+    "package_revision": 1,
+    "title": "DESIGN-CERT descriptor design fixture",
+    "attribution": "Synthetic topology for schema verification.",
+    "sources": {
+      "syllabus": {
+        "url": "https://example.invalid/design/syllabus-v1.txt",
+        "revision": "synthetic-1",
+        "sha256": "061648bcbced1200d8a4c45ec48455b32b81f20ffb40d2b163cd6442986726c7"
+      }
+    },
+    "curriculum": {
+      "revision": "2026-a",
+      "source_ids": [
+        "syllabus"
+      ],
+      "domains": {
+        "sample": {
+          "title": "Illustrative domain",
+          "objectives": {
+            "objective-01": "Illustrative objective for resolution checks"
+          },
+          "weight_percent_range": {
+            "min": 10,
+            "max": 25
+          }
+        }
+      }
+    },
+    "activities": {
+      "intro": {
+        "kind": "lesson",
+        "revision": 1,
+        "source_ids": [
+          "syllabus"
+        ],
+        "direct_objective_ids": [
+          "objective-01"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Illustrates local reference resolution only.",
+        "prerequisite_ids": [],
+        "content_sha256": "7e5c6990aaebf2c1ac874a066d9128469f9560deecc77a742898b18d0a24d52b"
+      },
+      "check": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "syllabus"
+        ],
+        "direct_objective_ids": [
+          "objective-01"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Illustrates local reference resolution only.",
+        "prerequisite_ids": [
+          "intro"
+        ],
+        "content_sha256": "fd9a15d09ffaa59c32de70bd9f12cafff6d97f7f35e3c9504bb4282fdb682001",
+        "private_grading_sha256": "790d3b36f91a071d3591934dfce1d7c010089aa648f3ae1402bf9b294976e525",
+        "strategy_id": "ordered-response-v1",
+        "validator_id": "order-key-v1"
+      }
+    }
+  },
+  "review_refs": {}
+}

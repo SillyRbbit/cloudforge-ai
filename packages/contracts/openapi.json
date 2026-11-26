@@ -1,6 +1,61 @@
 {
   "components": {
     "schemas": {
+      "ActiveCertificationRelease": {
+        "properties": {
+          "certification_id": {
+            "title": "Certification Id",
+            "type": "string"
+          },
+          "curriculum_revision": {
+            "title": "Curriculum Revision",
+            "type": "string"
+          },
+          "digest": {
+            "title": "Digest",
+            "type": "string"
+          },
+          "exam_version": {
+            "title": "Exam Version",
+            "type": "string"
+          },
+          "generation": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Generation"
+          },
+          "package_revision": {
+            "title": "Package Revision",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "vendor_id": {
+            "title": "Vendor Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "vendor_id",
+          "certification_id",
+          "exam_version",
+          "package_revision",
+          "title",
+          "curriculum_revision",
+          "digest",
+          "generation"
+        ],
+        "title": "ActiveCertificationRelease",
+        "type": "object"
+      },
       "AttemptResponse": {
         "properties": {
           "curriculum_revision": {
@@ -189,6 +244,195 @@
           "text"
         ],
         "title": "CaseHint",
+        "type": "object"
+      },
+      "CertificationCard": {
+        "properties": {
+          "certification_id": {
+            "title": "Certification Id",
+            "type": "string"
+          },
+          "covered_objective_count": {
+            "title": "Covered Objective Count",
+            "type": "integer"
+          },
+          "enrolled_revision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enrolled Revision"
+          },
+          "enrollment_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enrollment Id"
+          },
+          "exam_version": {
+            "title": "Exam Version",
+            "type": "string"
+          },
+          "generation": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Generation"
+          },
+          "is_cka": {
+            "title": "Is Cka",
+            "type": "boolean"
+          },
+          "lesson_count": {
+            "title": "Lesson Count",
+            "type": "integer"
+          },
+          "objective_count": {
+            "title": "Objective Count",
+            "type": "integer"
+          },
+          "package_revision": {
+            "title": "Package Revision",
+            "type": "integer"
+          },
+          "question_count": {
+            "title": "Question Count",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "unavailable_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unavailable Reason"
+          },
+          "vendor_id": {
+            "title": "Vendor Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "vendor_id",
+          "certification_id",
+          "exam_version",
+          "title",
+          "package_revision",
+          "generation",
+          "enrollment_id",
+          "enrolled_revision",
+          "is_cka",
+          "lesson_count",
+          "question_count",
+          "covered_objective_count",
+          "objective_count",
+          "unavailable_reason"
+        ],
+        "title": "CertificationCard",
+        "type": "object"
+      },
+      "CertificationCatalog": {
+        "properties": {
+          "courses": {
+            "items": {
+              "$ref": "#/components/schemas/CertificationCard"
+            },
+            "title": "Courses",
+            "type": "array"
+          }
+        },
+        "required": [
+          "courses"
+        ],
+        "title": "CertificationCatalog",
+        "type": "object"
+      },
+      "CertificationRelease": {
+        "properties": {
+          "certification_id": {
+            "title": "Certification Id",
+            "type": "string"
+          },
+          "curriculum_revision": {
+            "title": "Curriculum Revision",
+            "type": "string"
+          },
+          "digest": {
+            "title": "Digest",
+            "type": "string"
+          },
+          "exam_version": {
+            "title": "Exam Version",
+            "type": "string"
+          },
+          "package_revision": {
+            "title": "Package Revision",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "vendor_id": {
+            "title": "Vendor Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "vendor_id",
+          "certification_id",
+          "exam_version",
+          "package_revision",
+          "title",
+          "curriculum_revision",
+          "digest"
+        ],
+        "title": "CertificationRelease",
+        "type": "object"
+      },
+      "CertificationReleaseCatalog": {
+        "properties": {
+          "active": {
+            "items": {
+              "$ref": "#/components/schemas/ActiveCertificationRelease"
+            },
+            "title": "Active",
+            "type": "array"
+          },
+          "releases": {
+            "items": {
+              "$ref": "#/components/schemas/CertificationRelease"
+            },
+            "title": "Releases",
+            "type": "array"
+          }
+        },
+        "required": [
+          "releases",
+          "active"
+        ],
+        "title": "CertificationReleaseCatalog",
         "type": "object"
       },
       "CheckExerciseDraft": {
@@ -1622,6 +1866,475 @@
         "title": "EmptyInput",
         "type": "object"
       },
+      "EnrolledLessonSummary": {
+        "properties": {
+          "completed": {
+            "title": "Completed",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "practice_only": {
+            "title": "Practice Only",
+            "type": "boolean"
+          },
+          "question_count": {
+            "title": "Question Count",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "completed",
+          "question_count",
+          "practice_only"
+        ],
+        "title": "EnrolledLessonSummary",
+        "type": "object"
+      },
+      "EnrolledLessonView": {
+        "properties": {
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "completed": {
+            "title": "Completed",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "learning_outcome": {
+            "title": "Learning Outcome",
+            "type": "string"
+          },
+          "practice_only": {
+            "title": "Practice Only",
+            "type": "boolean"
+          },
+          "question_count": {
+            "title": "Question Count",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "worked_example": {
+            "title": "Worked Example",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "completed",
+          "question_count",
+          "practice_only",
+          "body",
+          "worked_example",
+          "learning_outcome"
+        ],
+        "title": "EnrolledLessonView",
+        "type": "object"
+      },
+      "EnrollmentAttemptResponse": {
+        "properties": {
+          "curriculum_revision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Curriculum Revision"
+          },
+          "deadline_at": {
+            "title": "Deadline At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "lesson_id": {
+            "title": "Lesson Id",
+            "type": "string"
+          },
+          "lesson_revision": {
+            "title": "Lesson Revision",
+            "type": "integer"
+          },
+          "lesson_title": {
+            "title": "Lesson Title",
+            "type": "string"
+          },
+          "pack_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pack Id"
+          },
+          "pack_revision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pack Revision"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/QuestionView"
+            },
+            "title": "Questions",
+            "type": "array"
+          },
+          "review": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ReviewItem"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "server_now": {
+            "title": "Server Now",
+            "type": "string"
+          },
+          "started_at": {
+            "title": "Started At",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "in_progress",
+              "submitted",
+              "expired"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "submitted_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Submitted At"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "lesson_id",
+          "lesson_title",
+          "lesson_revision",
+          "status",
+          "revision",
+          "started_at",
+          "deadline_at",
+          "server_now",
+          "submitted_at",
+          "questions",
+          "score",
+          "total",
+          "review"
+        ],
+        "title": "EnrollmentAttemptResponse",
+        "type": "object"
+      },
+      "EnrollmentAttemptSummary": {
+        "properties": {
+          "deadline_at": {
+            "title": "Deadline At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "lesson_id": {
+            "title": "Lesson Id",
+            "type": "string"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "status": {
+            "enum": [
+              "in_progress",
+              "submitted",
+              "expired"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "lesson_id",
+          "status",
+          "score",
+          "total",
+          "deadline_at"
+        ],
+        "title": "EnrollmentAttemptSummary",
+        "type": "object"
+      },
+      "EnrollmentCreated": {
+        "properties": {
+          "enrollment_id": {
+            "title": "Enrollment Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "enrollment_id"
+        ],
+        "title": "EnrollmentCreated",
+        "type": "object"
+      },
+      "EnrollmentInput": {
+        "additionalProperties": false,
+        "properties": {
+          "certification_id": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Certification Id",
+            "type": "string"
+          },
+          "exam_version": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Exam Version",
+            "type": "string"
+          },
+          "generation": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Generation"
+          },
+          "package_revision": {
+            "exclusiveMinimum": 0.0,
+            "title": "Package Revision",
+            "type": "integer"
+          },
+          "vendor_id": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Vendor Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "vendor_id",
+          "certification_id",
+          "exam_version",
+          "package_revision",
+          "generation"
+        ],
+        "title": "EnrollmentInput",
+        "type": "object"
+      },
+      "EnrollmentLessonInput": {
+        "additionalProperties": false,
+        "properties": {
+          "lesson_id": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Lesson Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "lesson_id"
+        ],
+        "title": "EnrollmentLessonInput",
+        "type": "object"
+      },
+      "EnrollmentPlan": {
+        "properties": {
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/ScheduledLesson"
+            },
+            "title": "Entries",
+            "type": "array"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revision",
+          "entries"
+        ],
+        "title": "EnrollmentPlan",
+        "type": "object"
+      },
+      "EnrollmentProgress": {
+        "properties": {
+          "attempts": {
+            "items": {
+              "$ref": "#/components/schemas/EnrollmentAttemptSummary"
+            },
+            "title": "Attempts",
+            "type": "array"
+          },
+          "course": {
+            "$ref": "#/components/schemas/CertificationCard"
+          },
+          "lessons": {
+            "items": {
+              "$ref": "#/components/schemas/EnrolledLessonSummary"
+            },
+            "title": "Lessons",
+            "type": "array"
+          },
+          "lessons_completed": {
+            "title": "Lessons Completed",
+            "type": "integer"
+          },
+          "resume": {
+            "$ref": "#/components/schemas/EnrollmentResume"
+          }
+        },
+        "required": [
+          "course",
+          "lessons",
+          "lessons_completed",
+          "attempts",
+          "resume"
+        ],
+        "title": "EnrollmentProgress",
+        "type": "object"
+      },
+      "EnrollmentResume": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "lesson",
+              "practice",
+              "final",
+              "completion",
+              "course"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "lesson_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lesson Id"
+          },
+          "target_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Id"
+          }
+        },
+        "required": [
+          "kind",
+          "target_id",
+          "lesson_id"
+        ],
+        "title": "EnrollmentResume",
+        "type": "object"
+      },
+      "EnrollmentSubmit": {
+        "additionalProperties": false,
+        "properties": {
+          "revision": {
+            "minimum": 0.0,
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revision"
+        ],
+        "title": "EnrollmentSubmit",
+        "type": "object"
+      },
       "ExerciseDetail": {
         "properties": {
           "grader_revision": {
@@ -2580,6 +3293,33 @@
           "lessons"
         ],
         "title": "LessonCatalogResponse",
+        "type": "object"
+      },
+      "LessonDate": {
+        "additionalProperties": false,
+        "properties": {
+          "lesson_id": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Lesson Id",
+            "type": "string"
+          },
+          "revision": {
+            "minimum": 0.0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "scheduled_date": {
+            "title": "Scheduled Date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "lesson_id",
+          "scheduled_date",
+          "revision"
+        ],
+        "title": "LessonDate",
         "type": "object"
       },
       "LessonResponse": {
@@ -4403,6 +5143,275 @@
           "objectives"
         ],
         "title": "ObjectiveDomain",
+        "type": "object"
+      },
+      "ObjectiveEvidenceAction": {
+        "properties": {
+          "href": {
+            "title": "Href",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "href",
+          "reason"
+        ],
+        "title": "ObjectiveEvidenceAction",
+        "type": "object"
+      },
+      "ObjectiveEvidenceCoverage": {
+        "properties": {
+          "completed_lessons": {
+            "title": "Completed Lessons",
+            "type": "integer"
+          },
+          "exercise_count": {
+            "title": "Exercise Count",
+            "type": "integer"
+          },
+          "lesson_count": {
+            "title": "Lesson Count",
+            "type": "integer"
+          },
+          "lesson_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Lesson Ids",
+            "type": "array"
+          },
+          "lessons": {
+            "items": {
+              "$ref": "#/components/schemas/ObjectiveEvidenceLink"
+            },
+            "title": "Lessons",
+            "type": "array"
+          },
+          "question_count": {
+            "title": "Question Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "lessons",
+          "lesson_ids",
+          "lesson_count",
+          "question_count",
+          "exercise_count",
+          "completed_lessons"
+        ],
+        "title": "ObjectiveEvidenceCoverage",
+        "type": "object"
+      },
+      "ObjectiveEvidenceItem": {
+        "properties": {
+          "assistance": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assistance"
+          },
+          "at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "exposure": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exposure"
+          },
+          "finding": {
+            "anyOf": [
+              {
+                "enum": [
+                  "met",
+                  "miss",
+                  "ungraded"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finding"
+          },
+          "href": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Href"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "study",
+              "knowledge",
+              "manifest",
+              "snapshot",
+              "render",
+              "guided_live",
+              "timed_live",
+              "cleanup"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "outcome": {
+            "title": "Outcome",
+            "type": "string"
+          },
+          "related": {
+            "items": {
+              "$ref": "#/components/schemas/ObjectiveEvidenceLink"
+            },
+            "title": "Related",
+            "type": "array"
+          },
+          "resolved_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ObjectiveEvidenceLink"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "versions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Versions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "title",
+          "outcome",
+          "detail",
+          "at",
+          "href",
+          "assistance",
+          "exposure",
+          "versions",
+          "related",
+          "finding",
+          "resolved_by"
+        ],
+        "title": "ObjectiveEvidenceItem",
+        "type": "object"
+      },
+      "ObjectiveEvidenceLink": {
+        "properties": {
+          "href": {
+            "title": "Href",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "href"
+        ],
+        "title": "ObjectiveEvidenceLink",
+        "type": "object"
+      },
+      "ObjectiveEvidenceView": {
+        "properties": {
+          "coverage": {
+            "$ref": "#/components/schemas/ObjectiveEvidenceCoverage"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ObjectiveEvidenceItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_action": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ObjectiveEvidenceAction"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "objective_id": {
+            "title": "Objective Id",
+            "type": "string"
+          },
+          "remaining": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Remaining",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "objective_id",
+          "title",
+          "coverage",
+          "items",
+          "remaining",
+          "next_action"
+        ],
+        "title": "ObjectiveEvidenceView",
         "type": "object"
       },
       "ObjectiveMapResponse": {
@@ -6558,6 +7567,29 @@
         "title": "ScheduleReviewInput",
         "type": "object"
       },
+      "ScheduledLesson": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "lesson_id": {
+            "title": "Lesson Id",
+            "type": "string"
+          },
+          "scheduled_date": {
+            "title": "Scheduled Date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "lesson_id",
+          "scheduled_date"
+        ],
+        "title": "ScheduledLesson",
+        "type": "object"
+      },
       "SelectorAnswer": {
         "properties": {
           "citation": {
@@ -7638,6 +8670,42 @@
           }
         },
         "summary": "Setup"
+      }
+    },
+    "/v1/certifications": {
+      "get": {
+        "operationId": "certifications_v1_certifications_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CertificationCatalog"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Certifications"
+      }
+    },
+    "/v1/certifications/releases": {
+      "get": {
+        "operationId": "list_certification_releases_v1_certifications_releases_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CertificationReleaseCatalog"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Certification Releases"
       }
     },
     "/v1/checkpoints/outage": {
@@ -8761,6 +9829,546 @@
           }
         },
         "summary": "Save Course Position"
+      }
+    },
+    "/v1/enrollments": {
+      "post": {
+        "operationId": "enroll_v1_enrollments_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnrollmentInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnrollmentCreated"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Enroll"
+      }
+    },
+    "/v1/enrollments/{enrollment_id}/attempts": {
+      "post": {
+        "operationId": "start_v1_enrollments__enrollment_id__attempts_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "enrollment_id",
+            "required": true,
+            "schema": {
+              "title": "Enrollment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnrollmentLessonInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnrollmentAttemptResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start"
+      }
+    },
+    "/v1/enrollments/{enrollment_id}/attempts/{attempt_id}": {
+      "get": {
+        "operationId": "read_attempt_v1_enrollments__enrollment_id__attempts__attempt_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "enrollment_id",
+            "required": true,
+            "schema": {
+              "title": "Enrollment Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "attempt_id",
+            "required": true,
+            "schema": {
+              "title": "Attempt Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnrollmentAttemptResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Attempt"
+      }
+    },
+    "/v1/enrollments/{enrollment_id}/attempts/{attempt_id}/responses/{item_id}": {
+      "put": {
+        "operationId": "answer_v1_enrollments__enrollment_id__attempts__attempt_id__responses__item_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "enrollment_id",
+            "required": true,
+            "schema": {
+              "title": "Enrollment Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "attempt_id",
+            "required": true,
+            "schema": {
+              "title": "Attempt Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResponseInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnrollmentAttemptResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Answer"
+      }
+    },
+    "/v1/enrollments/{enrollment_id}/attempts/{attempt_id}/submit": {
+      "post": {
+        "operationId": "submit_v1_enrollments__enrollment_id__attempts__attempt_id__submit_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "enrollment_id",
+            "required": true,
+            "schema": {
+              "title": "Enrollment Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "attempt_id",
+            "required": true,
+            "schema": {
+              "title": "Attempt Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnrollmentSubmit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnrollmentAttemptResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Submit"
+      }
+    },
+    "/v1/enrollments/{enrollment_id}/lessons/{lesson_id}": {
+      "get": {
+        "operationId": "lesson_v1_enrollments__enrollment_id__lessons__lesson_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "enrollment_id",
+            "required": true,
+            "schema": {
+              "title": "Enrollment Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "lesson_id",
+            "required": true,
+            "schema": {
+              "title": "Lesson Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnrolledLessonView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Lesson"
+      }
+    },
+    "/v1/enrollments/{enrollment_id}/lessons/{lesson_id}/completion": {
+      "put": {
+        "operationId": "completion_v1_enrollments__enrollment_id__lessons__lesson_id__completion_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "enrollment_id",
+            "required": true,
+            "schema": {
+              "title": "Enrollment Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "lesson_id",
+            "required": true,
+            "schema": {
+              "title": "Lesson Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompletionInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompletionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Completion"
+      }
+    },
+    "/v1/enrollments/{enrollment_id}/position": {
+      "put": {
+        "operationId": "position_v1_enrollments__enrollment_id__position_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "enrollment_id",
+            "required": true,
+            "schema": {
+              "title": "Enrollment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnrollmentLessonInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnrollmentLessonInput"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Position"
+      }
+    },
+    "/v1/enrollments/{enrollment_id}/progress": {
+      "get": {
+        "operationId": "progress_v1_enrollments__enrollment_id__progress_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "enrollment_id",
+            "required": true,
+            "schema": {
+              "title": "Enrollment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnrollmentProgress"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Progress"
+      }
+    },
+    "/v1/enrollments/{enrollment_id}/study-plan": {
+      "get": {
+        "operationId": "read_plan_v1_enrollments__enrollment_id__study_plan_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "enrollment_id",
+            "required": true,
+            "schema": {
+              "title": "Enrollment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnrollmentPlan"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Plan"
+      },
+      "put": {
+        "operationId": "schedule_lesson_v1_enrollments__enrollment_id__study_plan_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "enrollment_id",
+            "required": true,
+            "schema": {
+              "title": "Enrollment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LessonDate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnrollmentPlan"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Schedule Lesson"
       }
     },
     "/v1/exercise-results/{result_id}": {
@@ -10301,6 +11909,45 @@
           }
         },
         "summary": "Objectives"
+      }
+    },
+    "/v1/objectives/{objective_id}/evidence": {
+      "get": {
+        "operationId": "read_objective_evidence_v1_objectives__objective_id__evidence_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "objective_id",
+            "required": true,
+            "schema": {
+              "title": "Objective Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObjectiveEvidenceView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Objective Evidence"
       }
     },
     "/v1/overlay/runs": {

@@ -1,0 +1,11 @@
+{
+  "manifest_sha256": "df97638d847c8aed0a122105420e94b2f91fb23c0414ca3b84b7ae25868c3e27",
+  "technical": {
+    "reviewer": "codex-technical-reviewer",
+    "evidence": "Independent Codex technical review of the final digest. Reimported into a fresh disposable registry, matched both Microsoft Learn excerpts and page source commit IDs, checked the April 2026 skill and 30–35% domain mapping, inspected the workshop example and independently verified all four keys and explanations against their supplied passages."
+  },
+  "editorial": {
+    "reviewer": "Codex Phase 5 editorial reviewer",
+    "evidence": "Independent Codex editorial review of the final digest. Reimported and validated the final bytes, solved all four cases before checking their keys, and found one defensible answer per item. The worked example traces both parts of the request. The revised selection outcome matches the scored repair question, and the limited pilot scope and authorship are explicit."
+  }
+}

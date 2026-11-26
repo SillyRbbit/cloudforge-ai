@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Proposed CloudForge certification package descriptor v1",
+  "description": "Design contract for an offline import envelope. Publication requires independent trusted review records over the immutable manifest digest.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["descriptor_version", "manifest", "review_refs"],
+  "properties": {
+    "descriptor_version": { "const": 1 },
+    "manifest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["purpose", "vendor_id", "certification_id", "exam_version", "package_revision", "title", "attribution", "sources", "curriculum", "activities"],
+      "properties": {
+        "purpose": { "enum": ["design-fixture", "release-candidate"] },
+        "vendor_id": { "$ref": "#/$defs/id" },
+        "certification_id": { "$ref": "#/$defs/id" },
+        "exam_version": { "$ref": "#/$defs/version" },
+        "package_revision": { "$ref": "#/$defs/revision" },
+        "title": { "$ref": "#/$defs/text" },
+        "attribution": { "$ref": "#/$defs/text" },
+        "sources": {
+          "type": "object", "minProperties": 1, "propertyNames": { "$ref": "#/$defs/id" },
+          "additionalProperties": { "$ref": "#/$defs/source" }
+        },
+        "curriculum": {
+          "type": "object", "additionalProperties": false,
+          "required": ["revision", "source_ids", "domains"],
+          "properties": {
+            "revision": { "$ref": "#/$defs/version" },
+            "source_ids": { "$ref": "#/$defs/nonemptyIds" },
+            "domains": {
+              "type": "object", "minProperties": 1, "propertyNames": { "$ref": "#/$defs/id" },
+              "additionalProperties": {
+                "type": "object", "additionalProperties": false, "required": ["title", "objectives"],
+                "properties": {
+                  "title": { "$ref": "#/$defs/text" },
+                  "weight_percent": { "$ref": "#/$defs/percent" },
+                  "weight_percent_range": {
+                    "type": "object", "additionalProperties": false, "required": ["min", "max"],
+                    "properties": { "min": { "$ref": "#/$defs/percent" }, "max": { "$ref": "#/$defs/percent" } }
+                  },
+                  "objectives": {
+                    "type": "object", "minProperties": 1, "propertyNames": { "$ref": "#/$defs/id" },
+                    "additionalProperties": { "$ref": "#/$defs/text" }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "activities": {
+          "type": "object", "minProperties": 1, "propertyNames": { "$ref": "#/$defs/id" },
+          "additionalProperties": { "$ref": "#/$defs/activity" }
+        }
+      }
+    },
+    "review_refs": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "technical": { "$ref": "#/$defs/id" },
+        "editorial": { "$ref": "#/$defs/id" }
+      }
+    }
+  },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,79}$" },
+    "revision": { "type": "integer", "minimum": 1 },
+    "percent": { "type": "integer", "minimum": 0, "maximum": 100 },
+    "version": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$" },
+    "text": { "type": "string", "pattern": "\\S" },
+    "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "ids": { "type": "array", "items": { "$ref": "#/$defs/id" }, "uniqueItems": true },
+    "nonemptyIds": { "allOf": [{ "$ref": "#/$defs/ids" }], "type": "array", "minItems": 1 },
+    "source": {
+      "type": "object", "additionalProperties": false, "required": ["url", "revision", "sha256"],
+      "properties": {
+        "url": { "type": "string", "pattern": "^https://[^\\s]+$" },
+        "revision": { "$ref": "#/$defs/version" },
+        "sha256": { "$ref": "#/$defs/sha256" }
+      }
+    },
+    "activity": {
+      "type": "object", "additionalProperties": false,
+      "required": ["kind", "revision", "source_ids", "direct_objective_ids", "supporting_objective_ids", "mapping_note", "prerequisite_ids", "content_sha256"],
+      "properties": {
+        "kind": { "enum": ["lesson", "question", "exercise", "assessment"] },
+        "revision": { "$ref": "#/$defs/revision" },
+        "source_ids": { "$ref": "#/$defs/nonemptyIds" },
+        "direct_objective_ids": { "$ref": "#/$defs/ids" },
+        "supporting_objective_ids": { "$ref": "#/$defs/ids" },
+        "mapping_note": { "$ref": "#/$defs/text" },
+        "prerequisite_ids": { "$ref": "#/$defs/ids" },
+        "content_sha256": { "$ref": "#/$defs/sha256" },
+        "private_grading_sha256": { "$ref": "#/$defs/sha256" },
+        "strategy_id": { "$ref": "#/$defs/id" },
+        "validator_id": { "$ref": "#/$defs/id" },
+        "adapter_id": { "$ref": "#/$defs/id" },
+        "component_ids": { "$ref": "#/$defs/nonemptyIds" }
+      },
+      "if": { "properties": { "kind": { "const": "lesson" } } },
+      "then": { "properties": { "private_grading_sha256": false, "strategy_id": false, "validator_id": false, "adapter_id": false } },
+      "else": { "required": ["private_grading_sha256", "strategy_id", "validator_id"] }
+    }
+  }
+}

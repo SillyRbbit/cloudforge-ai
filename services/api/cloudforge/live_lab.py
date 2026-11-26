@@ -14,7 +14,8 @@ from sqlalchemy import func, select
 
 from . import live_practical as practical, live_storage as storage
 from .database import lock_owner, write_session
-from .models import LiveLabBacking, LiveLabEvent, LiveLabPreparation, LiveLabRun, LivePractical, StoragePracticeLink, User
+from .enrollment_scope import cka_edition_filter
+from .models import Enrollment, LiveLabBacking, LiveLabEvent, LiveLabPreparation, LiveLabRun, LivePractical, StoragePracticeLink, User
 from .schemas import LiveLabFields
 
 
@@ -281,8 +282,11 @@ def diagnose(db, owner, run_id, payload):
 
 
 def operator_row(db, run_id):
-    row = db.get(LiveLabRun, run_id)
-    if row is None or db.get(User, row.owner_id).owner_slot != 1:
+    row = db.scalar(select(LiveLabRun)
+                    .join(Enrollment, Enrollment.id == LiveLabRun.enrollment_id)
+                    .join(User, User.id == Enrollment.owner_id)
+                    .where(LiveLabRun.id == run_id, User.owner_slot == 1, *cka_edition_filter()))
+    if row is None:
         raise LiveLabError(404, "live_lab_not_found", "Start the run in the owner account first.")
     if row.fixture_revision != FIXTURE_REVISION:
         raise LiveLabError(409, "live_lab_revision", "This operator requires its matching lab revision.")

@@ -4,6 +4,8 @@ From the dashboard, choose **Open CKA course**, then **Start course**. On a retu
 
 Use the **Objective map** to find lessons and exercises by skill. Use the **Study plan** to reserve time and the dashboard coach for a recommendation based on your saved work. Due reviews keep their dates. The course completion view distinguishes the lessons you marked as studied, quiz scores, assisted repairs, unassisted practical results and the final assessment.
 
+On troubleshooting-05, networking-02 or storage-03, choose **View objective evidence**. Open a saved finding to see its original result, a linked practice run or the later submission that resolved it. [Evidence guide](OBJECTIVE_EVIDENCE.md)
+
 ## Evidence you can produce on this Mac
 
 | Activity | What the result establishes |

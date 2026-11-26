@@ -35,7 +35,7 @@ export function useSavedMutation(onSessionError: SessionErrorHandler) {
   useEffect(() => () => active.current?.abort(), []);
 
   async function run(operation: (signal: AbortSignal) => Promise<void>) {
-    if (active.current) return;
+    if (active.current) return false;
     const controller = new AbortController();
     active.current = controller;
     setPending(true);
@@ -43,11 +43,13 @@ export function useSavedMutation(onSessionError: SessionErrorHandler) {
     setConflict(false);
     try {
       await operation(controller.signal);
+      return !controller.signal.aborted;
     } catch (reason) {
       if (!controller.signal.aborted && !await onSessionError(reason)) {
         setError(reason instanceof Error ? reason.message : "Unable to save this change. Please try again.");
         setConflict(reason instanceof ApiError && (reason.status === 409 || reason.status === 404));
       }
+      return false;
     } finally {
       if (!controller.signal.aborted) setPending(false);
       active.current = null;

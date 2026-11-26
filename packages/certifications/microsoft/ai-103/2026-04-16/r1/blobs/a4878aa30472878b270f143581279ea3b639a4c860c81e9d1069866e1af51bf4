@@ -1,0 +1,21 @@
+{
+  "prompt": "A courier asks when a parcel can be collected. The retrieved notice says, “Collect on weekdays after the pickup email arrives. Bring the collection code.” The reply says, “Bring the code on a weekday. The pickup email arrives within two hours.” Which claim needs additional evidence?",
+  "options": [
+    {
+      "id": "a",
+      "text": "A collection code is required."
+    },
+    {
+      "id": "b",
+      "text": "Weekdays are eligible collection days."
+    },
+    {
+      "id": "c",
+      "text": "The pickup email arrives within two hours."
+    },
+    {
+      "id": "d",
+      "text": "Collection follows the pickup email."
+    }
+  ]
+}

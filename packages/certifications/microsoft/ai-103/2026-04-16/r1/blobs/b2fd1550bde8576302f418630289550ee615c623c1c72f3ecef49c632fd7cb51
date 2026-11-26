@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "a",
+  "explanation": "Calendar days and business days can produce different deadlines. The relevant rule was present at answer time, so this observed discrepancy is in the generated answer."
+}

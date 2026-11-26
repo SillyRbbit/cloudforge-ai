@@ -1,7 +1,7 @@
 """Private assessment snapshots never cross the API boundary."""
 
-from sqlalchemy import JSON, Float, ForeignKey, Integer, String, Text, UniqueConstraint, select
-from sqlalchemy.orm import DeclarativeBase, Mapped, column_property, mapped_column
+from sqlalchemy import CheckConstraint, JSON, Float, ForeignKey, Integer, String, Text, UniqueConstraint, event, select
+from sqlalchemy.orm import DeclarativeBase, Mapped, column_property, declared_attr, mapped_column, synonym
 
 
 class Base(DeclarativeBase):
@@ -39,17 +39,55 @@ class LoginLimit(Base):
     blocked_until: Mapped[float] = mapped_column(Float, default=0)
 
 
-class Completion(Base):
+class Enrollment(Base):
+    __tablename__ = "enrollments"
+    __table_args__ = (
+        UniqueConstraint("owner_id", "vendor_id", "certification_id", "exam_version"),
+        CheckConstraint("package_revision >= 1", name="ck_enrollment_package_revision"),
+        # The established CKA edition uses the account ID as its compatibility enrollment ID.
+        CheckConstraint("(vendor_id = 'cncf' AND certification_id = 'cka' AND exam_version = 'v1.37') "
+                        "= (id = owner_id)", name="ck_legacy_cka_identity"),
+    )
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    owner_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    vendor_id: Mapped[str] = mapped_column(String(80))
+    certification_id: Mapped[str] = mapped_column(String(80))
+    exam_version: Mapped[str] = mapped_column(String(80))
+    package_revision: Mapped[int] = mapped_column(Integer)
+
+
+def cka_enrollment_values(owner_id, revision):
+    return dict(id=owner_id, owner_id=owner_id, vendor_id="cncf", certification_id="cka",
+                exam_version="v1.37", package_revision=revision)
+
+
+@event.listens_for(User, "after_insert")
+def _enroll_new_cka_owner(_mapper, connection, user):
+    revision = getattr(user, "_cka_package_revision", None)
+    if revision is None:
+        from .catalog import ACTIVE_PACK_REVISION
+        revision = ACTIVE_PACK_REVISION
+    connection.execute(Enrollment.__table__.insert(), cka_enrollment_values(user.id, revision))
+
+
+class EnrollmentScoped:
+    # Old CKA service code uses the compatibility enrollment ID where it called this field owner_id.
+    @declared_attr
+    def owner_id(cls):
+        return synonym("enrollment_id")
+
+
+class Completion(EnrollmentScoped, Base):
     __tablename__ = "completions"
-    owner_id: Mapped[str] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    enrollment_id: Mapped[str] = mapped_column(ForeignKey("enrollments.id"), primary_key=True)
     lesson_id: Mapped[str] = mapped_column(String(80), primary_key=True)
     completed_at: Mapped[float] = mapped_column(Float)
 
 
-class Attempt(Base):
+class Attempt(EnrollmentScoped, Base):
     __tablename__ = "attempts"
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
-    owner_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    enrollment_id: Mapped[str] = mapped_column(ForeignKey("enrollments.id"), index=True)
     lesson_id: Mapped[str] = mapped_column(String(80), default="cka-service-selectors", server_default="cka-service-selectors")
     lesson_revision: Mapped[int] = mapped_column(Integer, default=1, server_default="1")
     status: Mapped[str] = mapped_column(String(20), default="in_progress")
@@ -57,32 +95,33 @@ class Attempt(Base):
     started_at: Mapped[float] = mapped_column(Float)
     deadline_at: Mapped[float] = mapped_column(Float)
     submitted_at: Mapped[float | None] = mapped_column(Float, nullable=True)
+    package_revision: Mapped[int | None] = mapped_column(Integer, nullable=True)
     snapshot: Mapped[list] = mapped_column(JSON)
     responses: Mapped[dict] = mapped_column(JSON, default=dict)
     score: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
 
-class IdempotencyRecord(Base):
+class IdempotencyRecord(EnrollmentScoped, Base):
     __tablename__ = "idempotency_records"
-    __table_args__ = (UniqueConstraint("owner_id", "key"),)
+    __table_args__ = (UniqueConstraint("enrollment_id", "key"),)
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    owner_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    enrollment_id: Mapped[str] = mapped_column(ForeignKey("enrollments.id"))
     key: Mapped[str] = mapped_column(String(128))
     attempt_id: Mapped[str] = mapped_column(ForeignKey("attempts.id"))
 
 
-class StudyPlan(Base):
+class StudyPlan(EnrollmentScoped, Base):
     __tablename__ = "study_plans"
-    owner_id: Mapped[str] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    enrollment_id: Mapped[str] = mapped_column(ForeignKey("enrollments.id"), primary_key=True)
     revision: Mapped[int] = mapped_column(Integer)
     weekly_minutes: Mapped[int] = mapped_column(Integer)
     start_date: Mapped[str] = mapped_column(String(10))
     entries: Mapped[list] = mapped_column(JSON)
 
 
-class ExerciseDraft(Base):
+class ExerciseDraft(EnrollmentScoped, Base):
     __tablename__ = "exercise_drafts"
-    owner_id: Mapped[str] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    enrollment_id: Mapped[str] = mapped_column(ForeignKey("enrollments.id"), primary_key=True)
     exercise_id: Mapped[str] = mapped_column(String(80), primary_key=True)
     exercise_revision: Mapped[int] = mapped_column(Integer)
     revision: Mapped[int] = mapped_column(Integer)
@@ -90,9 +129,9 @@ class ExerciseDraft(Base):
     updated_at: Mapped[float] = mapped_column(Float)
 
 
-class ServiceCaseProgress(Base):
+class ServiceCaseProgress(EnrollmentScoped, Base):
     __tablename__ = "service_case_progress"
-    owner_id: Mapped[str] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    enrollment_id: Mapped[str] = mapped_column(ForeignKey("enrollments.id"), primary_key=True)
     exercise_id: Mapped[str] = mapped_column(String(80), primary_key=True)
     fixture_revision: Mapped[int] = mapped_column(Integer, primary_key=True)
     inspected: Mapped[list] = mapped_column(JSON, default=list)
@@ -100,11 +139,11 @@ class ServiceCaseProgress(Base):
     diagnosis: Mapped[str | None] = mapped_column(String(16), nullable=True)
 
 
-class ExerciseResult(Base):
+class ExerciseResult(EnrollmentScoped, Base):
     __tablename__ = "exercise_results"
-    __table_args__ = (UniqueConstraint("owner_id", "exercise_id", "draft_revision"),)
+    __table_args__ = (UniqueConstraint("enrollment_id", "exercise_id", "draft_revision"),)
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
-    owner_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    enrollment_id: Mapped[str] = mapped_column(ForeignKey("enrollments.id"), index=True)
     exercise_id: Mapped[str] = mapped_column(String(80))
     draft_revision: Mapped[int] = mapped_column(Integer)
     checked_at: Mapped[float] = mapped_column(Float)
@@ -123,10 +162,10 @@ class PolicyConnectionComparison(Base):
     answer: Mapped[dict] = mapped_column(JSON)
 
 
-class CoachSession(Base):
+class CoachSession(EnrollmentScoped, Base):
     __tablename__ = "coach_sessions"
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
-    owner_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    enrollment_id: Mapped[str] = mapped_column(ForeignKey("enrollments.id"), index=True)
     started_at: Mapped[float] = mapped_column(Float)
     status: Mapped[str] = mapped_column(String(16))
     revision: Mapped[int] = mapped_column(Integer)
@@ -144,11 +183,11 @@ class ReviewSchedule:
     recommendation: Mapped[str | None] = mapped_column(Text)
 
 
-class FollowupReview(ReviewSchedule, Base):
+class FollowupReview(EnrollmentScoped, ReviewSchedule, Base):
     __tablename__ = "followup_reviews"
     # One offer per repaired result, even when a later coach session inherits it.
     id: Mapped[str] = mapped_column(ForeignKey("exercise_results.id"), primary_key=True)
-    owner_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    enrollment_id: Mapped[str] = mapped_column(ForeignKey("enrollments.id"), index=True)
     # Route both old and new invitations using the immutable original checked result.
     source_exercise_id = column_property(select(ExerciseResult.exercise_id).where(ExerciseResult.id == id)
                                          .correlate_except(ExerciseResult).scalar_subquery())
@@ -156,11 +195,11 @@ class FollowupReview(ReviewSchedule, Base):
     last_result_id: Mapped[str | None] = mapped_column(ForeignKey("exercise_results.id"))
 
 
-class OutageRun(Base):
+class OutageRun(EnrollmentScoped, Base):
     __tablename__ = "outage_runs"
-    __table_args__ = (UniqueConstraint("owner_id", "sequence"),)
+    __table_args__ = (UniqueConstraint("enrollment_id", "sequence"),)
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
-    owner_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    enrollment_id: Mapped[str] = mapped_column(ForeignKey("enrollments.id"), index=True)
     sequence: Mapped[int] = mapped_column(Integer)
     case_id: Mapped[str] = mapped_column(String(80))
     case_revision: Mapped[int] = mapped_column(Integer)
@@ -183,10 +222,10 @@ class OutageCheckedResult(Base):
     snapshot: Mapped[dict] = mapped_column(JSON)
 
 
-class OutageReview(ReviewSchedule, Base):
+class OutageReview(EnrollmentScoped, ReviewSchedule, Base):
     __tablename__ = "outage_reviews"
     id: Mapped[str] = mapped_column(ForeignKey("outage_results.id"), primary_key=True)
-    owner_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    enrollment_id: Mapped[str] = mapped_column(ForeignKey("enrollments.id"), index=True)
     source_run_id: Mapped[str] = mapped_column(ForeignKey("outage_runs.id"))
     source_miss_id: Mapped[str] = mapped_column(ForeignKey("outage_results.id"))
     # Scope of the original repair. The delayed assignment is cross-objective.
@@ -196,11 +235,11 @@ class OutageReview(ReviewSchedule, Base):
     last_result_id: Mapped[str | None] = mapped_column(ForeignKey("outage_results.id"))
 
 
-class CoachBlock(Base):
+class CoachBlock(EnrollmentScoped, Base):
     __tablename__ = "coach_blocks"
-    __table_args__ = (UniqueConstraint("owner_id", "session_id", "booking_key"),)
+    __table_args__ = (UniqueConstraint("enrollment_id", "session_id", "booking_key"),)
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
-    owner_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    enrollment_id: Mapped[str] = mapped_column(ForeignKey("enrollments.id"), index=True)
     session_id: Mapped[str] = mapped_column(ForeignKey("coach_sessions.id"))
     booking_key: Mapped[str] = mapped_column(String(64))
     scheduled_date: Mapped[str] = mapped_column(String(10))
@@ -213,11 +252,11 @@ class CoachBlock(Base):
     status: Mapped[str] = mapped_column(String(16))
 
 
-class SelectorNote(Base):
+class SelectorNote(EnrollmentScoped, Base):
     __tablename__ = "selector_notes"
-    __table_args__ = (UniqueConstraint("owner_id", "result_id", "question"),)
+    __table_args__ = (UniqueConstraint("enrollment_id", "result_id", "question"),)
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
-    owner_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    enrollment_id: Mapped[str] = mapped_column(ForeignKey("enrollments.id"), index=True)
     result_id: Mapped[str] = mapped_column(ForeignKey("exercise_results.id"))
     question: Mapped[str] = mapped_column(String(16))
     failure_type: Mapped[str] = mapped_column(String(16))
@@ -228,17 +267,17 @@ class SelectorNote(Base):
     revision: Mapped[int] = mapped_column(Integer)
 
 
-class NoteSuggestionDismissal(Base):
+class NoteSuggestionDismissal(EnrollmentScoped, Base):
     __tablename__ = "note_suggestion_dismissals"
-    owner_id: Mapped[str] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    enrollment_id: Mapped[str] = mapped_column(ForeignKey("enrollments.id"), primary_key=True)
     result_id: Mapped[str] = mapped_column(ForeignKey("exercise_results.id"), primary_key=True)
 
 
-class NotePractice(Base):
+class NotePractice(EnrollmentScoped, Base):
     __tablename__ = "note_practices"
-    __table_args__ = (UniqueConstraint("owner_id", "note_id"),)
+    __table_args__ = (UniqueConstraint("enrollment_id", "note_id"),)
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
-    owner_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    enrollment_id: Mapped[str] = mapped_column(ForeignKey("enrollments.id"), index=True)
     # Historical source ID survives deletion of the learner's editable note.
     note_id: Mapped[str] = mapped_column(String(36))
     source_result_id: Mapped[str] = mapped_column(ForeignKey("exercise_results.id"))
@@ -260,31 +299,32 @@ class NotePracticeResult(Base):
     snapshot: Mapped[dict] = mapped_column(JSON)
 
 
-class CoursePosition(Base):
+class CoursePosition(EnrollmentScoped, Base):
     __tablename__ = "course_positions"
-    owner_id: Mapped[str] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    enrollment_id: Mapped[str] = mapped_column(ForeignKey("enrollments.id"), primary_key=True)
     kind: Mapped[str] = mapped_column(String(12))
     target_id: Mapped[str] = mapped_column(String(80))
 
 
-class CourseFinal(Base):
+class CourseFinal(EnrollmentScoped, Base):
     __tablename__ = "course_finals"
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
-    owner_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    enrollment_id: Mapped[str] = mapped_column(ForeignKey("enrollments.id"), index=True)
     number: Mapped[int] = mapped_column(Integer)
-    __table_args__ = (UniqueConstraint("owner_id", "number"),)
+    __table_args__ = (UniqueConstraint("enrollment_id", "number"),)
     revision: Mapped[int] = mapped_column(Integer, default=0)
+    package_revision: Mapped[int | None] = mapped_column(Integer, nullable=True)
     snapshot: Mapped[dict] = mapped_column(JSON)
     responses: Mapped[dict] = mapped_column(JSON, default=dict)
     manifests: Mapped[dict] = mapped_column(JSON, default=dict)
     result: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)
 
 
-class OverlayRun(Base):
+class OverlayRun(EnrollmentScoped, Base):
     __tablename__ = "overlay_runs"
-    __table_args__ = (UniqueConstraint("owner_id", "variant", "fixture_revision"),)
+    __table_args__ = (UniqueConstraint("enrollment_id", "variant", "fixture_revision"),)
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
-    owner_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    enrollment_id: Mapped[str] = mapped_column(ForeignKey("enrollments.id"), index=True)
     variant: Mapped[str] = mapped_column(String(12))
     fixture_revision: Mapped[int] = mapped_column(Integer)
     inputs: Mapped[list] = mapped_column(JSON)
@@ -302,11 +342,11 @@ class OverlayResult(Base):
     hint: Mapped[str | None] = mapped_column(String(500))
 
 
-class LiveLabRun(Base):
+class LiveLabRun(EnrollmentScoped, Base):
     __tablename__ = "live_lab_runs"
-    __table_args__ = (UniqueConstraint("owner_id", "number"),)
+    __table_args__ = (UniqueConstraint("enrollment_id", "number"),)
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
-    owner_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    enrollment_id: Mapped[str] = mapped_column(ForeignKey("enrollments.id"), index=True)
     number: Mapped[int] = mapped_column(Integer)
     revision: Mapped[int] = mapped_column(Integer)
     fixture_revision: Mapped[int] = mapped_column(Integer)
@@ -371,3 +411,24 @@ class StoragePracticeLink(Base):
     __tablename__ = "storage_practice_links"
     source_event_id: Mapped[str] = mapped_column(ForeignKey("live_lab_events.id"), primary_key=True)
     storage_run_id: Mapped[str] = mapped_column(ForeignKey("live_lab_runs.id"), index=True)
+
+
+@event.listens_for(Attempt, "before_insert")
+def _bind_quiz_release(_mapper, connection, row):
+    from .enrollment_provenance import quiz_release
+    binding = connection.execute(select(Enrollment.vendor_id, Enrollment.certification_id, Enrollment.exam_version,
+                                        Enrollment.package_revision).where(Enrollment.id == row.enrollment_id)).one()
+    if tuple(binding[:3]) == ("cncf", "cka", "v1.37"):
+        row.package_revision = quiz_release(row.snapshot)
+    else:
+        pack_id = "/".join(binding[:3])
+        if not row.snapshot or any(q.get("pack_id") != pack_id or q.get("pack_revision") != binding.package_revision
+                                   for q in row.snapshot):
+            raise ValueError("Frozen practice form conflicts with its enrollment release")
+        row.package_revision = binding.package_revision
+
+
+@event.listens_for(CourseFinal, "before_insert")
+def _bind_final_release(_mapper, _connection, row):
+    from .enrollment_provenance import final_release
+    row.package_revision = final_release(row.snapshot)

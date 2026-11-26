@@ -1,3 +1,4 @@
+import { useCourseDraftSave } from "../lib/course-switch";
 import { useEffect, useId, useState } from "react";
 import { request } from "../lib/api";
 import { useSavedRecord, useSavedMutation } from "../lib/use-saved-record";
@@ -152,6 +153,8 @@ function SavedNote({ initial, csrf, onSessionError, onList, onResult, onPractice
       return () => { window.removeEventListener("beforeunload", warn); onDirty(false); };
     }
   }, [changed, onDirty]);
+
+  useCourseDraftSave(changed && validText(text) && !mutation.pending && !mutation.conflict ? () => mutation.run(save) : null);
 
   async function save(signal: AbortSignal) {
     const updated = await request<SelectorNote>(path, { method: "PATCH", csrf, signal, body: { text: text.trim(), revision: note.revision } });

@@ -2,7 +2,8 @@ import { devices, type Page } from '@playwright/test';
 import type { StudyPlan } from '../../apps/web/lib/types';
 import { mkdir } from 'node:fs/promises';
 import { test, expect } from './coach-fixture';
-import { preflightWithoutCluster, seedPracticalObservations, seedStorageObservations, type PracticalRequirement } from './live-lab-operator';
+import { account, gradedPractical, setupOwner, validPolicy } from './learner-fixture';
+import { preflightWithoutCluster, seedPracticalObservations, seedStorageObservations } from './live-lab-operator';
 
 const original = 'cka-secret-deployment';
 const variation = 'cka-secret-deployment-transfer';
@@ -14,16 +15,6 @@ const caseSession = '/coach?scope=troubleshooting-05';
 const dashboardSession = '/coach?scope=dashboard';
 const networkSession = '/coach?scope=networking-02';
 
-const validPolicy = `apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata: {name: api-ingress, namespace: study}
-spec:
-  podSelector: {matchLabels: {app: api}}
-  policyTypes: [Ingress]
-  ingress:
-    - from: [{podSelector: {matchLabels: {role: client}}}]
-      ports: [{protocol: TCP, port: 8080}]
-`;
 const delayedPolicy = validPolicy
   .replace('name: api-ingress', 'name: metrics-ingress')
   .replace('app: api', 'component: metrics')
@@ -57,32 +48,6 @@ spec:
         - name: ${variable}
           valueFrom: {secretKeyRef: {name: ${name}, key: ${key}}}
 `;
-}
-
-async function setupOwner(page: Page, url: string) {
-  await page.goto(url);
-  await page.getByLabel('Display name', { exact: true }).fill('Coach learner');
-  await page.getByLabel('Email', { exact: true }).fill('coach@cloudforge.test');
-  await page.getByLabel('Password', { exact: true }).fill('Local-coach-fixture-only!');
-  await page.getByRole('button', { name: 'Create account', exact: true }).click();
-  await expect(page.getByTestId('dashboard-coach')).toBeEnabled();
-}
-
-function account(page: Page, url: string) {
-  async function read(path: string) {
-    const response = await page.request.get(url + '/api/v1' + path);
-    expect(response.ok(), path).toBe(true);
-    return response.json();
-  }
-  async function save(method: 'post' | 'put' | 'patch', path: string, data: object, extra: Record<string, string> = {}) {
-    const session = await read('/auth/session');
-    const response = await page.request[method](url + '/api/v1' + path, {
-      headers: { Origin: url, 'X-CSRF-Token': session.csrf_token, ...extra }, data,
-    });
-    expect(response.ok(), path + ' ' + await response.text()).toBe(true);
-    return response.json();
-  }
-  return { read, save };
 }
 
 async function submitPerfectQuiz(page: Page, url: string, lessonId: string, answers: string[]) {
@@ -367,22 +332,6 @@ async function seedOutageRepair(page: Page, url: string, resource: 'service' | '
   const repair = await save('post', path + '/check', { draft_revision: fixed.draft.revision });
   expect(repair).toMatchObject({ score: 3, run_id: run.id, outcome: hinted ? 'hinted_repair' : 'unassisted_repair' });
   return { run, miss, repair };
-}
-
-// The terminal observation writer is restricted to this test's disposable database.
-async function gradedPractical(page: Page, app: {url: string; databasePath: string},
-  misses: PracticalRequirement[], previous?: string, assisted = false) {
-  const { read, save } = account(page, app.url);
-  const runs = '/live-lab/runs';
-  const attempt = await save('post', runs, { lab_type: 'practical', previous_run_id: previous });
-  seedPracticalObservations(app.databasePath, attempt.id, ['preflight', 'setup']);
-  if (assisted) await save('post', runs + '/' + attempt.id + '/hint', {});
-  seedPracticalObservations(app.databasePath, attempt.id, ['submit', 'cleanup'], misses);
-  const saved = await read(runs + '/' + attempt.id);
-  const result = saved.practical.result;
-  expect(result.score).toBe(3 - misses.length);
-  const hash = '#live-practical/' + attempt.id + '/' + result.event_id;
-  return { id: attempt.id, result, hash, url: app.url + '/' + hash };
 }
 
 const practicalCoach = (page: Page) => page.getByRole('region', { name: 'Practical coaching' });

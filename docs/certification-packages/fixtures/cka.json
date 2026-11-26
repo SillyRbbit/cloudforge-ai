@@ -1,0 +1,70 @@
+{
+  "descriptor_version": 1,
+  "manifest": {
+    "purpose": "design-fixture",
+    "vendor_id": "cncf",
+    "certification_id": "cka",
+    "exam_version": "v1.37",
+    "package_revision": 1,
+    "title": "CKA descriptor design fixture",
+    "attribution": "Synthetic topology for schema verification.",
+    "sources": {
+      "syllabus": {
+        "url": "https://github.com/cncf/curriculum/blob/f5ab45e0ed85cb38a23252a71eb05891e513da66/CKA_Curriculum_v1.37.pdf",
+        "revision": "f5ab45e0ed85cb38a23252a71eb05891e513da66",
+        "sha256": "634b793704485c2ac424a90902e0f8b28f7348a49814393434f808e3e78ec18c"
+      }
+    },
+    "curriculum": {
+      "revision": "v1.37",
+      "source_ids": [
+        "syllabus"
+      ],
+      "domains": {
+        "sample": {
+          "title": "Illustrative domain",
+          "objectives": {
+            "objective-01": "Illustrative objective for resolution checks"
+          },
+          "weight_percent": 100
+        }
+      }
+    },
+    "activities": {
+      "intro": {
+        "kind": "lesson",
+        "revision": 1,
+        "source_ids": [
+          "syllabus"
+        ],
+        "direct_objective_ids": [
+          "objective-01"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Illustrates local reference resolution only.",
+        "prerequisite_ids": [],
+        "content_sha256": "9e3c30ec07c99451c0d12a114ef4f489e94fe32e796161750fc35a140eeb6098"
+      },
+      "check": {
+        "kind": "question",
+        "revision": 1,
+        "source_ids": [
+          "syllabus"
+        ],
+        "direct_objective_ids": [
+          "objective-01"
+        ],
+        "supporting_objective_ids": [],
+        "mapping_note": "Illustrates local reference resolution only.",
+        "prerequisite_ids": [
+          "intro"
+        ],
+        "content_sha256": "11c1b408d18ea9f3730345b7384eb4dd5e7a84c81136d36211fef809d5174cb6",
+        "private_grading_sha256": "8787232cdb67f710c8068cce8823001cda7bb000813bc3512f1f3bd477039e01",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      }
+    }
+  },
+  "review_refs": {}
+}

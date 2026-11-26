@@ -7,6 +7,10 @@ import uuid
 from .catalog import LESSONS, LESSON_BY_ID
 
 
+def lesson_entry_id(enrollment_id, lesson_id):
+    return str(uuid.uuid5(uuid.NAMESPACE_URL, f"cloudforge-plan:{enrollment_id}:{lesson_id}"))
+
+
 def generate_entries(owner_id, start_date, weekly_minutes, completed_ids, fixed_reviews=(), catalog_lessons=None):
     start = date.fromisoformat(start_date)
     day_offset = 0
@@ -32,7 +36,7 @@ def generate_entries(owner_id, start_date, weekly_minutes, completed_ids, fixed_
             break
         scheduled_date = (start + timedelta(days=day_offset)).isoformat()
         entries.append({
-            "id": str(uuid.uuid5(uuid.NAMESPACE_URL, f"cloudforge-plan:{owner_id}:{lesson['id']}")),
+            "id": lesson_entry_id(owner_id, lesson["id"]),
             "lesson_id": lesson["id"], "scheduled_date": scheduled_date, "skipped": False,
         })
         used[week] += cost

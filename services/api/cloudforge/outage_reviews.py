@@ -3,6 +3,7 @@
 from collections import Counter
 from hashlib import sha256
 
+from fastapi import HTTPException
 from sqlalchemy import select
 
 from . import followups, outage
@@ -61,7 +62,13 @@ def record(review, result):
 
 def due_summary(db, review):
     repairing = review.status == "needs_repair"
-    result = db.get(OutageCheckedResult, review.last_result_id if repairing else review.id)
+    result = db.scalar(select(OutageCheckedResult).join(OutageRun).where(
+        OutageCheckedResult.id == (review.last_result_id if repairing else review.id),
+        OutageRun.id == (review.run_id if repairing else review.source_run_id),
+        OutageRun.enrollment_id == review.enrollment_id,
+    ))
+    if result is None:
+        raise HTTPException(404, "The saved checkpoint review result is unavailable.")
     reason = f"For your outage recheck scheduled for {review.scheduled_date}, {review.reason[0].lower()}{review.reason[1:]}"
     if repairing:
         reason = f"Your outage recheck scheduled for {review.scheduled_date} scored {result.score}/{outage.TOTAL}, so resume the saved investigation."

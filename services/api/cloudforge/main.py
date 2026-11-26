@@ -3,6 +3,7 @@
 import hashlib
 import os
 import secrets
+import sqlite3
 import time
 import uuid
 from contextlib import contextmanager
@@ -18,11 +19,13 @@ from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.orm import Session, defer
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from . import objective_evidence, packages
 from . import storage_practice, practical_coach, live_lab, overlay, course, course_final, config, coach, coach_blocks, followups, outage, outage_reviews, service_case, result_explanations, selector_questions, selector_notes, note_practice, connection_comparisons
+from .enrollment_scope import cka_edition_filter
 from .exercise_registry import COACH_EXERCISE_IDS, GRADERS, load_exercises
-from .catalog import CURRICULUM, DEFAULT_LESSON_ID, LESSONS, LESSON_BY_ID, get_pack, historical_lesson_title, objective_projection, snapshot_questions
+from .catalog import CURRICULUM, DEFAULT_LESSON_ID, LESSONS, LESSON_BY_ID, get_pack, historical_lesson_title, objective_projection, snapshot_questions, answer_is_correct
 from .database import SCHEMA_VERSION, lock_owner, make_engine, write_session
-from .models import CourseFinal, PolicyConnectionComparison, CoachBlock, CoachSession, FollowupReview, OutageReview, ExerciseDraft, ExerciseResult, Attempt, AuthSession, Completion, IdempotencyRecord, LoginLimit, SchemaVersion, StudyPlan, User, SelectorNote, NoteSuggestionDismissal, ServiceCaseProgress, NotePractice, NotePracticeResult
+from .models import Enrollment, CourseFinal, PolicyConnectionComparison, CoachBlock, CoachSession, FollowupReview, OutageReview, ExerciseDraft, ExerciseResult, Attempt, AuthSession, Completion, IdempotencyRecord, LoginLimit, SchemaVersion, StudyPlan, User, SelectorNote, NoteSuggestionDismissal, ServiceCaseProgress, NotePractice, NotePracticeResult
 from .planning import generate_entries, plan_view
 from .schemas import (
     LiveLabStart, LiveLabDiagnosis, LiveLabView, LiveLabList, LiveLabType, PracticalCoachView, StoragePracticeAccept, StoragePracticeView,
@@ -32,7 +35,7 @@ from .schemas import (
     FollowupCommand, FollowupList, FollowupView, CoachResponse, CoachCommand, CoachStart, CoachScope, AttemptResponse, CompletionInput, CompletionResponse, EmptyInput,
     HealthResponse, LessonResponse, LoginInput, ProgressResponse, ResponseInput,
     SessionResponse, SetupInput, CreateAttemptInput, LessonCatalogResponse,
-    ObjectiveMapResponse, PlanInput, PlanEntryInput, StudyPlanResponse,
+    CertificationReleaseCatalog, ObjectiveEvidenceView, ObjectiveMapResponse, PlanInput, PlanEntryInput, StudyPlanResponse,
     PracticeHistoryResponse, ScheduleReviewInput,
     ExerciseWorkspaceResponse, ExerciseDraftView, SaveExerciseDraft, CheckExerciseDraft, ExerciseResultView,
     ServiceCaseView, InspectCase, RequestCaseHint, SavedResultExplanation, SelectorAnswer, SelectorQuestion,
@@ -87,6 +90,16 @@ def mutation_session(db, request: Request, required=True):
     return record
 
 
+def request_cka_enrollment(db, request: Request, *, mutate=False) -> str:
+    session = mutation_session(db, request) if mutate else session_from_request(db, request, required=True)
+    enrollment_id = db.scalar(select(Enrollment.id).where(
+        Enrollment.owner_id == session.user_id, *cka_edition_filter(),
+    ))
+    if enrollment_id is None:
+        raise APIError(404, "enrollment_not_found", "Your CKA course enrollment could not be found.")
+    return enrollment_id
+
+
 def new_session(db, request: Request, response: Response, user_id=None, previous=None):
     if previous is not None:
         db.delete(previous)
@@ -115,10 +128,10 @@ def session_view(db, record):
     }
 
 
-def owned_attempt(db, owner_id: str, attempt_id: str):
-    lock_owner(db, owner_id)
+def owned_attempt(db, enrollment_id: str, attempt_id: str):
+    lock_owner(db, enrollment_id)
     attempt = db.scalar(select(Attempt).where(
-        Attempt.id == attempt_id, Attempt.owner_id == owner_id,
+        Attempt.id == attempt_id, Attempt.enrollment_id == enrollment_id,
     ).with_for_update())
     if attempt is None:
         raise APIError(404, "attempt_not_found", "Practice attempt not found.")
@@ -129,7 +142,7 @@ def finalize(attempt, status: str, timestamp: float):
     if attempt.status != "in_progress":
         return
     attempt.score = sum(
-        attempt.responses.get(item["id"]) == item["correct_option_id"]
+        answer_is_correct(attempt.responses, item)
         for item in attempt.snapshot
     )
     attempt.status = status
@@ -142,31 +155,67 @@ def expire_if_due(attempt, timestamp: float):
         finalize(attempt, "expired", attempt.deadline_at)
 
 
-def attempt_view(attempt, timestamp: float):
-    closed = attempt.status != "in_progress"
+def attempt_view(attempt, timestamp: float, *, total=5):
+    # Read-only scoped views can display deadline expiry without changing the row.
+    elapsed = attempt.status == "in_progress" and timestamp >= attempt.deadline_at
+    status = "expired" if elapsed else attempt.status
+    closed = status != "in_progress"
     frozen = attempt.snapshot[0] if attempt.snapshot else {}
     return {
-        "id": attempt.id, "status": attempt.status, "revision": attempt.revision,
+        "id": attempt.id, "status": status, "revision": attempt.revision,
         "pack_id": frozen.get("pack_id"), "pack_revision": frozen.get("pack_revision"),
         "curriculum_revision": frozen.get("curriculum_revision"),
         "lesson_id": attempt.lesson_id, "lesson_title": frozen.get("lesson_title") or historical_lesson_title(attempt.lesson_id, attempt.lesson_revision),
         "lesson_revision": attempt.lesson_revision,
         "started_at": iso(attempt.started_at), "deadline_at": iso(attempt.deadline_at),
-        "server_now": iso(timestamp), "submitted_at": iso(attempt.submitted_at),
+        "server_now": iso(timestamp), "submitted_at": iso(attempt.deadline_at if elapsed else attempt.submitted_at),
         "questions": [{
             "id": item["id"], "item_id": item.get("item_id"), "item_revision": item.get("item_revision"), "prompt": item["prompt"],
             "options": [{"id": option["id"], "text": option["text"]} for option in item["options"]],
             "selected_option_id": attempt.responses.get(item["id"]),
         } for item in attempt.snapshot],
-        "score": attempt.score if closed else None,
-        "total": 5,
+        "score": sum(answer_is_correct(attempt.responses, q) for q in attempt.snapshot) if elapsed else attempt.score if closed else None,
+        "total": total,
         "review": [{
             "item_id": item["id"],
-            "correct": attempt.responses.get(item["id"]) == item["correct_option_id"],
+            "correct": answer_is_correct(attempt.responses, item),
             "correct_option_id": item["correct_option_id"],
             "explanation": item["explanation"],
         } for item in attempt.snapshot] if closed else None,
     }
+
+
+def request_key(request):
+    key = request.headers.get("idempotency-key", "")
+    if not key or len(key) > 128 or not key.isascii() or any(ord(c) < 33 for c in key):
+        raise APIError(422, "invalid_idempotency_key", "Provide a nonempty Idempotency-Key of at most 128 printable ASCII characters.")
+    return key
+
+
+def update_answer(attempt, item_id, payload):
+    if payload.revision != attempt.revision:
+        raise APIError(409, "stale_revision", "Answers changed. Reload this attempt before saving.")
+    item = next((q for q in attempt.snapshot if q["id"] == item_id), None)
+    if item is None or (payload.option_id is not None and payload.option_id not in {o["id"] for o in item["options"]}):
+        raise APIError(422, "invalid_answer", "Select an option belonging to this question.")
+    attempt.responses = {**attempt.responses, item_id: payload.option_id}
+    attempt.revision += 1
+
+
+def start_lesson_attempt(db, owner, lesson_id, lesson_revision, timestamp, freeze):
+    active = db.scalars(select(Attempt).where(
+        Attempt.enrollment_id == owner, Attempt.status == "in_progress", Attempt.lesson_id == lesson_id,
+    ).order_by(Attempt.started_at.desc(), Attempt.id.desc()).with_for_update()).all()
+    for item in active:
+        expire_if_due(item, timestamp)
+    attempt = next((item for item in active if item.status == "in_progress"), None)
+    if attempt is None:
+        attempt = Attempt(id=str(uuid.uuid4()), enrollment_id=owner, status="in_progress", lesson_id=lesson_id,
+                          lesson_revision=lesson_revision, revision=0, started_at=timestamp, deadline_at=timestamp + 600,
+                          snapshot=freeze(), responses={})
+        db.add(attempt)
+        db.flush()
+    return attempt
 
 
 def content_for(lesson_id, lesson_by_id=None):
@@ -176,17 +225,17 @@ def content_for(lesson_id, lesson_by_id=None):
     return content
 
 
-def learning_state(db, owner_id, timestamp):
-    completions = {record.lesson_id: record for record in db.scalars(select(Completion).where(Completion.owner_id == owner_id))}
-    attempts = list(db.scalars(select(Attempt).where(Attempt.owner_id == owner_id).order_by(Attempt.started_at.desc(), Attempt.id.desc())))
+def learning_state(db, enrollment_id, timestamp):
+    completions = {record.lesson_id: record for record in db.scalars(select(Completion).where(Completion.enrollment_id == enrollment_id))}
+    attempts = list(db.scalars(select(Attempt).where(Attempt.enrollment_id == enrollment_id).order_by(Attempt.started_at.desc(), Attempt.id.desc())))
     for attempt in attempts:
         expire_if_due(attempt, timestamp)
     return completions, attempts
 
 
-def completed_activity_ids(db, owner_id):
-    studied = set(db.scalars(select(Completion.lesson_id).where(Completion.owner_id == owner_id)))
-    submitted = set(db.scalars(select(Attempt.lesson_id).where(Attempt.owner_id == owner_id, Attempt.status == "submitted")))
+def completed_activity_ids(db, enrollment_id):
+    studied = set(db.scalars(select(Completion.lesson_id).where(Completion.enrollment_id == enrollment_id)))
+    submitted = set(db.scalars(select(Attempt.lesson_id).where(Attempt.enrollment_id == enrollment_id, Attempt.status == "submitted")))
     return studied & submitted
 
 
@@ -228,11 +277,11 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
         review_titles = {}
         if source_ids:
             rows = db.execute(select(Attempt.id, Attempt.lesson_id, Attempt.lesson_revision).where(
-                Attempt.owner_id == plan.owner_id, Attempt.id.in_(source_ids),
+                Attempt.enrollment_id == plan.enrollment_id, Attempt.id.in_(source_ids),
             )).all()
             review_titles = {row.id: historical_lesson_title(row.lesson_id, row.lesson_revision) for row in rows}
         if reservations is None:
-            reservations = list(coach_blocks.reservations(db, plan.owner_id))
+            reservations = list(coach_blocks.reservations(db, plan.enrollment_id))
         return plan_view(plan, completed_ids, catalog_lessons, review_titles, reservations)
 
     @api.middleware("http")
@@ -299,6 +348,7 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
                 id=str(uuid.uuid4()), owner_slot=1, email=payload.email,
                 display_name=payload.display_name, password_hash=HASHER.hash(payload.password),
             )
+            user._cka_package_revision = selected_pack["revision"]
             db.add(user)
             db.flush()
             record = new_session(db, request, response, user.id, record)
@@ -355,9 +405,9 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
     @api.get("/v1/lessons", response_model=LessonCatalogResponse)
     def catalog(request: Request):
         with write_session(api.state.engine) as db:
-            auth = session_from_request(db, request, required=True)
-            lock_owner(db, auth.user_id)
-            completions, attempts = learning_state(db, auth.user_id, now())
+            enrollment_id = request_cka_enrollment(db, request)
+            lock_owner(db, enrollment_id)
+            completions, attempts = learning_state(db, enrollment_id, now())
             summaries = []
             for content in catalog_lessons:
                 record = completions.get(content["id"])
@@ -375,9 +425,9 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
     @api.get("/v1/lessons/{lesson_id}", response_model=LessonResponse)
     def lesson_detail(lesson_id: str, request: Request):
         with Session(api.state.engine) as db:
-            auth = session_from_request(db, request, required=True)
+            enrollment_id = request_cka_enrollment(db, request)
             content = content_for(lesson_id, lesson_by_id)
-            completion = db.get(Completion, (auth.user_id, lesson_id))
+            completion = db.get(Completion, (enrollment_id, lesson_id))
             links = [{"id": task["id"], "title": task["title"]} for task in catalog_exercises
                      if task["lesson_id"] == lesson_id or task["id"] in content.get("exercise_ids", ())]
             return {**content, "exercises": links, "completed": completion is not None, "completed_at": iso(completion.completed_at) if completion else None}
@@ -389,65 +439,49 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
     @api.put("/v1/lessons/{lesson_id}/completion", response_model=CompletionResponse)
     def lesson_completion(lesson_id: str, payload: CompletionInput, request: Request):
         with coach_transaction() as db:
-            auth = mutation_session(db, request)
+            enrollment_id = request_cka_enrollment(db, request, mutate=True)
             content_for(lesson_id, lesson_by_id)
-            lock_owner(db, auth.user_id)
-            record = db.get(Completion, (auth.user_id, lesson_id))
+            lock_owner(db, enrollment_id)
+            record = db.get(Completion, (enrollment_id, lesson_id))
             if payload.completed and record is None:
-                record = Completion(owner_id=auth.user_id, lesson_id=lesson_id, completed_at=now())
+                record = Completion(enrollment_id=enrollment_id, lesson_id=lesson_id, completed_at=now())
                 db.add(record)
             elif not payload.completed and record is not None:
                 db.delete(record)
                 record = None
-            coach.activity_saved(db, auth.user_id, lesson_id, activity="lesson")
+            coach.activity_saved(db, enrollment_id, lesson_id, activity="lesson")
             return {"completed": record is not None, "completed_at": iso(record.completed_at) if record else None}
 
     def resume_or_create_attempt(db, owner, lesson_id, content, timestamp):
-        active = list(db.scalars(select(Attempt).where(
-            Attempt.owner_id == owner, Attempt.status == "in_progress", Attempt.lesson_id == lesson_id,
-        ).order_by(Attempt.started_at.desc()).with_for_update()))
-        for item in active:
-            expire_if_due(item, timestamp)
-        attempt = next((item for item in active if item.status == "in_progress"), None)
-        if attempt is None:
-            attempt = Attempt(
-                id=str(uuid.uuid4()), owner_id=owner, status="in_progress",
-                lesson_id=lesson_id, lesson_revision=content["revision"],
-                revision=0, started_at=timestamp, deadline_at=timestamp + 600,
-                snapshot=snapshot_questions(lesson_id, selected_pack["revision"]), responses={},
-            )
-            db.add(attempt)
-            db.flush()
-        return attempt
+        return start_lesson_attempt(db, owner, lesson_id, content["revision"], timestamp,
+                                    lambda: snapshot_questions(lesson_id, selected_pack["revision"]))
 
     @api.post("/v1/attempts", response_model=AttemptResponse)
     def create_attempt(payload: CreateAttemptInput, request: Request):
-        key = request.headers.get("idempotency-key", "")
-        if not key or len(key) > 128 or not key.isascii() or any(ord(c) < 33 for c in key):
-            raise APIError(422, "invalid_idempotency_key", "Provide a nonempty Idempotency-Key of at most 128 printable ASCII characters.")
+        key = request_key(request)
         with write_session(api.state.engine) as db:
-            auth = mutation_session(db, request)
+            enrollment_id = request_cka_enrollment(db, request, mutate=True)
             content = content_for(payload.lesson_id, lesson_by_id)
-            lock_owner(db, auth.user_id)
+            lock_owner(db, enrollment_id)
             timestamp = now()
             existing = db.scalar(select(IdempotencyRecord).where(
-                IdempotencyRecord.owner_id == auth.user_id, IdempotencyRecord.key == key,
+                IdempotencyRecord.enrollment_id == enrollment_id, IdempotencyRecord.key == key,
             ))
             if existing:
-                attempt = db.get(Attempt, existing.attempt_id)
+                attempt = owned_attempt(db, enrollment_id, existing.attempt_id)
                 if attempt.lesson_id != payload.lesson_id:
                     raise APIError(409, "idempotency_conflict", "This request key belongs to a different lesson.")
                 expire_if_due(attempt, timestamp)
                 return attempt_view(attempt, timestamp)
-            attempt = resume_or_create_attempt(db, auth.user_id, payload.lesson_id, content, timestamp)
-            db.add(IdempotencyRecord(owner_id=auth.user_id, key=key, attempt_id=attempt.id))
+            attempt = resume_or_create_attempt(db, enrollment_id, payload.lesson_id, content, timestamp)
+            db.add(IdempotencyRecord(enrollment_id=enrollment_id, key=key, attempt_id=attempt.id))
             return attempt_view(attempt, timestamp)
 
     @api.get("/v1/attempts/{attempt_id}", response_model=AttemptResponse)
     def get_attempt(attempt_id: str, request: Request):
         with write_session(api.state.engine) as db:
-            auth = session_from_request(db, request, required=True)
-            attempt = owned_attempt(db, auth.user_id, attempt_id)
+            enrollment_id = request_cka_enrollment(db, request)
+            attempt = owned_attempt(db, enrollment_id, attempt_id)
             timestamp = now()
             expire_if_due(attempt, timestamp)
             return attempt_view(attempt, timestamp)
@@ -457,20 +491,14 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
         closed = False
         result = None
         with write_session(api.state.engine) as db:
-            auth = mutation_session(db, request)
-            attempt = owned_attempt(db, auth.user_id, attempt_id)
+            enrollment_id = request_cka_enrollment(db, request, mutate=True)
+            attempt = owned_attempt(db, enrollment_id, attempt_id)
             timestamp = now()
             expire_if_due(attempt, timestamp)
             if attempt.status != "in_progress":
                 closed = True
             else:
-                if payload.revision != attempt.revision:
-                    raise APIError(409, "stale_revision", "Answers changed. Reload this attempt before saving.")
-                item = next((q for q in attempt.snapshot if q["id"] == item_id), None)
-                if item is None or (payload.option_id is not None and payload.option_id not in {o["id"] for o in item["options"]}):
-                    raise APIError(422, "invalid_answer", "Select an option belonging to this question.")
-                attempt.responses = {**attempt.responses, item_id: payload.option_id}
-                attempt.revision += 1
+                update_answer(attempt, item_id, payload)
                 result = attempt_view(attempt, timestamp)
         # Expiration must commit even when the rejected write returns an error.
         if closed:
@@ -480,86 +508,86 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
     @api.post("/v1/attempts/{attempt_id}/submit", response_model=AttemptResponse)
     def submit(attempt_id: str, _payload: EmptyInput, request: Request):
         with coach_transaction() as db:
-            auth = mutation_session(db, request)
-            attempt = owned_attempt(db, auth.user_id, attempt_id)
+            enrollment_id = request_cka_enrollment(db, request, mutate=True)
+            attempt = owned_attempt(db, enrollment_id, attempt_id)
             timestamp = now()
             expire_if_due(attempt, timestamp)
             finalize(attempt, "submitted", timestamp)
-            coach.activity_saved(db, auth.user_id, attempt.lesson_id, activity="diagnostic")
+            coach.activity_saved(db, enrollment_id, attempt.lesson_id, activity="diagnostic")
             return attempt_view(attempt, timestamp)
 
     @api.get("/v1/live-lab/runs", response_model=LiveLabList, response_model_exclude_unset=True)
     def list_live_labs(request: Request, lab_type: LiveLabType = "service"):
         with write_session(api.state.engine) as db:
-            auth = session_from_request(db, request, required=True)
-            lock_owner(db, auth.user_id)
-            return {"runs": [live_lab.current_view(db, row) for row in live_lab.runs(db, auth.user_id, lab_type)]}
+            enrollment_id = request_cka_enrollment(db, request)
+            lock_owner(db, enrollment_id)
+            return {"runs": [live_lab.current_view(db, row) for row in live_lab.runs(db, enrollment_id, lab_type)]}
 
     @api.post("/v1/live-lab/runs", response_model=LiveLabView, response_model_exclude_unset=True)
     def start_live_lab(payload: LiveLabStart, request: Request):
         with write_session(api.state.engine) as db:
-            auth = mutation_session(db, request)
-            return live_lab.current_view(db, live_lab.start(db, auth.user_id, payload.previous_run_id, payload.lab_type))
+            enrollment_id = request_cka_enrollment(db, request, mutate=True)
+            return live_lab.current_view(db, live_lab.start(db, enrollment_id, payload.previous_run_id, payload.lab_type))
 
     @api.get("/v1/live-lab/runs/{run_id}", response_model=LiveLabView, response_model_exclude_unset=True)
     def get_live_lab(run_id: str, request: Request):
         with write_session(api.state.engine) as db:
-            auth = session_from_request(db, request, required=True)
-            lock_owner(db, auth.user_id)
-            return live_lab.current_view(db, live_lab.owned(db, auth.user_id, run_id))
+            enrollment_id = request_cka_enrollment(db, request)
+            lock_owner(db, enrollment_id)
+            return live_lab.current_view(db, live_lab.owned(db, enrollment_id, run_id))
 
     @api.get("/v1/live-lab/runs/{run_id}/coach", response_model=PracticalCoachView)
     def coach_live_practical(run_id: str, request: Request):
         with Session(api.state.engine) as db:
-            auth = session_from_request(db, request, required=True)
-            return practical_coach.recommendation(db, auth.user_id, run_id)
+            enrollment_id = request_cka_enrollment(db, request)
+            return practical_coach.recommendation(db, enrollment_id, run_id)
 
     practice_path = "/v1/live-lab/runs/{run_id}/results/{event_id}/storage-practice"
 
     @api.get(practice_path, response_model=StoragePracticeView)
     def get_storage_practice(run_id: str, event_id: str, request: Request):
         with Session(api.state.engine) as db:
-            auth = session_from_request(db, request, required=True)
-            return storage_practice.view(db, auth.user_id, run_id, event_id)
+            enrollment_id = request_cka_enrollment(db, request)
+            return storage_practice.view(db, enrollment_id, run_id, event_id)
 
     @api.post(practice_path, response_model=StoragePracticeView)
     def link_storage_practice(run_id: str, event_id: str, payload: StoragePracticeAccept, request: Request):
         with write_session(api.state.engine) as db:
-            auth = mutation_session(db, request)
-            return storage_practice.accept(db, auth.user_id, run_id, event_id, payload.expected_storage_run_id)
+            enrollment_id = request_cka_enrollment(db, request, mutate=True)
+            return storage_practice.accept(db, enrollment_id, run_id, event_id, payload.expected_storage_run_id)
 
     @api.post("/v1/live-lab/runs/{run_id}/hint", response_model=LiveLabView, response_model_exclude_unset=True)
     def hint_live_practical(run_id: str, _payload: EmptyInput, request: Request):
         with write_session(api.state.engine) as db:
-            auth = mutation_session(db, request)
-            return live_lab.hint(db, auth.user_id, run_id)
+            enrollment_id = request_cka_enrollment(db, request, mutate=True)
+            return live_lab.hint(db, enrollment_id, run_id)
 
     @api.post("/v1/live-lab/runs/{run_id}/diagnosis", response_model=LiveLabView, response_model_exclude_unset=True)
     def diagnose_live_lab(run_id: str, payload: LiveLabDiagnosis, request: Request):
         with write_session(api.state.engine) as db:
-            auth = mutation_session(db, request)
-            return live_lab.view(db, live_lab.diagnose(db, auth.user_id, run_id, payload))
+            enrollment_id = request_cka_enrollment(db, request, mutate=True)
+            return live_lab.view(db, live_lab.diagnose(db, enrollment_id, run_id, payload))
 
     @api.post("/v1/overlay/runs", response_model=OverlayView)
     def start_overlay(payload: OverlayStart, request: Request):
         with write_session(api.state.engine) as db:
-            auth = mutation_session(db, request)
-            lock_owner(db, auth.user_id)
-            row = overlay.start(db, auth.user_id, payload.variant, lesson_by_id)
+            enrollment_id = request_cka_enrollment(db, request, mutate=True)
+            lock_owner(db, enrollment_id)
+            row = overlay.start(db, enrollment_id, payload.variant, lesson_by_id)
             return overlay.view(db, row)
 
     @api.get("/v1/overlay/runs/{run_id}", response_model=OverlayView)
     def get_overlay(run_id: str, request: Request):
         with Session(api.state.engine) as db:
-            auth = session_from_request(db, request, required=True)
-            return overlay.view(db, overlay.get_run(db, auth.user_id, run_id))
+            enrollment_id = request_cka_enrollment(db, request)
+            return overlay.view(db, overlay.get_run(db, enrollment_id, run_id))
 
     @api.put("/v1/overlay/runs/{run_id}/draft", response_model=OverlayView)
     def save_overlay(run_id: str, payload: OverlayDraft, request: Request):
         with write_session(api.state.engine) as db:
-            auth = mutation_session(db, request)
-            lock_owner(db, auth.user_id)
-            row = overlay.get_run(db, auth.user_id, run_id)
+            enrollment_id = request_cka_enrollment(db, request, mutate=True)
+            lock_owner(db, enrollment_id)
+            row = overlay.get_run(db, enrollment_id, run_id)
             overlay.save_draft(db, row, payload)
             return overlay.view(db, row)
 
@@ -567,8 +595,8 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
     def check_overlay(run_id: str, payload: OverlayCheck, request: Request):
         # A slow/missing client must not hold a database write lock or consume an attempt.
         with Session(api.state.engine) as db:
-            auth = mutation_session(db, request)
-            row = overlay.get_run(db, auth.user_id, run_id)
+            enrollment_id = request_cka_enrollment(db, request, mutate=True)
+            row = overlay.get_run(db, enrollment_id, run_id)
             overlay.ready(row, payload.revision)
             previous = overlay.history(db, row)
             if previous and previous[-1].draft_revision == row.revision:
@@ -576,9 +604,9 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
             inputs, fixture_revision, variant = row.inputs, row.fixture_revision, row.variant
         evidence = overlay.render(inputs, fixture_revision, variant)
         with write_session(api.state.engine) as db:
-            auth = mutation_session(db, request)
-            lock_owner(db, auth.user_id)
-            row = overlay.get_run(db, auth.user_id, run_id)
+            enrollment_id = request_cka_enrollment(db, request, mutate=True)
+            lock_owner(db, enrollment_id)
+            row = overlay.get_run(db, enrollment_id, run_id)
             overlay.ready(row, payload.revision)
             previous = overlay.history(db, row)
             if not previous or previous[-1].draft_revision != row.revision:
@@ -588,18 +616,18 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
     @api.post("/v1/overlay/runs/{run_id}/hint", response_model=OverlayView)
     def hint_overlay(run_id: str, payload: OverlayHint, request: Request):
         with write_session(api.state.engine) as db:
-            auth = mutation_session(db, request)
-            lock_owner(db, auth.user_id)
-            row = overlay.get_run(db, auth.user_id, run_id)
+            enrollment_id = request_cka_enrollment(db, request, mutate=True)
+            lock_owner(db, enrollment_id)
+            row = overlay.get_run(db, enrollment_id, run_id)
             overlay.give_hint(db, row, payload.result_id)
             return overlay.view(db, row)
 
     def course_history(db, owner):
-        return list(db.scalars(select(CourseFinal).where(CourseFinal.owner_id == owner)
+        return list(db.scalars(select(CourseFinal).where(CourseFinal.enrollment_id == owner)
                                .order_by(CourseFinal.number.desc())))
 
     def owned_final(db, owner, attempt_id):
-        row = db.scalar(select(CourseFinal).where(CourseFinal.owner_id == owner, CourseFinal.id == attempt_id))
+        row = db.scalar(select(CourseFinal).where(CourseFinal.enrollment_id == owner, CourseFinal.id == attempt_id))
         if row is None:
             raise APIError(404, "final_not_found", "Course final attempt not found.")
         return row
@@ -607,81 +635,81 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
     @api.get("/v1/course", response_model=CourseView)
     def course_view(request: Request):
         with write_session(api.state.engine) as db:
-            auth = session_from_request(db, request, required=True)
-            lock_owner(db, auth.user_id)
-            completions, attempts = learning_state(db, auth.user_id, now())
-            return course.outline(db, auth.user_id, selected_pack, CURRICULUM, completions, attempts,
-                                  course_history(db, auth.user_id))
+            enrollment_id = request_cka_enrollment(db, request)
+            lock_owner(db, enrollment_id)
+            completions, attempts = learning_state(db, enrollment_id, now())
+            return course.outline(db, enrollment_id, selected_pack, CURRICULUM, completions, attempts,
+                                  course_history(db, enrollment_id))
 
     @api.put("/v1/course/resume", status_code=204)
     def save_course_position(payload: CourseResumeInput, request: Request):
         with write_session(api.state.engine) as db:
-            auth = mutation_session(db, request)
-            lock_owner(db, auth.user_id)
+            enrollment_id = request_cka_enrollment(db, request, mutate=True)
+            lock_owner(db, enrollment_id)
             content_for(payload.lesson_id, lesson_by_id)
-            course.set_position(db, auth.user_id, payload.kind, payload.lesson_id)
+            course.set_position(db, enrollment_id, payload.kind, payload.lesson_id)
             return Response(status_code=204)
 
     @api.post("/v1/course/finals", response_model=CourseFinalView)
     def start_course_final(payload: FinalStart, request: Request):
         with write_session(api.state.engine) as db:
-            auth = mutation_session(db, request)
-            lock_owner(db, auth.user_id)
-            finals = course_history(db, auth.user_id)
+            enrollment_id = request_cka_enrollment(db, request, mutate=True)
+            lock_owner(db, enrollment_id)
+            finals = course_history(db, enrollment_id)
             latest = finals[0] if finals else None
             if latest and latest.result is None:
-                course.set_position(db, auth.user_id, "final", latest.id)
+                course.set_position(db, enrollment_id, "final", latest.id)
                 return course_final.view(latest)
             if payload.previous_attempt_id != (latest.id if latest else None):
                 raise APIError(409, "final_changed", "Reopen the course to retry from your latest final.")
             bank = course_final.load_bank(selected_pack, CURRICULUM)
-            row = CourseFinal(id=str(uuid.uuid4()), owner_id=auth.user_id, number=len(finals) + 1, revision=0,
+            row = CourseFinal(id=str(uuid.uuid4()), enrollment_id=enrollment_id, number=len(finals) + 1, revision=0,
                               snapshot=course_final.assignment(bank, selected_pack, finals), responses={}, manifests={})
             db.add(row)
-            course.set_position(db, auth.user_id, "final", row.id)
+            course.set_position(db, enrollment_id, "final", row.id)
             return course_final.view(row)
 
     @api.get("/v1/course/finals/{attempt_id}", response_model=CourseFinalView)
     def get_course_final(attempt_id: str, request: Request):
         with Session(api.state.engine) as db:
-            auth = session_from_request(db, request, required=True)
-            return course_final.view(owned_final(db, auth.user_id, attempt_id))
+            enrollment_id = request_cka_enrollment(db, request)
+            return course_final.view(owned_final(db, enrollment_id, attempt_id))
 
     @api.put("/v1/course/finals/{attempt_id}/draft", response_model=CourseFinalView)
     def save_course_final(attempt_id: str, payload: FinalDraft, request: Request):
         with write_session(api.state.engine) as db:
-            auth = mutation_session(db, request)
-            lock_owner(db, auth.user_id)
-            row = owned_final(db, auth.user_id, attempt_id)
+            enrollment_id = request_cka_enrollment(db, request, mutate=True)
+            lock_owner(db, enrollment_id)
+            row = owned_final(db, enrollment_id, attempt_id)
             if row.result is not None or payload.revision != row.revision:
                 raise APIError(409, "final_changed", "Reopen this final before saving changes.")
             try:
                 course_final.save_draft(row, payload)
             except ValueError as exc:
                 raise APIError(422, "invalid_final_draft", str(exc))
-            course.set_position(db, auth.user_id, "final", row.id)
+            course.set_position(db, enrollment_id, "final", row.id)
             return course_final.view(row)
 
     @api.post("/v1/course/finals/{attempt_id}/submit", response_model=CourseFinalView)
     def submit_course_final(attempt_id: str, payload: FinalSubmit, request: Request):
         with write_session(api.state.engine) as db:
-            auth = mutation_session(db, request)
-            lock_owner(db, auth.user_id)
-            row = owned_final(db, auth.user_id, attempt_id)
+            enrollment_id = request_cka_enrollment(db, request, mutate=True)
+            lock_owner(db, enrollment_id)
+            row = owned_final(db, enrollment_id, attempt_id)
             if row.result is None:
                 if payload.revision != row.revision:
                     raise APIError(409, "final_changed", "Reopen this final before submitting the saved draft.")
                 course_final.grade(row)
-                course.set_position(db, auth.user_id, "final", row.id)
+                course.set_position(db, enrollment_id, "final", row.id)
             return course_final.view(row)
 
     @api.get("/v1/progress", response_model=ProgressResponse)
     def progress(request: Request):
         with write_session(api.state.engine) as db:
-            auth = session_from_request(db, request, required=True)
-            lock_owner(db, auth.user_id)
+            enrollment_id = request_cka_enrollment(db, request)
+            lock_owner(db, enrollment_id)
             timestamp = now()
-            completions, attempts = learning_state(db, auth.user_id, timestamp)
+            completions, attempts = learning_state(db, enrollment_id, timestamp)
             completion = completions.get(DEFAULT_LESSON_ID)
             closed = [a for a in attempts if a.status != "in_progress"]
             active = next((a for a in attempts if a.status == "in_progress"), None)
@@ -700,11 +728,11 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
     @api.get("/v1/practice-history", response_model=PracticeHistoryResponse)
     def practice_history(request: Request):
         with write_session(api.state.engine) as db:
-            auth = session_from_request(db, request, required=True)
-            lock_owner(db, auth.user_id)
+            enrollment_id = request_cka_enrollment(db, request)
+            lock_owner(db, enrollment_id)
             timestamp = now()
             overdue = db.scalars(select(Attempt).where(
-                Attempt.owner_id == auth.user_id, Attempt.status == "in_progress",
+                Attempt.enrollment_id == enrollment_id, Attempt.status == "in_progress",
                 Attempt.deadline_at <= timestamp,
             ).with_for_update())
             for attempt in overdue:
@@ -714,7 +742,7 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
             closed = db.execute(select(
                 Attempt.id, Attempt.lesson_id, Attempt.lesson_revision, Attempt.status, Attempt.submitted_at, Attempt.score,
             ).where(
-                Attempt.owner_id == auth.user_id, Attempt.status.in_(("submitted", "expired")),
+                Attempt.enrollment_id == enrollment_id, Attempt.status.in_(("submitted", "expired")),
             ).order_by(Attempt.submitted_at.desc(), Attempt.id.desc())).all()
             return {"attempts": [{
                 "id": attempt.id, "lesson_id": attempt.lesson_id,
@@ -726,9 +754,9 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
     @api.get("/v1/objectives", response_model=ObjectiveMapResponse)
     def objectives(request: Request):
         with write_session(api.state.engine) as db:
-            auth = session_from_request(db, request, required=True)
-            lock_owner(db, auth.user_id)
-            completions, attempts = learning_state(db, auth.user_id, now())
+            enrollment_id = request_cka_enrollment(db, request)
+            lock_owner(db, enrollment_id)
+            completions, attempts = learning_state(db, enrollment_id, now())
             started = {attempt.lesson_id for attempt in attempts}
             objective_map = objective_projection(selected_pack, completions, started)
             for domain in objective_map["domains"]:
@@ -737,15 +765,32 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
                     outcome.update(exercises=links, exercise_count=len(links))
             return objective_map
 
+    @api.get("/v1/certifications/releases", response_model=CertificationReleaseCatalog)
+    def list_certification_releases(request: Request):
+        with Session(api.state.engine) as db:
+            session_from_request(db, request, required=True)
+        try:
+            return packages.catalog(packages.registry_path())
+        except (OSError, ValueError, KeyError, sqlite3.Error):
+            raise APIError(503, "catalog_unavailable", "The certification release catalog could not be read.")
+
+    @api.get("/v1/objectives/{objective_id}/evidence", response_model=ObjectiveEvidenceView)
+    def read_objective_evidence(objective_id: str, request: Request):
+        with Session(api.state.engine) as db:
+            enrollment_id = request_cka_enrollment(db, request)
+            if objective_id not in objective_evidence.OBJECTIVES:
+                raise APIError(404, "objective_evidence_not_found", "Evidence detail is unavailable for this objective.")
+            return objective_evidence.project(db, enrollment_id, objective_id, selected_pack, catalog_exercises, now())
+
     def owned_followup(db, owner, review_id):
         row = db.get(FollowupReview, review_id)
-        if row is None or row.owner_id != owner or row.source_exercise_id not in review_sources:
+        if row is None or row.enrollment_id != owner or row.source_exercise_id not in review_sources:
             raise APIError(404, "review_not_found", "This follow-up review could not be found.")
         return row
 
     def scheduled_review(db, owner, review_id):
         delayed = db.get(OutageReview, review_id)
-        if delayed and delayed.owner_id == owner:
+        if delayed and delayed.enrollment_id == owner:
             return delayed
         return owned_followup(db, owner, review_id)
 
@@ -767,31 +812,31 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
     def exercise_workspace(exercise_id: str, request: Request):
         tracked = exercise_id.startswith(followups.PREFIX)
         with (write_session(api.state.engine) if tracked else Session(api.state.engine)) as db:
-            auth = session_from_request(db, request, required=True)
+            enrollment_id = request_cka_enrollment(db, request)
             if tracked:
-                lock_owner(db, auth.user_id)
-            exercise = current_exercise(db, auth.user_id, exercise_id, read_only=True)
-            draft = db.get(ExerciseDraft, (auth.user_id, exercise_id))
+                lock_owner(db, enrollment_id)
+            exercise = current_exercise(db, enrollment_id, exercise_id, read_only=True)
+            draft = db.get(ExerciseDraft, (enrollment_id, exercise_id))
             history = db.scalars(select(ExerciseResult).options(defer(ExerciseResult.snapshot)).where(
-                ExerciseResult.owner_id == auth.user_id, ExerciseResult.exercise_id == exercise_id,
+                ExerciseResult.enrollment_id == enrollment_id, ExerciseResult.exercise_id == exercise_id,
             ).order_by(ExerciseResult.draft_revision.desc()))
-            state = service_case.progress(db, auth.user_id, exercise) if "fixture" in exercise else None
+            state = service_case.progress(db, enrollment_id, exercise) if "fixture" in exercise else None
             draft_state = state
             if draft and "fixture" in exercise and draft.exercise_revision != exercise["revision"]:
-                draft_state = service_case.progress(db, auth.user_id, {**exercise, "revision": draft.exercise_revision})
+                draft_state = service_case.progress(db, enrollment_id, {**exercise, "revision": draft.exercise_revision})
             return {"exercise": exercise, "draft": exercise_draft_view(draft, draft_state) if draft else None,
                     "case": service_case.view(exercise["fixture"], state) if "fixture" in exercise else None,
                     "results": [exercise_summary(row) for row in history]}
 
     def writable_case(db, request, exercise_id, revision):
-        auth = mutation_session(db, request)
-        lock_owner(db, auth.user_id)
-        exercise = current_exercise(db, auth.user_id, exercise_id)
+        enrollment_id = request_cka_enrollment(db, request, mutate=True)
+        lock_owner(db, enrollment_id)
+        exercise = current_exercise(db, enrollment_id, exercise_id)
         if "fixture" not in exercise:
             raise APIError(404, "case_not_found", "The troubleshooting case could not be found.")
         if exercise["revision"] != revision:
             raise APIError(409, "exercise_changed", "Reload the updated case before continuing.")
-        return exercise, service_case.progress(db, auth.user_id, exercise, create=True)
+        return exercise, service_case.progress(db, enrollment_id, exercise, create=True)
 
     @api.post("/v1/exercises/{exercise_id}/inspect", response_model=ServiceCaseView)
     def inspect_case(exercise_id: str, payload: InspectCase, request: Request):
@@ -814,10 +859,10 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
     @api.put("/v1/exercises/{exercise_id}/draft", response_model=ExerciseDraftView)
     def save_exercise_draft(exercise_id: str, payload: SaveExerciseDraft, request: Request):
         with write_session(api.state.engine) as db:
-            auth = mutation_session(db, request)
-            lock_owner(db, auth.user_id)
-            exercise = current_exercise(db, auth.user_id, exercise_id)
-            draft = db.get(ExerciseDraft, (auth.user_id, exercise_id))
+            enrollment_id = request_cka_enrollment(db, request, mutate=True)
+            lock_owner(db, enrollment_id)
+            exercise = current_exercise(db, enrollment_id, exercise_id)
+            draft = db.get(ExerciseDraft, (enrollment_id, exercise_id))
             if payload.exercise_revision != exercise["revision"]:
                 raise APIError(409, "exercise_changed", "The exercise changed. Reload its instructions before saving.")
             if payload.revision != (draft.revision if draft else 0):
@@ -825,14 +870,14 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
             state = None
             diagnosis_changed = False
             if "fixture" in exercise:
-                state = service_case.progress(db, auth.user_id, exercise, create=True)
+                state = service_case.progress(db, enrollment_id, exercise, create=True)
                 if "diagnosis" in payload.model_fields_set:
                     diagnosis_changed = state.diagnosis != payload.diagnosis
                     state.diagnosis = payload.diagnosis
             elif payload.diagnosis is not None:
                 raise APIError(422, "unexpected_diagnosis", "A diagnosis belongs to a troubleshooting case.")
             if draft is None:
-                draft = ExerciseDraft(owner_id=auth.user_id, exercise_id=exercise_id, revision=0)
+                draft = ExerciseDraft(enrollment_id=enrollment_id, exercise_id=exercise_id, revision=0)
                 db.add(draft)
             if draft.manifest != payload.manifest or draft.exercise_revision != exercise["revision"] or diagnosis_changed:
                 draft.manifest = payload.manifest
@@ -844,39 +889,39 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
     @api.post("/v1/exercises/{exercise_id}/check", response_model=ExerciseResultView)
     def check_exercise(exercise_id: str, payload: CheckExerciseDraft, request: Request):
         with coach_transaction() as db:
-            auth = mutation_session(db, request)
-            lock_owner(db, auth.user_id)
+            enrollment_id = request_cka_enrollment(db, request, mutate=True)
+            lock_owner(db, enrollment_id)
             # An identical retry returns its original snapshot even after an edit or update.
             existing = db.scalar(select(ExerciseResult).where(
-                ExerciseResult.owner_id == auth.user_id, ExerciseResult.exercise_id == exercise_id,
+                ExerciseResult.enrollment_id == enrollment_id, ExerciseResult.exercise_id == exercise_id,
                 ExerciseResult.draft_revision == payload.draft_revision,
             ))
             if existing is not None and existing.exercise_revision == payload.exercise_revision:
                 return {**exercise_summary(existing), **existing.snapshot}
-            exercise = current_exercise(db, auth.user_id, exercise_id)
-            draft = db.get(ExerciseDraft, (auth.user_id, exercise_id))
+            exercise = current_exercise(db, enrollment_id, exercise_id)
+            draft = db.get(ExerciseDraft, (enrollment_id, exercise_id))
             if (draft is None or draft.revision != payload.draft_revision
                     or payload.exercise_revision != exercise["revision"] or draft.exercise_revision != exercise["revision"]):
                 raise APIError(409, "draft_changed", "Review and save your draft for the current exercise before checking.")
             is_followup = exercise_id.startswith(followups.PREFIX)
             grader_id = followups.TEMPLATES[exercise["objective_id"]] if is_followup else exercise_id
             grader = GRADERS[grader_id, exercise["grader_revision"]]
-            review = owned_followup(db, auth.user_id, exercise_id[len(followups.PREFIX):]) if is_followup else None
+            review = owned_followup(db, enrollment_id, exercise_id[len(followups.PREFIX):]) if is_followup else None
             case_snapshot = {}
             if "fixture" in exercise:
-                state = service_case.progress(db, auth.user_id, exercise)
+                state = service_case.progress(db, enrollment_id, exercise)
                 feedback, diagnostic = grader.check(draft.manifest, exercise["requirements"],
                     fixture=exercise["fixture"], diagnosis=state.diagnosis if state else None)
                 passed = all(row["passed"] for row in feedback)
                 outcome = followups.service_pass(db, review) if review and passed else None
-                case_snapshot["case"] = service_case.result_view(db, auth.user_id, exercise, state, passed, review_outcome=outcome)
+                case_snapshot["case"] = service_case.result_view(db, enrollment_id, exercise, state, passed, review_outcome=outcome)
             else:
                 feedback, diagnostic = grader.check(draft.manifest, exercise["requirements"])
             instructions = exercise["instructions"]
             if exercise.get("input_notice"):
                 instructions = exercise["input_notice"] + "\n\n" + instructions
             result = ExerciseResult(
-                id=str(uuid.uuid4()), owner_id=auth.user_id, exercise_id=exercise_id,
+                id=str(uuid.uuid4()), enrollment_id=enrollment_id, exercise_id=exercise_id,
                 draft_revision=draft.revision, exercise_revision=exercise["revision"],
                 grader_revision=exercise["grader_revision"], title=exercise["title"], checked_at=now(),
                 score=sum(row["passed"] for row in feedback), total=len(feedback),
@@ -887,14 +932,14 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
             if review:
                 db.flush()
                 followups.record_check(db, review, result)
-                coach.sync_all_reviews(db, auth.user_id, followups.today(result.checked_at), review_sources)
+                coach.sync_all_reviews(db, enrollment_id, followups.today(result.checked_at), review_sources)
             else:
-                coach.activity_saved(db, auth.user_id, exercise_id, result, review_sources=review_sources)
+                coach.activity_saved(db, enrollment_id, exercise_id, result, review_sources=review_sources)
             return {**exercise_summary(result), **result.snapshot}
 
     def owned_exercise_result(db, owner, result_id):
         result = db.scalar(select(ExerciseResult).where(
-            ExerciseResult.id == result_id, ExerciseResult.owner_id == owner,
+            ExerciseResult.id == result_id, ExerciseResult.enrollment_id == owner,
         ))
         if result is None:
             raise APIError(404, "result_not_found", "The saved exercise result could not be found.")
@@ -903,15 +948,15 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
     @api.get("/v1/exercise-results/{result_id}", response_model=ExerciseResultView)
     def read_exercise_result(result_id: str, request: Request):
         with Session(api.state.engine) as db:
-            auth = session_from_request(db, request, required=True)
-            result = owned_exercise_result(db, auth.user_id, result_id)
+            enrollment_id = request_cka_enrollment(db, request)
+            result = owned_exercise_result(db, enrollment_id, result_id)
             return {**exercise_summary(result), **result.snapshot}
 
     @api.get("/v1/exercise-results/{result_id}/connection-comparison", response_model=NetworkPolicyComparison)
     def saved_connection_comparison(result_id: str, request: Request):
         with Session(api.state.engine) as db:
-            auth = session_from_request(db, request, required=True)
-            owned_exercise_result(db, auth.user_id, result_id)
+            enrollment_id = request_cka_enrollment(db, request)
+            owned_exercise_result(db, enrollment_id, result_id)
             saved = db.get(PolicyConnectionComparison, result_id)
             if saved is None:
                 raise APIError(404, "comparison_not_found", "No connection comparison has been requested for this check.")
@@ -920,15 +965,15 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
     @api.get("/v1/exercise-results/{result_id}/connection-comparison/draft-preview", response_model=NetworkPolicyDraftPreview)
     def preview_draft_connection(result_id: str, request: Request, draft_revision: int = Query(ge=1)):
         with Session(api.state.engine) as db:
-            auth = session_from_request(db, request, required=True)
-            result = owned_exercise_result(db, auth.user_id, result_id)
+            enrollment_id = request_cka_enrollment(db, request)
+            result = owned_exercise_result(db, enrollment_id, result_id)
             saved = db.get(PolicyConnectionComparison, result.id)
             if saved is None:
                 raise APIError(404, "comparison_not_found", "No connection comparison has been requested for this check.")
             comparison = NetworkPolicyComparison.model_validate(saved.answer)
             if comparison.status != "demonstrated" or comparison.connection is None:
                 raise APIError(409, "no_connection", "The saved comparison has no concrete connection to preview.")
-            draft = db.get(ExerciseDraft, (auth.user_id, result.exercise_id))
+            draft = db.get(ExerciseDraft, (enrollment_id, result.exercise_id))
             if draft is None or draft.revision != draft_revision:
                 raise APIError(409, "draft_conflict", "Reopen the current saved draft to preview its latest revision.")
             return connection_comparisons.preview_draft(comparison, draft)
@@ -936,9 +981,9 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
     @api.post("/v1/exercise-results/{result_id}/connection-comparison", response_model=NetworkPolicyComparison)
     def request_connection_comparison(result_id: str, request: Request):
         with write_session(api.state.engine) as db:
-            auth = mutation_session(db, request)
-            lock_owner(db, auth.user_id)
-            result = owned_exercise_result(db, auth.user_id, result_id)
+            enrollment_id = request_cka_enrollment(db, request, mutate=True)
+            lock_owner(db, enrollment_id)
+            result = owned_exercise_result(db, enrollment_id, result_id)
             saved = db.get(PolicyConnectionComparison, result.id)
             if saved is not None:
                 return saved.answer
@@ -948,7 +993,7 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
             repair_miss_id = None
             if answer.status == "demonstrated":
                 latest = db.scalar(select(ExerciseResult).where(
-                    ExerciseResult.owner_id == auth.user_id, ExerciseResult.exercise_id == result.exercise_id
+                    ExerciseResult.enrollment_id == enrollment_id, ExerciseResult.exercise_id == result.exercise_id
                 ).order_by(ExerciseResult.draft_revision.desc()).limit(1))
                 if latest.score < latest.total:
                     repair_miss_id = latest.id
@@ -959,9 +1004,9 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
     @api.post("/v1/exercise-results/{result_id}/explanation/{requirement_id}", response_model=SavedResultExplanation)
     def explain_exercise_result(result_id: str, requirement_id: str, request: Request):
         with write_session(api.state.engine) as db:
-            auth = mutation_session(db, request)
-            lock_owner(db, auth.user_id)
-            result = owned_exercise_result(db, auth.user_id, result_id)
+            enrollment_id = request_cka_enrollment(db, request, mutate=True)
+            lock_owner(db, enrollment_id)
+            result = owned_exercise_result(db, enrollment_id, result_id)
             failed = next((row for row in result.snapshot["feedback"]
                            if row["id"] == requirement_id and row["passed"] is False), None)
             if failed is None:
@@ -974,9 +1019,9 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
     @api.post("/v1/exercise-results/{result_id}/selector-questions/{question}", response_model=SelectorAnswer)
     def ask_about_selector(result_id: str, question: SelectorQuestion, request: Request):
         with write_session(api.state.engine) as db:
-            auth = mutation_session(db, request)
-            lock_owner(db, auth.user_id)
-            result = owned_exercise_result(db, auth.user_id, result_id)
+            enrollment_id = request_cka_enrollment(db, request, mutate=True)
+            lock_owner(db, enrollment_id)
+            result = owned_exercise_result(db, enrollment_id, result_id)
             failed = selector_notes.selector_miss(result)
             if failed is None:
                 raise APIError(404, "finding_not_found", "This saved check has no eligible inventory Service selector miss.")
@@ -991,8 +1036,8 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
                 "citation": note.evidence["citation"], "created_at": iso(note.created_at),
                 "updated_at": iso(note.updated_at), "revision": note.revision}
 
-    def owned_note(db, owner_id, note_id):
-        note = db.scalar(select(SelectorNote).where(SelectorNote.id == note_id, SelectorNote.owner_id == owner_id))
+    def owned_note(db, enrollment_id, note_id):
+        note = db.scalar(select(SelectorNote).where(SelectorNote.id == note_id, SelectorNote.enrollment_id == enrollment_id))
         if note is None:
             raise APIError(404, "note_not_found", "This note could not be found.")
         return note
@@ -1000,10 +1045,10 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
     @api.post("/v1/exercise-results/{result_id}/selector-questions/{question}/note", response_model=SelectorNoteView)
     def save_selector_note(result_id: str, question: SelectorQuestion, payload: SaveSelectorNote, request: Request):
         with write_session(api.state.engine) as db:
-            auth = mutation_session(db, request)
-            lock_owner(db, auth.user_id)
-            result = owned_exercise_result(db, auth.user_id, result_id)
-            existing = db.scalar(select(SelectorNote).where(SelectorNote.owner_id == auth.user_id,
+            enrollment_id = request_cka_enrollment(db, request, mutate=True)
+            lock_owner(db, enrollment_id)
+            result = owned_exercise_result(db, enrollment_id, result_id)
+            existing = db.scalar(select(SelectorNote).where(SelectorNote.enrollment_id == enrollment_id,
                                  SelectorNote.result_id == result_id, SelectorNote.question == question))
             if existing:
                 return note_view(existing)
@@ -1015,11 +1060,11 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
                 raise APIError(409, "insufficient_evidence", answer.explanation)
             # The save endpoint must not become a way to obtain a supported
             # answer while the learner's repair still appears unassisted.
-            progress = db.get(ServiceCaseProgress, (auth.user_id, result.exercise_id, result.exercise_revision))
+            progress = db.get(ServiceCaseProgress, (enrollment_id, result.exercise_id, result.exercise_revision))
             if not progress or not any(hint["result_id"] == result_id for hint in progress.hints):
                 raise APIError(409, "ask_first", "Ask the selector question before saving its takeaway.")
             timestamp = now()
-            note = SelectorNote(id=str(uuid.uuid4()), owner_id=auth.user_id, result_id=result_id,
+            note = SelectorNote(id=str(uuid.uuid4()), enrollment_id=enrollment_id, result_id=result_id,
                                 question=question, failure_type=failed["finding"], text=payload.text,
                                 evidence=answer.model_dump(), created_at=timestamp, updated_at=timestamp, revision=1)
             db.add(note)
@@ -1028,19 +1073,19 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
     @api.get("/v1/notes", response_model=SelectorNotesList)
     def list_selector_notes(request: Request):
         with Session(api.state.engine) as db:
-            auth = session_from_request(db, request, required=True)
-            notes = db.scalars(select(SelectorNote).where(SelectorNote.owner_id == auth.user_id)
+            enrollment_id = request_cka_enrollment(db, request)
+            notes = db.scalars(select(SelectorNote).where(SelectorNote.enrollment_id == enrollment_id)
                                .order_by(SelectorNote.created_at.desc(), SelectorNote.id.asc()))
             return {"notes": [note_view(note) for note in notes]}
 
     @api.get("/v1/notes/{note_id}", response_model=SelectorNoteView)
     def read_selector_note(note_id: str, request: Request):
         with Session(api.state.engine) as db:
-            auth = session_from_request(db, request, required=True)
-            return note_view(owned_note(db, auth.user_id, note_id))
+            enrollment_id = request_cka_enrollment(db, request)
+            return note_view(owned_note(db, enrollment_id, note_id))
 
-    def owned_note_practice(db, owner_id, practice_id):
-        practice = db.scalar(select(NotePractice).where(NotePractice.id == practice_id, NotePractice.owner_id == owner_id))
+    def owned_note_practice(db, enrollment_id, practice_id):
+        practice = db.scalar(select(NotePractice).where(NotePractice.id == practice_id, NotePractice.enrollment_id == enrollment_id))
         if practice is None:
             raise APIError(404, "practice_not_found", "This note practice could not be found.")
         return practice
@@ -1048,22 +1093,22 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
     @api.post("/v1/notes/{note_id}/practice", response_model=NotePracticeView)
     def open_note_practice(note_id: str, request: Request):
         with write_session(api.state.engine) as db:
-            auth = mutation_session(db, request)
-            lock_owner(db, auth.user_id)
-            note = owned_note(db, auth.user_id, note_id)
+            enrollment_id = request_cka_enrollment(db, request, mutate=True)
+            lock_owner(db, enrollment_id)
+            note = owned_note(db, enrollment_id, note_id)
             return note_practice.view(db, note_practice.open_for_note(db, note))
 
     @api.get("/v1/note-practices/{practice_id}", response_model=NotePracticeView)
     def get_note_practice(practice_id: str, request: Request):
         with Session(api.state.engine) as db:
-            auth = session_from_request(db, request, required=True)
-            return note_practice.view(db, owned_note_practice(db, auth.user_id, practice_id))
+            enrollment_id = request_cka_enrollment(db, request)
+            return note_practice.view(db, owned_note_practice(db, enrollment_id, practice_id))
 
     @api.get("/v1/note-practices/{practice_id}/results/{prediction_id}/handoff", response_model=NoteRepairHandoff)
     def prediction_repair_handoff(practice_id: str, prediction_id: str, request: Request):
         with Session(api.state.engine) as db:
-            auth = session_from_request(db, request, required=True)
-            practice = owned_note_practice(db, auth.user_id, practice_id)
+            enrollment_id = request_cka_enrollment(db, request)
+            practice = owned_note_practice(db, enrollment_id, practice_id)
             prediction = db.scalar(select(NotePracticeResult).where(
                 NotePracticeResult.id == prediction_id, NotePracticeResult.practice_id == practice.id))
             if prediction is None:
@@ -1072,9 +1117,9 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
 
     def write_note_prediction(practice_id, payload, request, *, check):
         with write_session(api.state.engine) as db:
-            auth = mutation_session(db, request)
-            lock_owner(db, auth.user_id)
-            practice = owned_note_practice(db, auth.user_id, practice_id)
+            enrollment_id = request_cka_enrollment(db, request, mutate=True)
+            lock_owner(db, enrollment_id)
+            practice = owned_note_practice(db, enrollment_id, practice_id)
             pod_ids = {pod["id"] for pod in practice.fixture["pods"]}
             selected = sorted(payload.selected_pod_ids)
             if not pod_ids.issuperset(selected):
@@ -1120,9 +1165,9 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
     @api.patch("/v1/notes/{note_id}", response_model=SelectorNoteView)
     def edit_selector_note(note_id: str, payload: EditSelectorNote, request: Request):
         with write_session(api.state.engine) as db:
-            auth = mutation_session(db, request)
-            lock_owner(db, auth.user_id)
-            note = owned_note(db, auth.user_id, note_id)
+            enrollment_id = request_cka_enrollment(db, request, mutate=True)
+            lock_owner(db, enrollment_id)
+            note = owned_note(db, enrollment_id, note_id)
             if note.text != payload.text:
                 if payload.revision != note.revision:
                     raise APIError(409, "note_changed", "This note changed. Reopen it before saving your edit.")
@@ -1134,36 +1179,36 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
     @api.delete("/v1/notes/{note_id}", status_code=204)
     def delete_selector_note(note_id: str, request: Request):
         with write_session(api.state.engine) as db:
-            auth = mutation_session(db, request)
-            lock_owner(db, auth.user_id)
-            db.delete(owned_note(db, auth.user_id, note_id))
+            enrollment_id = request_cka_enrollment(db, request, mutate=True)
+            lock_owner(db, enrollment_id)
+            db.delete(owned_note(db, enrollment_id, note_id))
         return Response(status_code=204)
 
     @api.get("/v1/exercise-results/{result_id}/note-suggestion", response_model=NoteSuggestionResponse)
     def read_note_suggestion(result_id: str, request: Request):
         with Session(api.state.engine) as db:
-            auth = session_from_request(db, request, required=True)
-            result = owned_exercise_result(db, auth.user_id, result_id)
+            enrollment_id = request_cka_enrollment(db, request)
+            result = owned_exercise_result(db, enrollment_id, result_id)
             match = selector_notes.suggestion(db, result)
             return {"suggestion": {"note": note_view(match[0]), "reason": match[1]} if match else None}
 
     @api.post("/v1/exercise-results/{result_id}/note-suggestion/dismiss", response_model=NoteSuggestionResponse)
     def dismiss_note_suggestion(result_id: str, request: Request):
         with write_session(api.state.engine) as db:
-            auth = mutation_session(db, request)
-            lock_owner(db, auth.user_id)
-            result = owned_exercise_result(db, auth.user_id, result_id)
+            enrollment_id = request_cka_enrollment(db, request, mutate=True)
+            lock_owner(db, enrollment_id)
+            result = owned_exercise_result(db, enrollment_id, result_id)
             if selector_notes.suggestion(db, result):
-                db.add(NoteSuggestionDismissal(owner_id=auth.user_id, result_id=result_id))
+                db.add(NoteSuggestionDismissal(enrollment_id=enrollment_id, result_id=result_id))
             return {"suggestion": None}
 
     @api.get("/v1/coach/followups", response_model=FollowupList)
     def list_followups(request: Request):
         with Session(api.state.engine) as db:
-            auth = session_from_request(db, request, required=True)
-            rows = list(db.scalars(select(FollowupReview).where(FollowupReview.owner_id == auth.user_id,
+            enrollment_id = request_cka_enrollment(db, request)
+            rows = list(db.scalars(select(FollowupReview).where(FollowupReview.enrollment_id == enrollment_id,
                                                                  FollowupReview.source_exercise_id.in_(review_sources))))
-            rows.extend(db.scalars(select(OutageReview).where(OutageReview.owner_id == auth.user_id)))
+            rows.extend(db.scalars(select(OutageReview).where(OutageReview.enrollment_id == enrollment_id)))
             rows.sort(key=lambda row: row.id)
             rows.sort(key=lambda row: row.repaired_on, reverse=True)
             day = followups.today(now())
@@ -1172,26 +1217,26 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
     @api.get("/v1/coach/followups/{review_id}", response_model=FollowupView)
     def read_followup(review_id: str, request: Request):
         with Session(api.state.engine) as db:
-            auth = session_from_request(db, request, required=True)
-            return followups.view(scheduled_review(db, auth.user_id, review_id), followups.today(now()))
+            enrollment_id = request_cka_enrollment(db, request)
+            return followups.view(scheduled_review(db, enrollment_id, review_id), followups.today(now()))
 
     @api.post("/v1/coach/followups/{review_id}", response_model=FollowupView)
     def edit_followup(review_id: str, payload: FollowupCommand, request: Request):
         with coach_transaction() as db:
-            auth = mutation_session(db, request)
-            lock_owner(db, auth.user_id)
-            row = scheduled_review(db, auth.user_id, review_id)
+            enrollment_id = request_cka_enrollment(db, request, mutate=True)
+            lock_owner(db, enrollment_id)
+            row = scheduled_review(db, enrollment_id, review_id)
             day = followups.today(now())
             try:
                 followups.command(row, payload, day)
-                coach.sync_all_reviews(db, auth.user_id, day, review_sources)
+                coach.sync_all_reviews(db, enrollment_id, day, review_sources)
             except ValueError as error:
                 raise APIError(409, "review_changed", str(error)) from error
             return followups.view(row, day)
 
     def expire_due_coach_attempts(db, owner):
         timestamp = now()
-        overdue = select(Attempt).where(Attempt.owner_id == owner, Attempt.lesson_id.in_(coach.OBJECTIVE_LESSONS.values()),
+        overdue = select(Attempt).where(Attempt.enrollment_id == owner, Attempt.lesson_id.in_(coach.OBJECTIVE_LESSONS.values()),
                                         Attempt.status == "in_progress", Attempt.deadline_at <= timestamp)
         for attempt in db.scalars(overdue):
             expire_if_due(attempt, timestamp)
@@ -1205,16 +1250,16 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
     @api.get("/v1/coach", response_model=CoachResponse)
     def read_coach(request: Request, scope: CoachScope = coach.WORKLOADS, session_id: str | None = None):
         with coach_transaction() as db:
-            auth = session_from_request(db, request, required=True)
+            enrollment_id = request_cka_enrollment(db, request)
             require_coach_pack(scope if not session_id else None)
-            lock_owner(db, auth.user_id)
-            expire_due_coach_attempts(db, auth.user_id)
+            lock_owner(db, enrollment_id)
+            expire_due_coach_attempts(db, enrollment_id)
             if session_id:
                 row = db.get(CoachSession, session_id)
-                if row is None or row.owner_id != auth.user_id:
+                if row is None or row.enrollment_id != enrollment_id:
                     raise APIError(404, "coach_not_found", "This coaching session is unavailable.")
             else:
-                row = coach.latest_session(db, auth.user_id, scope)
+                row = coach.latest_session(db, enrollment_id, scope)
             if row and row.status == "active":
                 coach.refresh(db, row)
             coach.sync_reviews(db, row, followups.today(now()), review_sources)
@@ -1223,22 +1268,22 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
     @api.post("/v1/coach/start", response_model=CoachResponse)
     def start_coach(payload: CoachStart, request: Request):
         with coach_transaction() as db:
-            auth = mutation_session(db, request)
+            enrollment_id = request_cka_enrollment(db, request, mutate=True)
             require_coach_pack(payload.scope)
-            lock_owner(db, auth.user_id)
-            expire_due_coach_attempts(db, auth.user_id)
-            return coach.view(coach.start(db, auth.user_id, now(), review_sources, payload.scope,
+            lock_owner(db, enrollment_id)
+            expire_due_coach_attempts(db, enrollment_id)
+            return coach.view(coach.start(db, enrollment_id, now(), review_sources, payload.scope,
                                           legacy_progression="scope" not in payload.model_fields_set))
 
     @api.post("/v1/coach/session", response_model=CoachResponse)
     def update_coach(payload: CoachCommand, request: Request):
         with coach_transaction() as db:
-            auth = mutation_session(db, request)
+            enrollment_id = request_cka_enrollment(db, request, mutate=True)
             require_coach_pack()
-            lock_owner(db, auth.user_id)
-            expire_due_coach_attempts(db, auth.user_id)
+            lock_owner(db, enrollment_id)
+            expire_due_coach_attempts(db, enrollment_id)
             row = db.get(CoachSession, payload.session_id)
-            if row is None or row.owner_id != auth.user_id:
+            if row is None or row.enrollment_id != enrollment_id:
                 raise APIError(404, "coach_not_found", "This coaching session is unavailable.")
             day = followups.today(now())
             if row.status == "active":
@@ -1256,20 +1301,20 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
     @contextmanager
     def block_session(request, *, mutate=False):
         with coach_transaction() as db:
-            auth = mutation_session(db, request) if mutate else session_from_request(db, request, required=True)
-            lock_owner(db, auth.user_id)
-            expire_due_coach_attempts(db, auth.user_id)
-            yield db, auth.user_id, followups.today(now())
+            enrollment_id = request_cka_enrollment(db, request, mutate=mutate)
+            lock_owner(db, enrollment_id)
+            expire_due_coach_attempts(db, enrollment_id)
+            yield db, enrollment_id, followups.today(now())
 
     def owned_block(db, owner, block_id):
         row = db.get(CoachBlock, block_id)
-        if row is None or row.owner_id != owner:
+        if row is None or row.enrollment_id != owner:
             raise APIError(404, "block_not_found", "This study block could not be found.")
         return row
 
     def dashboard_session(db, owner, session_id):
         session = db.get(CoachSession, session_id)
-        if session is None or session.owner_id != owner or session.state.get("scope") != coach.DASHBOARD:
+        if session is None or session.enrollment_id != owner or session.state.get("scope") != coach.DASHBOARD:
             raise APIError(404, "coach_not_found", "This dashboard coaching session could not be found.")
         return session
 
@@ -1302,7 +1347,7 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
                 "date_reason": reason, "date_reasons": dates, "block": coach_blocks.view(booked) if booked else None}
 
     def booked_decision(db, owner, session_id, key):
-        return db.scalar(select(CoachBlock).where(CoachBlock.owner_id == owner, CoachBlock.session_id == session_id,
+        return db.scalar(select(CoachBlock).where(CoachBlock.enrollment_id == owner, CoachBlock.session_id == session_id,
                                                   CoachBlock.booking_key == key))
 
     @api.get("/v1/coach/blocks/proposal", response_model=CoachBlockProposal)
@@ -1313,8 +1358,8 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
     @api.get("/v1/coach/blocks", response_model=CoachBlockList)
     def list_blocks(request: Request):
         with Session(api.state.engine) as db:
-            auth = session_from_request(db, request, required=True)
-            rows = db.scalars(select(CoachBlock).where(CoachBlock.owner_id == auth.user_id)
+            enrollment_id = request_cka_enrollment(db, request)
+            rows = db.scalars(select(CoachBlock).where(CoachBlock.enrollment_id == enrollment_id)
                               .order_by(CoachBlock.scheduled_date, CoachBlock.id))
             return {"blocks": [coach_blocks.view(row) for row in rows]}
 
@@ -1337,7 +1382,7 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
             activity = proposal["activity"]
             current = block_decision(db, owner, session, day)
             baseline = activity if session.state.get("activity_candidate") else current
-            row = CoachBlock(id=str(uuid.uuid4()), owner_id=owner, session_id=session.id, revision=1,
+            row = CoachBlock(id=str(uuid.uuid4()), enrollment_id=owner, session_id=session.id, revision=1,
                              status="scheduled", scheduled_date=payload.scheduled_date, date_reason=reason,
                              booking_key=payload.decision_key, baseline_key=coach_blocks.decision_key(baseline),
                              activity=activity, attempt_id=coach_blocks.pinned_attempt(db, owner, activity))
@@ -1396,29 +1441,29 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
     @api.get("/v1/study-plan", response_model=StudyPlanResponse)
     def get_plan(request: Request):
         with Session(api.state.engine) as db:
-            auth = session_from_request(db, request, required=True)
-            plan = db.get(StudyPlan, auth.user_id)
-            return {"plan": render_study_plan(db, plan, completed_activity_ids(db, auth.user_id)) if plan else None}
+            enrollment_id = request_cka_enrollment(db, request)
+            plan = db.get(StudyPlan, enrollment_id)
+            return {"plan": render_study_plan(db, plan, completed_activity_ids(db, enrollment_id)) if plan else None}
 
     @api.put("/v1/study-plan", response_model=StudyPlanResponse)
     def save_plan(payload: PlanInput, request: Request):
         with write_session(api.state.engine) as db:
-            auth = mutation_session(db, request)
-            lock_owner(db, auth.user_id)
-            plan = db.get(StudyPlan, auth.user_id)
+            enrollment_id = request_cka_enrollment(db, request, mutate=True)
+            lock_owner(db, enrollment_id)
+            plan = db.get(StudyPlan, enrollment_id)
             if (plan is None and payload.revision is not None) or (plan is not None and payload.revision != plan.revision):
                 raise APIError(409, "stale_plan", "The plan changed. Refresh before creating or regenerating it.")
-            completed = completed_activity_ids(db, auth.user_id)
+            completed = completed_activity_ids(db, enrollment_id)
             reviews = [dict(entry) for entry in plan.entries if entry.get("source_attempt_id") is not None] if plan else []
             if any(entry["scheduled_date"] < payload.start_date for entry in reviews):
                 raise APIError(422, "review_before_start", "The new start date would exclude a saved review. Move that review first or keep an earlier start date.")
             try:
-                reserved = [*reviews, *coach_blocks.reservations(db, auth.user_id)]
-                entries = generate_entries(auth.user_id, payload.start_date, payload.weekly_minutes, completed, reserved, catalog_lessons) + reviews
+                reserved = [*reviews, *coach_blocks.reservations(db, enrollment_id)]
+                entries = generate_entries(enrollment_id, payload.start_date, payload.weekly_minutes, completed, reserved, catalog_lessons) + reviews
             except OverflowError:
                 raise APIError(422, "invalid_schedule", "Choose a start date with enough remaining calendar days for all lessons.")
             if plan is None:
-                plan = StudyPlan(owner_id=auth.user_id, revision=1, weekly_minutes=payload.weekly_minutes, start_date=payload.start_date, entries=entries)
+                plan = StudyPlan(enrollment_id=enrollment_id, revision=1, weekly_minutes=payload.weekly_minutes, start_date=payload.start_date, entries=entries)
                 db.add(plan)
             else:
                 plan.revision += 1
@@ -1428,13 +1473,13 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
     @api.post("/v1/study-plan/reviews", response_model=StudyPlanResponse)
     def schedule_review(payload: ScheduleReviewInput, request: Request):
         with write_session(api.state.engine) as db:
-            auth = mutation_session(db, request)
-            lock_owner(db, auth.user_id)
-            attempt = owned_attempt(db, auth.user_id, payload.attempt_id)
+            enrollment_id = request_cka_enrollment(db, request, mutate=True)
+            lock_owner(db, enrollment_id)
+            attempt = owned_attempt(db, enrollment_id, payload.attempt_id)
             expire_if_due(attempt, now())
             if attempt.status == "in_progress":
                 raise APIError(409, "attempt_not_finalized", "Finish this practice before scheduling a review.")
-            plan = db.get(StudyPlan, auth.user_id)
+            plan = db.get(StudyPlan, enrollment_id)
             if plan is None:
                 raise APIError(409, "plan_required", "Create a study plan before scheduling a review.")
             if payload.revision != plan.revision:
@@ -1444,7 +1489,7 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
             if payload.scheduled_date < plan.start_date:
                 raise APIError(422, "invalid_schedule", "Schedule reviews on or after the plan's start date.")
             review = {
-                "id": str(uuid.uuid5(uuid.NAMESPACE_URL, f"cloudforge-review:{auth.user_id}:{attempt.id}")),
+                "id": str(uuid.uuid5(uuid.NAMESPACE_URL, f"cloudforge-review:{enrollment_id}:{attempt.id}")),
                 "lesson_id": attempt.lesson_id, "source_attempt_id": attempt.id,
                 "source_lesson_revision": attempt.lesson_revision,
                 "source_lesson_title": historical_lesson_title(attempt.lesson_id, attempt.lesson_revision),
@@ -1452,14 +1497,14 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
             }
             plan.entries = [dict(entry) for entry in plan.entries] + [review]
             plan.revision += 1
-            return {"plan": render_study_plan(db, plan, completed_activity_ids(db, auth.user_id))}
+            return {"plan": render_study_plan(db, plan, completed_activity_ids(db, enrollment_id))}
 
     @api.patch("/v1/study-plan/entries/{entry_id}", response_model=StudyPlanResponse)
     def edit_plan_entry(entry_id: str, payload: PlanEntryInput, request: Request):
         with write_session(api.state.engine) as db:
-            auth = mutation_session(db, request)
-            lock_owner(db, auth.user_id)
-            plan = db.get(StudyPlan, auth.user_id)
+            enrollment_id = request_cka_enrollment(db, request, mutate=True)
+            lock_owner(db, enrollment_id)
+            plan = db.get(StudyPlan, enrollment_id)
             if plan is None or not any(entry["id"] == entry_id for entry in plan.entries):
                 raise APIError(404, "plan_entry_not_found", "Study plan entry not found.")
             if payload.revision != plan.revision:
@@ -1472,21 +1517,21 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
             changes = payload.model_dump(exclude_unset=True, exclude={"revision"})
             plan.entries = [{**entry, **changes} if entry["id"] == entry_id else dict(entry) for entry in plan.entries]
             plan.revision += 1
-            return {"plan": render_study_plan(db, plan, completed_activity_ids(db, auth.user_id))}
+            return {"plan": render_study_plan(db, plan, completed_activity_ids(db, enrollment_id))}
 
     @contextmanager
     def checkpoint_session(request, *, mutate=False):
         with (coach_transaction() if mutate else Session(api.state.engine)) as db:
-            auth = mutation_session(db, request) if mutate else session_from_request(db, request, required=True)
+            enrollment_id = request_cka_enrollment(db, request, mutate=mutate)
             if mutate:
-                lock_owner(db, auth.user_id)
-            yield db, auth.user_id
+                lock_owner(db, enrollment_id)
+            yield db, enrollment_id
 
     @api.post("/v1/coach/followups/{review_id}/checkpoint", response_model=OutageWorkspace)
     def open_outage_review(review_id: str, request: Request):
         with checkpoint_session(request, mutate=True) as (db, owner):
             review = db.get(OutageReview, review_id)
-            if not review or review.owner_id != owner:
+            if not review or review.enrollment_id != owner:
                 raise APIError(404, "review_not_found", "This outage recheck could not be found.")
             try:
                 run = outage_reviews.open_run(db, review, recheck_cases, followups.today(now()))
@@ -1569,6 +1614,10 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
                 raise APIError(404, "result_not_found", "Checkpoint result not found.")
             return result.snapshot
 
+    from .enrollment_routes import attach_enrollment_routes
+    from .enrollment_plan import attach_plan_routes
+    attach_enrollment_routes(api)
+    attach_plan_routes(api)
     return api
 
 

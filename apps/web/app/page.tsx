@@ -4,8 +4,11 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { ApiError, request } from "../lib/api";
 import type { Attempt, Lesson, Progress, Session, LessonCatalog, LessonSummary, ObjectiveMap, StudyPlan, StudyPlanResponse, PracticeHistory, PracticeHistoryItem } from "../lib/types";
 import { LessonLibrary, ObjectiveMapPanel, StudyPlanPanel, safeSourceUrl, calendarDate } from "../components/learning";
+import { ObjectiveEvidencePanel, evidenceRoute, evidenceHash, hasObjectiveEvidence } from "../components/objective-evidence";
 import { PracticeHistoryPanel, SavedResultPanel } from "../components/history";
 
+import { CertificationPanel, catalogHref, courseLocation } from "../components/certifications";
+import { CourseDraftContext, SwitchDialog, type SaveCourseDraft } from "../lib/course-switch";
 import { CoursePanel, CourseFinalPanel } from "../components/course";
 import { NotesList, NoteDetail, MatchingNote } from "../components/notes";
 import { PracticalHistory, PracticalPanel } from "../components/live-practical";
@@ -75,6 +78,9 @@ export default function Home() {
   const [progress, setProgress] = useState<Progress | null>(null);
   const [attempt, setAttempt] = useState<Attempt | null>(null);
   const attemptRef = useRef<Attempt | null>(null);
+  const [evidenceId, setEvidenceId] = useState<string | null>(null);
+  const [returnObjective, setReturnObjective] = useState<string | null>(null);
+  const [mapFocus, setMapFocus] = useState<string | null>(null);
   const [view, setView] = useState<View>("dashboard");
   const [liveLab, setLiveLab] = useState<LiveLabRoute | null>(null);
   const [overlay, setOverlay] = useState<OverlayRoute | null>(null);
@@ -88,6 +94,11 @@ export default function Home() {
   const [exerciseRoute, setExerciseRoute] = useState<ExerciseRoute | null>(null);
   const [noteId, setNoteId] = useState<string | null>(null);
   const [notePractice, setNotePractice] = useState<NotePracticeRoute | null>(null);
+  const [enrollmentRoute, setEnrollmentRoute] = useState<ReturnType<typeof courseLocation>>(null);
+  const courseDraftSave = useRef<SaveCourseDraft | null>(null);
+  const [switchTo, setSwitchTo] = useState<string | null>(null);
+  const [switchSaving, setSwitchSaving] = useState(false);
+  const [switchError, setSwitchError] = useState("");
   const unsavedManifest = useRef(false);
   const recordDraftChange = useCallback((unsaved: boolean) => { unsavedManifest.current = unsaved; }, []);
   const allowLeavingDraft = useCallback(() =>
@@ -124,6 +135,8 @@ export default function Home() {
   }, []);
 
   const loadLearning = useCallback(async (signal?: AbortSignal, expectedEpoch?: number) => {
+    // Other workspace reads settle overdue attempts. Opening evidence only reads the projection.
+    if (evidenceRoute(window.location.hash) || courseLocation(window.location.hash)) return;
     const [nextCatalog, nextProgress, nextObjectives, nextPlan, nextHistory] = await Promise.all([
       request<LessonCatalog>("/lessons", { signal }), request<Progress>("/progress", { signal }),
       request<ObjectiveMap>("/objectives", { signal }), request<StudyPlanResponse>("/study-plan", { signal }),
@@ -218,6 +231,12 @@ export default function Home() {
     let controller = new AbortController();
     function restoreLocation() {
       const [hash, lessonId, attemptId, followupResult, handoff, focusPod] = window.location.hash.slice(1).split("/");
+      setEnrollmentRoute(courseLocation(window.location.hash));
+      const evidence = evidenceRoute(window.location.hash);
+      setEvidenceId(evidence);
+      setMapFocus(hash === "objectives" && !evidence && hasObjectiveEvidence(lessonId) ? lessonId : null);
+      const sourceObjective = new URLSearchParams(window.location.search).get("fromObjective");
+      setReturnObjective(hasObjectiveEvidence(sourceObjective) ? sourceObjective : null);
       if (!hash || hash === "dashboard") setView("dashboard");
       requestedAttempt.current = null;
       requestedArchive.current = null;
@@ -301,7 +320,13 @@ export default function Home() {
       if (event.newURL !== window.location.href) return;
       const route = hash.slice(1).split("/")[0];
       // In-page anchors such as the skip link keep the current workspace.
-      if (!["", "dashboard", "course", "lessons", "lesson", "practice", "history", "objectives", "plan", "coach", "exercise", "coach-review", "checkpoint", "coach-block", "notes", "note-practice", "overlay", "live-lab", "storage-lab", "live-practical"].includes(route)) return;
+      if (!["certifications", "enrollments", "", "dashboard", "course", "lessons", "lesson", "practice", "history", "objectives", "plan", "coach", "exercise", "coach-review", "checkpoint", "coach-block", "notes", "note-practice", "overlay", "live-lab", "storage-lab", "live-practical"].includes(route)) return;
+      if (unsavedManifest.current && (courseLocation(hash) || courseLocation(new URL(event.oldURL).hash))) {
+        window.history.replaceState(window.history.state, "", event.oldURL);
+        setSwitchError("");
+        setSwitchTo(event.newURL);
+        return;
+      }
       if (!allowLeavingDraft()) {
         window.history.replaceState(window.history.state, "", event.oldURL);
         return;
@@ -490,7 +515,7 @@ export default function Home() {
     ? Math.max(0, Math.ceil((Date.parse(attempt.deadline_at) - (clock + serverOffset.current)) / 1000)) : 0;
 
   useEffect(() => {
-    if (!attempt || attempt.status !== "in_progress" || remainingSeconds > 0 || busy) return;
+    if (evidenceRoute(window.location.hash) || !attempt || attempt.status !== "in_progress" || remainingSeconds > 0 || busy) return;
     if (expiryCheck.current === attempt.id) return;
     expiryCheck.current = attempt.id;
     void refreshAttempt();
@@ -525,6 +550,10 @@ export default function Home() {
 
   function navigate(target: View | LiveLabRoute | OverlayRoute | CourseRoute | FollowupRoute | CheckpointRoute | NoteRoute | NotePracticeRoute, planEntryId?: string, nextExercise?: ExerciseRoute, fromCoach: CoachSession | null = null, fromBlock: CoachBlock | null = null) {
     if (!allowLeavingDraft()) return false;
+    if (evidenceId && typeof target === "string") {
+      window.location.assign(window.location.pathname + "#" + target);
+      return true;
+    }
     const labTarget = typeof target !== "string" && "labId" in target ? target : null;
     const overlayTarget = typeof target !== "string" && "overlayId" in target ? target : null;
     const courseTarget = typeof target !== "string" && "courseFinalId" in target ? target : null;
@@ -715,8 +744,9 @@ export default function Home() {
       acceptSession(next);
       const currentEpoch = ++epoch.current;
       await loadLearning(undefined, currentEpoch);
+      if (courseLocation(window.location.hash) || /^#(?:lesson|practice|history)\//.test(window.location.hash)) return;
       const returningToLab = view === "live-practical" || view === "storage-lab" || view === "live-lab";
-      if (!returningToLab && view !== "course" && !courseLinked && view !== "notes" && view !== "coach-block" && !new URLSearchParams(window.location.search).has("block") && view !== "coach-review" && view !== "coach" && view !== "checkpoint" && !(view === "exercise" && exerciseRoute) && !new URLSearchParams(window.location.search).has("coach")) navigate("dashboard");
+      if (!evidenceRoute(window.location.hash) && !returnObjective && !returningToLab && view !== "course" && !courseLinked && view !== "notes" && view !== "coach-block" && !new URLSearchParams(window.location.search).has("block") && view !== "coach-review" && view !== "coach" && view !== "checkpoint" && !(view === "exercise" && exerciseRoute) && !new URLSearchParams(window.location.search).has("coach")) navigate("dashboard");
     } catch (error) {
       setNotice({ text: error instanceof Error ? error.message : "Sign-in failed. Please try again.", error: true });
     } finally { busyRef.current = false; setBusy(null); }
@@ -730,6 +760,7 @@ export default function Home() {
       epoch.current += 1; selectionEpoch.current += 1;
       acceptSession(next); setLesson(null); setProgress(null); setCatalog([]); setObjectives(null); setPlan(null); setPlanConflict(false); setHistory([]); setArchivedAttempt(null); archivedRef.current = null; requestedArchive.current = null; attemptCache.current = {}; acceptAttempt(null);
       setQuestionIndex(0); setOptimistic(null); setNeedsReconcile(false); setCoach(null); setBlock(null); setCoachActivity(false); setCourseLinked(false); setCourseFinalId(null); setView("dashboard");
+      setEvidenceId(null); setReturnObjective(null); setMapFocus(null); setEnrollmentRoute(null); setSwitchTo(null);
       window.history.replaceState(null, "", window.location.pathname);
     } catch (error) {
       if (!await recoverSession(error)) setNotice({ text: error instanceof Error ? error.message : "Could not sign out. Please try again.", error: true });
@@ -825,12 +856,18 @@ export default function Home() {
 
   const noticeElement = notice && <div className={`notice ${notice.error ? "error" : "success"}`} role={notice.error ? "alert" : "status"}>{notice.text}</div>;
 
+  const skipLink = <a className="skip-link" href="#main-content" onClick={event => {
+    // The workspace bookmark lives in the hash. Moving focus should preserve it.
+    event.preventDefault();
+    mainRef.current?.focus();
+  }}>Skip to main content</a>;
+
   if (loading) return <div className="boot-screen"><Brand /><main id="main-content"><div className="loading-line" aria-hidden="true" /><h1>Opening your workspace</h1><p role="status">Connecting to your saved learning progress…</p></main></div>;
 
   if (!session || !session.user) return <div className="auth-shell">
-    <a className="skip-link" href="#main-content">Skip to main content</a>
+    {skipLink}
     <aside className="auth-story"><Brand /><div><span className="eyebrow">YOUR PERSONAL CLOUD WORKBENCH</span><h1>Understand it.<br />Put it to practice.</h1><p>A focused place to learn cloud concepts, check your understanding, and keep a record of your progress.</p><div className="auth-path"><span>01 <strong>Learn a concept</strong></span><span>02 <strong>Test your understanding</strong></span><span>03 <strong>See what to revisit</strong></span></div></div><small>CloudForge AI · Personal learning</small></aside>
-    <main id="main-content" className="auth-main">
+    <main id="main-content" ref={mainRef} tabIndex={-1} className="auth-main">
       <div className="auth-form-wrap"><span className="badge"><span className="status-dot" /> Personal workspace</span>
         <h2>{session?.setup_required ? "Make this workspace yours." : "Welcome back."}</h2>
         <p className="muted">{session?.setup_required ? "Create the owner account to begin. This installation has one personal account." : "Sign in to continue your lesson and saved practice."}</p>
@@ -855,7 +892,7 @@ export default function Home() {
   const latest = progress?.latest_attempt;
   const nextPlanEntry = plan?.entries.filter((entry) => !entry.completed && !entry.skipped).sort((a, b) => a.scheduled_date.localeCompare(b.scheduled_date))[0];
   const recommended = catalog.find((item) => item.id === nextPlanEntry?.lesson_id) ?? catalog.find((item) => !item.completed) ?? catalog.find((item) => item.attempt_count === 0) ?? catalog[0];
-  const courseAvailable = (objectives?.pack_revision ?? 0) >= 4;
+  const courseAvailable = !!evidenceId || (objectives?.pack_revision ?? 0) >= 4;
   const coachAvailable = catalog.some((item) => item.id === "cka-application-configuration");
   const hasServiceCase = objectives?.domains.some((domain) => domain.objectives.some((objective) =>
     objective.exercises.some((exercise) => exercise.id === serviceCaseId)));
@@ -872,8 +909,33 @@ export default function Home() {
   const mappedObjectives = objectives?.domains.flatMap(domain => domain.objectives).filter(item => lesson?.objective_ids.includes(item.id)) ?? [];
   const nextCourseLesson = courseLinked && selectedSummary ? catalog[catalog.indexOf(selectedSummary) + 1] : null;
 
-  return <div className="app-shell">
-    <a className="skip-link" href="#main-content">Skip to main content</a>
+  const switchPrompt = switchTo && <SwitchDialog saving={switchSaving} error={switchError}
+    canSave={!!courseDraftSave.current} onStay={() => setSwitchTo(null)} onSave={() => {
+      const save = courseDraftSave.current;
+      if (!save || switchSaving) return;
+      setSwitchSaving(true);
+      void save().then(ok => {
+        if (ok) {
+          unsavedManifest.current = false;
+          setSwitchTo(null);
+          window.location.assign(switchTo);
+        } else setSwitchError("The save could not be confirmed. Stay here to review your draft.");
+      }).catch(() => setSwitchError("The save could not be confirmed. Stay here to review your draft."))
+        .finally(() => setSwitchSaving(false));
+    }} />;
+  if (enrollmentRoute) return <CourseDraftContext.Provider value={courseDraftSave}>
+    <div className="cert-shell">
+      {skipLink}
+      <header className="cert-topbar"><Brand /><div className="user-menu"><span className="user-name">{session.user.display_name}</span>
+        <button className="text-button" onClick={()=>void logout()} disabled={!!busy}>Sign out</button></div></header>
+      <main id="main-content" tabIndex={-1} ref={mainRef} className="cert-main">
+        {noticeElement}<CertificationPanel key={typeof enrollmentRoute === "string" ? enrollmentRoute : JSON.stringify(enrollmentRoute)}
+          location={enrollmentRoute} onDirty={recordDraftChange} csrf={session.csrf_token} onSessionError={recoverSession} />
+      </main>{switchPrompt}
+    </div></CourseDraftContext.Provider>;
+  return <CourseDraftContext.Provider value={courseDraftSave}><div className="app-shell">
+    {switchPrompt}
+    {skipLink}
     <aside className="sidebar">
       <Brand />
       <p className="eyebrow nav-caption">LEARNING</p>
@@ -881,11 +943,13 @@ export default function Home() {
       <div className="sidebar-footer"><span className="badge"><span className="status-dot" /> Personal edition</span><p>A steady learning rhythm.<br />A foundation to build on.</p><span className="version">CLOUDFORGE / 0.3</span></div>
     </aside>
     <div className="workspace">
-      <header className="topbar"><div className="breadcrumb">Workspace <span>/</span> <strong>{view === "live-practical" ? "Timed live practical" : view === "storage-lab" ? "Live storage lab" : view === "live-lab" ? "Live Kubernetes lab" : view === "overlay" ? "Local render exercise" : view === "dashboard" ? "Overview" : view === "course" ? "CKA course" : view === "checkpoint" ? "Checkpoint" : view === "coach-block" ? "Planned activity" : view === "coach" ? "Learning coach" : view === "coach-review" ? "Coach review" : view === "lesson" || view === "lessons" ? "Learning center" : view === "exercise" ? (exerciseRoute?.id === serviceCaseId ? "Troubleshooting case" : "Configuration exercise") : view === "notes" ? "My notes" : view === "objectives" ? "Objective map" : view === "plan" ? "Study plan" : view === "history" || view === "review" ? "Practice history" : "Concept practice"}</strong></div><div className="user-menu"><span className="avatar" aria-hidden="true">{session.user.display_name.slice(0, 1).toUpperCase()}</span><span className="user-name">{session.user.display_name}</span><button className="text-button" onClick={() => void logout()} disabled={!!busy}>Sign out</button></div></header>
-      <div className="release-strip"><span>{courseAvailable ? "CKA COURSE" : "CKA LEARNING STARTER"}</span><p>{progress && <>{progress.total_lessons} lessons and {progress.available_questions} concept questions. </>}{courseAvailable ? "Local manifest checks and troubleshooting snapshots." : "Partial curriculum."}</p></div>
+      <header className="topbar"><div className="breadcrumb">CKA v1.37 <span>/</span> <strong>{view === "live-practical" ? "Timed live practical" : view === "storage-lab" ? "Live storage lab" : view === "live-lab" ? "Live Kubernetes lab" : view === "overlay" ? "Local render exercise" : view === "dashboard" ? "Overview" : view === "course" ? "CKA course" : view === "checkpoint" ? "Checkpoint" : view === "coach-block" ? "Planned activity" : view === "coach" ? "Learning coach" : view === "coach-review" ? "Coach review" : view === "lesson" || view === "lessons" ? "Learning center" : view === "exercise" ? (exerciseRoute?.id === serviceCaseId ? "Troubleshooting case" : "Configuration exercise") : view === "notes" ? "My notes" : view === "objectives" ? "Objective map" : view === "plan" ? "Study plan" : view === "history" || view === "review" ? "Practice history" : "Concept practice"}</strong></div><div className="user-menu"><a className="text-button catalog-entry" href={catalogHref}>Certification catalog</a><span className="avatar" aria-hidden="true">{session.user.display_name.slice(0, 1).toUpperCase()}</span><span className="user-name">{session.user.display_name}</span><button className="text-button" onClick={() => void logout()} disabled={!!busy}>Sign out</button></div></header>
+      {!evidenceId && <div className="release-strip"><span>{courseAvailable ? "CKA COURSE" : "CKA LEARNING STARTER"}</span><p>{progress && <>{progress.total_lessons} lessons and {progress.available_questions} concept questions. </>}{courseAvailable ? "Local manifest checks and troubleshooting snapshots." : "Partial curriculum."}</p></div>}
       <main id="main-content" ref={mainRef} tabIndex={-1} className="main-content">
         {noticeElement}
-        {!lesson || !progress ? <section className="empty-state"><h1>Your progress is unavailable</h1><p>We could not load the learning service. Your saved work has not been replaced.</p><button className="button primary" disabled={!!busy} onClick={() => void bootstrap()}>Retry connection</button></section> : <>
+        {returnObjective && !evidenceId && <a className="text-button" href={window.location.pathname + evidenceHash(returnObjective)}
+          onClick={event => { if (!allowLeavingDraft()) event.preventDefault(); }}>Return to objective evidence</a>}
+        {evidenceId ? <ObjectiveEvidencePanel key={evidenceId} id={evidenceId} onSessionError={recoverSession} /> : !lesson || !progress ? <section className="empty-state"><h1>Your progress is unavailable</h1><p>We could not load the learning service. Your saved work has not been replaced.</p><button className="button primary" disabled={!!busy} onClick={() => void bootstrap()}>Retry connection</button></section> : <>
           {block && view !== "coach-block" && <aside className="coach-activity coach-activity-row" aria-label="Planned activity">
             <span>Study block · {calendarDate(block.scheduled_date)}</span>
             <button className="text-button" data-testid="coach-block-return" disabled={!!busy} onClick={() => void loadBlock(block.id)}>Return to study block →</button>
@@ -968,7 +1032,7 @@ export default function Home() {
           {view === "overlay" && overlay && <OverlayPanel key={`${overlay.overlayId}/${overlay.resultId ?? ""}`}
             route={overlay} csrf={session.csrf_token} onOpen={target => navigate(target)}
             onLesson={() => void openLesson(overlayLessonId)} onDirty={recordDraftChange} onSessionError={recoverSession} />}
-          {view === "objectives" && objectives && <ObjectiveMapPanel onStorageLab={() => navigate("storage-lab")} onLiveLab={() => navigate("live-lab")} onOverlay={() => void openOverlay()} map={objectives} lessons={catalog} busy={!!busy} onExercise={openExercise} onCoach={coachAvailable ? (scope) => void coachCommand({ command: "start", scope }) : undefined} onOpen={(id, practice) => void openLesson(id, practice)} />}
+          {view === "objectives" && objectives && <ObjectiveMapPanel focusObjective={mapFocus} onStorageLab={() => navigate("storage-lab")} onLiveLab={() => navigate("live-lab")} onOverlay={() => void openOverlay()} map={objectives} lessons={catalog} busy={!!busy} onExercise={openExercise} onCoach={coachAvailable ? (scope) => void coachCommand({ command: "start", scope }) : undefined} onOpen={(id, practice) => void openLesson(id, practice)} />}
           {view === "history" && <PracticeHistoryPanel history={history} busy={!!busy} onOpen={(id) => void openArchived(id)} onRefresh={refreshHistory} onLessons={() => navigate("lessons")} />}
           {view === "history" && courseAvailable && <>
             <PracticalHistory onOpen={target => navigate(target ? {...target, lab: "live-practical"} : "live-practical")} onSessionError={recoverSession} />
@@ -1031,5 +1095,5 @@ export default function Home() {
         </>}
       </main>
     </div>
-  </div>;
+  </div></CourseDraftContext.Provider>;
 }

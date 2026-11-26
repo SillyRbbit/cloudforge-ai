@@ -1,5 +1,6 @@
 "use client";
 
+import { useCourseDraftSave } from "../lib/course-switch";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ApiError, request } from "../lib/api";
 import type { ExerciseDraft, ExerciseResult, ExerciseWorkspace, PolicyComparison, PolicyDraftPreview } from "../lib/types";
@@ -200,6 +201,9 @@ function DraftEditor({ initial, submitted, repairEvidence, previewResultId, csrf
     }
   }
 
+  useCourseDraftSave(edited && !operation && !overLimit && !conflict && !newerDraft && !staleTask
+    ? async () => (await perform("save")) === true : null);
+
   async function perform(action: "save" | "check" | "compare" | "preview") {
     if (active.current) return;
     const controller = new AbortController();
@@ -239,6 +243,7 @@ function DraftEditor({ initial, submitted, repairEvidence, previewResultId, csrf
         });
         if (!signal.aborted) onResult(result.id);
       }
+      return !signal.aborted;
     } catch (reason) {
       if (signal.aborted || await onSessionError(reason)) return;
       if (reason instanceof ApiError && reason.status === 409) setConflict(true);

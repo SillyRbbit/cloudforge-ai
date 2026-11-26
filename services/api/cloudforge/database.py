@@ -7,10 +7,10 @@ from sqlalchemy import create_engine, event, inspect, select, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
 
-from . import followups
+from . import enrollment_migration, followups
 from .models import StoragePracticeLink, LivePractical, LiveLabBacking, LiveLabPreparation, LiveLabRun, LiveLabEvent, OverlayRun, OverlayResult, CourseFinal, CoursePosition, PolicyConnectionComparison, FollowupReview, Base, CoachBlock, CoachSession, ExerciseDraft, ExerciseResult, SchemaVersion, ServiceCaseProgress, StudyPlan, SelectorNote, NotePractice, NotePracticeResult, NoteSuggestionDismissal, OutageRun, OutageCheckedResult, OutageReview
 
-SCHEMA_VERSION = 19
+SCHEMA_VERSION = 20
 
 
 def make_engine(url: str):
@@ -37,14 +37,16 @@ def initialize(engine) -> None:
         sqlite_path = Path(url.database)
         sqlite_path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     with engine.connect() as connection:
-        if engine.dialect.name == "sqlite":
-            # Explicit BEGIN makes SQLite schema changes transactional too.
-            connection.exec_driver_sql("BEGIN IMMEDIATE")
-        else:
-            connection.begin()
-            # Serialize first initialization even before a schema row exists.
-            connection.execute(text("SELECT pg_advisory_xact_lock(80432102)"))
+        sqlite = engine.dialect.name == "sqlite"
         try:
+            if sqlite:
+                # SQLite's documented table rebuild requires suspending FK enforcement
+                # on this connection outside the transaction. Check every FK before commit.
+                connection.exec_driver_sql("PRAGMA foreign_keys=OFF")
+                connection.exec_driver_sql("BEGIN IMMEDIATE")
+            else:
+                connection.begin()
+                connection.execute(text("SELECT pg_advisory_xact_lock(80432102)"))
             tables = set(inspect(connection).get_table_names())
             if "schema_version" not in tables:
                 if tables.intersection(Base.metadata.tables):
@@ -55,8 +57,10 @@ def initialize(engine) -> None:
                 lock_clause = " FOR UPDATE" if engine.dialect.name == "postgresql" else ""
                 version = connection.execute(text("SELECT version FROM schema_version WHERE id = 1" + lock_clause)).scalar_one_or_none()
                 # Check before any CREATE/ALTER/UPDATE, including on future schemas.
-                if version not in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, SCHEMA_VERSION):
+                if version not in range(1, SCHEMA_VERSION + 1):
                     raise RuntimeError("Unsupported schema version; database left unchanged")
+                if version < 20:
+                    enrollment_migration.prepare_legacy_enrollments(connection)
                 if version == 1:
                     columns = {column["name"] for column in inspect(connection).get_columns("attempts")}
                     if "lesson_id" not in columns:
@@ -71,8 +75,6 @@ def initialize(engine) -> None:
                     CoachSession.__table__.create(connection)
                 if version < 5:
                     FollowupReview.__table__.create(connection)
-                    if version == 4:
-                        followups.migrate_offers(connection)
                 if version < 6:
                     ServiceCaseProgress.__table__.create(connection, checkfirst=True)
                 if version < 7:
@@ -109,11 +111,22 @@ def initialize(engine) -> None:
                     LivePractical.__table__.create(connection, checkfirst=True)
                 if version < 19:
                     StoragePracticeLink.__table__.create(connection, checkfirst=True)
+                if version < 20:
+                    enrollment_migration.transfer_legacy_records(connection)
+                    if version == 4:
+                        followups.migrate_offers(connection)
+                    if sqlite:
+                        violation = connection.exec_driver_sql("PRAGMA foreign_key_check").first()
+                        if violation:
+                            raise RuntimeError(f"Foreign key violation in {violation[0]}; migration rolled back")
                     connection.execute(SchemaVersion.__table__.update().where(SchemaVersion.id == 1).values(version=SCHEMA_VERSION))
             connection.commit()
         except Exception:
             connection.rollback()
             raise
+        finally:
+            if sqlite:
+                connection.exec_driver_sql("PRAGMA foreign_keys=ON")
     if sqlite_path is not None:
         sqlite_path.chmod(0o600)
 
@@ -136,5 +149,5 @@ def write_session(engine, *, info=None):
 def lock_owner(session, owner_id: str):
     # PostgreSQL serializes a learner's create/save/submit operations here;
     # SQLite BEGIN IMMEDIATE already serializes writers across connections.
-    from .models import User
-    return session.scalar(select(User).where(User.id == owner_id).with_for_update())
+    from .models import Enrollment
+    return session.scalar(select(Enrollment).where(Enrollment.id == owner_id).with_for_update())

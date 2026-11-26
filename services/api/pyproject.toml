@@ -13,6 +13,8 @@ dependencies = [
   "argon2-cffi==25.1.0",
   "pydantic==2.14.4",
   "PyYAML==6.0.3",
+  "jsonschema==4.25.1",
+  "rfc8785==0.1.4",
 ]
 
 [project.optional-dependencies]
@@ -27,4 +29,4 @@ testpaths = ["tests"]
 addopts = "-q"
 
 [tool.setuptools.package-data]
-cloudforge = ["curriculum.json", "content_packs/*.json", "course_finals/*.json", "note_practice_fixtures/*.json", "exercises/*.json", "exercises/connection-snapshots/*.json", "outage_cases/*.json", "outage_rechecks/*.json", "sources/*.json"]
+cloudforge = ["curriculum.json", "package_schemas/*.json", "content_packs/*.json", "course_finals/*.json", "note_practice_fixtures/*.json", "exercises/*.json", "exercises/connection-snapshots/*.json", "outage_cases/*.json", "outage_rechecks/*.json", "sources/*.json"]
