@@ -13,6 +13,9 @@ from urllib.parse import urlparse
 PACK_DIRECTORY = Path(__file__).with_name("content_packs")
 CURRICULUM_PATH = Path(__file__).with_name("curriculum.json")
 PACK_ID = "cloudforge-cka-starter"
+CKA_EDITION = "v1.37"
+# This legacy filename is an immutable archive. Add new pins for future curricula.
+CKA_CURRICULA = {CKA_EDITION: (CURRICULUM_PATH, "211c087e6b1f077e258419d3de57d25f8ce1fae096acd869d0716d8cfc3a6c0d")}
 
 
 def canonical_bytes(value):
@@ -32,8 +35,17 @@ def validate_curriculum(curriculum):
     return curriculum
 
 
-def load_curriculum():
-    return validate_curriculum(json.loads(CURRICULUM_PATH.read_text()))
+def load_curriculum(revision=CKA_EDITION):
+    if revision not in CKA_CURRICULA:
+        raise ValueError("Unknown archived CKA curriculum")
+    path, digest = CKA_CURRICULA[revision]
+    raw = path.read_bytes()
+    if hashlib.sha256(raw).hexdigest() != digest:
+        raise ValueError("Archived CKA curriculum digest changed")
+    value = validate_curriculum(json.loads(raw))
+    if value["curriculum_revision"] != revision:
+        raise ValueError("Archived CKA curriculum revision mismatch")
+    return value
 
 
 def _positive_integer(value):
@@ -162,10 +174,11 @@ def validate_pack(pack, curriculum, prior_packs=(), require_review=True):
     return pack
 
 
-def load_published(directory=PACK_DIRECTORY, curriculum=None):
-    curriculum = curriculum or load_curriculum()
+def read_cka_releases(directory=PACK_DIRECTORY, curriculum=None):
+    """Read the bytes and release hashes from a single generation of the legacy index."""
     index = json.loads((Path(directory) / "index.json").read_text())
     packs = []
+    digests = {}
     for entry in sorted(index["packs"], key=lambda value: value["revision"]):
         expected_name = f"cka-starter-v{entry['revision']}.json"
         if entry["file"] != expected_name:
@@ -176,11 +189,23 @@ def load_published(directory=PACK_DIRECTORY, curriculum=None):
         pack = json.loads(raw)
         if pack["revision"] != entry["revision"]:
             raise ValueError("Pack revision differs from index")
-        validate_pack(pack, curriculum, packs)
+        revision = pack["revision"]
+        if revision in digests:
+            raise ValueError("Duplicate CKA pack revision")
+        archived = load_curriculum(pack["curriculum_revision"])
+        if curriculum is not None and curriculum != archived:
+            raise ValueError("Supplied curriculum differs from its archived revision")
+        validate_pack(pack, archived, packs)
         packs.append(pack)
+        digests[revision] = entry["sha256"]
     if not packs or index["active_revision"] not in {pack["revision"] for pack in packs}:
         raise ValueError("Active pack revision is not published")
-    return packs, index["active_revision"]
+    return packs, index["active_revision"], digests
+
+
+def load_published(directory=PACK_DIRECTORY, curriculum=None):
+    packs, active, _ = read_cka_releases(directory, curriculum)
+    return packs, active
 
 
 def publish_pack(candidate_path, directory=PACK_DIRECTORY, curriculum=None):
@@ -193,9 +218,12 @@ def publish_pack(candidate_path, directory=PACK_DIRECTORY, curriculum=None):
     with (directory / ".publish.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         index_path = directory / "index.json"
-        prior, _active = load_published(directory, curriculum) if index_path.exists() else ([], None)
+        prior, _active = load_published(directory) if index_path.exists() else ([], None)
         candidate = json.loads(Path(candidate_path).read_text())
-        validate_pack(candidate, curriculum, prior)
+        archived = load_curriculum(candidate.get("curriculum_revision"))
+        if curriculum != archived:
+            raise ValueError("Publication requires the exact archived CKA curriculum")
+        validate_pack(candidate, archived, prior)
         expected = max((pack["revision"] for pack in prior), default=0) + 1
         if candidate["revision"] != expected:
             raise ValueError(f"Next published revision must be {expected}")

@@ -30,6 +30,10 @@ def historical_lesson_title(lesson_id, revision):
     return lesson["title"] if lesson is not None else lesson_id
 
 
+def answer_is_correct(responses, item):
+    return responses.get(item["id"]) == item["correct_option_id"]
+
+
 def snapshot_questions(lesson_id=DEFAULT_LESSON_ID, pack_revision=None):
     pack = get_pack(pack_revision)
     lesson = next(lesson for lesson in pack["lessons"] if lesson["id"] == lesson_id)

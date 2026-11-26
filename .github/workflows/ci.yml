@@ -47,6 +47,7 @@ jobs:
       - run: ./scripts/setup.sh
       - run: python3 -m unittest discover -s tests/ci
       - run: npm run content:validate
+      - run: npm run test:packages
       - run: npm run test:api
       - run: npm run test:live-lab
       - run: npm run test:content-upgrade
@@ -58,7 +59,7 @@ jobs:
     needs: post-merge
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
         with:

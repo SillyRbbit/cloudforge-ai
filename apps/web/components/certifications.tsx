@@ -1,0 +1,160 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { request } from "../lib/api";
+import { useSavedMutation, useSavedRecord } from "../lib/use-saved-record";
+import { EnrollmentPlan } from "./enrollment-plan";
+import { EnrollmentPractice } from "./enrollment-practice";
+
+import type { CertificationCatalog, CertificationCard, EnrollmentCreated, EnrollmentProgress,
+  EnrolledLesson } from "../lib/types";
+type Controls = { csrf: string; onSessionError: (error: unknown) => Promise<boolean> };
+export type CourseLocation = { id: string; page: "overview" | "resume" | "lessons" | "attempts"; target: string };
+export const catalogHref = "#certifications";
+const encode = encodeURIComponent;
+
+export function courseLocation(hash: string): "catalog" | "invalid" | CourseLocation | null {
+  if (hash === catalogHref) return "catalog";
+  if (!/^#enrollments(?:\/|$)/.test(hash)) return null;
+  try {
+    const [, id, page, target, ...more] = hash.slice(1).split("/").map(decodeURIComponent);
+    if (!id || more.length) return "invalid";
+    if (!page && !target) return { id, page: "overview", target: "" };
+    if (page === "resume" && !target) return { id, page, target: "" };
+    if ((page === "lessons" || page === "attempts") && target) return { id, page, target };
+  } catch { /* Invalid local bookmark. */ }
+  return "invalid";
+}
+
+function Loading({ error, retry }: { error: string; retry: () => void }) {
+  return error ? <div className="notice error" role="alert"><p>{error}</p><button className="text-button" onClick={retry}>Try again</button></div>
+    : <p role="status">Opening your course records…</p>;
+}
+
+function CourseHeading({ title, context }: { title: string; context?: string }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { heading.current?.focus({ preventScroll: true }); }, [title]);
+  return <div className="page-heading"><div>{context && <p className="eyebrow">{context}</p>}
+    <h1 tabIndex={-1} ref={heading}>{title}</h1></div></div>;
+}
+
+function CourseCatalog({ csrf, onSessionError }: Controls) {
+  const list = useSavedRecord<CertificationCatalog>("/certifications", onSessionError);
+  const mutation = useSavedMutation(onSessionError);
+  function enroll(course: CertificationCard) {
+    void mutation.run(async signal => {
+      const { vendor_id, certification_id, exam_version, package_revision, generation } = course;
+      const record = await request<EnrollmentCreated>("/enrollments", { method: "POST", csrf, signal,
+        body: { vendor_id, certification_id, exam_version, package_revision, generation } });
+      if (!signal.aborted) window.location.hash = "#enrollments/" + encode(record.enrollment_id);
+    });
+  }
+  return <><CourseHeading title="Certification catalog" />
+    {mutation.error && <div className="notice error" role="alert"><p>{mutation.error}</p>
+      <button className="text-button" onClick={list.retry}>Refresh catalog</button></div>}
+    {!list.data ? <Loading {...list} /> : <div className="cert-grid">{list.data.courses.map(c => (
+      <article className="cert-card" key={JSON.stringify([c.vendor_id, c.certification_id, c.exam_version])} aria-label={c.title}>
+        <p className="eyebrow">{c.vendor_id.toUpperCase()} · {c.exam_version}</p><h2>{c.title}</h2>
+        <p>{c.covered_objective_count} of {c.objective_count} {c.objective_count === 1 ? "objective" : "objectives"} in this package covered · {c.lesson_count} {c.lesson_count === 1 ? "lesson" : "lessons"} · {c.question_count} {c.question_count === 1 ? "question" : "questions"}</p>
+        <p className="small-note">Release {c.enrolled_revision ?? c.package_revision} · {c.is_cka ? "Knowledge practice and practical assessments" : "Knowledge practice"}</p>
+        {c.unavailable_reason && <p>{c.unavailable_reason}</p>}
+        <div className="button-row">{c.enrollment_id ? <>
+          <a className="button primary" href={`#enrollments/${encode(c.enrollment_id)}/resume`}>Resume course</a>
+          <a className="text-button" href={`#enrollments/${encode(c.enrollment_id)}`}>Course overview</a>
+        </> : <button className="button primary" disabled={mutation.pending || !!c.unavailable_reason} onClick={() => enroll(c)}>Enroll</button>}</div>
+      </article>))}{!list.data.courses.length && <p>No courses are available for enrollment.</p>}</div>}
+  </>;
+}
+
+function resumeUrl(progress: EnrollmentProgress, root: string) {
+  const {kind, target_id, lesson_id} = progress.resume;
+  if (progress.course.is_cka) {
+    if (kind === "final" && target_id) return "/?course=cka#course/final/" + encode(target_id);
+    if (kind === "practice" && lesson_id) return "/?course=cka#practice/" + encode(lesson_id) + (target_id && target_id !== lesson_id ? "/" + encode(target_id) : "");
+    if (kind === "lesson" && (lesson_id || target_id)) return "/?course=cka#lesson/" + encode((lesson_id || target_id)!);
+    return "/?course=cka#course";
+  }
+  if (kind === "practice" && target_id) return root + "/attempts/" + encode(target_id);
+  if (kind === "lesson" && (lesson_id || target_id)) return root + "/lessons/" + encode((lesson_id || target_id)!);
+  return root;
+}
+
+function EnrollmentWorkspace({ route, csrf, onSessionError, onDirty }: Controls & {
+  route: CourseLocation; onDirty: (dirty: boolean) => void;
+}) {
+  const api = "/enrollments/" + encode(route.id);
+  const root = "#" + api.slice(1);
+  const state = useSavedRecord<EnrollmentProgress>(api + "/progress", onSessionError);
+  const mutation = useSavedMutation(onSessionError);
+  const resume = state.data && resumeUrl(state.data, root);
+  useEffect(() => {
+    if (route.page === "resume" && resume) window.location.replace(resume);
+  }, [route.page, resume]);
+  if (!state.data) return <Loading {...state} />;
+  if (route.page === "resume") return <p role="status">Opening your saved activity…</p>;
+  const {course, lessons, attempts} = state.data;
+  const context = course.vendor_id.toUpperCase() + " · " + course.exam_version + " · Release " + course.enrolled_revision;
+  function openLesson(lessonId: string) {
+    void mutation.run(async signal => {
+      await request(api + "/position", {method:"PUT", csrf, signal, body:{lesson_id:lessonId}});
+      if (!signal.aborted) window.location.assign(course.is_cka ? "/?course=cka#lesson/" + encode(lessonId) : root + "/lessons/" + encode(lessonId));
+    });
+  }
+  return <>
+    <nav aria-label="Course navigation" className="course-tools button-row">{route.page !== "overview" && <span className="small-note">{course.title} · {course.exam_version}</span>}{route.page !== "overview" && <a className="text-button" href={root}>Course overview</a>}
+      <a className="text-button" href={catalogHref}>Switch course</a></nav>
+    {route.page === "lessons" ? <PortableLesson id={route.target} api={api} root={root} courseTitle={course.title} csrf={csrf} onSessionError={onSessionError} />
+      : route.page === "attempts" ? <EnrollmentPractice path={api + "/attempts/" + encode(route.target)} courseTitle={course.title} csrf={csrf} onDirty={onDirty} onSessionError={onSessionError} />
+      : <>
+        <CourseHeading title={course.title} context={context} />
+        <section className="course-start" aria-label="Course progress"><h2>Your progress</h2>
+          <p>{state.data.lessons_completed} of {course.lesson_count} lessons studied · {attempts.filter(a=>a.status !== "in_progress").length} saved practice results</p>
+          <div className="button-row">{resume && resume !== root && <a className="button primary" href={resume}>Resume activity</a>}
+            {course.is_cka && <a className="text-button" href="/?course=cka#course">Open CKA course</a>}</div>
+        </section>
+        {mutation.error && <p role="alert" className="notice error">{mutation.error}</p>}
+        <section aria-label="Course lessons"><h2>Lessons</h2><div className="cert-grid">{lessons.map(l=><article key={l.id} className="cert-card" aria-label={l.title}>
+          <h3>{l.title}</h3><p>{l.completed ? "Studied · " : ""}{l.question_count} practice questions</p>
+          <button className="button secondary" disabled={mutation.pending} onClick={()=>openLesson(l.id)}>{l.practice_only ? "Open practice" : "Open lesson"}</button>
+        </article>)}</div></section>
+        {!course.is_cka && <EnrollmentPlan enrollmentId={route.id} csrf={csrf} onDirty={onDirty} onOpenLesson={openLesson} lessons={lessons.filter(l=>!l.practice_only)} />}
+        {attempts.length > 0 && <section aria-label="Saved practice" className="course-syllabus"><h2>Saved practice</h2>
+          <ul className="cert-attempts">{attempts.map(a=><li key={a.id}><span>{lessons.find(l=>l.id===a.lesson_id)?.title ?? a.lesson_id}
+            {" · "}{a.status === "in_progress" ? "In progress" : `${a.score} / ${a.total}`}</span>
+            <a className="text-button" href={course.is_cka ? (a.status === "in_progress" ? "/?course=cka#practice/" + encode(a.lesson_id) + "/" + encode(a.id) : "/#history/" + encode(a.id) + "/" + encode(a.lesson_id)) : root + "/attempts/" + encode(a.id)}>{a.status === "in_progress" ? "Resume practice" : "Open result"}</a></li>)}</ul>
+        </section>}
+      </>}
+  </>;
+}
+
+function PortableLesson({ id, api, root, courseTitle, csrf, onSessionError }: Controls & { id:string; api:string; root:string; courseTitle:string }) {
+  const path = api + "/lessons/" + encode(id);
+  const record = useSavedRecord<EnrolledLesson>(path, onSessionError);
+  const mutation = useSavedMutation(onSessionError);
+  const startKey = useRef<string | null>(null);
+  if (!record.data) return <Loading {...record} />;
+  const lesson = record.data;
+  function start() {
+    void mutation.run(async signal=>{
+      startKey.current ??= crypto.randomUUID();
+      const a = await request<{id:string}>(api + "/attempts",{method:"POST",csrf,signal,body:{lesson_id:id},idempotencyKey:startKey.current});
+      if (!signal.aborted) window.location.hash=root + "/attempts/" + encode(a.id);
+    });
+  }
+  return <><CourseHeading title={lesson.title} context={courseTitle} />
+    {!lesson.practice_only && <article className="portable-lesson"><p className="lead">{lesson.learning_outcome}</p>
+      <p>{lesson.body}</p><h2>Worked example</h2><p>{lesson.worked_example}</p></article>}
+    <div className="button-row">{!lesson.practice_only && <button className="button secondary" disabled={mutation.pending}
+      onClick={()=>void mutation.run(async signal=>{await request(path + "/completion",{method:"PUT",csrf,signal,body:{completed:!lesson.completed}}); if (!signal.aborted) record.retry();})}>
+      {lesson.completed ? "Mark as unread" : "Mark as studied"}</button>}
+      {lesson.question_count > 0 && <button className="button primary" disabled={mutation.pending} onClick={start}>Start practice</button>}</div>
+    {mutation.error && <p className="notice error" role="alert">{mutation.error}</p>}
+  </>;
+}
+
+export function CertificationPanel({ location, ...controls }: Controls & {
+  location: NonNullable<ReturnType<typeof courseLocation>>; onDirty: (dirty:boolean)=>void;
+}) {
+  if (location === "invalid") return <><h1>Course link unavailable</h1><a href={catalogHref}>Certification catalog</a></>;
+  return location === "catalog" ? <CourseCatalog {...controls} /> : <EnrollmentWorkspace route={location} {...controls} />;
+}

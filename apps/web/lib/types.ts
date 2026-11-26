@@ -46,3 +46,12 @@ export type OverlayView = components["schemas"]["OverlayView"];
 export type LiveLabRun = components["schemas"]["LiveLabView"];
 export type PracticalCoach = components["schemas"]["PracticalCoachView"];
 export type StoragePractice = components["schemas"]["StoragePracticeView"];
+export type ObjectiveEvidence = components["schemas"]["ObjectiveEvidenceView"];
+
+export type CertificationCatalog = components["schemas"]["CertificationCatalog"];
+export type CertificationCard = components["schemas"]["CertificationCard"];
+export type EnrollmentCreated = components["schemas"]["EnrollmentCreated"];
+export type EnrollmentProgress = components["schemas"]["EnrollmentProgress"];
+export type EnrolledLesson = components["schemas"]["EnrolledLessonView"];
+export type EnrolledLessonSummary = components["schemas"]["EnrolledLessonSummary"];
+export type EnrollmentAttempt = components["schemas"]["EnrollmentAttemptResponse"];

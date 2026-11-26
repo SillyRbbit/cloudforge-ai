@@ -1,3 +1,4 @@
+import { useCourseDraftSave } from "../lib/course-switch";
 import { useEffect, useRef, useState } from "react";
 import { request } from "../lib/api";
 import type { NotePractice, NoteRepairHandoff } from "../lib/types";
@@ -94,10 +95,12 @@ function PredictionEditor({ initial, path, csrf, reload, onOpen, onDirty, onSess
     return () => { window.removeEventListener("beforeunload", warn); onDirty(false); };
   }, [unsaved, onDirty]);
 
+  useCourseDraftSave(unsaved && !mutation.pending && !mutation.conflict ? () => save(unsaved) : null);
+
   function save(next: Prediction) {
     setUnsaved(next);
     setStatus("Saving prediction…");
-    void mutation.run(async signal => {
+    return mutation.run(async signal => {
       const saved = await request<NotePractice>(path + "/draft", {
         method: "PUT", csrf, signal, body: { ...next, revision: practice.revision },
       });

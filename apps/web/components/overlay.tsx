@@ -1,3 +1,4 @@
+import { useCourseDraftSave } from "../lib/course-switch";
 import { useEffect, useState } from "react";
 import { request } from "../lib/api";
 import type { OverlayView } from "../lib/types";
@@ -79,8 +80,10 @@ function OverlayWorkspace({ initial, path, reload, route, csrf, onOpen, onDirty,
     setEdits({ ...prediction, ...changes });
   }
 
+  useCourseDraftSave(edits && !mutation.pending && !mutation.conflict ? () => save(false) : null);
+
   function save(check: boolean) {
-    void mutation.run(async signal => {
+    return mutation.run(async signal => {
       // An unchanged, already-checked draft begins a deliberate retry. Checking an
       // outstanding saved draft reuses its revision if a previous response was lost.
       const needsSave = edits !== null || latest?.draft_revision === run.revision;

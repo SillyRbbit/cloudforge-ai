@@ -4,13 +4,14 @@ import uuid
 
 from fastapi.testclient import TestClient
 import pytest
-from sqlalchemy import Column, Float, ForeignKey, Integer, JSON, MetaData, String, Table, UniqueConstraint, event, inspect, select, text
+from sqlalchemy import Column, Float, ForeignKey, Integer, JSON, MetaData, String, Table, UniqueConstraint, event, inspect, text
 
 import cloudforge.main as main
 from cloudforge.content import snapshot_questions
 from cloudforge.database import SCHEMA_VERSION, initialize
 from cloudforge.models import Base
 from conftest import ORIGIN, PASSWORD
+from legacy_database import historical_rows
 
 
 def original_metadata():
@@ -57,12 +58,7 @@ def legacy(app):
 
 
 def old_values(legacy, include_version=False):
-    with legacy["engine"].connect() as connection:
-        return {
-            name: sorted((dict(row) for row in connection.execute(select(table)).mappings()), key=lambda value: str(value))
-            for name, table in legacy["metadata"].tables.items()
-            if include_version or name != "schema_version"
-        }
+    return historical_rows(legacy["engine"], legacy["metadata"], include_version=include_version)
 
 
 def schema_shape(engine):

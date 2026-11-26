@@ -1,0 +1,105 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { ApiError, request } from "../lib/api";
+import { useCourseDraftSave } from "../lib/course-switch";
+import { calendarDate } from "./learning";
+
+type SavedPlan = {
+  revision: number;
+  entries: { id: string; lesson_id: string; scheduled_date: string }[];
+};
+
+type Props = {
+  enrollmentId: string;
+  csrf: string;
+  lessons: { id: string; title: string }[];
+  onDirty?: (dirty: boolean) => void;
+  onOpenLesson: (lessonId: string) => void;
+};
+
+export function EnrollmentPlan(props: Props) {
+  return <LessonDates key={props.enrollmentId} {...props} />;
+}
+
+function LessonDates({ enrollmentId, csrf, lessons, onDirty, onOpenLesson }: Props) {
+  const path = `/enrollments/${encodeURIComponent(enrollmentId)}/study-plan`;
+  const [plan, setPlan] = useState<SavedPlan | null>(null);
+  const [lessonId, setLessonId] = useState(lessons[0]?.id ?? "");
+  const [editedDate, setEditedDate] = useState<string | null>(null);
+  const storedDate = plan?.entries.find(entry => entry.lesson_id === lessonId)?.scheduled_date ?? "";
+  const date = editedDate ?? storedDate;
+  const dirty = Boolean(editedDate) && editedDate !== storedDate;
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [reload, setReload] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    request<SavedPlan>(path, { signal: controller.signal }).then(value => {
+      if (!controller.signal.aborted) setPlan(value);
+    }).catch((error: Error) => {
+      if (!controller.signal.aborted) setNotice(error.message);
+    });
+    return () => controller.abort();
+  }, [path, reload]);
+
+  useEffect(() => {
+    onDirty?.(dirty);
+    return () => onDirty?.(false);
+  }, [dirty, onDirty]);
+
+  async function save() {
+    if (!plan || !dirty || busy) return false;
+    setBusy(true);
+    try {
+      setPlan(await request<SavedPlan>(path, {
+        method: "PUT", csrf, body: { lesson_id: lessonId, scheduled_date: date, revision: plan.revision },
+      }));
+      setEditedDate(null);
+      setNotice("Study date saved.");
+      return true;
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Your date could not be saved.");
+      if (error instanceof ApiError && error.status === 409) {
+        setPlan(null);
+        setReload(value => value + 1);
+      }
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  useCourseDraftSave(dirty && !busy && plan ? save : null);
+
+  if (lessons.length === 0) return null;
+  return <section className="panel overlay-card" aria-label="Course study plan">
+    <h2>Course study plan</h2>
+    {plan && (plan.entries.length ? <ul>
+      {plan.entries.map(entry => <li key={entry.id}>
+        <a href={`#enrollments/${encodeURIComponent(enrollmentId)}/lessons/${encodeURIComponent(entry.lesson_id)}`}
+          onClick={event => {
+            if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+            event.preventDefault();
+            onOpenLesson(entry.lesson_id);
+          }}>
+          {lessons.find(lesson => lesson.id === entry.lesson_id)?.title ?? entry.lesson_id}
+        </a>{" · "}<time dateTime={entry.scheduled_date}>{calendarDate(entry.scheduled_date)}</time>
+      </li>)}
+    </ul> : <p>No lessons scheduled.</p>)}
+    <form onSubmit={event => { event.preventDefault(); void save(); }}>
+      <fieldset disabled={busy || !plan}>
+        <label>Lesson to schedule<select value={lessonId} onChange={event => {
+          setLessonId(event.target.value);
+          setEditedDate(null);
+          setNotice("");
+        }}>{lessons.map(lesson => <option key={lesson.id} value={lesson.id}>{lesson.title}</option>)}</select></label>
+        <label>Study date<input required type="date" value={date} onChange={event => { setEditedDate(event.target.value); setNotice(""); }} /></label>
+      </fieldset>
+      <button className="button secondary" disabled={busy || !dirty || !plan}>Save study date</button>
+    </form>
+    {notice && <p role="status">{notice}</p>}
+    {!plan && notice && <button type="button" className="text-button" onClick={() => setReload(value => value + 1)}>Reload study dates</button>}
+  </section>;
+}

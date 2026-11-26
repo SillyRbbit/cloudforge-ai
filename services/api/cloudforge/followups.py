@@ -33,7 +33,7 @@ def offer_fields(result, assisted, failed_requirement=None):
     elif failed_requirement is not None:
         reason = (f"You repaired the {failed_requirement} on your NetworkPolicy and met {result.score}/{result.total} "
                   f"requirements{help_used}, so check a different ingress policy.")
-    return dict(id=result.id, owner_id=result.owner_id, repaired_on=today(result.checked_at),
+    return dict(id=result.id, enrollment_id=result.enrollment_id, repaired_on=today(result.checked_at),
                 reason=reason,
                 status="offered", revision=1)
 
@@ -52,7 +52,7 @@ def migrate_offers(connection):
         result_id = state.get("repair_result_id")
         if not result_id or result_id in seen:
             continue
-        result = connection.execute(select(ExerciseResult.id, ExerciseResult.owner_id, ExerciseResult.exercise_id,
+        result = connection.execute(select(ExerciseResult.id, ExerciseResult.enrollment_id, ExerciseResult.exercise_id,
                                            ExerciseResult.checked_at, ExerciseResult.score, ExerciseResult.total)
                                     .where(ExerciseResult.owner_id == owner, ExerciseResult.id == result_id)).first()
         if result and SOURCE_OBJECTIVES.get(result.exercise_id) == "workloads-02" and result.score == result.total:

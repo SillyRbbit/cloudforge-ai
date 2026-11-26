@@ -1,3 +1,4 @@
+import { useCourseDraftSave } from "../lib/course-switch";
 import { useEffect, useState } from "react";
 import type { Course, CourseFinal, LessonSummary, ObjectiveMap } from "../lib/types";
 import { request } from "../lib/api";
@@ -132,8 +133,10 @@ function FinalWorkspace({ initial, onDirty, onOpenFinal, onSessionError, csrf, o
     return () => { window.removeEventListener("beforeunload", guard); onDirty(false); };
   }, [dirty, onDirty]);
 
+  useCourseDraftSave(dirty && !mutation.pending && !mutation.conflict ? () => save("drafts") : null);
+
   function save(action: "answers" | "drafts" | "submit", responses: Record<string, string> = {}) {
-    void mutation.run(async signal => {
+    return mutation.run(async signal => {
       setPendingAnswers(responses);
       let current = attempt;
       if (action !== "submit" || dirty) {

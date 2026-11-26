@@ -467,6 +467,68 @@ class ObjectiveOutcome(BaseModel):
     total_lessons: int
 
 
+class CertificationRelease(BaseModel):
+    vendor_id: str
+    certification_id: str
+    exam_version: str
+    package_revision: int
+    title: str
+    curriculum_revision: str
+    digest: str
+
+
+class ActiveCertificationRelease(CertificationRelease):
+    generation: int | None
+
+
+class CertificationReleaseCatalog(BaseModel):
+    releases: list[CertificationRelease]
+    active: list[ActiveCertificationRelease]
+
+
+class ObjectiveEvidenceLink(BaseModel):
+    label: str
+    href: str
+
+
+class ObjectiveEvidenceAction(ObjectiveEvidenceLink):
+    reason: str
+
+
+class ObjectiveEvidenceCoverage(BaseModel):
+    lessons: list[ObjectiveEvidenceLink]
+    lesson_ids: list[str]
+    lesson_count: int
+    question_count: int
+    exercise_count: int
+    completed_lessons: int
+
+
+class ObjectiveEvidenceItem(BaseModel):
+    id: str
+    kind: Literal["study", "knowledge", "manifest", "snapshot", "render", "guided_live", "timed_live", "cleanup"]
+    title: str
+    outcome: str
+    detail: str
+    at: str | None
+    href: str | None
+    assistance: str | None
+    exposure: str | None
+    versions: list[str]
+    related: list[ObjectiveEvidenceLink]
+    finding: Literal["met", "miss", "ungraded"] | None
+    resolved_by: ObjectiveEvidenceLink | None
+
+
+class ObjectiveEvidenceView(BaseModel):
+    objective_id: str
+    title: str
+    coverage: ObjectiveEvidenceCoverage
+    items: list[ObjectiveEvidenceItem]
+    remaining: list[str]
+    next_action: ObjectiveEvidenceAction | None
+
+
 class ObjectiveDomain(BaseModel):
     id: str
     title: str
@@ -1309,3 +1371,85 @@ class LiveLabView(BaseModel):
 
 class LiveLabList(BaseModel):
     runs: list[LiveLabView]
+
+
+class EnrollmentInput(StrictInput):
+    vendor_id: str = Field(min_length=1, max_length=80)
+    certification_id: str = Field(min_length=1, max_length=80)
+    exam_version: str = Field(min_length=1, max_length=80)
+    package_revision: int = Field(gt=0, strict=True)
+    generation: int | None = Field(ge=0, strict=True)
+
+
+class EnrollmentCreated(BaseModel):
+    enrollment_id: str
+
+
+class CertificationCard(BaseModel):
+    vendor_id: str
+    certification_id: str
+    exam_version: str
+    title: str
+    package_revision: int
+    generation: int | None
+    enrollment_id: str | None
+    enrolled_revision: int | None
+    is_cka: bool
+    lesson_count: int
+    question_count: int
+    covered_objective_count: int
+    objective_count: int
+    unavailable_reason: str | None
+
+
+class CertificationCatalog(BaseModel):
+    courses: list[CertificationCard]
+
+
+class EnrolledLessonSummary(BaseModel):
+    id: str
+    title: str
+    completed: bool
+    question_count: int
+    practice_only: bool
+
+
+class EnrolledLessonView(EnrolledLessonSummary):
+    body: str
+    worked_example: str
+    learning_outcome: str
+
+
+class EnrollmentResume(BaseModel):
+    kind: Literal["lesson", "practice", "final", "completion", "course"]
+    target_id: str | None
+    lesson_id: str | None
+
+
+class EnrollmentAttemptSummary(BaseModel):
+    id: str
+    lesson_id: str
+    status: Literal["in_progress", "submitted", "expired"]
+    score: int | None
+    total: int
+    deadline_at: str
+
+
+class EnrollmentProgress(BaseModel):
+    course: CertificationCard
+    lessons: list[EnrolledLessonSummary]
+    lessons_completed: int
+    attempts: list[EnrollmentAttemptSummary]
+    resume: EnrollmentResume
+
+
+class EnrollmentLessonInput(StrictInput):
+    lesson_id: str = Field(min_length=1, max_length=80)
+
+
+class EnrollmentAttemptResponse(AttemptResponse):
+    total: int
+
+
+class EnrollmentSubmit(StrictInput):
+    revision: int = Field(ge=0, strict=True)

@@ -1,0 +1,60 @@
+# Local certification release registry
+
+From the repository root after normal setup, inspect the four archived CKA releases and reopen a historical lesson question:
+
+```sh
+npm run packages -- list
+npm run packages -- show cncf cka v1.37 1
+npm run packages -- activity cncf cka v1.37 1 cka-contexts-q01
+```
+
+These reads work before a custom registry exists. The private owner API exposes the same published release metadata through `GET /v1/certifications/releases`. The existing CKA learner paths continue to use their original course and graders. Activated generic editions now support learner enrollment and practice. The [AI-103 pilot](AI103_PILOT.md) uses this workflow.
+
+## What is bound to a release
+
+The release key consists of vendor ID, certification ID, exam version and numeric package revision. The digest of a generic release is SHA-256 over RFC 8785 canonical UTF-8 manifest bytes. Referenced sources, public content and private grading files are hashed as exact bytes. The registry also binds each curriculum revision and each local activity revision to its reviewed definition and named source pins within the edition. A changed definition requires a new corresponding revision. An older release keeps its content and links when the default moves.
+
+The CKA adapter verifies the raw-byte digests from the original published index and validates each pack against its pinned curriculum manifest. Its digest is the archived CKA pack hash. Generic imports cannot claim the reserved `cncf/cka` identity. Use the existing CKA release workflow for that track.
+
+## Author a local candidate
+
+Supply a directory containing only `descriptor.json` and a `blobs` directory of regular files named by their lowercase SHA-256. Use the [descriptor schema](../services/api/cloudforge/package_schemas/descriptor-v1.schema.json). Choose purpose `release-candidate` and supply empty `review_refs`. The design fixtures intentionally cannot be published.
+
+| Input | Supported contents |
+| --- | --- |
+| Manifest | Version 1, scoped identity, title, original attribution, versioned curriculum graph, pinned primary sources, activities, direct/supporting objective mappings and prerequisites. |
+| Source | Retain a nonblank UTF-8 text capture. An initial BOM, tabs and line endings are allowed. Other C0/C1 controls, executable shebangs and PDF headers are rejected. The digest covers the original bytes. Declare an HTTPS locator and its revision. The operator maintains an independent allowlist of exact hostnames per vendor. The technical reviewer verifies that the bytes and locator correspond to the official source. |
+| Lesson public blob | UTF-8 JSON with nonempty string fields `title`, `body`, `learning_outcome` and `worked_example`. |
+| Question public blob | UTF-8 JSON with `prompt` and `options`, with 2–12 distinct choices of the form `{"id":"choice-a","text":"…"}`. |
+| Question private blob | UTF-8 JSON with `correct_option_id` and `explanation`. Use `single-select-v1` and `answer-key-v1`. Public activity reads return only the validated public blob. |
+
+The importer snapshots files into private storage. Validation checks schema, graph closure, source hosts, byte digests, choice references and complete separation of public and private blobs. Limits are 512 KiB per descriptor, 256 blobs, 2 MiB per blob and 16 MiB total. Imported data cannot select host code, request an adapter or execute a command. Use `npm run test:packages` for a disposable end-to-end example with synthetic content.
+
+## Review, publish and change the default
+
+Use a private operator directory. The default registry is `.data/certification-packages.sqlite3`; override it with `--registry FILE` or `CLOUDFORGE_PACKAGE_REGISTRY`. Use the same configured path in the API process to display published metadata. The registry is a separate operator-owned file with owner-only permissions. The learner database and schema version remain independent.
+
+Set the source policy in a trusted local JSON file. Its keys are vendor IDs and values are lists of exact, lowercase hostnames approved for that vendor. Keep the policy outside the submitted bundle. In the examples below, substitute the actual bundle path, returned candidate ID, validated digest, edition and reviewer records.
+
+```sh
+npm run packages -- --policy /path/to/approved-hosts.json import /path/to/bundle
+npm run packages -- --policy /path/to/approved-hosts.json validate CANDIDATE
+```
+
+Reviewers inspect the source, public/private content and rubric in their local copy. Reimport and validate that inspected directory to confirm its digest matches the candidate being attested. An edited copy produces a different digest when its content or source changes. The trusted terminal operator records two distinct technical and editorial reviewer identities and their evidence. These are local operator attestations; the implementation does not independently authenticate each reviewer or verify external signatures. Anyone with full access to the operator account is inside the trust boundary.
+
+```sh
+npm run packages -- --policy /path/to/approved-hosts.json review CANDIDATE --digest DIGEST --role technical --reviewer REVIEWER_A --evidence "Technical review record and findings"
+npm run packages -- --policy /path/to/approved-hosts.json review CANDIDATE --digest DIGEST --role editorial --reviewer REVIEWER_B --evidence "Editorial review record and findings"
+npm run packages -- --policy /path/to/approved-hosts.json publish CANDIDATE
+```
+
+Publication revalidates the stored bytes, version bindings and approvals for the current source policy. An identical retry is idempotent. A conflicting immutable release fails atomically. Publication makes metadata visible; activation is a separate explicit choice.
+
+```sh
+npm run packages -- --policy /path/to/approved-hosts.json activate VENDOR CERT EXAM 1 --expected-generation 0
+npm run packages -- list
+npm run packages -- activity VENDOR CERT EXAM 1 ACTIVITY
+```
+
+Use generation zero only for the first activation of that edition. To change the default or roll it back to an earlier published revision, pass the generation from a fresh list. A stale generation fails even when the pointer has since returned to the same release. A policy change requires reviews that match the new policy before activation. For machine-readable stdout invoke `PYTHONPATH=services/api .venv/bin/python -m cloudforge.packages` directly with the same arguments.

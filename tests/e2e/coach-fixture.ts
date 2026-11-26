@@ -12,6 +12,7 @@ import { expect, test as base } from '@playwright/test';
 type LocalCoachApp = {
   url: string;
   databasePath: string;
+  packageRegistryPath: string;
   restart: (daysLater?: number) => Promise<void>;
   restartApp: () => Promise<void>;
   seedSecondOwner: () => { email: string; password: string };
@@ -85,6 +86,7 @@ export const test = base.extend<{ coachApp: LocalCoachApp }>({
       PYTHONPATH: resolve('services/api'),
       CLOUDFORGE_DATABASE_URL: 'sqlite:///' + join(directory, 'account.sqlite3'),
       CLOUDFORGE_ALLOWED_ORIGINS: url,
+      CLOUDFORGE_PACKAGE_REGISTRY: join(directory, 'certifications.sqlite3'),
     };
     async function stop(process: ChildProcess | undefined) {
       if (process && process.exitCode === null && process.signalCode === null) {
@@ -135,6 +137,7 @@ export const test = base.extend<{ coachApp: LocalCoachApp }>({
       await use({
         url,
         databasePath: join(directory, 'account.sqlite3'),
+        packageRegistryPath: env.CLOUDFORGE_PACKAGE_REGISTRY,
         // Setup intentionally permits a single owner. Seed a second identity only
         // inside this test's temporary database to exercise signed-in isolation.
         seedSecondOwner: () => {

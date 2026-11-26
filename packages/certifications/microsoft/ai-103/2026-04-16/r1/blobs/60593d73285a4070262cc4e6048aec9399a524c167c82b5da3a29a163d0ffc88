@@ -1,0 +1,21 @@
+{
+  "prompt": "A reader asks for the appeal deadline. The captured retrieval says, “File within seven calendar days of the decision.” The reply says, “You have seven business days.” What should your evaluation record about this interaction?",
+  "options": [
+    {
+      "id": "a",
+      "text": "The retrieval supplied the needed rule, and the reply changed the unit that determines the deadline."
+    },
+    {
+      "id": "b",
+      "text": "Retrieval failed because the passage does not say how many days the reader has."
+    },
+    {
+      "id": "c",
+      "text": "The reply preserves the rule because both texts give the number seven."
+    },
+    {
+      "id": "d",
+      "text": "The answer is off topic because it discusses an appeal deadline."
+    }
+  ]
+}

@@ -300,16 +300,20 @@ def repair_was_hinted(db, owner, result):
     return any(hint["result_id"] in failed_ids for saved in histories for hint in saved.get("hints", []))
 
 
+def network_pass_outcome(has_previous, previous_passed, repair_hinted):
+    if not has_previous:
+        return "first_unassisted"
+    if previous_passed:
+        return "practice_pass"
+    return "assisted_repair" if repair_hinted else "unassisted_repair"
+
+
 def network_pass(db, owner, result):
     prior = checks(owner, NETWORK).where(ExerciseResult.draft_revision < result.draft_revision)
     previous = db.scalar(prior.order_by(ExerciseResult.draft_revision.desc()).limit(1))
-    if previous is None:
-        outcome = "first_unassisted"
-    elif graded(previous):
-        outcome = "practice_pass"
-    else:
-        outcome = "assisted_repair" if repair_was_hinted(db, owner, result) else "unassisted_repair"
-    return {"result_id": result.id, "outcome": outcome}
+    previous_passed = bool(previous and graded(previous))
+    hinted = previous is not None and not previous_passed and repair_was_hinted(db, owner, result)
+    return {"result_id": result.id, "outcome": network_pass_outcome(previous is not None, previous_passed, hinted)}
 
 
 def decide_network(db, owner, state):
@@ -908,7 +912,10 @@ def command(db, session, payload, timestamp):
         else:
             focus = state["network_focus" if objective == NETWORKING else "repair_focus"]
             result_id = focus["result_id"]
-            _, hint = requirement(db.get(ExerciseResult, result_id))
+            result = db.get(ExerciseResult, result_id)
+            if result is None or result.enrollment_id != session.enrollment_id:
+                raise ValueError("The saved repair result is unavailable.")
+            _, hint = requirement(result)
             focus["hinted"] = True
         state["hints"].append({"result_id": result_id, "exercise": state["target_id"], "shown_at": timestamp, "text": hint})
         state["hint"] = hint

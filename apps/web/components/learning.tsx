@@ -1,6 +1,7 @@
 "use client";
 
 import { liveLabEntry, storageLabEntry, storageLabTitle } from "./live-lab";
+import { evidenceHash, hasObjectiveEvidence } from "./objective-evidence";
 import { overlayLessonId, overlayTitle } from "./overlay";
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
@@ -40,9 +41,11 @@ export function LessonLibrary({ lessons, busy, onOpen, courseAvailable }: {
   </>;
 }
 
-export function ObjectiveMapPanel({ map, lessons, busy, onOpen, onExercise, onOverlay, onCoach, onLiveLab, onStorageLab }: {
-  map: ObjectiveMap; lessons: LessonSummary[]; busy: boolean; onOpen: (id: string, practice?: boolean) => void; onExercise: (id: string) => void; onOverlay: () => void; onLiveLab: () => void; onStorageLab: () => void; onCoach?: (objective: CoachObjective) => void;
+export function ObjectiveMapPanel({ focusObjective, map, lessons, busy, onOpen, onExercise, onOverlay, onCoach, onLiveLab, onStorageLab }: {
+  focusObjective: string | null; map: ObjectiveMap; lessons: LessonSummary[]; busy: boolean; onOpen: (id: string, practice?: boolean) => void; onExercise: (id: string) => void; onOverlay: () => void; onLiveLab: () => void; onStorageLab: () => void; onCoach?: (objective: CoachObjective) => void;
 }) {
+  const returnEntry = useRef<HTMLAnchorElement>(null);
+  useEffect(() => { if (focusObjective) returnEntry.current?.focus(); }, [focusObjective]);
   const source = safeSourceUrl(map.source_url);
   const domainHeadings = useRef(new Map<string, HTMLHeadingElement>());
   const coverageLabels = { lesson_and_practice: "Lesson + practice", lesson_only: "Lesson only", practice_only: "Practice only", exercise_only: "Exercise only", gap: "Gap" };
@@ -74,6 +77,8 @@ export function ObjectiveMapPanel({ map, lessons, busy, onOpen, onExercise, onOv
           || (objective.id === "troubleshooting-05" && isCase) ? objective.id : null;
         return <li key={objective.id} data-testid={`objective-${objective.id}`}>
           <div className="objective-outcome"><h3>{objective.title}</h3><span className={`badge ${coverage === "gap" ? "amber" : ""}`} data-testid={`coverage-${objective.id}`}>{coverageLabels[coverage]}</span></div>
+          {hasObjectiveEvidence(objective.id) && <a className="text-button" ref={focusObjective === objective.id ? returnEntry : undefined}
+            data-testid={`objective-evidence-${objective.id}`} href={evidenceHash(objective.id)}>View objective evidence</a>}
           <div className="objective-evidence"><div className="authored-coverage" aria-label="Direct authored content"><span className="evidence-label">Direct authored content</span><p><strong>{objective.lesson_count}</strong> {objective.lesson_count === 1 ? "lesson" : "lessons"}<span aria-hidden="true"> · </span><strong>{objective.question_count}</strong> {objective.question_count === 1 ? "question" : "questions"}</p></div><div className="learner-evidence" aria-label="Your learning progress"><span className="evidence-label">Your learning</span>{objective.total_lessons > 0 ? <><p>{objective.completed_lessons} / {objective.total_lessons} directly mapped lessons studied</p><span className={`learning-status ${objective.status === "studied" ? "teal-text" : ""}`}>{progressLabels[objective.status]}</span></> : <p>No linked lesson to study</p>}</div></div>
           <div className="objective-exercise" aria-label={isCase ? "Troubleshooting case coverage" : "Configuration exercise coverage"}><p><strong>{objective.exercise_count}</strong> {isCase ? "troubleshooting case" : `configuration ${objective.exercise_count === 1 ? "exercise" : "exercises"}`}</p>{objective.exercises.map((exercise) => <button key={exercise.id} className="text-button" data-testid={`objective-exercise-${objective.id}-${exercise.id}`} onClick={() => onExercise(exercise.id)} disabled={busy}>Open {exercise.id === serviceCaseId ? "case" : "exercise"}: {exercise.title} <span aria-hidden="true">→</span></button>)}</div>
           {hasOverlay(objective) && <div className="objective-exercise" aria-label="Local render exercise coverage">
