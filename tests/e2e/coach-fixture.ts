@@ -14,7 +14,7 @@ type LocalCoachApp = {
   databasePath: string;
   packageRegistryPath: string;
   restart: (daysLater?: number) => Promise<void>;
-  restartApp: () => Promise<void>;
+  restartApp: (whileStopped?: () => void) => Promise<void>;
   seedSecondOwner: () => { email: string; password: string };
 };
 
@@ -159,9 +159,10 @@ export const test = base.extend<{ coachApp: LocalCoachApp }>({
           await stop(child);
           await start();
         },
-        restartApp: async () => {
+        restartApp: async whileStopped => {
           if (build && !web) throw new Error('Mark full web restart tests with @restart-web.');
           await Promise.all([stop(child), stop(web)]);
+          whileStopped?.();
           await Promise.all([start(), startWeb()]);
         },
       });

@@ -10,6 +10,8 @@ from urllib.parse import urlsplit
 from jsonschema import Draft202012Validator
 import rfc8785
 
+from .authoring_adapter import verify_authored_bundle
+
 
 POLICY_VERSION = "certification-package-v1-text-captures-1"
 MAX_DESCRIPTOR_BYTES = 512 * 1024
@@ -290,4 +292,5 @@ def validate_bundle(descriptor_bytes: bytes, blobs: dict[str, bytes],
         else:
             check_question(decoded[content], decoded[grading], name, activity["strategy_id"])
         verified.add(binding)
+    verify_authored_bundle(manifest, blobs, decoded)
     return manifest, manifest_digest(manifest)

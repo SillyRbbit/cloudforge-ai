@@ -1,0 +1,6 @@
+{
+  "role": "editorial",
+  "reviewer": "codex-phase8-independent-editorial",
+  "digest": "a17353fb8a0e61d262416eef0a6721a6a2dfa289a2cfa4cb31c013c3b6425e50",
+  "evidence": "Independent Codex editorial review for the disposable local pilot, draft revision 2. Recomputed the canonical manifest digest and all four exported blob hashes. The Microsoft Learn passage matches the captured AI-103 release 2 bytes and revision dd51407505f3b7ad6e90a9c8c73423ae0fe975b9. Its two criteria appear in the lesson and are exercised separately in the fictional tide-gauge example. The seed-trial item transfers the reasoning to a new record with one defensible choice. Both distractors reveal distinct reading errors and the private feedback resolves each. The manifest attributes the source and original examples, and neither public activity blob contains the private key or explanation. Approval applies to this digest for a local operator-workflow demonstration."
+}

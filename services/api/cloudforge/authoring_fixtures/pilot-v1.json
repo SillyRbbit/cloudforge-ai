@@ -1,0 +1,72 @@
+{
+  "source": {
+    "id": "rag-evaluators",
+    "title": "Microsoft Foundry RAG evaluators · System evaluation",
+    "url": "https://learn.microsoft.com/en-us/azure/foundry/concepts/evaluation-evaluators/rag-evaluators?view=foundry",
+    "revision": "dd51407505f3b7ad6e90a9c8c73423ae0fe975b9",
+    "sha256": "aabdaa2486bf5cd4c70f5f372bbe2a6ee5ef811773bbaf7c154dab54e3022333",
+    "blob_path": "packages/certifications/microsoft/ai-103/2026-04-16/r2/blobs/aabdaa2486bf5cd4c70f5f372bbe2a6ee5ef811773bbaf7c154dab54e3022333",
+    "section": "System evaluation: Groundedness and Relevance",
+    "text": "Is the response grounded in the provided context without fabrication?\nDoes the response accurately address the user's query?\n"
+  },
+  "lesson": {
+    "title": "Does the evidence answer the question?",
+    "learning_outcome": "Given a short record, a question and a reply, identify what the record supports and whether the reply answers the requested detail.",
+    "body_variants": [
+      "Read the question and name the detail the reader needs, such as a quantity or a location. Then check each factual claim in the reply against the supplied record. A matching line supplies evidence for the claim. Finally, use the requested detail to check relevance. A reply can repeat a true detail and still leave the reader’s question unanswered.",
+      "Make two notes as you review a reply. In the first, put the claim next to the words in the record that support it. In the second, write the detail the question asks for and identify where the reply provides it. If the reply quotes the record but the second note has no answer, report that specific relevance gap."
+    ],
+    "worked_example": "The tide-gauge log lists the instrument at West Jetty and the inspection interval as six weeks. A technician asks where to find the instrument. The reply says, “It is inspected every six weeks.” The interval matches the log, so the claim is grounded. The technician still needs a location. “At West Jetty” answers that question using the same record."
+  },
+  "question": {
+    "prompt": "A seed-trial card records that 18 of 20 seeds germinated during a seven-day trial. A reader asks, “How many seeds germinated?” The reply says, “The trial lasted seven days.” Which review follows from the card and the question?",
+    "options": [
+      {
+        "id": "choice-a",
+        "text": "The reply gives the requested quantity because seven is a number on the card."
+      },
+      {
+        "id": "choice-b",
+        "text": "The duration is supported, but the reply leaves the germinated-seed count unanswered."
+      },
+      {
+        "id": "choice-c",
+        "text": "The duration is unsupported because the reader asked for a count."
+      }
+    ]
+  },
+  "grading": {
+    "correct_option_id": "choice-b",
+    "explanation": "Seven days is the duration recorded on the card. The requested count is 18 germinated seeds. Quoting the duration preserves a source fact while leaving the count unanswered; the question does not change what the card supports."
+  },
+  "curriculum": {
+    "title": "Evaluating answers against evidence",
+    "objective": "Check a response against supplied evidence and the detail requested by its reader."
+  },
+  "reference_examples": [
+    {
+      "id": "correct-detail",
+      "context": "The kiln log records shelf B and a firing temperature of 910 °C.",
+      "query": "Which shelf was used?",
+      "reply": "Shelf B.",
+      "expected_verdict": "Supported and answers the question.",
+      "reason": "The log identifies shelf B, the same field requested by the query."
+    },
+    {
+      "id": "different-detail",
+      "context": "The kiln log records shelf B and a firing temperature of 910 °C.",
+      "query": "Which shelf was used?",
+      "reply": "The firing temperature was 910 °C.",
+      "expected_verdict": "Supported claim; requested detail absent.",
+      "reason": "The temperature matches the log. The reply omits the shelf identifier."
+    },
+    {
+      "id": "unsupported-detail",
+      "context": "The kiln log records shelf B and a firing temperature of 910 °C.",
+      "query": "Which shelf was used?",
+      "reply": "Shelf D.",
+      "expected_verdict": "Requested field attempted with a contradicted value.",
+      "reason": "The reply offers a shelf identifier. D conflicts with B in the source, so the proposed answer lacks support."
+    }
+  ]
+}

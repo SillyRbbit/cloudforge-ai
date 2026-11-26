@@ -10,6 +10,7 @@ import sqlite3
 import stat
 from uuid import uuid4
 
+from .authoring_adapter import require_independent_review
 from . import package_validation as validation
 
 
@@ -245,6 +246,7 @@ class PackageStore:
             manifest, digest = self._validated(db, stage)
             if digest != expected_digest:
                 raise ValueError("Review digest does not match this package")
+            require_independent_review(manifest, digest, role, reviewer, evidence)
             policy = self._policy(manifest)
             existing = db.execute("SELECT * FROM reviews WHERE digest=? AND policy=? AND role=?",
                                   (digest, policy, role)).fetchone()
@@ -258,17 +260,19 @@ class PackageStore:
                     raise ValueError("Technical and editorial review require distinct reviewers") from exc
             return {"stage": stage, "digest": digest, "role": role, "reviewer": reviewer, "policy": policy}
 
-    def _check_reviews(self, db, digest, policy):
-        roles = {r[0] for r in db.execute("SELECT role FROM reviews WHERE digest=? AND policy=?",
-                                           (digest, policy))}
-        if roles != {"technical", "editorial"}:
+    def _check_reviews(self, db, digest, policy, manifest):
+        reviews = db.execute("SELECT role,reviewer,evidence FROM reviews WHERE digest=? AND policy=?",
+                             (digest, policy)).fetchall()
+        if {row["role"] for row in reviews} != {"technical", "editorial"}:
             raise ValueError("Publication requires technical and editorial reviews for the current digest and policy")
+        for row in reviews:
+            require_independent_review(manifest, digest, row["role"], row["reviewer"], row["evidence"])
 
     def publish(self, stage):
         with self._connection(write=True) as db:
             manifest, digest = self._validated(db, stage)
             policy = self._policy(manifest)
-            self._check_reviews(db, digest, policy)
+            self._check_reviews(db, digest, policy, manifest)
             fields = self._metadata(manifest, digest)
             key = tuple(fields[k] for k in KEY)
             existing = db.execute(EXACT_RELEASE, key).fetchone()
@@ -304,7 +308,7 @@ class PackageStore:
             manifest, digest = self._validated(db, release["stage"])
             if digest != release["digest"]:
                 raise ValueError("Stored release digest has changed")
-            self._check_reviews(db, digest, self._policy(manifest))
+            self._check_reviews(db, digest, self._policy(manifest), manifest)
             if not previous or previous["package_revision"] != revision:
                 generation += 1
                 db.execute("""INSERT INTO defaults VALUES (?,?,?,?,?)

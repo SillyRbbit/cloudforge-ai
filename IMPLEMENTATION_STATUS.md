@@ -1,3 +1,62 @@
+# Phase 8 assisted authoring pilot
+
+**Local outcome, November 26, 2026.** The owner can inspect, edit, save and reopen a private draft and export it to the standard certification importer. The pilot teaches a learner to distinguish whether a reply is supported by the record and whether it answers the question. It includes an original tide-gauge worked example and a scored seed-trial question. The browser uses the existing course and assessment UI. The author works in a separate terminal process under their OS account.
+
+**Verified release.** PR #36 merged and its post-merge workflow passed at `6392c986ce509170f14dba81c79d4b6cbb432b87`. Remote main and the clean SSD checkout matched before authoring began. The Phase 8 candidate is local to that checkout. [PR #36](https://github.com/SillyRbbit/cloudforge-ai/pull/36) · [Post-merge CI](https://github.com/SillyRbbit/cloudforge-ai/actions/runs/45856203605). Disposable edition `cloudforge/evidence-reading/local-1`, package revision 1, came from draft revision 2. Its canonical manifest SHA-256 is `a17353fb8a0e61d262416eef0a6721a6a2dfa289a2cfa4cb31c013c3b6425e50`. [Technical decision](services/api/cloudforge/authoring_reviews/a17353fb8a0e61d262416eef0a6721a6a2dfa289a2cfa4cb31c013c3b6425e50/technical.json) · [Editorial decision](services/api/cloudforge/authoring_reviews/a17353fb8a0e61d262416eef0a6721a6a2dfa289a2cfa4cb31c013c3b6425e50/editorial.json)
+
+**Source and scope.** The approved input is the retained Microsoft Learn “System evaluation” passage, Groundedness and Relevance rows, source revision `dd51407505f3b7ad6e90a9c8c73423ae0fe975b9`, excerpt SHA-256 `aabdaa2486bf5cd4c70f5f372bbe2a6ee5ef811773bbaf7c154dab54e3022333`. Adapter `offline-evidence-reading@1` and template `evidence-reading@1` bind the source, template and fixture hashes to the draft. Three reference examples distinguish a supported answer, a supported but irrelevant detail, and a contradicted detail. This bounded adapter accepts two reviewed lesson wordings. Authors can save free-form edits. Export checks them against the reference material and refuses unsupported content. The learner score measures a local reading decision. [Pinned source record and examples](services/api/cloudforge/authoring_fixtures/pilot-v1.json) · [Microsoft Learn passage](https://learn.microsoft.com/en-us/azure/foundry/concepts/evaluation-evaluators/rag-evaluators?view=foundry)
+
+| Acceptance check | Observed result |
+| --- | --- |
+| Revision custody | A separately launched CLI reopened the original content and its revision. Repeated saves of identical content were idempotent. A stale editor could not overwrite a newer revision. Reverting to the original wording created a third distinct digest. An altered export could not overwrite the earlier copy. |
+| Grounding and admission | Both export and operator validation rejected unsupported claims or a second defensible answer, including a rewritten, rehashed candidate. The importer rejected tampered bytes. Unreviewed drafts remained editable. |
+| Independent publication | The two decisions came from separate Codex reviewers for this disposable pilot. The author, an invented reviewer, altered review evidence, a single role and a stale digest all failed. Only the existing operator CLI staged, validated, recorded the two approvals, published and activated the reviewed release. The trusted receipt catalog resides outside the draft and bundle. An operator with write access to the trusted software controls that catalog. Production human signoff is a separate decision. |
+| Browser and privacy | Desktop Chromium (1440 × 900) and an emulated Pixel 7 (390 × 844) each enrolled, studied the example, saved an answer, scored 1/1 and reopened the exact result after the API and web process restarted. Pre-submission responses withheld the key and feedback. The private grading digest and explanation were absent from all 11 production static files, including 10 JavaScript files. Production build `o70mbPN4mPn1O5o9ANv-e`. |
+| Rollback and history | After stopping both disposable services, restoring the registry snapshot taken between publication and activation hid the pilot from new enrollment. Original learners could still read their saved result. The AI-103 R1, R2 and R3 results, CKA practice result, checkpoint finding and Phase 7 link reopened. Learner table fingerprints matched. A second account received 404 for the other learner’s result and for enrollment in the inactive pilot. |
+| Regression verification | All 141 production browser tests passed in 5.2 minutes. All 697 API tests passed on each of SQLite and disposable PostgreSQL 16. The 15 package tests passed, including the three terminal workspace tests, and the design validator rejected all 16 invalid descriptors. The production build, TypeScript checks, contract regeneration, CKA content validation and 64-objective AI-103 audit passed. [Full browser run](work/phase8/browser-full.log) · [SQLite](work/phase8/sqlite-final.log) · [PostgreSQL](work/phase8/pg-final.log) |
+
+The local working-tree fingerprint is `ff9f2d634000300326cc3c5ecd87097aa1289b9cc12e469652b7e3d14b37fb46` over 15 changed files excluding this status record, computed from sorted paths, a NUL delimiter and each file’s binary SHA-256.
+
+During PR #37 verification, one historical AI-103 browser test read the account before the save response arrived. The test now waits for the exact selection write before reading the account. All six local desktop and emulated mobile repetitions passed on the same production build.
+
+**Operator runbook.** From the SSD repository root, create a new disposable directory. The command prints private authoring material in the owner’s terminal. Use `show --revision 1` to revisit an older draft. To edit arbitrary text, pipe it to `edit --expected-revision N --body-stdin`. For a whole-document edit, pass the edited output of `show --content-only` to `edit --expected-revision N --json-stdin`.
+
+```sh
+umask 077
+mkdir -p work
+pilot_dir=$(mktemp -d "$PWD/work/phase8-pilot-XXXXXX")
+author() { .venv/bin/python scripts/author-course.py --workspace "$pilot_dir/draft" "$@"; }
+author source
+author init
+author edit --expected-revision 1 --body-variant 2
+author show
+author export
+```
+
+In the same terminal, import and validate the export. Inspect the independent decisions for that digest before recording each one. These commands target only this disposable registry and require the local `jq` command.
+
+```sh
+printf '%s\n' '{"cloudforge":["learn.microsoft.com"]}' > "$pilot_dir/policy.json"
+operator() { PYTHONPATH=services/api .venv/bin/python -m cloudforge.packages --registry "$pilot_dir/registry.sqlite3" --policy "$pilot_dir/policy.json" "$@"; }
+candidate=$(operator import "$pilot_dir/draft/export-r2" | jq -er .candidate)
+digest=$(operator validate "$candidate" | jq -er .digest)
+for role in technical editorial; do
+  receipt="services/api/cloudforge/authoring_reviews/$digest/$role.json"
+  operator review "$candidate" --role "$role" --digest "$digest" \
+    --reviewer "$(jq -er .reviewer "$receipt")" --evidence "$(jq -er .evidence "$receipt")" || break
+done
+operator publish "$candidate"
+```
+
+To rehearse activation, take a consistent backup of this published registry while the demo is stopped, then activate the edition at generation zero. The database has one local operator in this rehearsal.
+
+```sh
+cp -p "$pilot_dir/registry.sqlite3" "$pilot_dir/published-before-activation.sqlite3"
+operator activate cloudforge evidence-reading local-1 1 --expected-generation 0
+```
+
+For rollback, stop both disposable services and restore the published-before-activation registry to the same disposable registry path. Retain the learner database and exact published package. The tested rehearsal used SQLite’s backup API and checked database integrity. For a practice-only replay on this SSD, inspect `work/phase8/acceptance` with the author CLI. The runbook reproduced the same digest from a fresh directory. [Production browser receipt](work/phase8/qa/browser-results.json) · [Operator decisions](work/phase8/operator.json) · [Bundle privacy scan](work/phase8/privacy.json). The owner’s course registry remained at AI-103 release 3, generation 3, with SHA-256 `7895d23637bd55a973cc77ff03c6376f76d2b964aa3fc7104ea0375ca3b1b188`.
+
 # Microsoft AI-103 — Complete local course, release 3
 
 **Start training.** Open the [private certification catalog](http://127.0.0.1:3014/#certifications), sign in and enroll in **Microsoft AI-103 · Developing AI apps and agents on Azure**. For a pilot enrollment choose **Use release 3**. The first module is **Choose the components of a Foundry solution**. The [learner and rollback runbook](docs/AI103_COURSE.md) explains the assessments and the pending live checks.
