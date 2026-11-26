@@ -3,7 +3,7 @@
 import { useCourseDraftSave } from "../lib/course-switch";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ApiError, request } from "../lib/api";
-import type { ExerciseDraft, ExerciseResult, ExerciseWorkspace, PolicyComparison, PolicyDraftPreview } from "../lib/types";
+import type { ExerciseDraft, ExerciseResult, ExerciseWorkspace, PolicyComparison, PolicyDraftPreview, PolicyPracticeSource } from "../lib/types";
 import { useSavedRecord } from "../lib/use-saved-record";
 import { safeSourceUrl } from "./learning";
 import { canComparePolicy, ConnectionEvidence, DraftPreviewEvidence, networkPolicyId, policyComparisonPath, PolicyComparisonPanel } from "./policy-comparison";
@@ -36,6 +36,8 @@ type EditorProps = {
   connectionResultId?: string;
   repairEvidence?: ReactNode;
   onSavedSubmission?: () => void;
+  policyPracticeSource?: PolicyPracticeSource;
+  onChecked?: (id: string) => void;
   csrf: string;
   onResult: (id: string) => void;
   onMap: () => void;
@@ -92,7 +94,7 @@ function SubmittedDraft({ initial, resultId, ...props }: EditorProps & { initial
   return <DraftEditor {...props} initial={initial} submitted={saved} />;
 }
 
-function DraftEditor({ initial, submitted, repairEvidence, previewResultId, csrf, onResult, onSessionError, onDraftChange, onSavedSubmission }: EditorProps & {
+function DraftEditor({ initial, submitted, repairEvidence, previewResultId, csrf, policyPracticeSource, onChecked, onResult, onSessionError, onDraftChange, onSavedSubmission }: EditorProps & {
   initial: ExerciseWorkspace; submitted?: ExerciseResult; previewResultId?: string;
 }) {
   const [workspace, setWorkspace] = useState(initial);
@@ -239,9 +241,10 @@ function DraftEditor({ initial, submitted, repairEvidence, previewResultId, csrf
       if (action === "check") {
         const result = await request<ExerciseResult>(url + "/check", {
           method: "POST", csrf, signal,
-          body: { draft_revision: saved.revision, exercise_revision: exercise.revision },
+          body: { draft_revision: saved.revision, exercise_revision: exercise.revision,
+            ...(policyPracticeSource ? { policy_practice_source: policyPracticeSource } : {}) },
         });
-        if (!signal.aborted) onResult(result.id);
+        if (!signal.aborted) (onChecked ?? onResult)(result.id);
       }
       return !signal.aborted;
     } catch (reason) {

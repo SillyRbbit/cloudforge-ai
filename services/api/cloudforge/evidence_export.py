@@ -11,7 +11,8 @@ from .lab_adapters import PRACTICAL_V1
 from .live_lab import canonical_uid
 from .live_practical import timestamp
 from .models import LiveLabRun, LiveLabEvent, LivePractical
-from .objective_live import REQUIREMENTS, bounded_int, original_resolutions, requirement_observation, requirement_status
+from .objective_live import (REQUIREMENTS, bounded_int, checked_timed_query, original_resolutions,
+                             requirement_observation, requirement_status)
 from .schemas import ObjectiveExportDocument
 
 FILENAME = "cloudforge-cka-evidence-v1.json"
@@ -74,16 +75,11 @@ def selected_text(db, enrollment, objective_id, selection):
                        LiveLabRun.lab_type == "practical").correlate(None).scalar_subquery())
 
     pair_fields = case((LiveLabEvent.id.in_((miss, resolution)), LiveLabEvent.fields)).label("fields")
-    rows = db.execute(select(LiveLabEvent.id.label("event_id"), LiveLabEvent.created_at, pair_fields,
-                       LivePractical.result, LivePractical.hint_at, LivePractical.variant, LivePractical.attempt_number,
-                       LiveLabRun.fixture_revision, LivePractical.adapter_id, LivePractical.adapter_revision)
-                      .select_from(LiveLabRun).join(LivePractical, LivePractical.run_id == LiveLabRun.id)
-                      .join(LiveLabEvent, LiveLabEvent.run_id == LiveLabRun.id)
-                      .where(LiveLabRun.enrollment_id == enrollment.id, LiveLabRun.lab_type == "practical",
-                             LiveLabRun.number.between(run_number(miss), run_number(resolution)),
-                             LivePractical.expired_at.is_(None), LiveLabEvent.stage == "submit",
-                             LiveLabEvent.status == "checked")
-                      .order_by(LiveLabRun.number, LiveLabEvent.ordinal))
+    rows = db.execute(checked_timed_query(
+        enrollment.id, LiveLabEvent.id.label("event_id"), LiveLabEvent.created_at, pair_fields,
+        LivePractical.result, LivePractical.hint_at, LivePractical.variant, LivePractical.attempt_number,
+        LiveLabRun.fixture_revision, LivePractical.adapter_id, LivePractical.adapter_revision,
+    ).where(LiveLabRun.number.between(run_number(miss), run_number(resolution))))
     findings = []
     selected = {}
     for row in rows:

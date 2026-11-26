@@ -2,14 +2,13 @@ import { devices, type Page } from '@playwright/test';
 import type { StudyPlan } from '../../apps/web/lib/types';
 import { mkdir } from 'node:fs/promises';
 import { test, expect } from './coach-fixture';
-import { account, gradedPractical, setupOwner, validPolicy } from './learner-fixture';
+import { account, broadPolicy, gradedPractical, networkExercise, saveNetworkMiss, seedPolicyRepair, setupOwner, validPolicy } from './learner-fixture';
 import { preflightWithoutCluster, seedPracticalObservations, seedStorageObservations } from './live-lab-operator';
 
 const original = 'cka-secret-deployment';
 const variation = 'cka-secret-deployment-transfer';
 const lesson = 'cka-application-configuration';
 const networkLesson = 'cka-network-policy';
-const networkExercise = 'cka-network-policy-ingress';
 const serviceCase = 'cka-service-selector-repair';
 const caseSession = '/coach?scope=troubleshooting-05';
 const dashboardSession = '/coach?scope=dashboard';
@@ -20,7 +19,6 @@ const delayedPolicy = validPolicy
   .replace('app: api', 'component: metrics')
   .replace('role: client', 'caller: collector')
   .replace('port: 8080', 'port: 9090');
-const broadPolicy = validPolicy.replace('podSelector: {matchLabels: {role: client}}', 'podSelector: {}');
 
 function manifest(app: 'api' | 'worker' | 'reporter') {
   const [name, key, variable] = {
@@ -70,19 +68,6 @@ async function passNetworkQuiz(page: Page, url: string) {
     'Their permitted traffic is combined, allowing A or B when other required controls permit',
     'The connection remains blocked by the source egress restriction',
   ]);
-}
-
-async function saveNetworkMiss(page: Page, url: string) {
-  const { read, save } = account(page, url);
-  const path = '/exercises/' + networkExercise;
-  const { draft: current } = await read(path);
-  const draft = await save('put', path + '/draft', { exercise_revision: 1, revision: current?.revision ?? 0, manifest: broadPolicy });
-  const miss = await save('post', path + '/check', { exercise_revision: 1, draft_revision: draft.revision });
-  expect(miss).toMatchObject({ label: 'manifest checked', score: 4, total: 5 });
-  expect(miss.feedback.filter((finding: {passed: boolean}) => !finding.passed)).toMatchObject([{ id: 'sources' }]);
-  const edited = broadPolicy + '# My saved edit since the failed check.\n';
-  await save('put', path + '/draft', { exercise_revision: 1, revision: draft.revision, manifest: edited });
-  return { miss, edited };
 }
 
 async function saveServiceCheck(page: Page, url: string, diagnosis: 'port' | 'selector', tier: 'api' | 'worker') {
@@ -229,26 +214,6 @@ async function seedReviewQueue(page: Page, url: string, offsets: Array<number | 
     reviews.push(await save('post', route, { ...choice, revision: offer.revision }));
   }
   return { before, reviews, originalWorkspace: await read(path) };
-}
-
-async function seedPolicyRepair(page: Page, url: string, hinted: boolean) {
-  const { save, read } = account(page, url);
-  const { miss } = await saveNetworkMiss(page, url);
-  const { session } = await save('post', '/coach/start', { scope: 'networking-02' });
-  expect(session).toMatchObject({ action: 'repair', target_id: networkExercise });
-  if (hinted) {
-    await save('post', '/coach/session', { session_id: session.id, revision: session.revision, command: 'hint' });
-  }
-  const path = '/exercises/' + networkExercise;
-  const { draft } = await read(path);
-  const saved = await save('put', path + '/draft', { revision: draft.revision, exercise_revision: 1, manifest: validPolicy });
-  const repair = await save('post', path + '/check', { draft_revision: saved.revision, exercise_revision: 1 });
-  expect(repair).toMatchObject({ score: 5, total: 5, label: 'manifest checked' });
-  const offer = await read('/coach/followups/' + repair.id);
-  expect(offer).toMatchObject({ id: repair.id, status: 'offered', objective_id: 'networking-02' });
-  expect(offer.reason).toMatch(/source|peer/i);
-  expect(offer.reason).toMatch(hinted ? /with (?:a |the )?coach hint|after .*hint/i : /without .*hint|no .*hint/i);
-  return { miss, repair, offer };
 }
 
 async function acceptVisibleOffer(page: Page, review: { id: string; suggested_date: string }, date = review.suggested_date) {
@@ -561,9 +526,12 @@ for (const device of ['desktop', 'mobile'] as const) {
       await expect(card).toContainText(updated.reason);
       await expect(card.locator('a[href="' + retry.hash + '"]').first()).toBeVisible();
       const exercise = await read('/exercises/' + networkExercise);
-      await card.getByRole('button', { name: 'Open NetworkPolicy exercise' }).click();
-      await card.getByRole('button', { name: 'Switch activity', exact: true }).click();
-      await expect(page).toHaveURL(new RegExp('#exercise/' + networkExercise + '$'));
+      await card.getByRole('button', { name: 'Practice this NetworkPolicy miss, then retry' }).click();
+      await expect(page).toHaveURL(retry.url + '/policy-practice');
+      const policyPractice = page.getByRole('region', { name: 'Linked NetworkPolicy practice' });
+      await policyPractice.getByRole('button', { name: 'Link and open NetworkPolicy practice' }).click();
+      await policyPractice.getByRole('button', { name: 'Switch activity', exact: true }).click();
+      await expect(page).toHaveURL(retry.url + '/policy-practice/exercise');
       expect(await read('/exercises/' + networkExercise)).toEqual(exercise);
       expect(await read('/coach/followups/' + due.id)).toEqual(initialReview);
       expect(await read(dashboardSession)).toEqual(initialSession);

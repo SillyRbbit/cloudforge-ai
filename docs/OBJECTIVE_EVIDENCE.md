@@ -19,6 +19,12 @@ The authenticated `GET /v1/objectives/{objective_id}/evidence` projects records 
 
 Opening the detail reads existing records. The next-activity control checks the current recommendation again before navigation. Starting a timed attempt, accepting remediation or switching unfinished coaching uses the existing explicit controls. Links to a single observation do not create additional demonstrations. The feature adds no storage tables, scoring rules or course-completion conditions. Private snapshots stay on the server.
 
+## Practice a timed worker-isolation miss
+
+From a saved timed practical result that missed worker isolation, open its NetworkPolicy practice. Inspect the recorded worker connection observation and explicitly link the miss to the original NetworkPolicy exercise. Resume the current account draft. A check submitted from this practice appears with its own exact **manifest checked** result. Rechecking a previously graded draft revision can reuse that grade. Checks submitted from the ordinary exercise stay in exercise history.
+
+Return to the timed miss to revisit its linked checks or choose a timed retry. The first later checked submission that met worker isolation is the resolving result for that source. A static manifest check does not establish live worker isolation. [Verification and walkthrough](../IMPLEMENTATION_STATUS.md#practice-this-networkpolicy-miss-then-retry)
+
 ## Export a timed finding and its resolution
 
 On **View objective evidence**, use **Export timed evidence** to select an **Original timed miss** and its **Recorded resolving result**. The eligible result is the first later checked submission that met the same requirement. Guided practice and cleanup have separate evidence. Select **Preview JSON**, inspect the entire document, then choose **Download JSON** to save `cloudforge-cka-evidence-v1.json`. A subsequent attempt leaves an existing selection intact. After an API restart, reselect the pair and preview it again.
@@ -29,7 +35,7 @@ The export includes the enrollment’s CKA release, objective, requirement and s
 
 | Order | Deliverable | First acceptance check |
 | --- | --- | --- |
-| 2 | Exact-result remediation for Service or NetworkPolicy. Choose one after checking which saved failure currently loses context when navigating to practice. | Reopen the preserved miss, practice and independent retry separately, even after intervening edits or a newer resolving result. |
+| 2 | Extend exact-result remediation to the Service repair lab, following the implemented NetworkPolicy practice flow. | Reopen the original timed Service miss, linked guided practice and resolving timed submission separately. |
 | 3 | Another reviewed live objective. Workloads-01 rollout and rollback is a candidate from the course guide. | Review the fixture, namespace ownership, runnable images, availability observation and cleanup before requesting any additional live execution permission. |
 | 4 | Curriculum change impact analysis. Today the registry loads one pinned curriculum and validates every immutable pack against it. First index curriculum manifests by revision and digest and pin each pack to its own manifest. | Replay old attempts, lessons and citations under the old manifest. Report changed, split, retired and unmapped objectives before enabling a new default. |
 | 5 | Additional certification and AI engineering packs. Reuse the proven assessment and evidence surfaces where their semantics match. | Independently review a small pack against its own authoritative sources, objectives and versions. Verify that its records cannot be credited to CKA. |

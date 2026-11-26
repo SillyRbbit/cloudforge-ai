@@ -1233,6 +1233,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/live-lab/runs/{run_id}/results/{event_id}/policy-practice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Policy Practice */
+        get: operations["get_policy_practice_v1_live_lab_runs__run_id__results__event_id__policy_practice_get"];
+        put?: never;
+        /** Accept Policy Practice */
+        post: operations["accept_policy_practice_v1_live_lab_runs__run_id__results__event_id__policy_practice_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/live-lab/runs/{run_id}/results/{event_id}/storage-practice": {
         parameters: {
             query?: never;
@@ -1762,6 +1780,7 @@ export interface components {
             draft_revision: number;
             /** Exercise Revision */
             exercise_revision: number;
+            policy_practice_source?: components["schemas"]["PolicyPracticeSource"] | null;
         };
         /** CoachActivityCandidate */
         CoachActivityCandidate: {
@@ -3958,6 +3977,75 @@ export interface components {
              * @enum {string}
              */
             submitted: "allow" | "deny";
+        };
+        /** PolicyPracticeEvidenceRef */
+        PolicyPracticeEvidenceRef: {
+            /** Assisted */
+            assisted: boolean | null;
+            /** Attempt Number */
+            attempt_number: number | null;
+            /** Event Id */
+            event_id: string;
+            /** Outcome */
+            outcome: ("miss" | "first_unassisted" | "assisted_pass" | "retry_pass" | "repeat_pass") | null;
+            /** Prior Exposure */
+            prior_exposure: null;
+            /** Run Id */
+            run_id: string;
+            /** Score */
+            score: number | null;
+            /** Total */
+            total: 3 | null;
+            /** Variant */
+            variant: ("harbor" | "orchard") | null;
+        };
+        /** PolicyPracticeResult */
+        PolicyPracticeResult: {
+            /** Checked At */
+            checked_at: string;
+            /** Exercise Id */
+            exercise_id: string;
+            /** Exercise Revision */
+            exercise_revision: number;
+            /** Grader Revision */
+            grader_revision: number;
+            /** Id */
+            id: string;
+            /**
+             * Label
+             * @constant
+             */
+            label: "manifest checked";
+            /** Reused Result */
+            reused_result: boolean;
+            /** Score */
+            score: number;
+            /** Title */
+            title: string;
+            /** Total */
+            total: number;
+        };
+        /** PolicyPracticeSource */
+        PolicyPracticeSource: {
+            /** Event Id */
+            event_id: string;
+            /** Run Id */
+            run_id: string;
+        };
+        /** PolicyPracticeView */
+        PolicyPracticeView: {
+            /** Accepted */
+            accepted: boolean;
+            /** Exercise Id */
+            exercise_id: string;
+            /** Observation */
+            observation: string;
+            resolving_result: components["schemas"]["PolicyPracticeEvidenceRef"] | null;
+            /** Results */
+            results: components["schemas"]["PolicyPracticeResult"][];
+            source: components["schemas"]["PolicyPracticeEvidenceRef"];
+            /** Unfinished */
+            unfinished: components["schemas"]["PracticalUnfinished"][];
         };
         /** PortableSingleSelectReview */
         PortableSingleSelectReview: {
@@ -6912,6 +7000,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LiveLabView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_policy_practice_v1_live_lab_runs__run_id__results__event_id__policy_practice_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+                event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PolicyPracticeView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    accept_policy_practice_v1_live_lab_runs__run_id__results__event_id__policy_practice_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+                event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmptyInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PolicyPracticeView"];
                 };
             };
             /** @description Validation Error */

@@ -11,6 +11,7 @@ import { CertificationPanel, catalogHref, courseLocation } from "../components/c
 import { CourseDraftContext, SwitchDialog, type SaveCourseDraft } from "../lib/course-switch";
 import { CoursePanel, CourseFinalPanel } from "../components/course";
 import { NotesList, NoteDetail, MatchingNote } from "../components/notes";
+import { PolicyPracticePanel, readPolicyPracticeRoute } from "../components/policy-practice";
 import { PracticalHistory, PracticalPanel } from "../components/live-practical";
 import { LiveLabHistory, LiveLabPanel, liveLabEntry, liveLabLessonIds, storageLabEntry, storageLabTitle, type LiveLabRoute } from "../components/live-lab";
 import { OverlayPanel, overlayLessonId, overlayTitle, type OverlayRoute } from "../components/overlay";
@@ -91,6 +92,7 @@ export default function Home() {
   const [block, setBlock] = useState<CoachBlock | null>(null);
   const [coachActivity, setCoachActivity] = useState(false);
   const [checkpointRoute, setCheckpointRoute] = useState<CheckpointRoute | null>(null);
+  const [policyPracticeRoute, setPolicyPracticeRoute] = useState<ReturnType<typeof readPolicyPracticeRoute>>(null);
   const [exerciseRoute, setExerciseRoute] = useState<ExerciseRoute | null>(null);
   const [noteId, setNoteId] = useState<string | null>(null);
   const [notePractice, setNotePractice] = useState<NotePracticeRoute | null>(null);
@@ -136,7 +138,7 @@ export default function Home() {
 
   const loadLearning = useCallback(async (signal?: AbortSignal, expectedEpoch?: number) => {
     // Other workspace reads settle overdue attempts. Opening evidence only reads the projection.
-    if (evidenceRoute(window.location.hash) || courseLocation(window.location.hash, window.location.search)) return;
+    if (evidenceRoute(window.location.hash) || readPolicyPracticeRoute(window.location.hash) || courseLocation(window.location.hash, window.location.search)) return;
     const [nextCatalog, nextProgress, nextObjectives, nextPlan, nextHistory] = await Promise.all([
       request<LessonCatalog>("/lessons", { signal }), request<Progress>("/progress", { signal }),
       request<ObjectiveMap>("/objectives", { signal }), request<StudyPlanResponse>("/study-plan", { signal }),
@@ -234,6 +236,7 @@ export default function Home() {
       setEnrollmentRoute(courseLocation(window.location.hash, window.location.search));
       const evidence = evidenceRoute(window.location.hash);
       setEvidenceId(evidence);
+      setPolicyPracticeRoute(readPolicyPracticeRoute(window.location.hash));
       setMapFocus(hash === "objectives" && !evidence && hasObjectiveEvidence(lessonId) ? lessonId : null);
       const sourceObjective = new URLSearchParams(window.location.search).get("fromObjective");
       setReturnObjective(hasObjectiveEvidence(sourceObjective) ? sourceObjective : null);
@@ -550,7 +553,7 @@ export default function Home() {
 
   function navigate(target: View | LiveLabRoute | OverlayRoute | CourseRoute | FollowupRoute | CheckpointRoute | NoteRoute | NotePracticeRoute, planEntryId?: string, nextExercise?: ExerciseRoute, fromCoach: CoachSession | null = null, fromBlock: CoachBlock | null = null) {
     if (!allowLeavingDraft()) return false;
-    if (evidenceId && typeof target === "string") {
+    if ((evidenceId || policyPracticeRoute) && typeof target === "string") {
       window.location.assign(window.location.pathname + "#" + target);
       return true;
     }
@@ -892,7 +895,7 @@ export default function Home() {
   const latest = progress?.latest_attempt;
   const nextPlanEntry = plan?.entries.filter((entry) => !entry.completed && !entry.skipped).sort((a, b) => a.scheduled_date.localeCompare(b.scheduled_date))[0];
   const recommended = catalog.find((item) => item.id === nextPlanEntry?.lesson_id) ?? catalog.find((item) => !item.completed) ?? catalog.find((item) => item.attempt_count === 0) ?? catalog[0];
-  const courseAvailable = !!evidenceId || (objectives?.pack_revision ?? 0) >= 4;
+  const courseAvailable = !!evidenceId || !!policyPracticeRoute || (objectives?.pack_revision ?? 0) >= 4;
   const coachAvailable = catalog.some((item) => item.id === "cka-application-configuration");
   const hasServiceCase = objectives?.domains.some((domain) => domain.objectives.some((objective) =>
     objective.exercises.some((exercise) => exercise.id === serviceCaseId)));
@@ -949,7 +952,9 @@ export default function Home() {
         {noticeElement}
         {returnObjective && !evidenceId && <a className="text-button" href={window.location.pathname + evidenceHash(returnObjective)}
           onClick={event => { if (!allowLeavingDraft()) event.preventDefault(); }}>Return to objective evidence</a>}
-        {evidenceId ? <ObjectiveEvidencePanel key={evidenceId} id={evidenceId} csrf={session.csrf_token} onSessionError={recoverSession} /> : !lesson || !progress ? <section className="empty-state"><h1>Your progress is unavailable</h1><p>We could not load the learning service. Your saved work has not been replaced.</p><button className="button primary" disabled={!!busy} onClick={() => void bootstrap()}>Retry connection</button></section> : <>
+        {policyPracticeRoute ? <PolicyPracticePanel key={JSON.stringify(policyPracticeRoute)} route={policyPracticeRoute}
+          csrf={session.csrf_token} onDraftChange={recordDraftChange} onSessionError={recoverSession} />
+          : evidenceId ? <ObjectiveEvidencePanel key={evidenceId} id={evidenceId} csrf={session.csrf_token} onSessionError={recoverSession} /> : !lesson || !progress ? <section className="empty-state"><h1>Your progress is unavailable</h1><p>We could not load the learning service. Your saved work has not been replaced.</p><button className="button primary" disabled={!!busy} onClick={() => void bootstrap()}>Retry connection</button></section> : <>
           {block && view !== "coach-block" && <aside className="coach-activity coach-activity-row" aria-label="Planned activity">
             <span>Study block · {calendarDate(block.scheduled_date)}</span>
             <button className="text-button" data-testid="coach-block-return" disabled={!!busy} onClick={() => void loadBlock(block.id)}>Return to study block →</button>

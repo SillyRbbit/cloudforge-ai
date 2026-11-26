@@ -167,7 +167,13 @@ class SaveExerciseDraft(StrictInput):
         return manifest
 
 
+class PolicyPracticeSource(StrictInput):
+    run_id: str = Field(min_length=1, max_length=36)
+    event_id: str = Field(min_length=1, max_length=36)
+
+
 class CheckExerciseDraft(StrictInput):
+    policy_practice_source: PolicyPracticeSource | None = None
     draft_revision: int = Field(strict=True, ge=1)
     exercise_revision: int = Field(strict=True, ge=1)
 
@@ -1395,6 +1401,32 @@ class PracticalCoachView(BaseModel):
     requirement: PracticalRequirement | None
     activity: Literal["service-lab", "network-policy", "storage-lab"] | None
     resolutions: list[PracticalResolution]
+    unfinished: list[PracticalUnfinished]
+
+
+class PolicyPracticeEvidenceRef(BaseModel):
+    run_id: str
+    event_id: str
+    variant: Literal["harbor", "orchard"] | None
+    attempt_number: int | None
+    assisted: bool | None
+    outcome: PracticalOutcome | None
+    score: int | None
+    total: Literal[3] | None
+    prior_exposure: None
+
+
+class PolicyPracticeResult(ExerciseSummary):
+    reused_result: bool
+
+
+class PolicyPracticeView(BaseModel):
+    source: PolicyPracticeEvidenceRef
+    observation: str
+    accepted: bool
+    exercise_id: str
+    results: list[PolicyPracticeResult]
+    resolving_result: PolicyPracticeEvidenceRef | None
     unfinished: list[PracticalUnfinished]
 
 

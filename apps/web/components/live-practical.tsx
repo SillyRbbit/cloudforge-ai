@@ -3,7 +3,7 @@ import type { LiveLabRun } from "../lib/types";
 import { request } from "../lib/api";
 import { useSavedMutation, useSavedRecord } from "../lib/use-saved-record";
 import type { LiveLabRoute } from "./live-lab";
-import { PracticalCoaching, practicalOutcomes, practicalRequirements } from "./practical-coach";
+import { PracticalCoaching, practicalOutcomes, practicalRequirements, resultHref } from "./practical-coach";
 
 import { StoragePracticePanel } from "./storage-practice";
 
@@ -141,6 +141,8 @@ function Saved({route, csrf, onOpen, onLesson, onSessionError}: {route: LiveLabR
       {p.result?.event_id === event.id && <><p>{p.assisted ? "Submitted with a requested hint." : "Submitted without a hint."}</p>
         <Grade result={p.result} onLesson={onLesson} /></>}
       {coachEvent && <button className="button secondary" onClick={() => onOpen({labId: run.id, eventId: event.id, practicalPage: "coach"})}>Coach me from my live practical</button>}
+      {p.result?.event_id === event.id && p.result.requirements.some(row => row.id === "policy" && !row.passed) &&
+        <a className="text-button" href={resultHref(run.id, event.id) + "/policy-practice"}>Practice this NetworkPolicy miss, then retry</a>}
       {storageMiss && <button className="text-button" onClick={() => onOpen({labId: run.id, eventId: event.id, practicalPage: "storage-practice"})}>Practice this storage miss, then retry</button>}
       <Evidence event={event} /></article> : <p role="alert">This record is unavailable in this attempt.</p>}</>;
   const stage = run.preparation_status === "needed" && run.next_stage === "preflight" ? "prepare" : run.next_stage;

@@ -447,6 +447,16 @@
             "minimum": 1.0,
             "title": "Exercise Revision",
             "type": "integer"
+          },
+          "policy_practice_source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PolicyPracticeSource"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -7682,6 +7692,249 @@
         "title": "PolicyConnection",
         "type": "object"
       },
+      "PolicyPracticeEvidenceRef": {
+        "properties": {
+          "assisted": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assisted"
+          },
+          "attempt_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attempt Number"
+          },
+          "event_id": {
+            "title": "Event Id",
+            "type": "string"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "enum": [
+                  "miss",
+                  "first_unassisted",
+                  "assisted_pass",
+                  "retry_pass",
+                  "repeat_pass"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome"
+          },
+          "prior_exposure": {
+            "title": "Prior Exposure",
+            "type": "null"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "const": 3,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total"
+          },
+          "variant": {
+            "anyOf": [
+              {
+                "enum": [
+                  "harbor",
+                  "orchard"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Variant"
+          }
+        },
+        "required": [
+          "run_id",
+          "event_id",
+          "variant",
+          "attempt_number",
+          "assisted",
+          "outcome",
+          "score",
+          "total",
+          "prior_exposure"
+        ],
+        "title": "PolicyPracticeEvidenceRef",
+        "type": "object"
+      },
+      "PolicyPracticeResult": {
+        "properties": {
+          "checked_at": {
+            "title": "Checked At",
+            "type": "string"
+          },
+          "exercise_id": {
+            "title": "Exercise Id",
+            "type": "string"
+          },
+          "exercise_revision": {
+            "title": "Exercise Revision",
+            "type": "integer"
+          },
+          "grader_revision": {
+            "title": "Grader Revision",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "const": "manifest checked",
+            "title": "Label",
+            "type": "string"
+          },
+          "reused_result": {
+            "title": "Reused Result",
+            "type": "boolean"
+          },
+          "score": {
+            "title": "Score",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "exercise_id",
+          "title",
+          "exercise_revision",
+          "grader_revision",
+          "checked_at",
+          "score",
+          "total",
+          "label",
+          "reused_result"
+        ],
+        "title": "PolicyPracticeResult",
+        "type": "object"
+      },
+      "PolicyPracticeSource": {
+        "additionalProperties": false,
+        "properties": {
+          "event_id": {
+            "maxLength": 36,
+            "minLength": 1,
+            "title": "Event Id",
+            "type": "string"
+          },
+          "run_id": {
+            "maxLength": 36,
+            "minLength": 1,
+            "title": "Run Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "event_id"
+        ],
+        "title": "PolicyPracticeSource",
+        "type": "object"
+      },
+      "PolicyPracticeView": {
+        "properties": {
+          "accepted": {
+            "title": "Accepted",
+            "type": "boolean"
+          },
+          "exercise_id": {
+            "title": "Exercise Id",
+            "type": "string"
+          },
+          "observation": {
+            "title": "Observation",
+            "type": "string"
+          },
+          "resolving_result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PolicyPracticeEvidenceRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/PolicyPracticeResult"
+            },
+            "title": "Results",
+            "type": "array"
+          },
+          "source": {
+            "$ref": "#/components/schemas/PolicyPracticeEvidenceRef"
+          },
+          "unfinished": {
+            "items": {
+              "$ref": "#/components/schemas/PracticalUnfinished"
+            },
+            "title": "Unfinished",
+            "type": "array"
+          }
+        },
+        "required": [
+          "source",
+          "observation",
+          "accepted",
+          "exercise_id",
+          "results",
+          "resolving_result",
+          "unfinished"
+        ],
+        "title": "PolicyPracticeView",
+        "type": "object"
+      },
       "PortableSingleSelectReview": {
         "properties": {
           "correct": {
@@ -12544,6 +12797,110 @@
           }
         },
         "summary": "Hint Live Practical"
+      }
+    },
+    "/v1/live-lab/runs/{run_id}/results/{event_id}/policy-practice": {
+      "get": {
+        "operationId": "get_policy_practice_v1_live_lab_runs__run_id__results__event_id__policy_practice_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PolicyPracticeView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Policy Practice"
+      },
+      "post": {
+        "operationId": "accept_policy_practice_v1_live_lab_runs__run_id__results__event_id__policy_practice_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmptyInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PolicyPracticeView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Accept Policy Practice"
       }
     },
     "/v1/live-lab/runs/{run_id}/results/{event_id}/storage-practice": {
