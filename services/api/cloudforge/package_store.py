@@ -364,8 +364,15 @@ class PackageStore:
                 )}
                 if spec["kind"] == "question":
                     public.update(strategy_id=spec["strategy_id"], validator_id=spec["validator_id"])
+                if "study_path" in manifest and spec["kind"] == "lesson":
+                    public["sources"] = [{"id": source_id, "url": manifest["sources"][source_id]["url"],
+                                          "revision": manifest["sources"][source_id]["revision"]}
+                                         for source_id in spec["source_ids"]]
                 activities[key] = {**public, "content": payloads[digest]}
-            return {"metadata": _public(release), "curriculum": manifest["curriculum"], "activities": activities}
+            outline = {"metadata": _public(release), "curriculum": manifest["curriculum"], "activities": activities}
+            if "study_path" in manifest:
+                outline["study_path"] = manifest["study_path"]
+            return outline
 
     def read_grading(self, vendor, certification, exam_version, revision, question_id):
         """Server-only grading material for one question from an exact published release."""

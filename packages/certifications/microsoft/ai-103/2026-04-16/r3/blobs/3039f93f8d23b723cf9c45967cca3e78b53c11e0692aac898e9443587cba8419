@@ -1,0 +1,6 @@
+{
+  "title": "Integrated capstone · Release the Kestrel depot assistant",
+  "body": "Ticket K17\nA depot assistant must retrieve an authorized maintenance record, bind an order quantity to a signed row, review gate imagery, relay an operator message and request a stock change. The release checker supplies one frozen artifact from each stage. Follow the same ticket through all five decisions.\n\nRubric\nEarn one point each for authorized access, grounded extraction, temporal limits of vision, faithful translation and a scoped agent write. A complete local solution earns 5/5. Inspect any missed criterion and its linked lesson before retrying.",
+  "learning_outcome": "Decide whether each gate of one integrated workflow has adequate evidence to proceed.",
+  "worked_example": "Local evidence packet\nK17 includes an endpoint trace, two page entries, two timestamped frames, a confirmed transcript with a translated draft, and one approval receipt. Each question reproduces the relevant artifact. Treat the signed document, the user instruction and the approval receipt as distinct authorities. The scored evidence is your decision on this packet; there is no Azure execution. "
+}

@@ -30,6 +30,8 @@ Supply a directory containing only `descriptor.json` and a `blobs` directory of 
 | Multi-select public blob | Use `multi-select-v1` and `exact-set-v1`. Supply `prompt` and 2–12 distinct options with stable IDs and display text. Evidence scenarios also supply the pair `source_passage` and `ai_reply`. |
 | Multi-select private blob | `correct_option_ids` is a nonempty set encoded as an array of distinct option IDs. `option_explanations` maps every option ID to a nonempty rationale. The server awards one point for exact set equality, independent of selection order. |
 
+A portable manifest can include an ordered `study_path` of core lesson IDs. Each entry must be a unique lesson in the release, with its prerequisite lessons already listed. Optional activities stay addressable outside the path. The first lesson on the path is the entry for a new learner. On an ordered course, a question’s first lesson prerequisite hosts its form. Additional lesson prerequisites identify the review lessons for that criterion. The server freezes their identifiers and titles with the attempt and returns them with the closed result. The learner can open the corresponding lesson from a missed criterion.
+
 The importer snapshots files into private storage. Validation checks schema, graph closure, source hosts, byte digests, choice references and complete separation of public and private blobs. Limits are 512 KiB per descriptor, 256 blobs, 2 MiB per blob and 16 MiB total. Imported data cannot select host code, request an adapter or execute a command. Use `npm run test:packages` for a disposable end-to-end example with synthetic content.
 
 ## Review, publish and change the default

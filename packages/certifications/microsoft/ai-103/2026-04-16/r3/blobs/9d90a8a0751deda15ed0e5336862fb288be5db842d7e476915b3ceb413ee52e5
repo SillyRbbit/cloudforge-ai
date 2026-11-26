@@ -1,0 +1,17 @@
+{
+  "prompt": "A generated poster bears the required watermark but includes an unlicensed mark prohibited by the supplied brand policy. What is its status?",
+  "options": [
+    {
+      "id": "choice-a",
+      "text": "Hold publication pending clearance or removal of the mark"
+    },
+    {
+      "id": "choice-b",
+      "text": "Approved if the filename says final"
+    },
+    {
+      "id": "choice-c",
+      "text": "Approved because the watermark is present"
+    }
+  ]
+}

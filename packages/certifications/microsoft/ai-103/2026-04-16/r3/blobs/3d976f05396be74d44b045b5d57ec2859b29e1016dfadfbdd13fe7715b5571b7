@@ -1,0 +1,17 @@
+{
+  "prompt": "A trace shows a 40 ms model call, a denied tool call and an invented inventory answer. Which two components need attention first?",
+  "options": [
+    {
+      "id": "choice-a",
+      "text": "Tool identity/authorization and the response branch for a denied lookup"
+    },
+    {
+      "id": "choice-b",
+      "text": "Prompt style and response length before inspecting the denied tool"
+    },
+    {
+      "id": "choice-c",
+      "text": "Use a larger model and leave the denied-result branch unchanged"
+    }
+  ]
+}

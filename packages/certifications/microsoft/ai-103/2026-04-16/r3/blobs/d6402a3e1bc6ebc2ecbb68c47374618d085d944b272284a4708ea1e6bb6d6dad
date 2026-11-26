@@ -1,0 +1,17 @@
+{
+  "prompt": "Availability is 100%, but support tickets for a new dialect tripled and their grounded-answer rate fell. Which monitor exposes the regression?",
+  "options": [
+    {
+      "id": "choice-a",
+      "text": "Grounded-answer rate and input mix by dialect and release"
+    },
+    {
+      "id": "choice-b",
+      "text": "Only average response length across all dialects"
+    },
+    {
+      "id": "choice-c",
+      "text": "Only uptime over the entire subscription"
+    }
+  ]
+}

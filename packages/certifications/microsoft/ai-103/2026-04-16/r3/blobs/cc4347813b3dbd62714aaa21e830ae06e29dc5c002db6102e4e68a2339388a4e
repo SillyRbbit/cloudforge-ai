@@ -1,0 +1,17 @@
+{
+  "prompt": "A job must explain a photographed wiring diagram. The selected deployment accepts text only. Which change enables inspection of the diagram itself?",
+  "options": [
+    {
+      "id": "choice-a",
+      "text": "Pass only the string name of the photograph as if it contained the pixels"
+    },
+    {
+      "id": "choice-b",
+      "text": "Route an authorized image input to a deployment that accepts image and text"
+    },
+    {
+      "id": "choice-c",
+      "text": "Encode the filename as an embedding and treat it as the diagram"
+    }
+  ]
+}

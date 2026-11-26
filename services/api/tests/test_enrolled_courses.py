@@ -159,3 +159,35 @@ def test_question_only_package_and_unrepresentable_revision(client, catalog, tmp
     assert client.get(url + "/progress").json()["lessons"][0]["practice_only"]
     assert client.put(url + "/lessons/_practice/completion", json={"completed": True}).status_code == 422
     assert start(client, url, lesson="_practice").raise_for_status().json()["total"] == 1
+
+
+def test_reviewed_study_path_orders_entry_and_freezes_closed_remediation(tmp_path, monkeypatch, client):
+    registry = PackageStore(tmp_path / "study-path.sqlite3", POLICY)
+    monkeypatch.setenv("CLOUDFORGE_PACKAGE_REGISTRY", str(registry.path))
+    envelope, blobs = bundle()
+    manifest = envelope["manifest"]
+    activities = manifest["activities"]
+    content = json.loads(blobs[activities["intro"]["content_sha256"]])
+    for key, title, prerequisites in (("alpha", "Read a trace", []), ("exam", "Evaluate the receipt", ["alpha"])):
+        activities[key] = dict(activities["intro"], prerequisite_ids=prerequisites,
+                               content_sha256=add_blob(blobs, dict(content, title=title)))
+    manifest["study_path"] = ["alpha", "exam"]
+    activities["check"]["prerequisite_ids"] = ["exam", "alpha"]
+    approve(registry, registry.stage(write_bundle(tmp_path / "course", (envelope, blobs))))
+    registry.activate("training", "skills", "2026.1", 1, 0)
+    api = "/v1/enrollments/" + enroll(client, card(client, "skills")).raise_for_status().json()["enrollment_id"]
+    progress = client.get(api + "/progress").raise_for_status().json()
+    assert progress["study_path"] == ["alpha", "exam"]
+    assert [lesson["id"] for lesson in progress["lessons"]] == ["alpha", "exam", "intro"]
+    assert progress["resume"]["lesson_id"] == "alpha"
+    prior = [{"id": "alpha", "title": "Read a trace"}]
+    lesson = client.get(api + "/lessons/exam").raise_for_status().json()
+    assert lesson["prerequisites"] == prior
+    assert lesson["sources"] == [{"id": "syllabus", "url": "https://docs.example.test/outline/v1",
+                                 "revision": "2026-11-01"}]
+    active = start(client, api, lesson="exam").raise_for_status().json()
+    assert active["review"] is None and "review_lessons" not in json.dumps(active)
+    closed = client.post(api + "/attempts/" + active["id"] + "/submit", json={"revision": 0}).raise_for_status().json()
+    assert closed["review"][0]["correct"] is False and closed["review"][0]["review_lessons"] == prior
+    assert client.get(api + "/attempts/" + active["id"]).json()["review"] == closed["review"]
+    assert client.get(api + "/progress").json()["lessons_completed"] == 0

@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-a",
+  "explanation": "The terminal outcome may be unknown to the client. Idempotency and scoped approval handle that ambiguity."
+}

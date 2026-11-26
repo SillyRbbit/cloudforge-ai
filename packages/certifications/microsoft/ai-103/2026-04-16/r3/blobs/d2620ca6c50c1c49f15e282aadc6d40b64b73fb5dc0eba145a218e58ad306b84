@@ -1,0 +1,17 @@
+{
+  "prompt": "A catalog needs a new illustration preserving an approved product silhouette. Which request contains evidence of the required shape?",
+  "options": [
+    {
+      "id": "choice-a",
+      "text": "Generate unrelated images until metadata mentions the product"
+    },
+    {
+      "id": "choice-b",
+      "text": "Send the approved reference image with a transformation prompt to a compatible image workflow"
+    },
+    {
+      "id": "choice-c",
+      "text": "Send only the image filename to a text-only completion endpoint"
+    }
+  ]
+}

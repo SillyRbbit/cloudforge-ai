@@ -1,0 +1,17 @@
+{
+  "prompt": "A supplied capability card lists standard image extraction and a preview pro mode for multi-document cases only. Which route handles a single image color field?",
+  "options": [
+    {
+      "id": "choice-a",
+      "text": "Send the image to the document-only pro interface because pro sounds more accurate"
+    },
+    {
+      "id": "choice-b",
+      "text": "Use the supported standard image analyzer"
+    },
+    {
+      "id": "choice-c",
+      "text": "Label a document comparison as live image analysis"
+    }
+  ]
+}

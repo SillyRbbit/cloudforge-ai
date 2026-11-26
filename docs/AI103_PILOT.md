@@ -1,5 +1,7 @@
 # Microsoft AI-103 grounded answers pilot
 
+This guide documents retained releases 1 and 2. For the full five-domain course, use the [release 3 learner guide](AI103_COURSE.md).
+
 Open **Certification catalog → Microsoft AI-103 · Grounded answers pilot → Enroll**. Select **Open lesson** for **Evaluate a grounded answer**. In the worked example, a workshop notice gives a Saturday collection window and directs the learner to a booking receipt for the return deadline. Decide which claims the notice supports, then compare your judgment with the worked correction.
 
 Choose **Start practice** for four original single-select cases. Each correct selection earns one point. CloudForge freezes the form and its ten-minute deadline on the server. After the check closes, the result shows the score out of four and a rationale for each item. To pause, save an answer and choose **Switch course**. **Resume course** on the AI-103 card reopens your saved activity. The timer continues while you study CKA.

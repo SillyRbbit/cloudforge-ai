@@ -1,0 +1,17 @@
+{
+  "prompt": "After an approved reservation times out, the client sends the same action ID again. Which service design avoids a duplicate reservation?",
+  "options": [
+    {
+      "id": "choice-a",
+      "text": "Look up the bound action ID and payload, returning its saved result if already applied"
+    },
+    {
+      "id": "choice-b",
+      "text": "Always create another reservation after a timeout"
+    },
+    {
+      "id": "choice-c",
+      "text": "Reuse any recent approval belonging to another customer"
+    }
+  ]
+}

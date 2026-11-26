@@ -1,0 +1,17 @@
+{
+  "prompt": "A fixture policy blocks severe visual content. Input screening passes but the generated output crosses the threshold. What should the pipeline release?",
+  "options": [
+    {
+      "id": "choice-a",
+      "text": "The output because its input passed"
+    },
+    {
+      "id": "choice-b",
+      "text": "A public link with the safety tag removed"
+    },
+    {
+      "id": "choice-c",
+      "text": "A safe blocked status while routing the flagged output according to policy"
+    }
+  ]
+}

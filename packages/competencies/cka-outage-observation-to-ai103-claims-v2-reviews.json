@@ -1,0 +1,11 @@
+{
+  "edge_sha256": "62a32337fb4872ed96b9392f2a614df416fdc705c5bd02139140aa8f448f27de",
+  "editorial": {
+    "reviewer": "Codex independent AI-103 course editorial reviewer",
+    "evidence": "Compared the two relationship revisions and verified unchanged learner rationale, frozen CKA case and finding, source references, destination objective and supported-claims activity. The only destination changes are the reviewed release 3 package and curriculum pins. The learner still receives a practice suggestion based on the actual inspected-snapshot observation; CKA scores do not transfer to AI-103."
+  },
+  "technical": {
+    "reviewer": "Codex AI-103 independent technical reviewer",
+    "evidence": "Compared the unchanged original mapping, recomputed the exact release 3 manifest and verified the same destination activity and source finding. Exercised four combinations of inspection and observation choice. Only an inspected snapshot with the supported observation earns the source finding. The successor preserves the direction, provenance and scope of the optional practice suggestion."
+  }
+}

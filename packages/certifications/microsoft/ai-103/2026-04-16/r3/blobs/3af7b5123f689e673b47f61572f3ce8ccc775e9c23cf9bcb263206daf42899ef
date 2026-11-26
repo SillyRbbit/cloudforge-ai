@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-c",
+  "explanation": "The threshold is deterministic; classification handles free-form ambiguity. Record both decisions independently."
+}

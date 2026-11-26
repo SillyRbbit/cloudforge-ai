@@ -1,0 +1,17 @@
+{
+  "prompt": "An inspection needs the color of each marked valve. What makes the returned analyzer record checkable?",
+  "options": [
+    {
+      "id": "choice-a",
+      "text": "A single paragraph declaring inspection complete"
+    },
+    {
+      "id": "choice-b",
+      "text": "One list of colors sorted alphabetically for the full building"
+    },
+    {
+      "id": "choice-c",
+      "text": "Pair valve ID and color with its image and region reference, then inspect against the fixture"
+    }
+  ]
+}

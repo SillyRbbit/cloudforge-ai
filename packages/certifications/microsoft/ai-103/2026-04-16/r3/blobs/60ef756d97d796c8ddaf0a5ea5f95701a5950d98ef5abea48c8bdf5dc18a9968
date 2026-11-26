@@ -1,0 +1,17 @@
+{
+  "prompt": "The source snapshot lists 400 records at revision 9, but the index watermark is revision 8 and a changed policy never appears in top results. What should you inspect first?",
+  "options": [
+    {
+      "id": "choice-a",
+      "text": "Model temperature on the answer request"
+    },
+    {
+      "id": "choice-b",
+      "text": "Reranking weights on the stale revision alone"
+    },
+    {
+      "id": "choice-c",
+      "text": "Indexer failures, progress and refresh for revision 9"
+    }
+  ]
+}

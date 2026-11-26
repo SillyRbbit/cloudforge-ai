@@ -41,7 +41,7 @@ def _lesson(data, lesson_id):
 
 
 def _summary(data, key, completed):
-    return dict(id=key, title=data["lessons"][key]["title"], completed=key in completed,
+    return dict(id=key, title=data["lessons"][key]["title"], domains=data["lessons"][key].get("domains", []), completed=key in completed,
                 question_count=len(data["groups"][key]), practice_only=key == courses.COURSE_PRACTICE)
 
 
@@ -173,7 +173,7 @@ def attach_enrollment_routes(api):
                 history.append(dict(id=a.id, lesson_id=a.lesson_id, status="expired" if elapsed else a.status, score=score,
                                     total=len(a.snapshot), deadline_at=legacy.iso(a.deadline_at)))
             lessons = [_summary(data, key, completed) for key in data["lessons"]]
-            return dict(course=courses.card(data, enrollment, None), lessons=lessons,
+            return dict(course=courses.card(data, enrollment, None), lessons=lessons, study_path=data.get("study_path", []),
                         lessons_completed=sum(l["completed"] for l in lessons), attempts=history,
                         resume=_resume(db, enrollment, data, attempts, completed))
 

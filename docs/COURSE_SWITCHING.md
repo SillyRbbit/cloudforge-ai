@@ -1,6 +1,6 @@
 # Certification catalog and course switching
 
-Open **Certification catalog** in the signed-in workspace. Each card shows the vendor, exam edition, published release and direct coverage. Your existing CKA enrollment appears automatically. A portable course appears when its reviewed release has been activated in the local operator registry. CKA is the full training course. The [Microsoft AI-103 pilot](AI103_PILOT.md) adds a focused second edition. [Registry operator guide](CERTIFICATION_REGISTRY.md)
+Open **Certification catalog** in the signed-in workspace. Each card shows the vendor, exam edition, published release and direct coverage. Your existing CKA enrollment appears automatically. A portable course appears when its reviewed release has been activated in the local operator registry. CKA is the full training course. The [Microsoft AI-103 course](AI103_COURSE.md) covers five domains and retains both earlier pilot releases. [Registry operator guide](CERTIFICATION_REGISTRY.md)
 
 - **Enroll** binds your account to that edition and release. Enrollment opens an overview. You choose when to start studying, schedule a lesson or start a timed check.
 - **Course overview** shows lesson progress and saved attempts. In a portable course, choose a lesson and study date to add it to the plan. Saving another date for the same lesson reschedules it.
@@ -13,7 +13,7 @@ Portable releases support reading, single-select knowledge practice and exact-se
 
 ## Related practice across courses
 
-In the CKA dashboard, open **Diagnose the outage**. Inspect a snapshot, choose a supporting observation and submit a check. A saved check from the original Service-selector case qualifies even if the repair missed. If you are enrolled in AI-103 release 2, open its course overview. **Related practice from another course** shows how your latest qualifying CKA observation was graded, the overall checkpoint score, the assistance recorded at submission and the source versions. An older record with no recorded submission time keeps its date unknown.
+In the CKA dashboard, open **Diagnose the outage**. Inspect a snapshot, choose a supporting observation and submit a check. A saved check from the original Service-selector case qualifies even if the repair missed. If you are enrolled in AI-103 release 2 or 3, open its course overview. Each release has its own reviewed mapping to the same practice and source finding. **Related practice from another course** shows how your latest qualifying CKA observation was graded, the overall checkpoint score, the assistance recorded at submission and the source versions. An older record with no recorded submission time keeps its date unknown.
 
 **Open original checkpoint result** reopens the exact saved evidence. **Preview related practice** opens the AI-103 worked example. Both are read-only. Choose **Start practice** when ready for the AI-103 assessment. Starting or resuming follows that course’s usual attempt and deadline rules. Only an AI-103 submission or its existing expiry rules determine its score.
 

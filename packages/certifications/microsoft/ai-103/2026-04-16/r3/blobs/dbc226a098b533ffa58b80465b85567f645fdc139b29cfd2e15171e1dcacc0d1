@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-c",
+  "explanation": "Reranking operates on candidates it receives. Missing candidates require an upstream retrieval or ingestion check."
+}

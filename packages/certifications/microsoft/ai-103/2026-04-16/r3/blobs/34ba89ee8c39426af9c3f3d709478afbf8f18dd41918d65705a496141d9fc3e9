@@ -1,0 +1,17 @@
+{
+  "prompt": "An assistant must answer from policy documents revised every morning and quote a current section. Which architecture gives it inspectable evidence for each answer?",
+  "options": [
+    {
+      "id": "choice-a",
+      "text": "Fine-tune on last quarter’s policy and always cite the document home page"
+    },
+    {
+      "id": "choice-b",
+      "text": "Store only past answers in conversation memory"
+    },
+    {
+      "id": "choice-c",
+      "text": "Retrieve current sections from a refreshed index and pass their IDs and text to generation"
+    }
+  ]
+}

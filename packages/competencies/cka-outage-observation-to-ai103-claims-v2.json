@@ -1,0 +1,55 @@
+{
+  "id": "cka-outage-observation-to-ai103-claims",
+  "revision": 2,
+  "relationship": "supporting-overlap",
+  "rationale": "Checking an observation against a Kubernetes snapshot uses the same skill you can practise in AI-103 when deciding which claims a passage supports.",
+  "source": {
+    "vendor_id": "cncf",
+    "certification_id": "cka",
+    "exam_version": "v1.37",
+    "package_revision": 4,
+    "manifest_sha256": "7c14f483f01602c92a15b9d19b5da37730f4fb8a4c07b762f2f0d1fcbf2652d0",
+    "curriculum_revision": "v1.37",
+    "objective_id": "troubleshooting-05",
+    "case_id": "outage-01",
+    "case_revision": 1,
+    "fixture_sha256": "621d37b98cdf4b1fc5145492f20e59d4f1efe8fe51fc06c881452c6cc0d53fec",
+    "grader_revision": 1,
+    "finding_id": "evidence",
+    "evidence_kind": "supplied-snapshot"
+  },
+  "destination": {
+    "vendor_id": "microsoft",
+    "certification_id": "ai-103",
+    "exam_version": "2026-04-16",
+    "package_revision": 3,
+    "manifest_sha256": "767763b7f41c28c1f4c575201a7def55036e8f5c49e82b93786504bd99a017db",
+    "curriculum_revision": "2026-04-16-course-1",
+    "objective_id": "assess-response-grounding-and-relevance",
+    "activity_id": "supported-claims",
+    "activity_revision": 1
+  },
+  "evidence_scope": "Use the most recent eligible submitted observation finding, including a miss. Retain its date, original result, assistance and revision. The mapped skill is identifying support for a statement in supplied evidence. Each course assesses its own objective and awards its own grades.",
+  "sources": [
+    {
+      "title": "CNCF CKA curriculum v1.37, page 2, Troubleshooting",
+      "url": "https://github.com/cncf/curriculum/blob/f5ab45e0ed85cb38a23252a71eb05891e513da66/CKA_Curriculum_v1.37.pdf",
+      "revision": "f5ab45e0ed85cb38a23252a71eb05891e513da66"
+    },
+    {
+      "title": "Kubernetes Service documentation, selectors and EndpointSlices",
+      "url": "https://github.com/kubernetes/website/blob/8817d358864b70a9710c5ad34f78df6a239be33d/content/en/docs/concepts/services-networking/service.md#L119-L121",
+      "revision": "8817d358864b70a9710c5ad34f78df6a239be33d"
+    },
+    {
+      "title": "Microsoft Learn AI-103 study guide, evaluating models and apps",
+      "url": "https://learn.microsoft.com/en-us/credentials/certifications/resources/study-guides/ai-103",
+      "revision": "f443a368528dc3b16b6496319af301ffd4b04bca"
+    },
+    {
+      "title": "Microsoft Foundry RAG evaluators, groundedness",
+      "url": "https://learn.microsoft.com/en-us/azure/foundry/concepts/evaluation-evaluators/rag-evaluators?view=foundry",
+      "revision": "dd51407505f3b7ad6e90a9c8c73423ae0fe975b9"
+    }
+  ]
+}

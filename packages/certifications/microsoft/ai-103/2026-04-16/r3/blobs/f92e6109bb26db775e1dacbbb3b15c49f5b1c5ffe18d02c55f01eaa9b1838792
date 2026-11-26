@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-a",
+  "explanation": "The failure begins at the denied tool and continues when generation treats a failed lookup as evidence. Both require checks."
+}

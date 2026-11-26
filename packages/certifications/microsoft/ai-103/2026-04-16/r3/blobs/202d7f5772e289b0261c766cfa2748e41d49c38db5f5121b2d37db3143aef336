@@ -1,0 +1,17 @@
+{
+  "prompt": "A contract says approval is needed only for purchases above 500 units. A summary states that all purchases require approval. Which test catches it?",
+  "options": [
+    {
+      "id": "choice-a",
+      "text": "Compare the summarized obligation and its condition against the source clause"
+    },
+    {
+      "id": "choice-b",
+      "text": "Only count the number of sentences"
+    },
+    {
+      "id": "choice-c",
+      "text": "Only check whether the word approval appears"
+    }
+  ]
+}

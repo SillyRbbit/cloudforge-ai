@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-c",
+  "explanation": "40 times 1,000 exceeds the stated limit before retries. Bounded retries and planned capacity address pressure without amplifying it."
+}

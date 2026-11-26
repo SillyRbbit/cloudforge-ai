@@ -1,0 +1,17 @@
+{
+  "prompt": "A sandbox app should read synthetic docs while production handles restricted docs. Which design provides a verifiable boundary?",
+  "options": [
+    {
+      "id": "choice-a",
+      "text": "The same production index renamed in the sandbox UI"
+    },
+    {
+      "id": "choice-b",
+      "text": "A shared administrator identity with a prompt telling the model which index to use"
+    },
+    {
+      "id": "choice-c",
+      "text": "Separate scoped identities, indexes and project connections with access tests"
+    }
+  ]
+}

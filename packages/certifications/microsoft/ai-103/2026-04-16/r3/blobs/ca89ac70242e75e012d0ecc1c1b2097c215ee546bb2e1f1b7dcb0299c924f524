@@ -1,0 +1,12 @@
+{
+  "correct_option_ids": [
+    "room",
+    "folder"
+  ],
+  "option_explanations": {
+    "room": "The opening sentence gives both Saturday and 10:00 for the reading room.",
+    "folder": "The second sentence requires a desk request before anyone handles a map folder.",
+    "flash": "The passage permits personal photography only with the flash turned off. The reply reverses that condition.",
+    "scan": "The passage gives instructions for handling and photographing folders. It says nothing about staff emailing scans or a delivery time."
+  }
+}

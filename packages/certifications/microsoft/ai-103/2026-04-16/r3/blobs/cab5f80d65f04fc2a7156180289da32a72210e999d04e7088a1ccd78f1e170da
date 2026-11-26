@@ -1,0 +1,17 @@
+{
+  "prompt": "The first response to a video request is a job ID and status queued. Which state should the learner record?",
+  "options": [
+    {
+      "id": "choice-a",
+      "text": "Generation is pending; poll this job before fetching its media"
+    },
+    {
+      "id": "choice-b",
+      "text": "Video has passed visual review"
+    },
+    {
+      "id": "choice-c",
+      "text": "No video was generated so submit identical jobs immediately"
+    }
+  ]
+}

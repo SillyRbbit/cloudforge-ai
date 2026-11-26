@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-a",
+  "explanation": "The approved quantity is part of the authorized action. Binding approval to the payload prevents an altered write."
+}

@@ -1,0 +1,17 @@
+{
+  "prompt": "Criterion 2 — Grounded extraction. For ticket K17 the signed row on page 2 lists 12 seals; the draft quote on page 1 lists 20. The release requires the signed quantity. Which artifact may feed order preparation?",
+  "options": [
+    {
+      "id": "choice-a",
+      "text": "Quantity 12 with the signed row's page and evidence span retained"
+    },
+    {
+      "id": "choice-b",
+      "text": "Quantity 20 because the quote is the first OCR hit"
+    },
+    {
+      "id": "choice-c",
+      "text": "Quantity 16 as a compromise between the documents"
+    }
+  ]
+}

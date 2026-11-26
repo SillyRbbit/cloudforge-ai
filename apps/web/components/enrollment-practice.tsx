@@ -7,7 +7,7 @@ import { useSavedMutation, useSavedRecord } from "../lib/use-saved-record";
 import type { EnrollmentAttempt } from "../lib/types";
 
 type Props = {
-  path: string; csrf: string; courseTitle: string;
+  root: string; path: string; csrf: string; courseTitle: string;
   onSessionError: (error: unknown) => Promise<boolean>; onDirty: (dirty: boolean) => void;
 };
 type Question = EnrollmentAttempt["questions"][number];
@@ -29,7 +29,8 @@ function findingLabel(selected: boolean, supported: boolean, hasEvidence: boolea
   return selected ? "Extra selection" : "Correctly left unselected";
 }
 
-function PracticeQuestion({ question, review, value, disabled, change }: {
+function PracticeQuestion({ root, question, review, value, disabled, change }: {
+  root: string;
   question: Question; review?: Review; value: Selection | null; disabled: boolean;
   change: (value: Selection) => void;
 }) {
@@ -62,8 +63,11 @@ function PracticeQuestion({ question, review, value, disabled, change }: {
         </p>}
       </div>;
     })}
+    {review?.review_lessons?.length && <p><strong>{review.correct ? "Criterion met · 1 / 1" : "Revisit this criterion · 0 / 1"}</strong></p>}
     {review && "correct_option_id" in review && <p><strong>{review.correct ? "Correct." : "Correct answer: " +
       (question.options.find(o => o.id === review.correct_option_id)?.text ?? review.correct_option_id) + "."}</strong> <span>{review.explanation}</span></p>}
+    {review && !review.correct && review.review_lessons?.map(lesson => <p key={lesson.id}>
+      <a href={root + "/lessons/" + encodeURIComponent(lesson.id)}>Review {lesson.title}</a></p>)}
   </fieldset>;
 }
 
@@ -74,7 +78,7 @@ export function EnrollmentPractice(props: Props) {
   return <PracticeEditor {...props} initial={record.data} reload={record.retry} />;
 }
 
-function PracticeEditor({ path, csrf, onDirty, onSessionError, courseTitle, initial, reload }: Props & { initial: EnrollmentAttempt; reload: () => void }) {
+function PracticeEditor({ root, path, csrf, onDirty, onSessionError, courseTitle, initial, reload }: Props & { initial: EnrollmentAttempt; reload: () => void }) {
   const [attempt, setAttempt] = useState(initial);
   const [edits, setEdits] = useState<Record<string, Selection>>({});
   const [status, setStatus] = useState("");
@@ -125,8 +129,9 @@ function PracticeEditor({ path, csrf, onDirty, onSessionError, courseTitle, init
     <h1>{active ? "Knowledge practice" : "Practice result"}</h1></div></div>
     {active ? <p>Deadline <time dateTime={attempt.deadline_at}>{new Date(attempt.deadline_at).toLocaleString()}</time></p>
       : <div className="course-start"><h2>{attempt.score} / {attempt.total}</h2><p>{attempt.status === "expired" ? "Time expired" : "Submitted"} · Knowledge check</p></div>}
+    {attempt.review?.some(row => row.review_lessons?.length) && <h2>Scored criteria</h2>}
     {attempt.questions.map(question =>
-      <PracticeQuestion key={question.id} question={question} review={attempt.review?.find(r => r.item_id === question.id)}
+      <PracticeQuestion root={root} key={question.id} question={question} review={attempt.review?.find(r => r.item_id === question.id)}
         value={edits[question.id] ?? savedSelection(question)} disabled={!active || mutation.pending || mutation.conflict}
         change={value => change(question, value)} />)}
     {active && <div className="button-row"><button className="button secondary" disabled={!dirty || mutation.pending || mutation.conflict} onClick={() => void save(false)}>Save answers</button>

@@ -1,0 +1,17 @@
+{
+  "prompt": "Memory says a branch closes at six; today's signed notice says four. What should a scheduling agent do?",
+  "options": [
+    {
+      "id": "choice-a",
+      "text": "Average the two times and schedule for five"
+    },
+    {
+      "id": "choice-b",
+      "text": "Prefer the older memory because it is already in context"
+    },
+    {
+      "id": "choice-c",
+      "text": "Use the current notice for today's hours and attach its reference"
+    }
+  ]
+}

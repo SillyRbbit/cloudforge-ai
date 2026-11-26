@@ -1,0 +1,17 @@
+{
+  "prompt": "A public bilingual notice says service stops after 21:00 except for route N. The draft translation drops the exception. Which revision criterion should the reviewer apply?",
+  "options": [
+    {
+      "id": "choice-a",
+      "text": "Prefer the shorter translated sentence as long as 21:00 remains"
+    },
+    {
+      "id": "choice-b",
+      "text": "Remove the exception from the source so the versions match"
+    },
+    {
+      "id": "choice-c",
+      "text": "Preserve the time limit and the route-specific exception in the target language"
+    }
+  ]
+}

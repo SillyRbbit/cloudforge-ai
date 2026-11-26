@@ -1,0 +1,17 @@
+{
+  "prompt": "A CI run passes unit tests but quality on the held-out support cases falls below the release floor. Which pipeline decision preserves the prior service?",
+  "options": [
+    {
+      "id": "choice-a",
+      "text": "Regrade the same training examples until the average rises"
+    },
+    {
+      "id": "choice-b",
+      "text": "Block promotion and retain the tested production version"
+    },
+    {
+      "id": "choice-c",
+      "text": "Replace production immediately and delete the previous configuration"
+    }
+  ]
+}

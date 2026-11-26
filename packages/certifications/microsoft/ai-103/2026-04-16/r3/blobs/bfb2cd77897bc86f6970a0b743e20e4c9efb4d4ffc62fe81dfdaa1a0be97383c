@@ -1,0 +1,17 @@
+{
+  "prompt": "A question asks for the serial number; the label is behind a metal bracket in the supplied photograph. Which response is supported?",
+  "options": [
+    {
+      "id": "choice-a",
+      "text": "Report that the number is obscured and request a closer unobstructed view"
+    },
+    {
+      "id": "choice-b",
+      "text": "Treat the question as confirmation the digits are readable"
+    },
+    {
+      "id": "choice-c",
+      "text": "Guess a likely number from the device family"
+    }
+  ]
+}

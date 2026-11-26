@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-a",
+  "explanation": "Product codes and semantic paraphrases exercise different retrieval signals. Labeled chunk retrieval isolates that decision from the generator."
+}

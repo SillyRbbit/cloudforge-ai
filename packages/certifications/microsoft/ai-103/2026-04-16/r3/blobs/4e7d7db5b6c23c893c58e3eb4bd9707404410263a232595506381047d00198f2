@@ -1,0 +1,17 @@
+{
+  "prompt": "A draft claims that the fixture lists three queues, but the inventory lists two. What should a reflection step return?",
+  "options": [
+    {
+      "id": "choice-a",
+      "text": "Demand a private internal reasoning transcript as the grading artifact"
+    },
+    {
+      "id": "choice-b",
+      "text": "Declare the draft correct because it sounds confident"
+    },
+    {
+      "id": "choice-c",
+      "text": "Identify the unsupported count, cite the two entries and request a bounded revision"
+    }
+  ]
+}

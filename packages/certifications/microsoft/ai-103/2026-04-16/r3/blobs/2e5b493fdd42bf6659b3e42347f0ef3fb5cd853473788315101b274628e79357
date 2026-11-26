@@ -1,0 +1,17 @@
+{
+  "prompt": "A status agent needs a shipment number and must only read. Which tool contract matches?",
+  "options": [
+    {
+      "id": "choice-a",
+      "text": "A read-only lookup with a required shipment ID and an authorization check for the caller"
+    },
+    {
+      "id": "choice-b",
+      "text": "One shared global conversation used for all shipments"
+    },
+    {
+      "id": "choice-c",
+      "text": "An unrestricted command string executed by the host"
+    }
+  ]
+}

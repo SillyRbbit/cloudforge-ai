@@ -1,0 +1,17 @@
+{
+  "prompt": "A receipt shows “03/04” with no locale, and the downstream system requires an ISO date. What should normalization emit?",
+  "options": [
+    {
+      "id": "choice-a",
+      "text": "Drop the receipt entirely"
+    },
+    {
+      "id": "choice-b",
+      "text": "Preserve the raw date and ambiguity, requesting locale or review before setting the normalized date"
+    },
+    {
+      "id": "choice-c",
+      "text": "Always store March 4 without provenance"
+    }
+  ]
+}

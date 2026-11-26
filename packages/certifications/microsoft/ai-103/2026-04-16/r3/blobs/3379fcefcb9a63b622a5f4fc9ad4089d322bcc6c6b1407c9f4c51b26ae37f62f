@@ -1,0 +1,17 @@
+{
+  "prompt": "A page uses a trend chart to convey a sharp fall in April. Which accessible treatment best preserves its purpose?",
+  "options": [
+    {
+      "id": "choice-a",
+      "text": "Give a concise trend summary and provide values or an extended description"
+    },
+    {
+      "id": "choice-b",
+      "text": "Announce every pixel coordinate in the short alternative"
+    },
+    {
+      "id": "choice-c",
+      "text": "Use only the filename trend-final.png"
+    }
+  ]
+}

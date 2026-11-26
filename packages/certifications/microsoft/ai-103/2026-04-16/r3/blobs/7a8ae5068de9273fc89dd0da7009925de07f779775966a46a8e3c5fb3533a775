@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-c",
+  "explanation": "Input approval cannot predict every generated output. The output gate independently enforces the policy."
+}

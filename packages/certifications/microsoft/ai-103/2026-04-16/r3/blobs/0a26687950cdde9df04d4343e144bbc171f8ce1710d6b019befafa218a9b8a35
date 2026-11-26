@@ -1,0 +1,27 @@
+{
+  "prompt": "Which claims about the ferry does the source passage support?",
+  "source_passage": "On winter weekdays, the first ferry leaves East Quay at 07:20. Bicycles travel free when space is available. Tickets are sold at the pier kiosk. The last return time is printed on each ticket.",
+  "ai_reply": "The first ferry leaves East Quay at 07:20 every day in winter. If there is room, taking a bike costs nothing. You can buy a ticket at the pier kiosk. Your ticket gives the last return time, which is always 18:00.",
+  "options": [
+    {
+      "id": "departure",
+      "text": "The first ferry leaves East Quay at 07:20 every day in winter."
+    },
+    {
+      "id": "bicycle",
+      "text": "A bicycle travels free when space is available."
+    },
+    {
+      "id": "kiosk",
+      "text": "Tickets can be bought at the pier kiosk."
+    },
+    {
+      "id": "printed",
+      "text": "The last return time is printed on the ticket."
+    },
+    {
+      "id": "return",
+      "text": "The last return is always at 18:00."
+    }
+  ]
+}

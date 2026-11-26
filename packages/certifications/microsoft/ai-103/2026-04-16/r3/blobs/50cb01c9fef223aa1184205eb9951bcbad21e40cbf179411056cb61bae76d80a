@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-c",
+  "explanation": "Exact tokens and semantic similarity supply complementary evidence. Reranking cannot recover a document absent from all candidates."
+}

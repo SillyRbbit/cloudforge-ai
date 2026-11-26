@@ -1,0 +1,17 @@
+{
+  "prompt": "Criterion 1 — Authorized access. In depot Kestrel’s release ticket, the reader reaches the private search endpoint but receives 403 for its own manuals. Which release decision restores the intended read boundary?",
+  "options": [
+    {
+      "id": "choice-a",
+      "text": "Check the project reader identity and grant only the required scoped index-read permission"
+    },
+    {
+      "id": "choice-b",
+      "text": "Open the service to anonymous clients so the route is reachable"
+    },
+    {
+      "id": "choice-c",
+      "text": "Use the inventory writer identity and grant it a subscription-wide role"
+    }
+  ]
+}

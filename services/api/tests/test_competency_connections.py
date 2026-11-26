@@ -129,7 +129,9 @@ def test_missing_evidence_or_stale_pin_never_authorizes_suggestion(app, client, 
     checked = submit(client, solution(client, run))
     assert one(client, destination)["evidence"]["result_id"] == checked["id"]
     with monkeypatch.context() as m:
-        m.setattr(competency_connections, "EDGE_SHA256", "0" * 64)
+        key = ("microsoft", "ai-103", "2026-04-16", 2)
+        filename, _digest = competency_connections.EDGES[key]
+        m.setitem(competency_connections.EDGES, key, (filename, "0" * 64))
         assert client.get(destination + CONNECTIONS).json() == {"connections": []}
     with monkeypatch.context() as m:
         m.setattr(outage, "CATALOG", tmp_path)
@@ -167,3 +169,17 @@ def test_same_release_numbers_with_different_package_bytes_cannot_reuse_mapping(
     monkeypatch.setenv("CLOUDFORGE_PACKAGE_REGISTRY", str(other_path))
     assert client.get(destination + "/progress").json()["course"]["title"] == "Different reviewed local release"
     assert client.get(destination + CONNECTIONS).json() == {"connections": []}
+
+
+def test_upgrade_keeps_exact_source_with_separately_reviewed_destination(client, destination, registry):
+    run = checkpoint(client)
+    submit(client, solution(client, run))
+    old = one(client, destination)
+    INSTALL(registry, 3)
+    assert one(client, destination) == old
+    client.post(destination + "/upgrade", json={"package_revision": 3, "generation": 3}).raise_for_status()
+    current = one(client, destination)
+    assert current["evidence"] == old["evidence"]
+    assert current["practice"] == old["practice"]
+    assert (old["revision"], old["destination_package_revision"]) == (1, 2)
+    assert (current["revision"], current["destination_package_revision"]) == (2, 3)

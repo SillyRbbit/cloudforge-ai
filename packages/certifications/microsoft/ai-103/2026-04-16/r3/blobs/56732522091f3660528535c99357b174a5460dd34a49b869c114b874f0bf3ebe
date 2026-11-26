@@ -1,0 +1,17 @@
+{
+  "prompt": "A custom asset tag recognizer receives no text from scanned manuals although OCR output exists. Which configuration should be inspected?",
+  "options": [
+    {
+      "id": "choice-a",
+      "text": "The enrichment context and input mapping from OCR output into the custom skill"
+    },
+    {
+      "id": "choice-b",
+      "text": "Only the embedding vector length configured for queries"
+    },
+    {
+      "id": "choice-c",
+      "text": "Only the query-side semantic ranking settings"
+    }
+  ]
+}

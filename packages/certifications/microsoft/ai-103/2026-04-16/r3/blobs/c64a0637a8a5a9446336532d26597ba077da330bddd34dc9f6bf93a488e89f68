@@ -1,0 +1,17 @@
+{
+  "prompt": "An app needs numeric totals for validation and sectioned content for grounded answers. Which output design fits?",
+  "options": [
+    {
+      "id": "choice-a",
+      "text": "An unstructured paragraph with commas standing for every field type"
+    },
+    {
+      "id": "choice-b",
+      "text": "Only a screenshot with no source or extraction metadata"
+    },
+    {
+      "id": "choice-c",
+      "text": "Validated typed totals plus section-preserving text with source anchors"
+    }
+  ]
+}

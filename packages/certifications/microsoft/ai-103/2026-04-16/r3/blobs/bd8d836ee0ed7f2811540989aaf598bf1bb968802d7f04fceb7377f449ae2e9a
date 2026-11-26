@@ -1,0 +1,17 @@
+{
+  "prompt": "A recognizer transcribes ordinary speech well but repeatedly misses local station names. What test justifies deploying an adaptation?",
+  "options": [
+    {
+      "id": "choice-a",
+      "text": "Evaluate only utterances used to fit the adaptation"
+    },
+    {
+      "id": "choice-b",
+      "text": "Measure only the audio file sizes after training"
+    },
+    {
+      "id": "choice-c",
+      "text": "Compare baseline and adapted recognition on held-out station utterances and general examples"
+    }
+  ]
+}

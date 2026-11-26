@@ -1,0 +1,17 @@
+{
+  "prompt": "Queries include both an exact SKU such as R-17 and paraphrases of equipment faults. Which first experiment tests a design for both?",
+  "options": [
+    {
+      "id": "choice-a",
+      "text": "Compare keyword, vector and hybrid results against labeled relevant chunks for both query types"
+    },
+    {
+      "id": "choice-b",
+      "text": "Grade the system solely on how fluent its final answers sound"
+    },
+    {
+      "id": "choice-c",
+      "text": "Remove codes before building a vector-only index"
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-b",
+  "explanation": "The project routes inference by its configured deployment identifier. Catalog metadata and account identifiers serve different purposes."
+}

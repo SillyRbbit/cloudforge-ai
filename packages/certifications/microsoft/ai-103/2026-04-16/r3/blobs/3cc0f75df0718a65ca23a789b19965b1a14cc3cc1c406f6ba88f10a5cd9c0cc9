@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-a",
+  "explanation": "The endpoint was reachable and the missing capability is reading permitted manuals. Fix scoped data access and rerun the same lookup before release."
+}

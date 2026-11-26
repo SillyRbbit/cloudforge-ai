@@ -1,0 +1,17 @@
+{
+  "prompt": "A user prefers metric units, asks for current stock and may reserve a unit. Where should these three pieces live?",
+  "options": [
+    {
+      "id": "choice-a",
+      "text": "One shared prompt containing every user's preferences and stock levels"
+    },
+    {
+      "id": "choice-b",
+      "text": "Scoped preference memory, stock lookup and a separately authorized reservation tool"
+    },
+    {
+      "id": "choice-c",
+      "text": "A vector index that treats every search hit as a reservation"
+    }
+  ]
+}

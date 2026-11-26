@@ -1,0 +1,17 @@
+{
+  "prompt": "Two evaluators disagree on a response that quotes a source correctly but answers a different question. How should the evaluation record it?",
+  "options": [
+    {
+      "id": "choice-a",
+      "text": "Record groundedness and relevance separately with evidence for each"
+    },
+    {
+      "id": "choice-b",
+      "text": "Automatically mark both dimensions perfect because a citation exists"
+    },
+    {
+      "id": "choice-c",
+      "text": "Combine everything into one uptime score"
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "prompt": "A packing slip repeats “Total” on two pages. Only the final page total includes freight. What should the normalized payable amount retain?",
+  "options": [
+    {
+      "id": "choice-a",
+      "text": "The final amount, currency and evidence identifying its label and page"
+    },
+    {
+      "id": "choice-b",
+      "text": "The first number found after the word Total"
+    },
+    {
+      "id": "choice-c",
+      "text": "The largest OCR number with no source coordinates"
+    }
+  ]
+}

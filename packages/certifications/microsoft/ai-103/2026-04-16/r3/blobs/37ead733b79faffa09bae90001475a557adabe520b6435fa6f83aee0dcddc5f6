@@ -1,0 +1,17 @@
+{
+  "prompt": "A simulated edit changes a wall correctly but also alters the protected logo. Which acceptance check failed?",
+  "options": [
+    {
+      "id": "choice-a",
+      "text": "Check that the output and input have matching dimensions"
+    },
+    {
+      "id": "choice-b",
+      "text": "Compare outside-mask pixels or visual features with the reference and reject the unintended change"
+    },
+    {
+      "id": "choice-c",
+      "text": "Check whether the new wall color matches the brief"
+    }
+  ]
+}

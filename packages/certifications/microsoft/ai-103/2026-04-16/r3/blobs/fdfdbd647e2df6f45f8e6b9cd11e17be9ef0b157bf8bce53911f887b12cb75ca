@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-b",
+  "explanation": "The signed quantity establishes the requested value, while the approval defines authority. The changed payload needs an explicit new approval; split writes do not grant it."
+}

@@ -1,0 +1,17 @@
+{
+  "prompt": "A 640-by-400 inspection frame uses normalized corner coordinates (0.25,0.5) to (0.75,1.0). Which pixel box should a reviewer compare with the image?",
+  "options": [
+    {
+      "id": "choice-a",
+      "text": "Left 160, top 200, right 480, bottom 400"
+    },
+    {
+      "id": "choice-b",
+      "text": "Left 160, top 200, right 320, bottom 200"
+    },
+    {
+      "id": "choice-c",
+      "text": "Left 100, top 320, right 300, bottom 640"
+    }
+  ]
+}

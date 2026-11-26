@@ -1,0 +1,17 @@
+{
+  "prompt": "A loan workflow uses an exact, published eligibility threshold and an ambiguous free-text description of the requested service. Which architecture best supports repeatable decisions?",
+  "options": [
+    {
+      "id": "choice-a",
+      "text": "Ask one model to invent a fresh threshold for each applicant"
+    },
+    {
+      "id": "choice-b",
+      "text": "Write a different threshold for every paraphrase of the same service"
+    },
+    {
+      "id": "choice-c",
+      "text": "Validate the hard eligibility rule in code and route the description to a bounded classifier"
+    }
+  ]
+}

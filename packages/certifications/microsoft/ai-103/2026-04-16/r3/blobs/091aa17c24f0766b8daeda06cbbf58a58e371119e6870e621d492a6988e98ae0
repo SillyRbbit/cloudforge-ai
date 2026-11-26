@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-b",
+  "explanation": "A request reached the service, so inspect identity, role and scope. A narrower data permission addresses the observed denial."
+}

@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-b",
+  "explanation": "Domain adaptation improved one slice and degraded another. A release decision needs both thresholds and representative data."
+}

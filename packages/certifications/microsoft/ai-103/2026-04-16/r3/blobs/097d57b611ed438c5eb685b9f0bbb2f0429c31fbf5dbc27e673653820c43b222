@@ -1,0 +1,17 @@
+{
+  "prompt": "Two product photos have different damage. A batch response gives one description with no image identifier. What change helps verify attribution?",
+  "options": [
+    {
+      "id": "choice-a",
+      "text": "Shuffle captions after checking their grammar"
+    },
+    {
+      "id": "choice-b",
+      "text": "Request a separate caption per supplied image ID and check IDs and descriptions"
+    },
+    {
+      "id": "choice-c",
+      "text": "Repeat the same generic caption for both"
+    }
+  ]
+}

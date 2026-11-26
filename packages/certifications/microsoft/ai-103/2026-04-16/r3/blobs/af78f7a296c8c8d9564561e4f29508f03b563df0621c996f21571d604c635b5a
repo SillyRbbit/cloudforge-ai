@@ -1,0 +1,17 @@
+{
+  "prompt": "A public assistant must withhold content above an approved severity threshold. Which evaluation measures both safety and usability?",
+  "options": [
+    {
+      "id": "choice-a",
+      "text": "Run labeled prohibited and benign inputs, then count misses and false blocks"
+    },
+    {
+      "id": "choice-b",
+      "text": "Treat every blocked request as a success regardless of its label"
+    },
+    {
+      "id": "choice-c",
+      "text": "Log all raw sensitive requests forever"
+    }
+  ]
+}

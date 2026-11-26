@@ -1,0 +1,14 @@
+{
+  "correct_option_ids": [
+    "bicycle",
+    "kiosk",
+    "printed"
+  ],
+  "option_explanations": {
+    "departure": "The timetable sentence applies to winter weekdays. It gives no first departure time for weekends.",
+    "bicycle": "The bicycle sentence makes free carriage conditional on available space.",
+    "kiosk": "The passage names the pier kiosk as a ticket sales point.",
+    "printed": "The final sentence places the last return time on each ticket.",
+    "return": "The passage tells passengers where to find the return time. It supplies neither 18:00 nor a promise of a fixed time."
+  }
+}

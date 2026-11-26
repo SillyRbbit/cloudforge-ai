@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-b",
+  "explanation": "Grounding preserves the observed text. Unsupported normalization silently converts ambiguity into a false fact."
+}

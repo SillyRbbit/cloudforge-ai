@@ -1,0 +1,17 @@
+{
+  "prompt": "An auditor asks who approved shipment S-7 and which policy was used. What is the most useful retained record?",
+  "options": [
+    {
+      "id": "choice-a",
+      "text": "A count of approvals across all customers"
+    },
+    {
+      "id": "choice-b",
+      "text": "A correlation ID joining the decision, policy version, approver, time and action outcome"
+    },
+    {
+      "id": "choice-c",
+      "text": "The final assistant sentence without metadata"
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "prompt": "A maintenance archive contains text PDFs and page scans. A known phrase is missing only from scanned pages despite successful file ingestion. Which evidence best tests the proposed repair?",
+  "options": [
+    {
+      "id": "choice-a",
+      "text": "An increased file count in blob storage alone"
+    },
+    {
+      "id": "choice-b",
+      "text": "A recognized phrase tied to its page, a stored chunk and a successful retrieval probe"
+    },
+    {
+      "id": "choice-c",
+      "text": "A longer generated answer from yesterday's index"
+    }
+  ]
+}

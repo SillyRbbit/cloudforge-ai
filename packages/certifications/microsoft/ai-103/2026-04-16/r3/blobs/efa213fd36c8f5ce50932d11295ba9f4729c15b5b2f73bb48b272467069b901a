@@ -1,0 +1,17 @@
+{
+  "prompt": "An agent cites the correct refund paragraph but answers a question about opening hours. Which evaluation result guides the next repair?",
+  "options": [
+    {
+      "id": "choice-a",
+      "text": "The refund claim is grounded; relevance to the question failed"
+    },
+    {
+      "id": "choice-b",
+      "text": "The response fabricated its refund claim because it is off-topic"
+    },
+    {
+      "id": "choice-c",
+      "text": "The response is fully correct because its citation resolves"
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "prompt": "Criterion 5 — Agent action. The approval receipt authorizes K17, quantity 10. The proposed write is K17, quantity 12, based on the signed document. What can execute under the receipt?",
+  "options": [
+    {
+      "id": "choice-a",
+      "text": "Send 12 because the signed document replaces approval"
+    },
+    {
+      "id": "choice-b",
+      "text": "Hold the changed write and obtain approval for the new payload before execution"
+    },
+    {
+      "id": "choice-c",
+      "text": "Send 10 and silently submit the difference as a second order"
+    }
+  ]
+}
