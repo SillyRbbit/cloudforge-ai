@@ -59,3 +59,20 @@ export function seedStorageObservations(databasePath: string, runId: string, sta
     timeout: 15_000, stdio: 'pipe',
   });
 }
+
+// Generate terminal records only inside the temporary account database.
+export function seedPracticalObservations(databasePath: string, runId: string, stages: string[], miss?: 'service' | 'policy' | 'volume') {
+  const env = isolatedEnvironment(databasePath);
+  const script = [
+    'import os,sys',
+    'from cloudforge.database import make_engine',
+    'from test_live_practical import practical_success',
+    'engine = make_engine(os.environ["CLOUDFORGE_DATABASE_URL"])',
+    'for stage in sys.argv[3:]:',
+    '    practical_success(engine, sys.argv[1], stage, miss=(sys.argv[2] or None) if stage == "submit" else None)',
+    'engine.dispose()',
+  ].join('\n');
+  execFileSync(python, ['-c', script, runId, miss ?? '', ...stages], {
+    env: { ...env, PYTHONPATH: env.PYTHONPATH + ':' + resolve('services/api/tests') }, timeout: 15_000, stdio: 'pipe',
+  });
+}

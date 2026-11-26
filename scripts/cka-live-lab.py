@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Terminal-only verifier for one reviewed Service repair lab. No web execution endpoint."""
+"""Run the guided Service lab, storage lab, or timed CKA practical on the approved disposable cluster."""
 import argparse
 import ipaddress
 import json
@@ -18,7 +18,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "services/api"))
 sys.path.insert(0, str(ROOT / "scripts"))
 from cka_lab_common import Blocked, contains, observe, ready, require, uid
-from cka_storage_lab import StorageExercise
+from cka_storage_lab import CLAIM, StorageExercise
+from cka_practical import PracticalExercise, SCRATCH, selector
 from cloudforge.config import database_url
 from cloudforge.database import make_engine
 from cloudforge.overlay import tool as local_kubectl
@@ -124,9 +125,9 @@ class Target:
         self.namespace_uid = self.preparation.get("namespace_uid")
         self.witness_uid = self.preparation.get("witness_uid")
 
-    def invoke(self, args, *, data=None, check=True, timeout=24):
+    def invoke(self, args, *, data=None, check=True, timeout=24, binary_output=False):
         try:
-            out = subprocess.run([self.binary, *args], input=data, capture_output=True, text=True,
+            out = subprocess.run([self.binary, *args], input=data, capture_output=True, text=not binary_output,
                                  timeout=timeout, check=False, stdin=subprocess.DEVNULL if data is None else None)
         except (OSError, subprocess.TimeoutExpired) as exc:
             raise Blocked("unavailable") from exc
@@ -393,11 +394,11 @@ class Target:
                     and re.search(r"wget:.*(?:timed out|connection refused|reset by peer|no route to host)", fetch.stderr, re.I)
                     and re.search(r"command terminated with exit code [1-9]", fetch.stderr))
 
-    def network(self, ns):
+    def network(self, ns, *, policy_spec=None):
         facts = {}
         try:
             policy = self.get("networkpolicy", "reporting-ingress", ns=ns)
-            require(policy and policy["spec"] == self.fixture["NetworkPolicy/reporting-ingress"]["spec"])
+            require(policy and policy["spec"] == (policy_spec or self.fixture["NetworkPolicy/reporting-ingress"]["spec"]))
             svc = self.service(ns, "report-api")
             pods = self.ready_api(ns)
             targets = self.endpoints(ns, svc)
@@ -607,7 +608,35 @@ class StorageTarget(StorageExercise, Target):
     """The storage exercise uses the same private target, ownership, and preparation checks."""
 
 
+class PracticalTarget(PracticalExercise, Target):
+    resource_types = {**ROOTS, **StorageExercise.resource_types, SCRATCH: ("/api/v1", "pods")}
+    network_roots = ROOTS
+    original_service_fixture = Target.read_fixture
+    controller_owned = staticmethod(controller)
+    include_dependants = Target.include_dependants
+    check_witness = Target.prerequisites
+    cleanup_network = Target.cleanup
+
+    def __init__(self, op):
+        self.variant = op.run["practical"]["variant"]
+        super().__init__(op.run["id"], namespace=op.run["namespace"], preparation=op.preparation)
+
+    def network(self, ns):
+        require(ns == self.witness, "identity")
+        return Target.network(self, ns, policy_spec=self.witness_policy)
+
+    def check_service_dns(self, service):
+        config = self.cli("exec", "client", "-c", "shell", "--", "cat", "/etc/resolv.conf", ns=self.namespace)
+        fqdn = service_fqdn(self.namespace, config.stdout)
+        address = ipaddress.ip_address(service["spec"]["clusterIP"])
+        kind = "-type=A" if address.version == 4 else "-type=AAAA"
+        dns = self.cli("exec", "client", "-c", "shell", "--", "nslookup", kind, fqdn, ns=self.namespace)
+        require(matches_dns_answer(dns.stdout, fqdn, address), message="Could not verify this Service's DNS answer.")
+
+
 def target_for(op):
+    if op.run.get("lab_type") == "practical":
+        return PracticalTarget(op)
     cls = StorageTarget if op.run.get("lab_type") == "storage-03" else Target
     return cls(op.run["id"], namespace=op.run["namespace"], preparation=op.preparation)
 
@@ -618,8 +647,25 @@ def main():
     from sqlalchemy.exc import SQLAlchemyError
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run", type=UUID, help="Run ID from your private course")
-    parser.add_argument("stage", choices=("prepare", *STAGES, "write", "replace"))
+    stages = parser.add_subparsers(dest="stage", required=True)
+    for name in ("prepare", *STAGES, "write", "replace", "setup", "inspect"):
+        stages.add_parser(name)
+    response = stages.add_parser("submit", description=(
+        "Submit one timed practical response and record the live grade. Omitted selectors keep their current "
+        "configuration. Omitting the replacement leaves the current consumer in place."))
+    response.add_argument("--service-selector", type=selector, metavar="KEY=VALUE[,KEY=VALUE]",
+                          help="Set the Service's destination labels.")
+    response.add_argument("--allow-selector", type=selector, metavar="KEY=VALUE[,KEY=VALUE]",
+                          help="Set the allowed Pod source labels for ingress.")
+    response.add_argument("--replace-pod", metavar="POD", help="Identify the consumer to replace.")
+    response.add_argument("--mount", metavar="CLAIM_OR_pod-local", help="Use with --replace-pod to select storage.")
+    parser.set_defaults(service_selector=None, allow_selector=None, replace_pod=None, mount=None)
     args = parser.parse_args()
+    if (args.replace_pod is None) != (args.mount is None):
+        parser.error("Use --replace-pod and --mount together.")
+    if args.replace_pod and (not DNS_NAME.fullmatch(args.replace_pod) or len(args.replace_pod) > 63
+                             or not DNS_NAME.fullmatch(args.mount) or len(args.mount) > 63):
+        parser.error("Pod and volume selections must be valid local object names.")
     try:
         load_operator_profile(ROOT)
     except ValueError as exc:
@@ -632,6 +678,12 @@ def main():
         return 1
     engine = make_engine(str(url))
     try:
+        if args.stage == "inspect":
+            with operator_preparation(engine, run_id) as op:
+                require(op.run.get("lab_type") == "practical", "prerequisites",
+                        "Use inspect for an active timed practical.")
+                print(json.dumps(target_for(op).inspect(op), indent=2))
+                return 0
         if args.stage == "prepare":
             with operator_preparation(engine, run_id) as op:
                 if op.preparation is None:
@@ -641,7 +693,7 @@ def main():
                 try:
                     stage = target.prepare(op)
                 except Blocked as exc:
-                    if op.run.get("lab_type") == "storage-03" and exc.code == "storage_unavailable":
+                    if op.run.get("lab_type") in ("storage-03", "practical") and exc.code == "storage_unavailable":
                         op.fail(exc.code, exc.fields)
                     raise
                 print(f"Namespace {target.namespace} is prepared for this run. Resume at {stage}.")
@@ -651,7 +703,10 @@ def main():
                 print("This stage already has a saved observation.")
                 return 0
             try:
-                fields = target_for(op).stage(op, args.stage)
+                target = target_for(op)
+                if args.stage == "submit":
+                    target.response = args
+                fields = target.stage(op, args.stage)
                 try:
                     op.finish(fields)
                 except LiveLabError as exc:

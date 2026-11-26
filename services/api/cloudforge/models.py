@@ -340,6 +340,19 @@ class LiveLabBacking(Base):
     identity: Mapped[dict] = mapped_column(JSON)
 
 
+class LivePractical(Base):
+    """Independent timed assessment state. The release of a rubric is tied to a saved submission."""
+    __tablename__ = "live_practicals"
+    run_id: Mapped[str] = mapped_column(ForeignKey("live_lab_runs.id"), primary_key=True)
+    attempt_number: Mapped[int] = mapped_column(Integer)
+    variant: Mapped[str] = mapped_column(String(16))
+    started_at: Mapped[float | None] = mapped_column(Float)
+    deadline: Mapped[float | None] = mapped_column(Float)
+    hint_at: Mapped[float | None] = mapped_column(Float)
+    expired_at: Mapped[float | None] = mapped_column(Float)
+    result: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+
+
 class LiveLabEvent(Base):
     __tablename__ = "live_lab_events"
     __table_args__ = (UniqueConstraint("run_id", "ordinal"),)

@@ -8,6 +8,7 @@ import { PracticeHistoryPanel, SavedResultPanel } from "../components/history";
 
 import { CoursePanel, CourseFinalPanel } from "../components/course";
 import { NotesList, NoteDetail, MatchingNote } from "../components/notes";
+import { PracticalHistory, PracticalPanel } from "../components/live-practical";
 import { LiveLabHistory, LiveLabPanel, liveLabEntry, liveLabLessonIds, storageLabEntry, storageLabTitle, type LiveLabRoute } from "../components/live-lab";
 import { OverlayPanel, overlayLessonId, overlayTitle, type OverlayRoute } from "../components/overlay";
 import { NotePracticePanel, type NotePracticeRoute } from "../components/note-practice";
@@ -22,7 +23,7 @@ import type { CoachBlock, CoachDecision, CoachEvidence, CoachResponse, CoachSess
 type ExerciseRoute = { id: string; resultId: string | null; draft?: "submitted" | "connection" };
 type NoteRoute = { noteId: string };
 type CourseRoute = { courseFinalId: string };
-type View = "storage-lab" | "live-lab" | "overlay" | "course" | "notes" | "dashboard" | "lessons" | "lesson" | "practice" | "objectives" | "plan" | "history" | "review" | "exercise" | "coach" | "coach-review" | "checkpoint" | "coach-block";
+type View = "live-practical" | "storage-lab" | "live-lab" | "overlay" | "course" | "notes" | "dashboard" | "lessons" | "lesson" | "practice" | "objectives" | "plan" | "history" | "review" | "exercise" | "coach" | "coach-review" | "checkpoint" | "coach-block";
 type Notice = { text: string; error: boolean } | null;
 
 function Icon({ name }: { name: "dashboard" | "lesson" | "practice" | "arrow" | "check" | "objectives" | "plan" | "history" | "notes" }) {
@@ -221,7 +222,7 @@ export default function Home() {
       requestedAttempt.current = null;
       requestedArchive.current = null;
       setCourseLinked(new URLSearchParams(window.location.search).get("course") === "cka");
-      if (hash === "live-lab" || hash === "storage-lab") {
+      if (hash === "live-lab" || hash === "storage-lab" || hash === "live-practical") {
         try {
           setLiveLab(lessonId ? { labId: decodeURIComponent(lessonId), eventId: attemptId ? decodeURIComponent(attemptId) : null } : null);
           setView(hash);
@@ -299,7 +300,7 @@ export default function Home() {
       if (event.newURL !== window.location.href) return;
       const route = hash.slice(1).split("/")[0];
       // In-page anchors such as the skip link keep the current workspace.
-      if (!["", "dashboard", "course", "lessons", "lesson", "practice", "history", "objectives", "plan", "coach", "exercise", "coach-review", "checkpoint", "coach-block", "notes", "note-practice", "overlay", "live-lab", "storage-lab"].includes(route)) return;
+      if (!["", "dashboard", "course", "lessons", "lesson", "practice", "history", "objectives", "plan", "coach", "exercise", "coach-review", "checkpoint", "coach-block", "notes", "note-practice", "overlay", "live-lab", "storage-lab", "live-practical"].includes(route)) return;
       if (!allowLeavingDraft()) {
         window.history.replaceState(window.history.state, "", event.oldURL);
         return;
@@ -530,8 +531,8 @@ export default function Home() {
     const followup = typeof target !== "string" && "screen" in target ? target : null;
     const note = typeof target !== "string" && "noteId" in target ? target : null;
     const practiceNote = typeof target !== "string" && "notePracticeId" in target ? target : null;
-    const next = typeof target === "string" ? target : labTarget ? (labTarget.storage ? "storage-lab" : "live-lab") : overlayTarget ? "overlay" : courseTarget ? "course" : note || practiceNote ? "notes" : checkpoint ? "checkpoint" : "coach-review";
-    if (next === "live-lab" || next === "storage-lab") setLiveLab(labTarget);
+    const next = typeof target === "string" ? target : labTarget ? (labTarget.lab ?? "live-lab") : overlayTarget ? "overlay" : courseTarget ? "course" : note || practiceNote ? "notes" : checkpoint ? "checkpoint" : "coach-review";
+    if (next === "live-lab" || next === "storage-lab" || next === "live-practical") setLiveLab(labTarget);
     if (overlayTarget) setOverlay(overlayTarget);
     if (next === "course") setCourseFinalId(courseTarget?.courseFinalId ?? null);
     if (next === "notes") {
@@ -877,7 +878,7 @@ export default function Home() {
       <div className="sidebar-footer"><span className="badge"><span className="status-dot" /> Personal edition</span><p>A steady learning rhythm.<br />A foundation to build on.</p><span className="version">CLOUDFORGE / 0.3</span></div>
     </aside>
     <div className="workspace">
-      <header className="topbar"><div className="breadcrumb">Workspace <span>/</span> <strong>{view === "storage-lab" ? "Live storage lab" : view === "live-lab" ? "Live Kubernetes lab" : view === "overlay" ? "Local render exercise" : view === "dashboard" ? "Overview" : view === "course" ? "CKA course" : view === "checkpoint" ? "Checkpoint" : view === "coach-block" ? "Planned activity" : view === "coach" ? "Learning coach" : view === "coach-review" ? "Coach review" : view === "lesson" || view === "lessons" ? "Learning center" : view === "exercise" ? (exerciseRoute?.id === serviceCaseId ? "Troubleshooting case" : "Configuration exercise") : view === "notes" ? "My notes" : view === "objectives" ? "Objective map" : view === "plan" ? "Study plan" : view === "history" || view === "review" ? "Practice history" : "Concept practice"}</strong></div><div className="user-menu"><span className="avatar" aria-hidden="true">{session.user.display_name.slice(0, 1).toUpperCase()}</span><span className="user-name">{session.user.display_name}</span><button className="text-button" onClick={() => void logout()} disabled={!!busy}>Sign out</button></div></header>
+      <header className="topbar"><div className="breadcrumb">Workspace <span>/</span> <strong>{view === "live-practical" ? "Timed live practical" : view === "storage-lab" ? "Live storage lab" : view === "live-lab" ? "Live Kubernetes lab" : view === "overlay" ? "Local render exercise" : view === "dashboard" ? "Overview" : view === "course" ? "CKA course" : view === "checkpoint" ? "Checkpoint" : view === "coach-block" ? "Planned activity" : view === "coach" ? "Learning coach" : view === "coach-review" ? "Coach review" : view === "lesson" || view === "lessons" ? "Learning center" : view === "exercise" ? (exerciseRoute?.id === serviceCaseId ? "Troubleshooting case" : "Configuration exercise") : view === "notes" ? "My notes" : view === "objectives" ? "Objective map" : view === "plan" ? "Study plan" : view === "history" || view === "review" ? "Practice history" : "Concept practice"}</strong></div><div className="user-menu"><span className="avatar" aria-hidden="true">{session.user.display_name.slice(0, 1).toUpperCase()}</span><span className="user-name">{session.user.display_name}</span><button className="text-button" onClick={() => void logout()} disabled={!!busy}>Sign out</button></div></header>
       <div className="release-strip"><span>{courseAvailable ? "CKA COURSE" : "CKA LEARNING STARTER"}</span><p>{progress && <>{progress.total_lessons} lessons and {progress.available_questions} concept questions. </>}{courseAvailable ? "Local manifest checks and troubleshooting snapshots." : "Partial curriculum."}</p></div>
       <main id="main-content" ref={mainRef} tabIndex={-1} className="main-content">
         {noticeElement}
@@ -930,7 +931,7 @@ export default function Home() {
             ? <CourseFinalPanel key={courseFinalId} id={courseFinalId} csrf={session.csrf_token} objectives={objectives} onDirty={recordDraftChange}
                 onSessionError={recoverSession} onBack={() => navigate("course")} onOpenFinal={(id) => navigate({ courseFinalId: id })}
                 onLesson={(id) => void openLesson(id)} lessons={catalog} />
-            : <CoursePanel onStorageLab={() => navigate("storage-lab")} onLiveLab={() => navigate("live-lab")} csrf={session.csrf_token} objectives={objectives} busy={!!busy} onSessionError={recoverSession}
+            : <CoursePanel onPractical={() => navigate("live-practical")} onStorageLab={() => navigate("storage-lab")} onLiveLab={() => navigate("live-lab")} csrf={session.csrf_token} objectives={objectives} busy={!!busy} onSessionError={recoverSession}
                 onLesson={(id, practice) => void openLesson(id, practice)} onExercise={openExercise}
                 onOpenFinal={(id) => navigate({ courseFinalId: id })} onPlan={() => navigate("plan")}
                 onCoach={() => void coachCommand({ command: "start", scope: "dashboard" })} />)}
@@ -955,8 +956,11 @@ export default function Home() {
             <div className="dashboard-bottom"><section><div className="section-title"><h2>Your study rhythm</h2><button className="text-button" disabled={!!busy} onClick={() => navigate("plan")}>{plan ? "Open study plan" : "Create a study plan"} →</button></div>{plan ? <><div className="plan-dashboard-stat"><strong>{plan.remaining_minutes}</strong><span>minutes remaining in your plan</span></div><p className="muted">{plan.weekly_minutes} minutes per week, starting {calendarDate(plan.start_date)}. Your dates and skipped activities stay as you set them.</p>{plan.warnings.length > 0 && <p className="small-note">Your plan has {plan.warnings.length} schedule {plan.warnings.length === 1 ? "warning" : "warnings"} to review.</p>}</> : <><p className="muted">Choose your weekly study time and a start date. Build a schedule for the {catalog.length} lessons, then adjust it as life changes.</p><button className="button secondary" disabled={!!busy} onClick={() => navigate("plan")}>Set your study rhythm<Icon name="arrow" /></button></>}<p className="small-note">Activity completion records study and a submitted practice. It does not measure practical competency.</p></section><section className="recent-section"><div className="section-title"><h2>Latest practice</h2><span>SAVED RECORD</span></div>{latest ? <><h3>{latest.lesson_title}</h3>{latest.status === "in_progress" ? <><div className="record-status"><span className="status-dot" /> Practice in progress</div><p className="muted">Your timer continues while you are away.</p></> : <><div className="latest-score">{latest.score}<span> / {latest.total}</span></div><p className="muted">{latest.status === "expired" ? "Time expired" : "Submitted"} · {dateLabel(latest.submitted_at)}</p></>}<button className="text-button" disabled={!!busy} onClick={() => latest.status === "in_progress" ? void openLesson(latest.lesson_id, true) : void openArchived(latest.id)}>{latest.status === "in_progress" ? "Resume practice" : "Review answers"} →</button></> : <><div className="empty-symbol" aria-hidden="true"><Icon name="practice" /></div><p className="muted">No scored practice yet. Start with a lesson, then check your understanding.</p></>}</section></div>
           </>}
           {view === "lessons" && <LessonLibrary courseAvailable={courseAvailable} lessons={catalog} busy={!!busy} onOpen={(id, practice) => void openLesson(id, practice)} />}
+          {view === "live-practical" && <PracticalPanel key={`${liveLab?.labId ?? ""}/${liveLab?.eventId ?? ""}`}
+            route={liveLab} csrf={session.csrf_token} onOpen={target => navigate(target ? {...target, lab: "live-practical"} : "live-practical")}
+            onCourse={() => navigate("course")} onLesson={id => void openLesson(id)} onSessionError={recoverSession} />}
           {(view === "live-lab" || view === "storage-lab") && <LiveLabPanel storage={view === "storage-lab"} key={`${view}/${liveLab?.labId ?? ""}/${liveLab?.eventId ?? ""}`}
-            route={liveLab} csrf={session.csrf_token} onOpen={target => navigate(target ? {...target, storage: view === "storage-lab"} : view)}
+            route={liveLab} csrf={session.csrf_token} onOpen={target => navigate(target ? {...target, lab: view === "storage-lab" ? "storage-lab" : undefined} : view)}
             onCourse={() => navigate("course")} onSessionError={recoverSession} />}
           {view === "overlay" && overlay && <OverlayPanel key={`${overlay.overlayId}/${overlay.resultId ?? ""}`}
             route={overlay} csrf={session.csrf_token} onOpen={target => navigate(target)}
@@ -964,8 +968,9 @@ export default function Home() {
           {view === "objectives" && objectives && <ObjectiveMapPanel onStorageLab={() => navigate("storage-lab")} onLiveLab={() => navigate("live-lab")} onOverlay={() => void openOverlay()} map={objectives} lessons={catalog} busy={!!busy} onExercise={openExercise} onCoach={coachAvailable ? (scope) => void coachCommand({ command: "start", scope }) : undefined} onOpen={(id, practice) => void openLesson(id, practice)} />}
           {view === "history" && <PracticeHistoryPanel history={history} busy={!!busy} onOpen={(id) => void openArchived(id)} onRefresh={refreshHistory} onLessons={() => navigate("lessons")} />}
           {view === "history" && courseAvailable && <>
+            <PracticalHistory onOpen={target => navigate(target ? {...target, lab: "live-practical"} : "live-practical")} onSessionError={recoverSession} />
             <LiveLabHistory onOpen={target => navigate(target ?? "live-lab")} onSessionError={recoverSession} />
-            <LiveLabHistory storage onOpen={target => navigate(target ? {...target, storage: true} : "storage-lab")} onSessionError={recoverSession} />
+            <LiveLabHistory storage onOpen={target => navigate(target ? {...target, lab: "storage-lab"} : "storage-lab")} onSessionError={recoverSession} />
           </>}
           {view === "review" && (archivedAttempt ? <SavedResultPanel key={archivedAttempt.id} attempt={archivedAttempt} plan={plan} busy={!!busy} conflict={planConflict} onHistory={() => navigate("history")} onLesson={(id) => void openLesson(id)} onPlan={() => navigate("plan")} onScheduledReview={(entryId) => navigate("plan", entryId)} onSchedule={scheduleReview} onRefreshPlan={refreshPlan} /> : <section className="empty-state"><h1>Saved result unavailable</h1><p>This result could not be opened. It may be unfinished or unavailable to this account.</p><button className="button secondary" disabled={!!busy} onClick={() => navigate("history")}>Back to history</button></section>)}
           {view === "plan" && <>{archivedAttempt && <button className="text-button back-link" disabled={!!busy} onClick={() => void openArchived(archivedAttempt.id)}>← Return to saved result</button>}<StudyPlanPanel coachReviews={coachAvailable && <><CoachFollowups surface="plan" {...followupProps} />

@@ -960,6 +960,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/live-lab/runs/{run_id}/hint": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Hint Live Practical */
+        post: operations["hint_live_practical_v1_live_lab_runs__run_id__hint_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/note-practices/{practice_id}": {
         parameters: {
             query?: never;
@@ -2208,12 +2225,12 @@ export interface components {
              * Stage
              * @enum {string}
              */
-            stage: "write" | "replace" | "preflight" | "deploy" | "baseline" | "fault" | "diagnose" | "repair" | "recovery" | "cleanup";
+            stage: "setup" | "submit" | "hint" | "write" | "replace" | "preflight" | "deploy" | "baseline" | "fault" | "diagnose" | "repair" | "recovery" | "cleanup";
             /**
              * Status
              * @enum {string}
              */
-            status: "verified" | "blocked" | "answered";
+            status: "verified" | "blocked" | "answered" | "checked" | "assisted" | "expired";
         };
         /**
          * LiveLabFields
@@ -2222,6 +2239,8 @@ export interface components {
         LiveLabFields: {
             /** Api Endpoint */
             api_endpoint?: string | null;
+            /** Api Listeners Verified */
+            api_listeners_verified?: number | null;
             /** Api Ready */
             api_ready?: number | null;
             /** Api Targets Only */
@@ -2242,6 +2261,8 @@ export interface components {
             claim_removed?: boolean | null;
             /** Claim Uid */
             claim_uid?: string | null;
+            /** Client Access */
+            client_access?: boolean | null;
             /** Client Blocked */
             client_blocked?: boolean | null;
             /** Client Ready */
@@ -2262,6 +2283,10 @@ export interface components {
             image_preloaded?: boolean | null;
             /** Marker */
             marker?: string | null;
+            /** Marker Present */
+            marker_present?: boolean | null;
+            /** Marker Recovered */
+            marker_recovered?: boolean | null;
             /** Namespace Empty */
             namespace_empty?: boolean | null;
             /** Namespace Retained */
@@ -2290,6 +2315,10 @@ export interface components {
             ready_targets?: string[] | null;
             /** Reclaim Policy */
             reclaim_policy?: ("Delete" | "Retain") | null;
+            /** Replacement Mount */
+            replacement_mount?: "emptyDir" | null;
+            /** Replacement Uid */
+            replacement_uid?: string | null;
             /** Resource Count */
             resource_count?: number | null;
             /** Selector */
@@ -2306,6 +2335,10 @@ export interface components {
             storage_issue?: ("no_classes" | "class_missing" | "class_changed" | "unsupported_provisioner" | "provisioner_unready" | "no_usable_class" | "disposition_pending") | null;
             /** Volume Binding Mode */
             volume_binding_mode?: ("Immediate" | "WaitForFirstConsumer") | null;
+            /** Worker Denied */
+            worker_denied?: boolean | null;
+            /** Worker Denied Count */
+            worker_denied_count?: number | null;
             /** Worker Dns Ok */
             worker_dns_ok?: boolean | null;
             /** Worker Ready */
@@ -2329,7 +2362,7 @@ export interface components {
              * @default service
              * @enum {string}
              */
-            lab_type: "service" | "storage-03";
+            lab_type: "service" | "storage-03" | "practical";
             /** Previous Run Id */
             previous_run_id?: string | null;
         };
@@ -2344,11 +2377,12 @@ export interface components {
             /** Id */
             id: string;
             /** Lab Type */
-            lab_type?: "storage-03" | null;
+            lab_type?: ("storage-03" | "practical") | null;
             /** Namespace */
             namespace: string;
             /** Next Stage */
-            next_stage: ("write" | "replace" | "preflight" | "deploy" | "baseline" | "fault" | "diagnose" | "repair" | "recovery" | "cleanup") | null;
+            next_stage: ("setup" | "submit" | "hint" | "write" | "replace" | "preflight" | "deploy" | "baseline" | "fault" | "diagnose" | "repair" | "recovery" | "cleanup") | null;
+            practical?: components["schemas"]["PracticalView"] | null;
             /** Preparation Status */
             preparation_status?: ("needed" | "prepared") | null;
             /** Revision */
@@ -2357,7 +2391,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "active" | "passed" | "abandoned";
+            status: "active" | "passed" | "abandoned" | "failed" | "expired";
         };
         /** LoginInput */
         LoginInput: {
@@ -2984,6 +3018,76 @@ export interface components {
              * @enum {string}
              */
             submitted: "allow" | "deny";
+        };
+        /** PracticalCriterion */
+        PracticalCriterion: {
+            /** Feedback */
+            feedback: string;
+            /**
+             * Id
+             * @enum {string}
+             */
+            id: "service" | "policy" | "volume";
+            /** Passed */
+            passed: boolean;
+            /** Review Lesson Id */
+            review_lesson_id: string;
+        };
+        /** PracticalResult */
+        PracticalResult: {
+            /** Checked At */
+            checked_at: string;
+            /** Event Id */
+            event_id: string;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "first_unassisted" | "assisted_pass" | "retry_pass" | "repeat_pass" | "miss";
+            /** Requirements */
+            requirements: components["schemas"]["PracticalCriterion"][];
+            /** Score */
+            score: number;
+            /**
+             * Total
+             * @constant
+             */
+            total: 3;
+        };
+        /** PracticalView */
+        PracticalView: {
+            /** Assisted */
+            assisted: boolean;
+            /** Attempt Number */
+            attempt_number: number;
+            /** Deadline At */
+            deadline_at: string | null;
+            /**
+             * Duration Seconds
+             * @constant
+             */
+            duration_seconds: 1200;
+            /** Hint */
+            hint: string | null;
+            result: components["schemas"]["PracticalResult"] | null;
+            /** Server Now */
+            server_now: string | null;
+            /** Started At */
+            started_at: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "preparing" | "running" | "submitted" | "expired" | "abandoned";
+            /** Success Criteria */
+            success_criteria: string[];
+            /** Ticket */
+            ticket: string;
+            /**
+             * Variant
+             * @enum {string}
+             */
+            variant: "harbor" | "orchard";
         };
         /** PracticeHistoryItem */
         PracticeHistoryItem: {
@@ -5088,7 +5192,7 @@ export interface operations {
     list_live_labs_v1_live_lab_runs_get: {
         parameters: {
             query?: {
-                lab_type?: "service" | "storage-03";
+                lab_type?: "service" | "storage-03" | "practical";
             };
             header?: never;
             path?: never;
@@ -5192,6 +5296,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["LiveLabDiagnosis"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveLabView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    hint_live_practical_v1_live_lab_runs__run_id__hint_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmptyInput"];
             };
         };
         responses: {

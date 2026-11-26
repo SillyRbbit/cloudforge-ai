@@ -1122,8 +1122,8 @@ class OverlayView(BaseModel):
     detail_unlocked: bool
 
 
-LiveLabType = Literal["service", "storage-03"]
-LiveStage = Literal["write", "replace", "preflight", "deploy", "baseline", "fault", "diagnose", "repair", "recovery", "cleanup"]
+LiveLabType = Literal["service", "storage-03", "practical"]
+LiveStage = Literal["setup", "submit", "hint", "write", "replace", "preflight", "deploy", "baseline", "fault", "diagnose", "repair", "recovery", "cleanup"]
 LiveDiagnosis = Literal["selector_mismatch", "port_mismatch", "policy_exclusion"]
 LiveReason = Literal["storage_unavailable", "prerequisites", "identity", "unavailable", "observation", "ownership"]
 
@@ -1187,6 +1187,14 @@ class LiveLabFields(StrictInput):
     reader_uid: str | None = Field(default=None, max_length=36)
     writer_removed: bool | None = None
     marker: str | None = Field(default=None, pattern=r"^cloudforge-[a-f0-9-]{36}$")
+    client_access: bool | None = None
+    worker_denied: bool | None = None
+    marker_recovered: bool | None = None
+    replacement_uid: str | None = Field(default=None, max_length=36)
+    replacement_mount: Literal["emptyDir"] | None = None
+    marker_present: bool | None = None
+    api_listeners_verified: int | None = Field(default=None, ge=0, le=2)
+    worker_denied_count: int | None = Field(default=None, ge=0, le=2)
     claim_removed: bool | None = None
     pv_disposition: Literal["deleted", "released", "never_bound"] | None = None
     backing_disposition: Literal["removed", "retained", "never_bound"] | None = None
@@ -1195,20 +1203,52 @@ class LiveLabFields(StrictInput):
 class LiveLabEventView(BaseModel):
     id: str
     stage: LiveStage
-    status: Literal["verified", "blocked", "answered"]
+    status: Literal["verified", "blocked", "answered", "checked", "assisted", "expired"]
     fields: LiveLabFields
     reason: LiveReason | None
     at: str
 
 
+class PracticalCriterion(BaseModel):
+    id: Literal["service", "policy", "volume"]
+    passed: bool
+    feedback: str
+    review_lesson_id: str
+
+
+class PracticalResult(BaseModel):
+    event_id: str
+    checked_at: str
+    score: int
+    total: Literal[3]
+    outcome: Literal["first_unassisted", "assisted_pass", "retry_pass", "repeat_pass", "miss"]
+    requirements: list[PracticalCriterion]
+
+
+class PracticalView(BaseModel):
+    variant: Literal["harbor", "orchard"]
+    attempt_number: int
+    ticket: str
+    success_criteria: list[str]
+    duration_seconds: Literal[1200]
+    started_at: str | None
+    deadline_at: str | None
+    server_now: str | None
+    state: Literal["preparing", "running", "submitted", "expired", "abandoned"]
+    hint: str | None
+    assisted: bool
+    result: PracticalResult | None
+
+
 class LiveLabView(BaseModel):
-    lab_type: Literal["storage-03"] | None = None
+    lab_type: Literal["storage-03", "practical"] | None = None
+    practical: PracticalView | None = None
     id: str
     revision: int
     fixture_revision: int
     namespace: str
     preparation_status: Literal["needed", "prepared"] | None = None
-    status: Literal["active", "passed", "abandoned"]
+    status: Literal["active", "passed", "abandoned", "failed", "expired"]
     next_stage: LiveStage | None
     events: list[LiveLabEventView]
     created_at: str

@@ -204,7 +204,7 @@ class StorageExercise:
             fields = {"backing_present": False} if op.stage in ("write", "replace") else {}
             raise Blocked("observation", fields, message="The bound volume's physical backing directory is missing.")
         if not op.backing:
-            required_check(op.stage in ("write", "cleanup"), "This stage needs the binding recorded during the original write.")
+            required_check(op.stage in ("write", "setup", "cleanup"), "This stage needs the binding recorded during the original write.")
             op.bind_backing(info)
         return info
 
@@ -285,6 +285,9 @@ class StorageExercise:
         require(self.owned(op, WRITER, allow_missing=True) is None)
         return {**self.record(op, info, marker), "reader_uid": op.resource_uids[READER], "writer_removed": True}
 
+    def cleanup_other_resources(self, op):
+        pass
+
     def cleanup(self, op):
         self.before_write()
         claim = self.owned(op, PVC, allow_missing=True)
@@ -303,6 +306,7 @@ class StorageExercise:
         op.begin_cleanup()
         for key in (READER, WRITER):
             self.withdraw(op, key)
+        self.cleanup_other_resources(op)
         remaining_claim = self.owned(op, PVC, allow_missing=True)
         if remaining_claim:
             if not remaining_claim["metadata"].get("deletionTimestamp"):
