@@ -23,8 +23,8 @@ function startFinal(previous: string | null, csrf: string, signal: AbortSignal) 
   return request<CourseFinal>("/course/finals", { method: "POST", csrf, signal, body: { previous_attempt_id: previous } });
 }
 
-export function CoursePanel({ csrf, objectives, busy, onSessionError, onLesson, onExercise, onOpenFinal, onPlan, onCoach, onLiveLab, onStorageLab }: CourseActions & {
-  busy: boolean; onExercise: (id: string) => void; onPlan: () => void; onCoach: () => void; onLiveLab: () => void; onStorageLab: () => void;
+export function CoursePanel({ csrf, objectives, busy, onSessionError, onLesson, onExercise, onOpenFinal, onPlan, onCoach, onLiveLab, onStorageLab, onPractical }: CourseActions & {
+  busy: boolean; onExercise: (id: string) => void; onPlan: () => void; onCoach: () => void; onLiveLab: () => void; onStorageLab: () => void; onPractical: () => void;
 }) {
   const saved = useSavedRecord<Course>("/course", onSessionError);
   const mutation = useNoteMutation(onSessionError);
@@ -73,6 +73,10 @@ export function CoursePanel({ csrf, objectives, busy, onSessionError, onLesson, 
     <section className="course-entry" aria-label="Live Kubernetes storage training">
       <div><h2>{storageLabTitle}</h2><p>Follow a claim to its bound volume, then compare what the writer and replacement reader observe.</p></div>
       <button className="button secondary" disabled={disabled} onClick={onStorageLab}>{storageLabEntry}</button>
+    </section>
+    <section className="course-entry" aria-label="Optional timed live practical">
+      <div><h2>Timed live practical</h2><p>Restore a reporting workload on the disposable cluster and prove its data survives a Pod replacement. This optional assessment has a separate result in History.</p></div>
+      <button className="button secondary" disabled={disabled} onClick={onPractical}>Open timed live practical</button>
     </section>
     <section className="course-syllabus" aria-labelledby="course-syllabus-heading"><div className="section-title"><h2 id="course-syllabus-heading">Course syllabus</h2>
       {source && <a href={source} target="_blank" rel="noopener noreferrer">Pinned CNCF curriculum ↗</a>}</div>

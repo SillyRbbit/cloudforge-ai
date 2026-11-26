@@ -2910,6 +2910,9 @@
           },
           "stage": {
             "enum": [
+              "setup",
+              "submit",
+              "hint",
               "write",
               "replace",
               "preflight",
@@ -2928,7 +2931,10 @@
             "enum": [
               "verified",
               "blocked",
-              "answered"
+              "answered",
+              "checked",
+              "assisted",
+              "expired"
             ],
             "title": "Status",
             "type": "string"
@@ -2961,6 +2967,19 @@
               }
             ],
             "title": "Api Endpoint"
+          },
+          "api_listeners_verified": {
+            "anyOf": [
+              {
+                "maximum": 2.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Api Listeners Verified"
           },
           "api_ready": {
             "anyOf": [
@@ -3092,6 +3111,17 @@
             ],
             "title": "Claim Uid"
           },
+          "client_access": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Access"
+          },
           "client_blocked": {
             "anyOf": [
               {
@@ -3213,6 +3243,28 @@
               }
             ],
             "title": "Marker"
+          },
+          "marker_present": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Marker Present"
+          },
+          "marker_recovered": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Marker Recovered"
           },
           "namespace_empty": {
             "anyOf": [
@@ -3394,6 +3446,30 @@
             ],
             "title": "Reclaim Policy"
           },
+          "replacement_mount": {
+            "anyOf": [
+              {
+                "const": "emptyDir",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replacement Mount"
+          },
+          "replacement_uid": {
+            "anyOf": [
+              {
+                "maxLength": 36,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replacement Uid"
+          },
           "resource_count": {
             "anyOf": [
               {
@@ -3509,6 +3585,30 @@
             ],
             "title": "Volume Binding Mode"
           },
+          "worker_denied": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Worker Denied"
+          },
+          "worker_denied_count": {
+            "anyOf": [
+              {
+                "maximum": 2.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Worker Denied Count"
+          },
           "worker_dns_ok": {
             "anyOf": [
               {
@@ -3592,7 +3692,8 @@
             "default": "service",
             "enum": [
               "service",
-              "storage-03"
+              "storage-03",
+              "practical"
             ],
             "title": "Lab Type",
             "type": "string"
@@ -3637,7 +3738,10 @@
           "lab_type": {
             "anyOf": [
               {
-                "const": "storage-03",
+                "enum": [
+                  "storage-03",
+                  "practical"
+                ],
                 "type": "string"
               },
               {
@@ -3654,6 +3758,9 @@
             "anyOf": [
               {
                 "enum": [
+                  "setup",
+                  "submit",
+                  "hint",
                   "write",
                   "replace",
                   "preflight",
@@ -3672,6 +3779,16 @@
               }
             ],
             "title": "Next Stage"
+          },
+          "practical": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PracticalView"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "preparation_status": {
             "anyOf": [
@@ -3696,7 +3813,9 @@
             "enum": [
               "active",
               "passed",
-              "abandoned"
+              "abandoned",
+              "failed",
+              "expired"
             ],
             "title": "Status",
             "type": "string"
@@ -5576,6 +5695,205 @@
           "submitted"
         ],
         "title": "PolicyConnection",
+        "type": "object"
+      },
+      "PracticalCriterion": {
+        "properties": {
+          "feedback": {
+            "title": "Feedback",
+            "type": "string"
+          },
+          "id": {
+            "enum": [
+              "service",
+              "policy",
+              "volume"
+            ],
+            "title": "Id",
+            "type": "string"
+          },
+          "passed": {
+            "title": "Passed",
+            "type": "boolean"
+          },
+          "review_lesson_id": {
+            "title": "Review Lesson Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "passed",
+          "feedback",
+          "review_lesson_id"
+        ],
+        "title": "PracticalCriterion",
+        "type": "object"
+      },
+      "PracticalResult": {
+        "properties": {
+          "checked_at": {
+            "title": "Checked At",
+            "type": "string"
+          },
+          "event_id": {
+            "title": "Event Id",
+            "type": "string"
+          },
+          "outcome": {
+            "enum": [
+              "first_unassisted",
+              "assisted_pass",
+              "retry_pass",
+              "repeat_pass",
+              "miss"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "requirements": {
+            "items": {
+              "$ref": "#/components/schemas/PracticalCriterion"
+            },
+            "title": "Requirements",
+            "type": "array"
+          },
+          "score": {
+            "title": "Score",
+            "type": "integer"
+          },
+          "total": {
+            "const": 3,
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "event_id",
+          "checked_at",
+          "score",
+          "total",
+          "outcome",
+          "requirements"
+        ],
+        "title": "PracticalResult",
+        "type": "object"
+      },
+      "PracticalView": {
+        "properties": {
+          "assisted": {
+            "title": "Assisted",
+            "type": "boolean"
+          },
+          "attempt_number": {
+            "title": "Attempt Number",
+            "type": "integer"
+          },
+          "deadline_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deadline At"
+          },
+          "duration_seconds": {
+            "const": 1200,
+            "title": "Duration Seconds",
+            "type": "integer"
+          },
+          "hint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hint"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PracticalResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "server_now": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Server Now"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "state": {
+            "enum": [
+              "preparing",
+              "running",
+              "submitted",
+              "expired",
+              "abandoned"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "success_criteria": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Success Criteria",
+            "type": "array"
+          },
+          "ticket": {
+            "title": "Ticket",
+            "type": "string"
+          },
+          "variant": {
+            "enum": [
+              "harbor",
+              "orchard"
+            ],
+            "title": "Variant",
+            "type": "string"
+          }
+        },
+        "required": [
+          "variant",
+          "attempt_number",
+          "ticket",
+          "success_criteria",
+          "duration_seconds",
+          "started_at",
+          "deadline_at",
+          "server_now",
+          "state",
+          "hint",
+          "assisted",
+          "result"
+        ],
+        "title": "PracticalView",
         "type": "object"
       },
       "PracticeHistoryItem": {
@@ -8926,7 +9244,8 @@
               "default": "service",
               "enum": [
                 "service",
-                "storage-03"
+                "storage-03",
+                "practical"
               ],
               "title": "Lab Type",
               "type": "string"
@@ -9080,6 +9399,55 @@
           }
         },
         "summary": "Diagnose Live Lab"
+      }
+    },
+    "/v1/live-lab/runs/{run_id}/hint": {
+      "post": {
+        "operationId": "hint_live_practical_v1_live_lab_runs__run_id__hint_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmptyInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveLabView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Hint Live Practical"
       }
     },
     "/v1/note-practices/{practice_id}": {

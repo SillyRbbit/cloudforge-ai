@@ -7,7 +7,7 @@ export const liveLabEntry = "Open live Kubernetes lab";
 export const liveLabLessonIds = ["cka-service-selectors", "cka-application-configuration", "cka-network-policy"];
 export const storageLabEntry = "Open live storage lab";
 export const storageLabTitle = "Prove data survives Pod replacement";
-export type LiveLabRoute = { labId: string; eventId: string | null; storage?: boolean };
+export type LiveLabRoute = { labId: string; eventId: string | null; lab?: "storage-lab" | "live-practical" };
 type OpenLab = (route: LiveLabRoute | null) => void;
 type SessionError = (error: unknown) => Promise<boolean>;
 type LabEvent = LiveLabRun["events"][number];
@@ -198,7 +198,7 @@ function SavedLab({ route, csrf, onOpen, onSessionError, storage }: {
   const saved = useSavedRecord<LiveLabRun>(path, onSessionError);
   if (!saved.data) return saved.error ? <ReadError message={saved.error} retry={saved.retry} /> : <p role="status">Opening saved lab run…</p>;
   const run = saved.data;
-  if (storage !== storageRun(run)) return <p role="alert">Open this record from its matching lab in History.</p>;
+  if (run.lab_type === "practical" || storage !== storageRun(run)) return <p role="alert">Open this record from its matching lab in History.</p>;
   if (route.eventId) {
     const event = run.events.find(item => item.id === route.eventId);
     return <><button className="text-button" onClick={() => onOpen({labId: run.id, eventId: null})}>← Back to saved run</button>

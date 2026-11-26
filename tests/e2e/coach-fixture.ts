@@ -112,9 +112,10 @@ export const test = base.extend<{ coachApp: LocalCoachApp }>({
       // moves forward, so the scheduled return also exercises session expiry.
       const launch = [
         'import sys, time, uvicorn',
-        'from cloudforge import main',
+        'from cloudforge import live_practical, main',
         'seconds = int(sys.argv[1]) * 86400',
         'main.now = lambda: time.time() + seconds',
+        'live_practical.now = main.now',
         'uvicorn.run(main.app, host="127.0.0.1", port=0)',
       ].join('\n');
       child = spawn(python, ['-c', launch, String(offsetDays)], { env, stdio: ['ignore', 'ignore', 'pipe'] });

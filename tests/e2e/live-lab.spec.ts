@@ -1,6 +1,6 @@
 import { devices, type Page } from '@playwright/test';
 import { test, expect } from './coach-fixture';
-import { preflightWithoutCluster, seedStorageObservations, seedSyntheticObservations } from './live-lab-operator';
+import { preflightWithoutCluster, seedPracticalObservations, seedStorageObservations, seedSyntheticObservations } from './live-lab-operator';
 
 const collection = '/api/v1/live-lab/runs';
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
@@ -87,6 +87,105 @@ for (const mobile of [false, true]) {
         await button(page, 'Resume live lab').click();
         await expect(page).toHaveURL(runUrl);
         await openEvent(page, runUrl, 1, event.id);
+      });
+
+    test('times a practical across restart and preserves a hinted partial result beside a distinct retry',
+      { tag: '@restart-web' }, async ({ page, coachApp }) => {
+        const { url, databasePath } = coachApp;
+        await setupOwner(page, url);
+        await button(page, 'Open CKA course').click();
+        await button(page, 'Open timed live practical').click();
+        await button(page, 'Start timed practical').click();
+        await expect(page).toHaveURL(/#live-practical\/[a-f0-9-]+$/);
+        const runUrl = page.url();
+        const id = runUrl.split('/').at(-1)!;
+        const original = await readRun(page, url, id);
+        expect(original.practical).toMatchObject({ state: 'preparing', result: null, hint: null, deadline_at: null });
+        const ticket = page.getByRole('region', { name: 'Practical ticket' });
+        await expect(ticket).toContainText(original.practical.ticket);
+        for (const criterion of original.practical.success_criteria) await expect(ticket).toContainText(criterion);
+        await expect(page.getByRole('region', { name: 'Practical assessment result' })).toHaveCount(0);
+        seedPracticalObservations(databasePath, id, ['preflight', 'setup']);
+        await button(page, 'Refresh observations').click();
+        await expect(page.getByRole('timer')).toBeVisible();
+        const running = (await readRun(page, url, id)).practical;
+        expect(Date.parse(running.deadline_at) - Date.parse(running.started_at)).toBe(20 * 60_000);
+        await coachApp.restartApp();
+        await page.reload();
+        await expect(page.getByRole('timer')).toBeVisible();
+        expect((await readRun(page, url, id)).practical.deadline_at).toBe(running.deadline_at);
+        await button(page, 'Request a hint').click();
+        await expect(ticket).toContainText('Saved hint');
+        seedPracticalObservations(databasePath, id, ['submit'], 'policy');
+        await button(page, 'Refresh observations').click();
+        await button(page, 'Review submitted result').click();
+        const checked = await readRun(page, url, id);
+        const result = checked.practical.result;
+        expect(result).toMatchObject({ outcome: 'miss', score: 2, total: 3 });
+        expect(checked.practical.assisted).toBe(true);
+        const resultUrl = runUrl + '/' + result.event_id;
+        await expect(page).toHaveURL(resultUrl);
+        const grade = page.getByRole('region', { name: 'Practical assessment result' });
+        await expect(grade).toContainText('Worker isolation · Missed');
+        const failed = result.requirements.find((row: { passed: boolean }) => !row.passed);
+        await expect(grade).toContainText(failed.feedback);
+        await button(page, 'Review worker isolation lesson').click();
+        await expect(page).toHaveURL(new RegExp('#lesson/' + failed.review_lesson_id + '$'));
+        seedPracticalObservations(databasePath, id, ['cleanup']);
+        await page.goto(url + '/#live-practical');
+        await button(page, 'Start another practical').click();
+        await expect(page).toHaveURL(/#live-practical\/[a-f0-9-]+$/);
+        const retryUrl = page.url();
+        const retry = await readRun(page, url, retryUrl.split('/').at(-1)!);
+        expect(retry.practical.variant).not.toBe(original.practical.variant);
+        seedPracticalObservations(databasePath, retry.id, ['preflight', 'setup', 'submit', 'cleanup']);
+        await button(page, 'Refresh observations').click();
+        await button(page, 'Review submitted result').click();
+        await expect(grade).toContainText('Retry pass');
+        await expect(grade).toContainText('3 / 3 requirements met');
+        await coachApp.restartApp();
+        await page.goto(url + '/#history');
+        const history = page.getByRole('region', { name: 'Timed live practical history' });
+        await history.getByRole('button', { name: 'Review result 1' }).click();
+        await expect(page).toHaveURL(resultUrl);
+        await expect(grade).toContainText(failed.feedback);
+        expect((await readRun(page, url, id)).practical.result).toEqual(result);
+        await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      });
+
+    test('distinguishes a first unassisted practical and enforces expiry on a fresh retry',
+      { tag: '@restart-web' }, async ({ page, coachApp }) => {
+        const { url, databasePath } = coachApp;
+        await setupOwner(page, url);
+        await page.goto(url + '/#live-practical');
+        await button(page, 'Start timed practical').click();
+        await expect(page).toHaveURL(/#live-practical\/[a-f0-9-]+$/);
+        const firstId = page.url().split('/').at(-1)!;
+        seedPracticalObservations(databasePath, firstId, ['preflight', 'setup', 'submit', 'cleanup']);
+        await button(page, 'Refresh observations').click();
+        await button(page, 'Review submitted result').click();
+        const grade = page.getByRole('region', { name: 'Practical assessment result' });
+        await expect(grade).toContainText('First unassisted pass');
+        await page.goto(url + '/#live-practical');
+        await button(page, 'Start another practical').click();
+        await expect(page).toHaveURL(/#live-practical\/[a-f0-9-]+$/);
+        const retryUrl = page.url();
+        const id = retryUrl.split('/').at(-1)!;
+        seedPracticalObservations(databasePath, id, ['preflight', 'setup']);
+        await button(page, 'Refresh observations').click();
+        await expect(page.getByRole('timer')).toBeVisible();
+        await coachApp.restart(1);
+        await page.reload();
+        await page.getByLabel('Email', { exact: true }).fill('lab@example.test');
+        await page.getByLabel('Password', { exact: true }).fill('Private-lab-fixture-only!');
+        await button(page, 'Sign in').click();
+        await expect(button(page, 'Sign out')).toBeVisible();
+        await page.goto('about:blank');
+        await page.goto(retryUrl);
+        await expect(page.getByText('Time expired', { exact: true })).toBeVisible();
+        await expect(page.getByRole('region', {name: 'Current practical step'})).toContainText(id + ' cleanup');
+        await expect(button(page, 'Review submitted result')).toHaveCount(0);
+        expect((await readRun(page, url, id)).practical.result).toBeNull();
       });
 
     test('opens the storage lab from the course, lesson and map and preserves a synthetic replacement miss through a repaired retry',

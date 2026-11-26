@@ -1,0 +1,15 @@
+# Timed live CKA practical
+
+Open the [private assessment on the verification Mac](http://127.0.0.1:3014/#live-practical). You can take it independently of the course final. Read the assigned incident ticket and its three success criteria before starting the terminal setup. You need the [existing approved operator profile](../runtime/README.md#configure-the-operator-terminal-once) and the [pinned local storage class](../storage/README.md#operator-prerequisites).
+
+**You have 20 minutes.** The server starts the clock when the terminal finishes setting up the scenario. Refreshing the page, signing in again or restarting either service preserves the deadline. Leave time for the live checks to finish. The browser displays progress and results. The terminal is the only component with access to the cluster.
+
+Use the run-specific commands shown in the assessment page. Preparation checks the target and reserves a fresh namespace. Inspect the actual resources and decide how to meet the ticket. A requested hint is recorded. Ordinary inspection is part of the assessment. In the terminal, `inspect` shows the actual Pod labels, ready endpoint targets, ingress source selector, claim and consumer mounts. Read `submit --help` for the response format. You can submit equality selectors for the Service and allowed source, and name a consumer and storage choice for its replacement. Omitted choices leave that part of the scenario as it stands. The verifier applies these bounded changes and observes the result.
+
+One submission produces a result for each requirement:
+
+- The intended client reaches the intended API through its Service.
+- The worker cannot reach the healthy API.
+- A different Pod reads the writer’s exact synthetic marker from the original claim and bound persistent volume.
+
+A pass requires all three observations within the deadline. Use the saved result to inspect each measurement and find the relevant course material. Cleanup remains available after a submission or expiry. It removes the run’s resources and checks storage reclamation. The separate namespaces make it possible to revisit the old evidence while trying the next variant. Your existing course final, practice grades and guided lab results have their own histories.
