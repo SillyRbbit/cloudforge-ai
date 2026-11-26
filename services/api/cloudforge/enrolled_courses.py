@@ -105,13 +105,20 @@ def snapshot(data, lesson_id):
         item = data["questions"][key]
         with registry_read():
             grade = store.read_grading(*data["edition"], data["revision"], key)
-        options = [{**choice, "id": str(uuid.uuid4())} for choice in item["content"]["options"]]
-        correct = next(target["id"] for target, original in zip(options, item["content"]["options"], strict=True)
-                       if original["id"] == grade["correct_option_id"])
+        content = item["content"]
+        ids = {choice["id"]: str(uuid.uuid4()) for choice in content["options"]}
+        options = [{"id": ids[choice["id"]], "text": choice["text"]} for choice in content["options"]]
+        if item["strategy_id"] == "multi-select-v1":
+            frozen_grading = dict(correct_option_ids=[ids[key] for key in grade["correct_option_ids"]],
+                                  option_explanations={ids[k]: v for k, v in grade["option_explanations"].items()})
+            if "source_passage" in content:
+                frozen_grading.update(source_passage=content["source_passage"], ai_reply=content["ai_reply"])
+        else:
+            frozen_grading = dict(correct_option_id=ids[grade["correct_option_id"]], explanation=grade["explanation"])
         secrets.SystemRandom().shuffle(options)
         frozen.append(dict(id=str(uuid.uuid4()), item_id=key, item_revision=item["revision"], prompt=item["content"]["prompt"],
-                           options=options, correct_option_id=correct, explanation=grade["explanation"],
+                           options=options, **frozen_grading,
                            pack_id="/".join(data["edition"]), pack_revision=data["revision"], curriculum_revision=data["curriculum"],
                            lesson_title=data["lessons"][lesson_id]["title"], objective_ids=item["direct_objective_ids"],
-                           strategy_id="single-select-v1", validator_id="answer-key-v1"))
+                           strategy_id=item["strategy_id"], validator_id=item["validator_id"]))
     return frozen

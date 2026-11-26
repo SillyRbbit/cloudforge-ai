@@ -124,9 +124,12 @@ def check_lesson(payload, label):
         raise ValueError(f"{label}: expected nonempty lesson text")
 
 
-def check_question(public, private, label):
-    fields(public, {"prompt", "options"}, label)
-    fields(private, {"correct_option_id", "explanation"}, label + " grading asset")
+def check_question(public, private, label, strategy):
+    multi = strategy == "multi-select-v1"
+    public_fields = {"source_passage", "ai_reply"} if multi and ("source_passage" in public or "ai_reply" in public) else set()
+    fields(public, {"prompt", "options"} | public_fields, label)
+    if not all(nonempty_text(public[key]) for key in public_fields):
+        raise ValueError(f"{label}: expected source passage and reply")
     options = public["options"]
     if not nonempty_text(public["prompt"]) or not isinstance(options, list) or not 2 <= len(options) <= 12:
         raise ValueError(f"{label}: expected a prompt and 2–12 choices")
@@ -140,6 +143,19 @@ def check_question(public, private, label):
         texts.add(text.strip().casefold())
     if len(ids) != len(options) or len(texts) != len(options):
         raise ValueError(f"{label}: choices must be distinct")
+    if multi:
+        fields(private, {"correct_option_ids", "option_explanations"}, label + " grading asset")
+        answers = private["correct_option_ids"]
+        if (not isinstance(answers, list) or not answers or
+                any(not isinstance(answer, str) or answer not in ids for answer in answers) or
+                len(set(answers)) != len(answers)):
+            raise ValueError(f"{label}: invalid exact-set grading asset")
+        explanations = private["option_explanations"]
+        fields(explanations, ids, label + " choice explanations")
+        if not all(nonempty_text(value) for value in explanations.values()):
+            raise ValueError(f"{label}: each choice needs an explanation")
+        return
+    fields(private, {"correct_option_id", "explanation"}, label + " grading asset")
     answer = private["correct_option_id"]
     if not isinstance(answer, str) or answer not in ids or not nonempty_text(private["explanation"]):
         raise ValueError(f"{label}: invalid single-select grading asset")
@@ -199,8 +215,9 @@ def check_graph(manifest):
             raise ValueError(f"{name}: compound activities and execution adapters are unavailable")
         if activity["kind"] == "lesson":
             continue
-        if (activity["kind"], activity["strategy_id"], activity["validator_id"]) != (
-                "question", "single-select-v1", "answer-key-v1"):
+        if (activity["kind"], activity["strategy_id"], activity["validator_id"]) not in {
+            ("question", "single-select-v1", "answer-key-v1"), ("question", "multi-select-v1", "exact-set-v1"),
+        }:
             raise ValueError(f"{name}: unsupported assessment strategy or validator")
     try:
         tuple(graph.static_order())
@@ -255,12 +272,12 @@ def validate_bundle(descriptor_bytes: bytes, blobs: dict[str, bytes],
     for name, activity in activities.items():
         content = activity["content_sha256"]
         grading = activity.get("private_grading_sha256")
-        binding = (content, grading)
+        binding = (content, grading, activity.get("strategy_id"))
         if binding in verified:
             continue
         if grading is None:
             check_lesson(decoded[content], name)
         else:
-            check_question(decoded[content], decoded[grading], name)
+            check_question(decoded[content], decoded[grading], name, activity["strategy_id"])
         verified.add(binding)
     return manifest, manifest_digest(manifest)

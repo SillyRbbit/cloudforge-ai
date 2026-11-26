@@ -31,7 +31,10 @@ def historical_lesson_title(lesson_id, revision):
 
 
 def answer_is_correct(responses, item):
-    return responses.get(item["id"]) == item["correct_option_id"]
+    answer = responses.get(item["id"])
+    if item.get("strategy_id") == "multi-select-v1":
+        return isinstance(answer, list) and set(answer) == set(item["correct_option_ids"])
+    return answer == item["correct_option_id"]
 
 
 def snapshot_questions(lesson_id=DEFAULT_LESSON_ID, pack_revision=None):

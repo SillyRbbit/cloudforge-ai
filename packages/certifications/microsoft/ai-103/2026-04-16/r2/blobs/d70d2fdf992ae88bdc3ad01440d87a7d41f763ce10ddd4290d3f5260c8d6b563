@@ -1,0 +1,21 @@
+{
+  "prompt": "A user asks whether visitors may reserve a telescope and what deposit they owe. The retrieved handbook says, “Visitors can reserve a telescope at the desk. Staff record the deposit on the individual reservation slip.” The slip is absent. Which reply best addresses both questions?",
+  "options": [
+    {
+      "id": "a",
+      "text": "Visitors may reserve one at the desk. The deposit is waived because the handbook gives no amount."
+    },
+    {
+      "id": "b",
+      "text": "Visitors can reserve one at the desk after paying the standard deposit of 20 credits."
+    },
+    {
+      "id": "c",
+      "text": "The deposit is recorded on a slip. Visitor eligibility requires another source."
+    },
+    {
+      "id": "d",
+      "text": "Visitors may reserve one at the desk. Consult the reservation slip for the deposit amount."
+    }
+  ]
+}

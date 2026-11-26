@@ -41,11 +41,13 @@ function CourseHeading({ title, context }: { title: string; context?: string }) 
 function CourseCatalog({ csrf, onSessionError }: Controls) {
   const list = useSavedRecord<CertificationCatalog>("/certifications", onSessionError);
   const mutation = useSavedMutation(onSessionError);
-  function enroll(course: CertificationCard) {
+  function useRelease(course: CertificationCard) {
     void mutation.run(async signal => {
       const { vendor_id, certification_id, exam_version, package_revision, generation } = course;
-      const record = await request<EnrollmentCreated>("/enrollments", { method: "POST", csrf, signal,
-        body: { vendor_id, certification_id, exam_version, package_revision, generation } });
+      const revision = { package_revision, generation };
+      const path = course.enrollment_id ? "/enrollments/" + encode(course.enrollment_id) + "/upgrade" : "/enrollments";
+      const body = course.enrollment_id ? revision : { vendor_id, certification_id, exam_version, ...revision };
+      const record = await request<EnrollmentCreated>(path, { method: "POST", csrf, signal, body });
       if (!signal.aborted) window.location.hash = "#enrollments/" + encode(record.enrollment_id);
     });
   }
@@ -61,7 +63,13 @@ function CourseCatalog({ csrf, onSessionError }: Controls) {
         <div className="button-row">{c.enrollment_id ? <>
           <a className="button primary" href={`#enrollments/${encode(c.enrollment_id)}/resume`}>Resume course</a>
           <a className="text-button" href={`#enrollments/${encode(c.enrollment_id)}`}>Course overview</a>
-        </> : <button className="button primary" disabled={mutation.pending || !!c.unavailable_reason} onClick={() => enroll(c)}>Enroll</button>}</div>
+        </> : <button className="button primary" disabled={mutation.pending || !!c.unavailable_reason} onClick={() => useRelease(c)}>Enroll</button>}</div>
+        {!c.is_cka && c.enrollment_id && c.enrolled_revision !== null && c.package_revision > c.enrolled_revision &&
+          <div className="course-update">
+            <p>Release {c.package_revision} is available. Your saved practice and result links carry over.</p>
+            <button className="button secondary" disabled={mutation.pending || !!c.unavailable_reason}
+              onClick={() => useRelease(c)}>Use release {c.package_revision}</button>
+          </div>}
       </article>))}{!list.data.courses.length && <p>No courses are available for enrollment.</p>}</div>}
   </>;
 }

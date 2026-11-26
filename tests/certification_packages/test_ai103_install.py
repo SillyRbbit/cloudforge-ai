@@ -57,3 +57,31 @@ def test_modified_candidate_cannot_reuse_reviews(tmp_path, monkeypatch):
     with pytest.raises(ValueError, match="differs from the reviewed"):
         pilot.install(path)
     assert pilot.PackageStore(path, pilot.POLICY).list_releases() == []
+
+
+def test_claims_release_extends_the_reviewed_pilot_and_preserves_its_assets(tmp_path):
+    registry = tmp_path / "packages.sqlite3"
+    first = pilot.install(registry)
+    store = pilot.PackageStore(registry, pilot.POLICY)
+    original = store.read_course(*pilot.EDITION, 1)
+    second = pilot.install(registry, 2)
+    assert (second["active_revision"], second["generation"]) == (2, 2)
+    assert pilot.install(registry, 2) == second
+    assert pilot.install(registry)["active_revision"] == 2
+    assert store.read_course(*pilot.EDITION, 1) == original
+    assert original["metadata"]["digest"] == first["release"]["digest"]
+
+    updated = store.read_course(*pilot.EDITION, 2)
+    for key, spec in original["activities"].items():
+        assert updated["activities"][key] == spec
+    added = updated["activities"].keys() - original["activities"].keys()
+    assert added == {"supported-claims", "archive-claims", "ferry-claims"}
+    public = json.dumps(updated)
+    for key in ("archive-claims", "ferry-claims"):
+        activity = updated["activities"][key]
+        assert activity["prerequisite_ids"] == ["supported-claims"]
+        assert activity["strategy_id"] == "multi-select-v1"
+        grade = store.read_grading(*pilot.EDITION, 2, key)
+        assert all(feedback not in public for feedback in grade["option_explanations"].values())
+    for field in ("correct_option_ids", "option_explanations", "private_grading_sha256"):
+        assert field not in public

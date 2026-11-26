@@ -1,0 +1,6 @@
+{
+  "title": "Which claims does the evidence support?",
+  "learning_outcome": "Given a passage and an AI reply, select all claims the passage supports and identify where the reply adds or changes a detail.",
+  "body": "Read each claim on its own. Look for the actor, action, time and any conditions in the passage. A claim can be supported even when it uses different words. A plausible detail that the passage leaves open still needs evidence. In each scenario, select every supported claim. You earn one point when your selections match the complete supported set.",
+  "worked_example": "Source passage\nThe studio lends tripods to members on Tuesdays. Members reserve a tripod at the front desk.\n\nAI reply\n“Members can borrow a tripod on Tuesday, reserve one at the desk, and keep it overnight.”\n\nThe passage supports Tuesday borrowing and front-desk reservations. It gives no loan duration. Select the first two claims and leave overnight use unchecked."
+}

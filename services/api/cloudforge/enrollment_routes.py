@@ -11,7 +11,8 @@ from .catalog import CURRICULUM, get_pack
 from .database import write_session
 from .models import Attempt, Completion, CourseFinal, CoursePosition, Enrollment, IdempotencyRecord, User
 from .schemas import (CertificationCatalog, CompletionInput, CompletionResponse, EnrolledLessonView, EnrollmentAttemptResponse,
-                      EnrollmentCreated, EnrollmentInput, EnrollmentLessonInput, EnrollmentProgress, EnrollmentSubmit, ResponseInput)
+                      EnrollmentCreated, EnrollmentInput, EnrollmentLessonInput, EnrollmentProgress, EnrollmentSubmit,
+                      EnrollmentUpgrade, MultiSelectAnswer, ResponseInput)
 
 
 @contextmanager
@@ -129,6 +130,29 @@ def attach_enrollment_routes(api):
 
     base = "/v1/enrollments/{enrollment_id}"
 
+    @api.post(base + "/upgrade", response_model=EnrollmentCreated)
+    def upgrade(enrollment_id: str, payload: EnrollmentUpgrade, request: Request):
+        with scoped_session(request, enrollment_id, mutate=True) as (_, enrollment):
+            edition = courses.enrollment_identity(enrollment)
+            if edition == courses.CKA:
+                raise legacy.APIError(409, "native_course", "The CKA course uses its native release workflow.")
+            active = courses.active_releases(api.state.content_pack).get(edition)
+            if not active or (payload.package_revision, payload.generation) != (active["package_revision"], active["generation"]):
+                raise legacy.APIError(409, "release_changed", "The default release changed. Refresh the catalog before upgrading.")
+            if enrollment.package_revision > payload.package_revision:
+                raise legacy.APIError(409, "older_release", "The default release is older than your saved release.")
+            if enrollment.package_revision < payload.package_revision:
+                updated = courses.load(edition, payload.package_revision)
+                if updated["unavailable_reason"]:
+                    raise legacy.APIError(409, "course_unavailable", updated["unavailable_reason"])
+                old = _material(enrollment)
+                # Keep bookmarks, self-reported completions and scheduled lessons valid.
+                if any(key not in updated["lessons"] or lesson["revision"] != updated["lessons"][key]["revision"]
+                       for key, lesson in old["lessons"].items()):
+                    raise legacy.APIError(409, "incompatible_release", "This revision replaces an existing lesson. Your saved release is still available.")
+                enrollment.package_revision = payload.package_revision
+            return {"enrollment_id": enrollment.id}
+
     @api.get(base + "/progress", response_model=EnrollmentProgress)
     def progress(enrollment_id: str, request: Request):
         with scoped_session(request, enrollment_id) as (db, enrollment):
@@ -209,7 +233,7 @@ def attach_enrollment_routes(api):
             return _view(_select_attempt(db, enrollment, attempt_id), legacy.now())
 
     @api.put(base + "/attempts/{attempt_id}/responses/{item_id}", response_model=EnrollmentAttemptResponse)
-    def answer(enrollment_id: str, attempt_id: str, item_id: str, payload: ResponseInput, request: Request):
+    def answer(enrollment_id: str, attempt_id: str, item_id: str, payload: ResponseInput | MultiSelectAnswer, request: Request):
         with scoped_session(request, enrollment_id, mutate=True) as (db, enrollment):
             attempt = _select_attempt(db, enrollment, attempt_id)
             timestamp = legacy.now()
