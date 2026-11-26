@@ -16,7 +16,7 @@ export type CourseLocation = { id: string; page: "overview" | "resume" | "lesson
 export const catalogHref = "#certifications";
 const encode = encodeURIComponent;
 
-type FoundryLocation = { page: "foundry-lab"; id: string; target: string; cleanup: boolean };
+type FoundryLocation = { page: "foundry-lab"; id: string; target: string; cleanup: boolean; claim?: "count" | "restock" };
 
 type SourceResultLocation = { page: "source-result"; id: string; runId: string; resultId: string };
 
@@ -32,6 +32,9 @@ export function courseLocation(hash: string, search: string): "catalog" | "inval
   try {
     const [, id, page, target, ...more] = hash.slice(1).split("/").map(decodeURIComponent);
     if (!id) return "invalid";
+    if (page === "foundry-lab" && target && more.length === 2 && more[0] === "claims" && (more[1] === "count" || more[1] === "restock")) {
+      return { id, page, target, claim: more[1], cleanup: false };
+    }
     if (page === "foundry-lab" && (more.length === 0 || (target && more.length === 1 && more[0] === "cleanup"))) {
       return { id, page, target: target ?? "", cleanup: more.length === 1 };
     }
@@ -205,7 +208,7 @@ export function CertificationPanel({ location, ...controls }: Controls & {
   if (location === "invalid") return <><h1>Course link unavailable</h1><a href={catalogHref}>Certification catalog</a></>;
   if (location === "catalog") return <CourseCatalog {...controls} />;
   if (location.page === "foundry-lab") return <FoundryLab enrollmentId={location.id} attemptId={location.target}
-    cleanup={location.cleanup} csrf={controls.csrf} onSessionError={controls.onSessionError} />;
+    cleanup={location.cleanup} claim={location.claim} csrf={controls.csrf} onSessionError={controls.onSessionError} />;
   if (location.page === "source-result") return <>
     <nav className="course-tools" aria-label="Course navigation">
       <a className="text-button" href={"/#enrollments/" + encode(location.id)}>Return to course overview</a>

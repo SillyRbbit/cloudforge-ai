@@ -9,7 +9,7 @@ from sqlalchemy import func, select, text
 
 from cloudforge import foundry_lab as lab, main
 from cloudforge.database import SCHEMA_VERSION, initialize, write_session
-from cloudforge.models import AuthSession, Base, Enrollment, FoundryLabRun, SchemaVersion, User
+from cloudforge.models import AuthSession, Base, Enrollment, FoundryClaimPracticeLink, FoundryLabRun, SchemaVersion, User
 from conftest import ORIGIN
 from test_competency_connections import INSTALL, course_path
 
@@ -224,6 +224,7 @@ def test_migrate_schema22_preserves_existing_attempt_and_enrollment(app, client,
                         headers={"Idempotency-Key": str(uuid4())}).raise_for_status().json()
     source = old_ledgers(engine)
     with engine.begin() as db:
+        FoundryClaimPracticeLink.__table__.drop(db)
         FoundryLabRun.__table__.drop(db)
         db.execute(text("UPDATE schema_version SET version=22 WHERE id=1"))
     initialize(engine)

@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { request } from "../lib/api";
 import { useSavedMutation, useSavedRecord } from "../lib/use-saved-record";
+import { FoundryClaimPractice, CleanupReminder as Reminder } from "./foundry-claim-practice";
 import type { FoundryAttempt, FoundryList, FoundryStart, FoundryReview } from "../lib/types";
 
 const freeAccount = "https://azure.microsoft.com/en-us/pricing/purchase-options/azure-account";
-const cleanupText = "Delete the Azure resources you created for this lab to avoid ongoing charges. Open the Azure portal, delete this lab’s dedicated resource group and any resources you created separately for this attempt, then verify they’re gone.";
 const portal = "https://portal.azure.com/";
 const training = "https://learn.microsoft.com/en-us/azure/foundry/";
 const pricing = "https://azure.microsoft.com/en-us/pricing/details/foundry-agent-service/";
@@ -47,10 +47,6 @@ const statusNames: Record<FoundryAttempt["status"], string> = {
   passed: "Review passed", failed: "Attempt failed", expired: "Attempt expired", cancelled: "Attempt cancelled",
 };
 const attemptHref = (root: string, id: string) => root + "/" + encodeURIComponent(id);
-
-function Reminder() {
-  return <p className="foundry-reminder">{cleanupText}</p>;
-}
 
 export function FoundryEntry({ enrollmentId, onSessionError }: { enrollmentId: string; onSessionError: Controls["onSessionError"] }) {
   const list = useSavedRecord<FoundryList>(labApi(enrollmentId), onSessionError);
@@ -255,7 +251,9 @@ function AnswerReview({ attempt: a, submit, pending }: { attempt: FoundryAttempt
   </section>;
 }
 
-function SavedAttempt({ id, api, root, jump, csrf, onSessionError }: Controls & { id: string; api: string; root: string; jump: boolean }) {
+function SavedAttempt({ id, api, root, courseRoot, jump, claim, csrf, onSessionError }: Controls & {
+  id: string; api: string; root: string; courseRoot: string; jump: boolean; claim?: "count" | "restock";
+}) {
   const path = api + "/" + encodeURIComponent(id);
   const saved = useSavedRecord<FoundryAttempt>(path, onSessionError);
   const action = useSavedMutation(onSessionError);
@@ -291,18 +289,20 @@ function SavedAttempt({ id, api, root, jump, csrf, onSessionError }: Controls & 
     <ScopeDetails attempt={a} />
     <RunGuide attempt={a} />
     <AnswerReview key={a.id} attempt={a} pending={action.pending} submit={values => post("review", values)} />
+    <FoundryClaimPractice attempt={a} path={path} attemptHref={attemptHref(root, a.id)} courseRoot={courseRoot}
+      claim={claim} csrf={csrf} onSessionError={onSessionError} />
     <Cleanup attempt={a} jump={jump} />
   </>;
 }
 
-export function FoundryLab({ enrollmentId, attemptId, cleanup, ...controls }: Controls & { enrollmentId: string; attemptId: string; cleanup: boolean }) {
+export function FoundryLab({ enrollmentId, attemptId, cleanup, claim, ...controls }: Controls & { enrollmentId: string; attemptId: string; cleanup: boolean; claim?: "count" | "restock" }) {
   const root = foundryLabHref(enrollmentId);
   const api = labApi(enrollmentId);
   return <div className="foundry-lab"><nav className="course-tools button-row" aria-label="Course navigation">
     <a href={"#enrollments/" + encodeURIComponent(enrollmentId)}>Course overview</a>
     {attemptId && <a href={root}>Lab overview</a>}
     <a href="#certifications">Switch course</a></nav>
-    {attemptId ? <SavedAttempt key={attemptId} root={root} api={api} id={attemptId} jump={cleanup} {...controls} />
+    {attemptId ? <SavedAttempt key={attemptId} root={root} api={api} courseRoot={"#enrollments/" + encodeURIComponent(enrollmentId)} id={attemptId} jump={cleanup} claim={claim} {...controls} />
       : <Landing root={root} api={api} {...controls} />}
   </div>;
 }

@@ -441,6 +441,16 @@ class FoundryLabRun(Base):
     cleanup_verified_at: Mapped[float | None] = mapped_column(Float)
 
 
+class FoundryClaimPracticeLink(Base):
+    """One explicit practice acceptance for one immutable learner-reviewed answer."""
+    __tablename__ = "foundry_claim_practice_links"
+    __table_args__ = (CheckConstraint("question_id IN ('count', 'restock')"),)
+    foundry_attempt_id: Mapped[str] = mapped_column(ForeignKey("foundry_lab_runs.id"), primary_key=True)
+    question_id: Mapped[str] = mapped_column(String(12), primary_key=True)
+    practice_attempt_id: Mapped[str] = mapped_column(ForeignKey("attempts.id"), index=True)
+    accepted_at: Mapped[float] = mapped_column(Float)
+
+
 class PolicyPracticeLink(Base):
     """One explicit practice choice for one immutable timed worker-isolation miss."""
     __tablename__ = "policy_practice_links"

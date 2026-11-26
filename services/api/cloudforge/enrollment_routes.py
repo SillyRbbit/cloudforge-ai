@@ -6,7 +6,7 @@ from fastapi import Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import competency_connections, course, enrolled_courses as courses
+from . import competency_connections, course, enrolled_courses as courses, foundry_claim_practice
 from .catalog import CURRICULUM, get_pack
 from .database import write_session
 from .models import Attempt, Completion, CourseFinal, CoursePosition, Enrollment, IdempotencyRecord, User
@@ -45,9 +45,11 @@ def _summary(data, key, completed):
                 question_count=len(data["groups"][key]), practice_only=key == courses.COURSE_PRACTICE)
 
 
-def _view(attempt, timestamp):
+def _view(db, attempt, timestamp):
     from .main import attempt_view
-    return attempt_view(attempt, timestamp, total=len(attempt.snapshot))
+    view = attempt_view(attempt, timestamp, total=len(attempt.snapshot))
+    view["foundry_claim_sources"] = foundry_claim_practice.sources_for_attempt(db, attempt)
+    return view
 
 
 def _resume(db, enrollment, data, attempts, completed):
@@ -220,7 +222,7 @@ def attach_enrollment_routes(api):
                 attempt = _select_attempt(db, enrollment, replay.attempt_id)
                 if attempt.lesson_id != payload.lesson_id:
                     raise legacy.APIError(409, "idempotency_conflict", "This request key belongs to another lesson.")
-                return _view(attempt, timestamp)
+                return _view(db, attempt, timestamp)
             data = _material(enrollment)
             lesson_id = payload.lesson_id
             content = _lesson(data, lesson_id)
@@ -230,12 +232,12 @@ def attach_enrollment_routes(api):
                                                   lambda: courses.snapshot(data, lesson_id))
             db.add(IdempotencyRecord(enrollment_id=enrollment_id, key=key, attempt_id=attempt.id))
             course.set_position(db, enrollment_id, "practice", lesson_id if data["edition"] == courses.CKA else attempt.id)
-            return _view(attempt, timestamp)
+            return _view(db, attempt, timestamp)
 
     @api.get(base + "/attempts/{attempt_id}", response_model=EnrollmentAttemptResponse)
     def read_attempt(enrollment_id: str, attempt_id: str, request: Request):
         with scoped_session(request, enrollment_id) as (db, enrollment):
-            return _view(_select_attempt(db, enrollment, attempt_id), legacy.now())
+            return _view(db, _select_attempt(db, enrollment, attempt_id), legacy.now())
 
     @api.put(base + "/attempts/{attempt_id}/responses/{item_id}", response_model=EnrollmentAttemptResponse)
     def answer(enrollment_id: str, attempt_id: str, item_id: str, payload: ResponseInput | MultiSelectAnswer, request: Request):
@@ -245,7 +247,7 @@ def attach_enrollment_routes(api):
             legacy.expire_if_due(attempt, timestamp)
             if attempt.status == "in_progress":
                 legacy.update_answer(attempt, item_id, payload)
-                return _view(attempt, timestamp)
+                return _view(db, attempt, timestamp)
         raise legacy.APIError(409, "attempt_closed", "This practice is closed. Reopen the saved result.")
 
     @api.post(base + "/attempts/{attempt_id}/submit", response_model=EnrollmentAttemptResponse)
@@ -260,4 +262,4 @@ def attach_enrollment_routes(api):
                 legacy.finalize(attempt, "submitted", timestamp)
                 if courses.enrollment_identity(enrollment) == courses.CKA:
                     legacy.coach.activity_saved(db, enrollment_id, attempt.lesson_id, activity="diagnostic")
-            return _view(attempt, timestamp)
+            return _view(db, attempt, timestamp)

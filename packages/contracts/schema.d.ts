@@ -772,6 +772,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/enrollments/{enrollment_id}/foundry-lab/attempts/{attempt_id}/answers/{question_id}/practice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Foundry Claim Practice */
+        get: operations["read_foundry_claim_practice_v1_enrollments__enrollment_id__foundry_lab_attempts__attempt_id__answers__question_id__practice_get"];
+        put?: never;
+        /** Accept Foundry Claim Practice */
+        post: operations["accept_foundry_claim_practice_v1_enrollments__enrollment_id__foundry_lab_attempts__attempt_id__answers__question_id__practice_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/enrollments/{enrollment_id}/foundry-lab/attempts/{attempt_id}/cancel": {
         parameters: {
             query?: never;
@@ -2403,6 +2421,8 @@ export interface components {
             curriculum_revision?: string | null;
             /** Deadline At */
             deadline_at: string;
+            /** Foundry Claim Sources */
+            foundry_claim_sources?: components["schemas"]["FoundryClaimSource"][];
             /** Id */
             id: string;
             /** Lesson Id */
@@ -2919,6 +2939,79 @@ export interface components {
             recorded_at: string;
             /** Response Id */
             response_id: string;
+        };
+        /** FoundryClaimPracticeAccept */
+        FoundryClaimPracticeAccept: {
+            /** Expected Resume Id */
+            expected_resume_id: string | null;
+        };
+        /** FoundryClaimPracticeView */
+        FoundryClaimPracticeView: {
+            /** Deadline At */
+            deadline_at: string | null;
+            /**
+             * Lesson Id
+             * @constant
+             */
+            lesson_id: "supported-claims";
+            /** Practice Attempt Id */
+            practice_attempt_id: string | null;
+            /** Practice Status */
+            practice_status: ("in_progress" | "submitted" | "expired") | null;
+            /** Resume Candidate Deadline At */
+            resume_candidate_deadline_at: string | null;
+            /** Resume Candidate Id */
+            resume_candidate_id: string | null;
+            /** Score */
+            score: number | null;
+            source: components["schemas"]["FoundryClaimSource"];
+            /** Total */
+            total: number | null;
+        };
+        /** FoundryClaimSource */
+        FoundryClaimSource: {
+            /** Answer */
+            answer: string;
+            /**
+             * Cleanup State
+             * @enum {string}
+             */
+            cleanup_state: "pending" | "verified";
+            /**
+             * Decision
+             * @constant
+             */
+            decision: "unsupported";
+            /** Document */
+            document: string;
+            /** Evidence Label */
+            evidence_label: string;
+            /** Fixture Revision */
+            fixture_revision: number;
+            /** Foundry Attempt Id */
+            foundry_attempt_id: string;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "live" | "rehearsal";
+            /** Package Digest */
+            package_digest: string;
+            /** Package Revision */
+            package_revision: number;
+            /** Question */
+            question: string;
+            /**
+             * Question Id
+             * @enum {string}
+             */
+            question_id: "count" | "restock";
+            /** Resource Group */
+            resource_group: string;
+            /** Response Id */
+            response_id: string;
+            /** Reviewed At */
+            reviewed_at: string;
         };
         /** FoundryInventory */
         FoundryInventory: {
@@ -6333,6 +6426,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FoundryLabAttempt"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_foundry_claim_practice_v1_enrollments__enrollment_id__foundry_lab_attempts__attempt_id__answers__question_id__practice_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                enrollment_id: string;
+                attempt_id: string;
+                question_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FoundryClaimPracticeView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    accept_foundry_claim_practice_v1_enrollments__enrollment_id__foundry_lab_attempts__attempt_id__answers__question_id__practice_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                enrollment_id: string;
+                attempt_id: string;
+                question_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FoundryClaimPracticeAccept"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FoundryClaimPracticeView"];
                 };
             };
             /** @description Validation Error */
