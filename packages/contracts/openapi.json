@@ -2963,6 +2963,371 @@
         "title": "ExerciseWorkspaceResponse",
         "type": "object"
       },
+      "ExportCourse": {
+        "additionalProperties": false,
+        "properties": {
+          "certification_id": {
+            "const": "cka",
+            "title": "Certification Id",
+            "type": "string"
+          },
+          "enrollment_package_revision": {
+            "title": "Enrollment Package Revision",
+            "type": "integer"
+          },
+          "exam_version": {
+            "const": "v1.37",
+            "title": "Exam Version",
+            "type": "string"
+          },
+          "vendor_id": {
+            "const": "cncf",
+            "title": "Vendor Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "vendor_id",
+          "certification_id",
+          "exam_version",
+          "enrollment_package_revision"
+        ],
+        "title": "ExportCourse",
+        "type": "object"
+      },
+      "ExportFinding": {
+        "additionalProperties": false,
+        "properties": {
+          "finding": {
+            "enum": [
+              "miss",
+              "met"
+            ],
+            "title": "Finding",
+            "type": "string"
+          },
+          "observation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExportServiceObservation"
+              },
+              {
+                "$ref": "#/components/schemas/ExportPolicyObservation"
+              },
+              {
+                "$ref": "#/components/schemas/ExportVolumeObservation"
+              }
+            ],
+            "title": "Observation"
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/ExportProvenance"
+          }
+        },
+        "required": [
+          "finding",
+          "observation",
+          "provenance"
+        ],
+        "title": "ExportFinding",
+        "type": "object"
+      },
+      "ExportObjective": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "enum": [
+              "storage-03",
+              "troubleshooting-05",
+              "networking-02"
+            ],
+            "title": "Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title"
+        ],
+        "title": "ExportObjective",
+        "type": "object"
+      },
+      "ExportPolicyObservation": {
+        "additionalProperties": false,
+        "properties": {
+          "api_listeners_verified": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Api Listeners Verified"
+          },
+          "worker_denied": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Worker Denied"
+          },
+          "worker_denied_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Worker Denied Count"
+          }
+        },
+        "required": [
+          "api_listeners_verified",
+          "worker_denied_count",
+          "worker_denied"
+        ],
+        "title": "ExportPolicyObservation",
+        "type": "object"
+      },
+      "ExportProvenance": {
+        "additionalProperties": false,
+        "properties": {
+          "adapter_id": {
+            "anyOf": [
+              {
+                "const": "cka-kubernetes-practical",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Adapter Id"
+          },
+          "adapter_revision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Adapter Revision"
+          },
+          "assistance": {
+            "anyOf": [
+              {
+                "enum": [
+                  "hint_requested",
+                  "no_hint_requested"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assistance"
+          },
+          "attempt_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attempt Number"
+          },
+          "attempt_outcome": {
+            "anyOf": [
+              {
+                "enum": [
+                  "miss",
+                  "first_unassisted",
+                  "assisted_pass",
+                  "retry_pass",
+                  "repeat_pass"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attempt Outcome"
+          },
+          "checked_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked At"
+          },
+          "event_id": {
+            "title": "Event Id",
+            "type": "string"
+          },
+          "fixture_revision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fixture Revision"
+          },
+          "package_revision": {
+            "title": "Package Revision",
+            "type": "null"
+          },
+          "prior_exposure": {
+            "title": "Prior Exposure",
+            "type": "null"
+          },
+          "variant": {
+            "anyOf": [
+              {
+                "enum": [
+                  "harbor",
+                  "orchard"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Variant"
+          }
+        },
+        "required": [
+          "event_id",
+          "attempt_number",
+          "variant",
+          "checked_at",
+          "fixture_revision",
+          "adapter_id",
+          "adapter_revision",
+          "package_revision",
+          "assistance",
+          "prior_exposure",
+          "attempt_outcome"
+        ],
+        "title": "ExportProvenance",
+        "type": "object"
+      },
+      "ExportServiceObservation": {
+        "additionalProperties": false,
+        "properties": {
+          "api_targets_only": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Api Targets Only"
+          },
+          "client_access": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Access"
+          },
+          "ready_endpoints": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ready Endpoints"
+          }
+        },
+        "required": [
+          "ready_endpoints",
+          "api_targets_only",
+          "client_access"
+        ],
+        "title": "ExportServiceObservation",
+        "type": "object"
+      },
+      "ExportVolumeObservation": {
+        "additionalProperties": false,
+        "properties": {
+          "marker_present": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Marker Present"
+          },
+          "marker_recovered": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Marker Recovered"
+          },
+          "replacement_mount": {
+            "anyOf": [
+              {
+                "const": "emptyDir",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replacement Mount"
+          }
+        },
+        "required": [
+          "marker_recovered",
+          "replacement_mount",
+          "marker_present"
+        ],
+        "title": "ExportVolumeObservation",
+        "type": "object"
+      },
       "FinalDraft": {
         "additionalProperties": false,
         "properties": {
@@ -5870,6 +6235,124 @@
           "next_action"
         ],
         "title": "ObjectiveEvidenceView",
+        "type": "object"
+      },
+      "ObjectiveExportDocument": {
+        "additionalProperties": false,
+        "properties": {
+          "course": {
+            "$ref": "#/components/schemas/ExportCourse"
+          },
+          "evidence_type": {
+            "const": "timed_live",
+            "title": "Evidence Type",
+            "type": "string"
+          },
+          "miss": {
+            "$ref": "#/components/schemas/ExportFinding"
+          },
+          "objective": {
+            "$ref": "#/components/schemas/ExportObjective"
+          },
+          "requirement": {
+            "enum": [
+              "service",
+              "policy",
+              "volume"
+            ],
+            "title": "Requirement",
+            "type": "string"
+          },
+          "resolution": {
+            "$ref": "#/components/schemas/ExportFinding"
+          },
+          "schema_version": {
+            "const": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "schema_version",
+          "course",
+          "objective",
+          "evidence_type",
+          "requirement",
+          "miss",
+          "resolution"
+        ],
+        "title": "ObjectiveExportDocument",
+        "type": "object"
+      },
+      "ObjectiveExportDownload": {
+        "additionalProperties": false,
+        "properties": {
+          "miss_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Miss Id",
+            "type": "string"
+          },
+          "preview_token": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Preview Token",
+            "type": "string"
+          },
+          "resolution_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Resolution Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "miss_id",
+          "resolution_id",
+          "preview_token"
+        ],
+        "title": "ObjectiveExportDownload",
+        "type": "object"
+      },
+      "ObjectiveExportPreview": {
+        "properties": {
+          "json_text": {
+            "title": "Json Text",
+            "type": "string"
+          },
+          "preview_token": {
+            "title": "Preview Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "preview_token",
+          "json_text"
+        ],
+        "title": "ObjectiveExportPreview",
+        "type": "object"
+      },
+      "ObjectiveExportSelection": {
+        "additionalProperties": false,
+        "properties": {
+          "miss_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Miss Id",
+            "type": "string"
+          },
+          "resolution_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Resolution Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "miss_id",
+          "resolution_id"
+        ],
+        "title": "ObjectiveExportSelection",
         "type": "object"
       },
       "ObjectiveMapResponse": {
@@ -12580,6 +13063,104 @@
           }
         },
         "summary": "Read Objective Evidence"
+      }
+    },
+    "/v1/objectives/{objective_id}/evidence/export/download": {
+      "post": {
+        "operationId": "download_objective_export_v1_objectives__objective_id__evidence_export_download_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "objective_id",
+            "required": true,
+            "schema": {
+              "title": "Objective Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ObjectiveExportDownload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObjectiveExportDocument"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Download Objective Export"
+      }
+    },
+    "/v1/objectives/{objective_id}/evidence/export/preview": {
+      "post": {
+        "operationId": "preview_objective_export_v1_objectives__objective_id__evidence_export_preview_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "objective_id",
+            "required": true,
+            "schema": {
+              "title": "Objective Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ObjectiveExportSelection"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObjectiveExportPreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Objective Export"
       }
     },
     "/v1/overlay/runs": {

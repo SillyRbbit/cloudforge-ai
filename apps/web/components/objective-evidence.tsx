@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { EvidenceExport } from "./objective-export";
 import { request } from "../lib/api";
 import type { ObjectiveEvidence } from "../lib/types";
 import { useSavedMutation, useSavedRecord } from "../lib/use-saved-record";
@@ -39,8 +40,8 @@ function EvidenceLink({ href, label, objective }: { href: string | null; label: 
     : <span className="muted">{label} · Link unavailable</span>;
 }
 
-export function ObjectiveEvidencePanel({ id, onSessionError }: {
-  id: string; onSessionError: (error: unknown) => Promise<boolean>;
+export function ObjectiveEvidencePanel({ id, csrf, onSessionError }: {
+  id: string; csrf: string; onSessionError: (error: unknown) => Promise<boolean>;
 }) {
   const path = `/objectives/${encodeURIComponent(id)}/evidence`;
   const saved = useSavedRecord<ObjectiveEvidence>(path, onSessionError);
@@ -109,6 +110,7 @@ export function ObjectiveEvidencePanel({ id, onSessionError }: {
           </div>
         </article>)}
       </section>
+      <EvidenceExport items={data.items} path={path} csrf={csrf} onSessionError={onSessionError} />
       <section aria-labelledby="evidence-remaining"><h2 id="evidence-remaining">Remaining scope</h2>
         <ul>{data.remaining.map(text => <li key={text}>{text}</li>)}</ul>
       </section>

@@ -3,9 +3,11 @@ export class ApiError extends Error {
     super(message); this.name = "ApiError";
   }
 }
-export async function request<T>(path: string, options: {
+type RequestOptions = {
   method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE"; body?: unknown; csrf?: string; idempotencyKey?: string; signal?: AbortSignal;
-} = {}): Promise<T> {
+};
+
+async function fetchResponse(path: string, options: RequestOptions): Promise<Response> {
   const headers: Record<string, string> = { Accept: "application/json" };
   if (options.body !== undefined) headers["Content-Type"] = "application/json";
   if (options.csrf) headers["X-CSRF-Token"] = options.csrf;
@@ -21,9 +23,28 @@ export async function request<T>(path: string, options: {
     if (error instanceof DOMException && error.name === "AbortError") throw error;
     throw new ApiError(0, "CONNECTION_FAILED", "The learning service could not be reached. Check that it is running, then try again.");
   }
+  if (!response.ok) {
+    const data = await response.json().catch(() => null);
+    throw new ApiError(response.status, data?.code ?? "REQUEST_FAILED", data?.message ?? "The learning service could not complete that request. Please try again.");
+  }
+  return response;
+}
+
+export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const response = await fetchResponse(path, options);
   if (response.status === 204) return undefined as T;
   const data = await response.json().catch(() => null);
-  if (!response.ok) throw new ApiError(response.status, data?.code ?? "REQUEST_FAILED", data?.message ?? "The learning service could not complete that request. Please try again.");
   if (data === null) throw new ApiError(response.status, "INVALID_RESPONSE", "The learning service returned an unreadable response. Please try again.");
   return data as T;
+}
+
+export async function requestJsonAttachment(path: string, options: RequestOptions) {
+  const response = await fetchResponse(path, options);
+  const disposition = response.headers.get("Content-Disposition") ?? "";
+  if (response.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase() !== "application/json" ||
+      !/^attachment(?:;|$)/i.test(disposition)) {
+    throw new ApiError(response.status, "INVALID_ATTACHMENT", "The learning service did not return a JSON attachment. Preview the selection again.");
+  }
+  const filename = /;\s*filename="([a-zA-Z0-9_-]+\.json)"/i.exec(disposition)?.[1] ?? "cloudforge-cka-evidence-v1.json";
+  return { filename, bytes: new Uint8Array(await response.arrayBuffer()) };
 }

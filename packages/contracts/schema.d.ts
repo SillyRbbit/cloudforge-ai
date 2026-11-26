@@ -1406,6 +1406,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/objectives/{objective_id}/evidence/export/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Download Objective Export */
+        post: operations["download_objective_export_v1_objectives__objective_id__evidence_export_download_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/objectives/{objective_id}/evidence/export/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview Objective Export */
+        post: operations["preview_objective_export_v1_objectives__objective_id__evidence_export_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/overlay/runs": {
         parameters: {
             query?: never;
@@ -2526,6 +2560,99 @@ export interface components {
             /** Results */
             results: components["schemas"]["ExerciseSummary"][];
         };
+        /** ExportCourse */
+        ExportCourse: {
+            /**
+             * Certification Id
+             * @constant
+             */
+            certification_id: "cka";
+            /** Enrollment Package Revision */
+            enrollment_package_revision: number;
+            /**
+             * Exam Version
+             * @constant
+             */
+            exam_version: "v1.37";
+            /**
+             * Vendor Id
+             * @constant
+             */
+            vendor_id: "cncf";
+        };
+        /** ExportFinding */
+        ExportFinding: {
+            /**
+             * Finding
+             * @enum {string}
+             */
+            finding: "miss" | "met";
+            /** Observation */
+            observation: components["schemas"]["ExportServiceObservation"] | components["schemas"]["ExportPolicyObservation"] | components["schemas"]["ExportVolumeObservation"];
+            provenance: components["schemas"]["ExportProvenance"];
+        };
+        /** ExportObjective */
+        ExportObjective: {
+            /**
+             * Id
+             * @enum {string}
+             */
+            id: "storage-03" | "troubleshooting-05" | "networking-02";
+            /** Title */
+            title: string;
+        };
+        /** ExportPolicyObservation */
+        ExportPolicyObservation: {
+            /** Api Listeners Verified */
+            api_listeners_verified: number | null;
+            /** Worker Denied */
+            worker_denied: boolean | null;
+            /** Worker Denied Count */
+            worker_denied_count: number | null;
+        };
+        /** ExportProvenance */
+        ExportProvenance: {
+            /** Adapter Id */
+            adapter_id: "cka-kubernetes-practical" | null;
+            /** Adapter Revision */
+            adapter_revision: number | null;
+            /** Assistance */
+            assistance: ("hint_requested" | "no_hint_requested") | null;
+            /** Attempt Number */
+            attempt_number: number | null;
+            /** Attempt Outcome */
+            attempt_outcome: ("miss" | "first_unassisted" | "assisted_pass" | "retry_pass" | "repeat_pass") | null;
+            /** Checked At */
+            checked_at: string | null;
+            /** Event Id */
+            event_id: string;
+            /** Fixture Revision */
+            fixture_revision: number | null;
+            /** Package Revision */
+            package_revision: null;
+            /** Prior Exposure */
+            prior_exposure: null;
+            /** Variant */
+            variant: ("harbor" | "orchard") | null;
+        };
+        /** ExportServiceObservation */
+        ExportServiceObservation: {
+            /** Api Targets Only */
+            api_targets_only: boolean | null;
+            /** Client Access */
+            client_access: boolean | null;
+            /** Ready Endpoints */
+            ready_endpoints: number | null;
+        };
+        /** ExportVolumeObservation */
+        ExportVolumeObservation: {
+            /** Marker Present */
+            marker_present: boolean | null;
+            /** Marker Recovered */
+            marker_recovered: boolean | null;
+            /** Replacement Mount */
+            replacement_mount: "emptyDir" | null;
+        };
         /** FinalDraft */
         FinalDraft: {
             /** Manifests */
@@ -3341,6 +3468,51 @@ export interface components {
             remaining: string[];
             /** Title */
             title: string;
+        };
+        /** ObjectiveExportDocument */
+        ObjectiveExportDocument: {
+            course: components["schemas"]["ExportCourse"];
+            /**
+             * Evidence Type
+             * @constant
+             */
+            evidence_type: "timed_live";
+            miss: components["schemas"]["ExportFinding"];
+            objective: components["schemas"]["ExportObjective"];
+            /**
+             * Requirement
+             * @enum {string}
+             */
+            requirement: "service" | "policy" | "volume";
+            resolution: components["schemas"]["ExportFinding"];
+            /**
+             * Schema Version
+             * @constant
+             */
+            schema_version: 1;
+        };
+        /** ObjectiveExportDownload */
+        ObjectiveExportDownload: {
+            /** Miss Id */
+            miss_id: string;
+            /** Preview Token */
+            preview_token: string;
+            /** Resolution Id */
+            resolution_id: string;
+        };
+        /** ObjectiveExportPreview */
+        ObjectiveExportPreview: {
+            /** Json Text */
+            json_text: string;
+            /** Preview Token */
+            preview_token: string;
+        };
+        /** ObjectiveExportSelection */
+        ObjectiveExportSelection: {
+            /** Miss Id */
+            miss_id: string;
+            /** Resolution Id */
+            resolution_id: string;
         };
         /** ObjectiveMapResponse */
         ObjectiveMapResponse: {
@@ -7138,6 +7310,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ObjectiveEvidenceView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_objective_export_v1_objectives__objective_id__evidence_export_download_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                objective_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ObjectiveExportDownload"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ObjectiveExportDocument"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_objective_export_v1_objectives__objective_id__evidence_export_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                objective_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ObjectiveExportSelection"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ObjectiveExportPreview"];
                 };
             };
             /** @description Validation Error */

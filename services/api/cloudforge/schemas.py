@@ -529,6 +529,80 @@ class ObjectiveEvidenceView(BaseModel):
     next_action: ObjectiveEvidenceAction | None
 
 
+class ObjectiveExportSelection(StrictInput):
+    miss_id: str = Field(min_length=1, max_length=100)
+    resolution_id: str = Field(min_length=1, max_length=100)
+
+
+class ObjectiveExportDownload(ObjectiveExportSelection):
+    preview_token: str = Field(min_length=1, max_length=128)
+
+
+class ObjectiveExportPreview(BaseModel):
+    preview_token: str
+    json_text: str
+
+
+class ExportCourse(StrictInput):
+    vendor_id: Literal["cncf"]
+    certification_id: Literal["cka"]
+    exam_version: Literal["v1.37"]
+    enrollment_package_revision: int
+
+
+class ExportObjective(StrictInput):
+    id: Literal["storage-03", "troubleshooting-05", "networking-02"]
+    title: str
+
+
+class ExportProvenance(StrictInput):
+    event_id: str
+    attempt_number: int | None
+    variant: Literal["harbor", "orchard"] | None
+    checked_at: str | None
+    fixture_revision: int | None
+    adapter_id: Literal["cka-kubernetes-practical"] | None
+    adapter_revision: int | None
+    package_revision: None
+    assistance: Literal["hint_requested", "no_hint_requested"] | None
+    prior_exposure: None
+    attempt_outcome: Literal["miss", "first_unassisted", "assisted_pass", "retry_pass", "repeat_pass"] | None
+
+
+class ExportVolumeObservation(StrictInput):
+    marker_recovered: bool | None
+    replacement_mount: Literal["emptyDir"] | None
+    marker_present: bool | None
+
+
+class ExportServiceObservation(StrictInput):
+    ready_endpoints: int | None
+    api_targets_only: bool | None
+    client_access: bool | None
+
+
+class ExportPolicyObservation(StrictInput):
+    api_listeners_verified: int | None
+    worker_denied_count: int | None
+    worker_denied: bool | None
+
+
+class ExportFinding(StrictInput):
+    finding: Literal["miss", "met"]
+    observation: ExportServiceObservation | ExportPolicyObservation | ExportVolumeObservation
+    provenance: ExportProvenance
+
+
+class ObjectiveExportDocument(StrictInput):
+    schema_version: Literal[1]
+    course: ExportCourse
+    objective: ExportObjective
+    evidence_type: Literal["timed_live"]
+    requirement: Literal["service", "policy", "volume"]
+    miss: ExportFinding
+    resolution: ExportFinding
+
+
 class ObjectiveDomain(BaseModel):
     id: str
     title: str

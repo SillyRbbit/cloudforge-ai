@@ -1,10 +1,13 @@
 """Observed live stages and timed requirement findings grouped by objective."""
 from collections import defaultdict
+from datetime import datetime
+import re
 
 from sqlalchemy import select
 
 from . import practical_coach
 from .evidence_item import item, link, route
+from .live_lab import canonical_uid
 from .models import LiveLabEvent, LiveLabRun, LivePractical, StoragePracticeLink
 
 
@@ -33,6 +36,90 @@ def guided_detail(lab, event, key):
     return None
 
 
+def bounded_int(value, minimum, maximum):
+    return value if type(value) is int and minimum <= value <= maximum else None
+
+
+def requirement_observation(key, fields):
+    """Only portable observations for this requirement. Unknown measurements stay unknown."""
+    fields = fields if isinstance(fields, dict) else {}
+
+    def flag(name):
+        value = fields.get(name)
+        return value if type(value) is bool else None
+
+    if key == "volume":
+        return dict(marker_recovered=flag("marker_recovered"), marker_present=flag("marker_present"),
+                    replacement_mount="emptyDir" if fields.get("replacement_mount") == "emptyDir" else None)
+    if key == "service":
+        return dict(ready_endpoints=bounded_int(fields.get("ready_endpoints"), 0, 100),
+                    api_targets_only=flag("api_targets_only"), client_access=flag("client_access"))
+    return dict(api_listeners_verified=bounded_int(fields.get("api_listeners_verified"), 0, 2),
+                worker_denied_count=bounded_int(fields.get("worker_denied_count"), 0, 2),
+                worker_denied=flag("worker_denied"))
+
+
+def _checked_time(event, result):
+    if event:
+        return event.created_at
+    saved = result.get("checked_at")
+    if isinstance(saved, str):
+        try:
+            date = datetime.fromisoformat(saved)
+            if date.tzinfo is not None:
+                return date.timestamp()
+        except (ValueError, OverflowError):
+            pass
+    return None
+
+
+def _timed_detail(key, passed, variant, event, result, attempt):
+    fields = requirement_observation(key, event.fields if event else None)
+    recorded = fields["marker_recovered"] is not None if key == "volume" else None not in fields.values()
+    if recorded and passed:
+        observation = practical_coach.PASS_OBSERVATIONS[key] + "."
+    elif recorded:
+        observation = practical_coach.miss_reason(key, variant, fields).partition(" because ")[2]
+    else:
+        outcome = "met" if passed else "missed"
+        observation = f"The saved grade marks this requirement as {outcome}. Detailed observations are unavailable."
+    detail = observation[:1].upper() + observation[1:]
+    labels = {"first_unassisted": "First unassisted pass", "assisted_pass": "Assisted pass",
+              "retry_pass": "Retry pass", "repeat_pass": "Repeat pass", "miss": "Miss"}
+    saved_outcome = result.get("outcome")
+    label = labels.get(saved_outcome, "Outcome unrecorded") if isinstance(saved_outcome, str) else "Outcome unrecorded"
+    score = bounded_int(result.get("score"), 0, 3)
+    total = bounded_int(result.get("total"), 1, 3)
+    if score is not None and total is not None and score <= total:
+        detail += f" Overall attempt {attempt}: {score}/{total} ({label})."
+    else:
+        detail += f" Overall score unrecorded ({label})."
+    return detail
+
+
+def requirement_status(result, key):
+    """Only one recorded, strictly boolean finding establishes a requirement grade."""
+    checks = result.get("requirements") if isinstance(result, dict) else None
+    if isinstance(checks, list):
+        flags = [r.get("passed") for r in checks if isinstance(r, dict) and r.get("id") == key]
+        if len(flags) == 1 and type(flags[0]) is bool:
+            return flags[0]
+    return None
+
+
+def original_resolutions(ordered_findings):
+    """The first later checked pass resolves every outstanding miss for this requirement."""
+    pending = []
+    resolutions = {}
+    for submission, passed in ordered_findings:
+        if passed is False:
+            pending.append(submission)
+        elif passed is True:
+            resolutions.update((miss, submission) for miss in pending)
+            pending.clear()
+    return resolutions
+
+
 def live_items(db, owner, objective, now):
     key = REQUIREMENTS[objective]
     kinds = ["practical", "storage-03" if key == "volume" else "service"]
@@ -58,7 +145,7 @@ def live_items(db, owner, objective, now):
                            LiveLabRun.owner_id == owner, LiveLabRun.lab_type == "storage-03")))):
             guided_links[source_id] = guided_id
             sources[guided_id].append(link("Source timed storage miss", route("live-practical", timed_id, source_id)))
-    timed_misses = []
+    checked = {}
     rows = []
     resumes = []
     for run, exam in records:
@@ -66,8 +153,9 @@ def live_items(db, owner, objective, now):
         run_events = events[run.id]
         versions = [f"Fixture v{run.fixture_revision}"]
         preflight = next((e for e in run_events if e.stage == "preflight" and e.status == "verified"), None)
-        if preflight and preflight.fields.get("server_version"):
-            versions.append("Kubernetes " + preflight.fields["server_version"])
+        version = preflight.fields.get("server_version") if preflight and isinstance(preflight.fields, dict) else None
+        if isinstance(version, str) and len(version) <= 80 and re.fullmatch(r"v?[0-9]+\.[0-9]+\.[0-9]+[A-Za-z0-9.+-]*", version):
+            versions.append("Kubernetes " + version)
         if run.status == "active":
             expired = exam and not exam.result and exam.deadline is not None and exam.deadline <= now
             cleanup = run.next_stage == "cleanup" or expired
@@ -102,7 +190,8 @@ def live_items(db, owner, objective, now):
             continue
         exposure = {1: "First attempt", 2: "Retry variant"}.get(exam.attempt_number, "Repeat variant")
         assistance = "Hint requested" if exam.hint_at is not None else "No hint requested"
-        title = f"{exam.variant.title()} · {TITLES[key]}"
+        variant = {"harbor": "Harbor", "orchard": "Orchard"}.get(exam.variant, "Timed practical")
+        title = f"{variant} · {TITLES[key]}"
         if not exam.result:
             elapsed = exam.deadline is not None and run.next_stage == "submit" and exam.deadline <= now
             if exam.expired_at is not None or elapsed:
@@ -113,23 +202,15 @@ def live_items(db, owner, objective, now):
                                  href=href, exposure=exposure, assistance=assistance, versions=versions, finding="ungraded"))
             continue
         result = exam.result
-        event_id = result["event_id"]
-        ev = next((e for e in run_events if e.id == event_id and e.status == "checked" and e.stage == "submit"), None)
-        finding = next((f for f in result["requirements"] if f["id"] == key), None)
-        if finding is None:
+        event_id = result.get("event_id") if isinstance(result, dict) else None
+        if not canonical_uid(event_id):
             continue
-        passed = finding["passed"]
-        if passed:
-            observation = practical_coach.PASS_OBSERVATIONS[key] + "."
-        elif ev:
-            observation = practical_coach.miss_reason(key, exam.variant.title(), ev.fields).partition(" because ")[2]
-        else:
-            observation = "The required observation was missed."
-        detail = observation[:1].upper() + observation[1:]
+        ev = next((e for e in run_events if e.id == event_id and e.status == "checked" and e.stage == "submit"), None)
+        passed = requirement_status(result, key)
+        if passed is None:
+            continue
+        detail = _timed_detail(key, passed, variant, ev, result, exam.attempt_number)
         outcome = "Requirement met" if passed else "Requirement missed"
-        timed_label = {"first_unassisted": "First unassisted pass", "assisted_pass": "Assisted pass",
-                       "retry_pass": "Retry pass", "repeat_pass": "Repeat pass", "miss": "Miss"}[result["outcome"]]
-        detail += f" Overall attempt {exam.attempt_number}: {result['score']}/{result['total']} ({timed_label})."
         href = route(path, run.id, event_id) if ev else None
         related = []
         if event_id in guided_links:
@@ -140,13 +221,11 @@ def live_items(db, owner, objective, now):
                     label = "Guided readback" if guided.stage == "replace" else "Guided cleanup"
                     related.append(link(label, route("storage-lab", guided_id, guided.id)))
         entry = item("timed:" + event_id + ":" + key, "timed_live", title, outcome, detail,
-                     at=result["checked_at"], href=href, exposure=exposure, assistance=assistance,
+                     at=_checked_time(ev, result), href=href, exposure=exposure, assistance=assistance,
                      versions=versions, related=related, finding="met" if passed else "miss")
-        if passed and href:
-            for miss in timed_misses:
-                miss["resolved_by"] = link("Resolving timed submission", href)
-            timed_misses.clear()
-        elif not passed:
-            timed_misses.append(entry)
+        if href or not passed:
+            checked[event_id] = (entry, passed)
         rows.append(entry)
+    for miss, resolution in original_resolutions((key, val[1]) for key, val in checked.items()).items():
+        checked[miss][0]["resolved_by"] = link("Resolving timed submission", checked[resolution][0]["href"])
     return rows, min(resumes)[2] if resumes else None

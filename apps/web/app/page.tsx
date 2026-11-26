@@ -949,7 +949,7 @@ export default function Home() {
         {noticeElement}
         {returnObjective && !evidenceId && <a className="text-button" href={window.location.pathname + evidenceHash(returnObjective)}
           onClick={event => { if (!allowLeavingDraft()) event.preventDefault(); }}>Return to objective evidence</a>}
-        {evidenceId ? <ObjectiveEvidencePanel key={evidenceId} id={evidenceId} onSessionError={recoverSession} /> : !lesson || !progress ? <section className="empty-state"><h1>Your progress is unavailable</h1><p>We could not load the learning service. Your saved work has not been replaced.</p><button className="button primary" disabled={!!busy} onClick={() => void bootstrap()}>Retry connection</button></section> : <>
+        {evidenceId ? <ObjectiveEvidencePanel key={evidenceId} id={evidenceId} csrf={session.csrf_token} onSessionError={recoverSession} /> : !lesson || !progress ? <section className="empty-state"><h1>Your progress is unavailable</h1><p>We could not load the learning service. Your saved work has not been replaced.</p><button className="button primary" disabled={!!busy} onClick={() => void bootstrap()}>Retry connection</button></section> : <>
           {block && view !== "coach-block" && <aside className="coach-activity coach-activity-row" aria-label="Planned activity">
             <span>Study block · {calendarDate(block.scheduled_date)}</span>
             <button className="text-button" data-testid="coach-block-return" disabled={!!busy} onClick={() => void loadBlock(block.id)}>Return to study block →</button>
