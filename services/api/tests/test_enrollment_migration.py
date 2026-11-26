@@ -7,7 +7,7 @@ from sqlalchemy import MetaData, UniqueConstraint, event, inspect, select, text
 
 from cloudforge import live_practical, main
 from cloudforge.catalog import snapshot_questions
-from cloudforge.database import initialize
+from cloudforge.database import SCHEMA_VERSION, initialize
 from cloudforge.models import Enrollment
 from conftest import ORIGIN
 from legacy_database import historical_rows, v19_metadata
@@ -139,7 +139,7 @@ def test_historical_upgrade_preserves_rows_constraints_and_exact_reopens(app, lo
     initialize(engine)
     assert historical_rows(engine, legacy) == before
     with engine.connect() as conn:
-        assert conn.scalar(text("SELECT version FROM schema_version")) == 20
+        assert conn.scalar(text("SELECT version FROM schema_version")) == SCHEMA_VERSION
         enrollment = conn.execute(select(Enrollment.__table__)).mappings().one()
         assert enrollment == dict(id=before["users"][0]["id"], owner_id=before["users"][0]["id"],
                                   vendor_id="cncf", certification_id="cka", exam_version="v1.37", package_revision=4)

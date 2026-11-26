@@ -1,8 +1,10 @@
 import { devices, type Page } from '@playwright/test';
 import { test, expect } from './coach-fixture';
-import { preflightWithoutCluster, seedPracticalObservations, seedStorageObservations, seedSyntheticObservations } from './live-lab-operator';
+import { preflightWithoutCluster, seedPracticalObservations, seedStorageObservations, seedSyntheticObservations, seedUnavailablePracticalAdapter } from './live-lab-operator';
 
 const collection = '/api/v1/live-lab/runs';
+const practicalAdapter = { adapter_id: 'cka-kubernetes-practical', adapter_revision: 1, adapter_available: true };
+const adapterLabel = 'Lab adapter · cka-kubernetes-practical · Revision 1';
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 
 async function setupOwner(page: Page, url: string) {
@@ -100,20 +102,27 @@ for (const mobile of [false, true]) {
         const runUrl = page.url();
         const id = runUrl.split('/').at(-1)!;
         const original = await readRun(page, url, id);
-        expect(original.practical).toMatchObject({ state: 'preparing', result: null, hint: null, deadline_at: null });
+        expect(original.practical).toMatchObject({ ...practicalAdapter, state: 'preparing', result: null, hint: null, deadline_at: null });
         const ticket = page.getByRole('region', { name: 'Practical ticket' });
         await expect(ticket).toContainText(original.practical.ticket);
+        await expect(ticket.getByText(adapterLabel, {exact: true})).toBeVisible();
         for (const criterion of original.practical.success_criteria) await expect(ticket).toContainText(criterion);
         await expect(page.getByRole('region', { name: 'Practical assessment result' })).toHaveCount(0);
         seedPracticalObservations(databasePath, id, ['preflight', 'setup']);
         await button(page, 'Refresh observations').click();
         await expect(page.getByRole('timer')).toBeVisible();
-        const running = (await readRun(page, url, id)).practical;
-        expect(Date.parse(running.deadline_at) - Date.parse(running.started_at)).toBe(20 * 60_000);
+        const running = await readRun(page, url, id);
+        expect(Date.parse(running.practical.deadline_at) - Date.parse(running.practical.started_at)).toBe(20 * 60_000);
+        const deadline = ticket.locator('time');
         await coachApp.restartApp();
         await page.reload();
         await expect(page.getByRole('timer')).toBeVisible();
-        expect((await readRun(page, url, id)).practical.deadline_at).toBe(running.deadline_at);
+        await expect(page).toHaveURL(runUrl);
+        await expect(ticket.getByText(adapterLabel, {exact: true})).toBeVisible();
+        await expect(deadline).toHaveAttribute('datetime', running.practical.deadline_at);
+        expect(await readRun(page, url, id)).toEqual({
+          ...running, practical: {...running.practical, server_now: expect.any(String)},
+        });
         await button(page, 'Request a hint').click();
         await expect(ticket).toContainText('Saved hint');
         seedPracticalObservations(databasePath, id, ['submit'], 'policy');
@@ -132,6 +141,7 @@ for (const mobile of [false, true]) {
         await button(page, 'Review worker isolation lesson').click();
         await expect(page).toHaveURL(new RegExp('#lesson/' + failed.review_lesson_id + '$'));
         seedPracticalObservations(databasePath, id, ['cleanup']);
+        const historical = await readRun(page, url, id);
         await page.goto(url + '/#live-practical');
         await button(page, 'Start another practical').click();
         await expect(page).toHaveURL(/#live-practical\/[a-f0-9-]+$/);
@@ -149,8 +159,40 @@ for (const mobile of [false, true]) {
         await history.getByRole('button', { name: 'Review result 1' }).click();
         await expect(page).toHaveURL(resultUrl);
         await expect(grade).toContainText(failed.feedback);
-        expect((await readRun(page, url, id)).practical.result).toEqual(result);
+        const record = page.getByRole('article', {name: 'Saved practical record'});
+        await expect(record.getByText(adapterLabel, {exact: true})).toBeVisible();
+        expect(await readRun(page, url, id)).toEqual(historical);
         await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      });
+
+    test('reopens observations but offers no terminal action for an unavailable adapter revision',
+      { tag: '@restart-web' }, async ({ page, coachApp }) => {
+        const { url, databasePath } = coachApp;
+        await setupOwner(page, url);
+        await page.goto(url + '/#live-practical');
+        await button(page, 'Start timed practical').click();
+        await expect(page).toHaveURL(/#live-practical\/[a-f0-9-]+$/);
+        const runUrl = page.url();
+        const id = runUrl.split('/').at(-1)!;
+        seedPracticalObservations(databasePath, id, ['preflight', 'setup']);
+        const before = await readRun(page, url, id);
+        seedUnavailablePracticalAdapter(databasePath, id);
+        await coachApp.restartApp();
+        await page.reload();
+        const ticket = page.getByRole('region', { name: 'Practical ticket' });
+        await expect(ticket).toContainText('Lab adapter · cka-kubernetes-practical · Revision 999');
+        await expect(ticket.locator('time')).toHaveAttribute('datetime', before.practical.deadline_at);
+        await expect(page.getByText(/requires its recorded lab adapter to continue/)).toBeVisible();
+        await expect(page.getByRole('region', { name: 'Current practical step' })).toHaveCount(0);
+        await expect(button(page, 'Request a hint')).toHaveCount(0);
+        await expect(page.getByRole('timer')).toHaveCount(0);
+        const setup = before.events.find((e: {stage: string}) => e.stage === 'setup');
+        await button(page, 'Open starting evidence').click();
+        await expect(page).toHaveURL(runUrl + '/' + setup.id);
+        await expect(page.getByRole('article', {name: 'Saved practical record'})).toContainText('Revision 999');
+        const reopened = await readRun(page, url, id);
+        expect(reopened.events).toEqual(before.events);
+        expect(reopened.practical).toMatchObject({ adapter_available: false, adapter_revision: 999, result: null });
       });
 
     test('distinguishes a first unassisted practical and enforces expiry on a fresh retry',

@@ -76,7 +76,7 @@ function List({csrf, onOpen, onSessionError}: {csrf: string; onOpen: Open; onSes
 function Clock({p, refresh}: {p: Practical; refresh: () => void}) {
   const [remaining, setRemaining] = useState<number | null>(null);
   useEffect(() => {
-    if (p.state !== "running" || !p.server_now || !p.deadline_at) return;
+    if (!p.adapter_available || p.state !== "running" || !p.server_now || !p.deadline_at) return;
     const start = performance.now();
     const windowMs = Date.parse(p.deadline_at) - Date.parse(p.server_now);
     let timer: number | undefined;
@@ -87,10 +87,15 @@ function Clock({p, refresh}: {p: Practical; refresh: () => void}) {
     };
     timer = window.setInterval(tick, 500); tick();
     return () => window.clearInterval(timer);
-  }, [p.state, p.server_now, p.deadline_at, refresh]);
+  }, [p.adapter_available, p.state, p.server_now, p.deadline_at, refresh]);
   if (!p.deadline_at) return <p>The clock starts after successful setup.</p>;
-  return <div>{p.state === "running" && remaining !== null && <p><strong role="timer">{Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, "0")} remaining</strong></p>}
+  return <div>{p.adapter_available && p.state === "running" && remaining !== null && <p><strong role="timer">{Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, "0")} remaining</strong></p>}
     <p>Submission deadline · <time dateTime={p.deadline_at}>{date(p.deadline_at)}</time></p></div>;
+}
+
+function AttemptDetails({p, fixtureRevision}: {p: Practical; fixtureRevision: number}) {
+  return <><p>Attempt {p.attempt_number} · Scenario {p.variant} · Fixture revision {fixtureRevision}</p>
+    <p className="small-note">Lab adapter · <code>{p.adapter_id}</code> · Revision {p.adapter_revision}</p></>;
 }
 
 function Grade({result, onLesson}: {result: Result; onLesson: (id: string) => void}) {
@@ -132,7 +137,7 @@ function Saved({route, csrf, onOpen, onLesson, onSessionError}: {route: LiveLabR
   if (route.practicalPage === "coach" && coachEvent) return <PracticalCoaching runId={run.id} eventId={event.id} practical={p} onSessionError={onSessionError} />;
   if (route.eventId) return <><button className="text-button" onClick={() => onOpen({labId: run.id, eventId: null})}>← Back to attempt</button>
     {event ? <article className="live-lab-card" aria-label="Saved practical record">
-      <p>Attempt {p.attempt_number} · Scenario {p.variant} · Fixture revision {run.fixture_revision}</p>
+      <AttemptDetails p={p} fixtureRevision={run.fixture_revision} />
       {p.result?.event_id === event.id && <><p>{p.assisted ? "Submitted with a requested hint." : "Submitted without a hint."}</p>
         <Grade result={p.result} onLesson={onLesson} /></>}
       {coachEvent && <button className="button secondary" onClick={() => onOpen({labId: run.id, eventId: event.id, practicalPage: "coach"})}>Coach me from my live practical</button>}
@@ -145,14 +150,15 @@ function Saved({route, csrf, onOpen, onLesson, onSessionError}: {route: LiveLabR
       if (!signal.aborted) saved.retry();
     });
   }
-  return <><section className="live-lab-card" aria-label="Practical ticket"><p>Attempt {p.attempt_number} · Scenario {p.variant} · Fixture revision {run.fixture_revision}</p>
+  return <><section className="live-lab-card" aria-label="Practical ticket"><AttemptDetails p={p} fixtureRevision={run.fixture_revision} />
     <h2>{p.ticket}</h2><ul>{p.success_criteria.map(s => <li key={s}>{s}</li>)}</ul>
     <p><strong>{stateLabel(p)}</strong> · {p.assisted ? "Hint requested" : "No hint requested"}</p><Clock p={p} refresh={saved.retry} />
     {p.state === "expired" && <p>The submission window closed. This attempt has no graded result.</p>}
     {p.hint && <p><strong>Saved hint</strong> · {p.hint}</p>}
     {p.result && <button className="button secondary" onClick={() => onOpen({labId: run.id, eventId: p.result!.event_id})}>Review submitted result</button>}
     </section>
-    {stage && <section className="live-lab-card" aria-label="Current practical step">
+    {stage && !p.adapter_available && <p role="status" className="notice">This attempt requires its recorded lab adapter to continue. You can still open its saved observations below.</p>}
+    {stage && p.adapter_available && <section className="live-lab-card" aria-label="Current practical step">
       {stage === "submit" && p.state === "running" ? <><h2>Inspect and submit</h2>
         <p>Inspect the live workload, network and storage in your terminal. Inspection leaves the attempt open.</p>
         <Command id={run.id} command="inspect" /><p>View the submission options, then submit your chosen changes once before the deadline.</p>

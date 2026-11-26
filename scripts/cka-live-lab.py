@@ -17,9 +17,11 @@ from sqlalchemy.engine import make_url
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "services/api"))
 sys.path.insert(0, str(ROOT / "scripts"))
+from live_lab_profile import load_operator_profile, verify_practical_grant
 from cka_lab_common import Blocked, contains, observe, ready, require, uid
 from cka_storage_lab import CLAIM, StorageExercise
 from cka_practical import PracticalExercise, SCRATCH, selector
+from cloudforge.lab_adapters import PRACTICAL_V1
 from cloudforge.config import database_url
 from cloudforge.database import make_engine
 from cloudforge.overlay import tool as local_kubectl
@@ -608,7 +610,7 @@ class StorageTarget(StorageExercise, Target):
     """The storage exercise uses the same private target, ownership, and preparation checks."""
 
 
-class PracticalTarget(PracticalExercise, Target):
+class PracticalTargetV1(PracticalExercise, Target):
     resource_types = {**ROOTS, **StorageExercise.resource_types, SCRATCH: ("/api/v1", "pods")}
     network_roots = ROOTS
     original_service_fixture = Target.read_fixture
@@ -634,16 +636,26 @@ class PracticalTarget(PracticalExercise, Target):
         require(matches_dns_answer(dns.stdout, fqdn, address), message="Could not verify this Service's DNS answer.")
 
 
+# Installed terminal handlers only. The stored run selects a key, never executable code.
+PRACTICAL_TARGETS = {PRACTICAL_V1: PracticalTargetV1}
+
+
 def target_for(op):
-    if op.run.get("lab_type") == "practical":
-        return PracticalTarget(op)
-    cls = StorageTarget if op.run.get("lab_type") == "storage-03" else Target
+    kind = op.run.get("lab_type", "service")
+    if kind == "practical":
+        practical = op.run["practical"]
+        adapter_id, revision = practical.get("adapter_id"), practical.get("adapter_revision")
+        handler = PRACTICAL_TARGETS.get((adapter_id, revision)) if isinstance(adapter_id, str) and type(revision) is int else None
+        require(handler is not None, "prerequisites", "This terminal has no handler for the timed practical’s saved adapter revision.")
+        verify_practical_grant(ROOT)
+        return handler(op)
+    require(kind in ("service", "storage-03"), "prerequisites", "This terminal has no handler for the saved lab type.")
+    cls = StorageTarget if kind == "storage-03" else Target
     return cls(op.run["id"], namespace=op.run["namespace"], preparation=op.preparation)
 
 
 def main():
     from cloudforge.live_lab import operator_preparation, operator_stage, LiveLabError
-    from live_lab_profile import load_operator_profile
     from sqlalchemy.exc import SQLAlchemyError
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run", type=UUID, help="Run ID from your private course")

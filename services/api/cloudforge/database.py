@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from . import enrollment_migration, followups
 from .models import StoragePracticeLink, LivePractical, LiveLabBacking, LiveLabPreparation, LiveLabRun, LiveLabEvent, OverlayRun, OverlayResult, CourseFinal, CoursePosition, PolicyConnectionComparison, FollowupReview, Base, CoachBlock, CoachSession, ExerciseDraft, ExerciseResult, SchemaVersion, ServiceCaseProgress, StudyPlan, SelectorNote, NotePractice, NotePracticeResult, NoteSuggestionDismissal, OutageRun, OutageCheckedResult, OutageReview
 
-SCHEMA_VERSION = 20
+SCHEMA_VERSION = 21
 
 
 def make_engine(url: str):
@@ -119,6 +119,14 @@ def initialize(engine) -> None:
                         violation = connection.exec_driver_sql("PRAGMA foreign_key_check").first()
                         if violation:
                             raise RuntimeError(f"Foreign key violation in {violation[0]}; migration rolled back")
+                if version < 21:
+                    # Every schema-20 practical used the same reviewed implementation.
+                    # This historical binding must never follow the default for new runs.
+                    columns = {c["name"] for c in inspect(connection).get_columns("live_practicals")}
+                    if "adapter_id" not in columns:
+                        connection.exec_driver_sql("ALTER TABLE live_practicals ADD COLUMN adapter_id VARCHAR(80) NOT NULL DEFAULT 'cka-kubernetes-practical'")
+                    if "adapter_revision" not in columns:
+                        connection.exec_driver_sql("ALTER TABLE live_practicals ADD COLUMN adapter_revision INTEGER NOT NULL DEFAULT 1")
                     connection.execute(SchemaVersion.__table__.update().where(SchemaVersion.id == 1).values(version=SCHEMA_VERSION))
             connection.commit()
         except Exception:

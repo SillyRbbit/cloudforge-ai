@@ -1340,6 +1340,9 @@ class StoragePracticeView(BaseModel):
 
 
 class PracticalView(BaseModel):
+    adapter_id: str
+    adapter_revision: int
+    adapter_available: bool
     variant: Literal["harbor", "orchard"]
     attempt_number: int
     ticket: str

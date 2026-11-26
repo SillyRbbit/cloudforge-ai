@@ -346,3 +346,66 @@ def test_practical_coach_expiry_is_ungraded_and_reading_never_settles_clock(read
     assert current(browser, orchard)["practical"]["state"] == "expired"
     practical_success(engine, orchard, "cleanup")
     assert handoff(browser, harbor) == first
+
+
+@pytest.mark.parametrize("bad_pin", [("unregistered-adapter", 1), ("cka-kubernetes-practical", 9)])
+def test_unknown_pin_preserves_history_and_denies_every_execution_boundary(ready, bad_pin):
+    engine, browser, _, run_id = ready
+    original = current(browser, run_id)
+    with write_session(engine) as db:
+        exam = db.get(LivePractical, run_id)
+        exam.adapter_id, exam.adapter_revision = bad_pin
+    history = current(browser, run_id)
+    details = history["practical"]
+    assert (details["adapter_id"], details["adapter_revision"], details["adapter_available"]) == (*bad_pin, False)
+    assert history["events"] == original["events"] and details["deadline_at"] == original["practical"]["deadline_at"]
+    for lease in (live_lab.operator_preparation(engine, run_id),
+                  live_lab.operator_stage(engine, run_id, "submit"),
+                  live_lab.operator_stage(engine, run_id, "cleanup")):
+        with pytest.raises(live_lab.LiveLabError) as error, lease:
+            pytest.fail("An unavailable adapter exposed an operator lease")
+        assert error.value.code == "live_lab_adapter"
+    assert browser.post(f"{URL}/{run_id}/hint", json={}).status_code == 409
+    after = current(browser, run_id)
+    assert after["revision"] == original["revision"] and after["events"] == original["events"]
+    assert after["practical"]["result"] is after["practical"]["hint"] is None
+
+
+def test_schema20_migration_pins_original_adapter_independently_of_new_default(app, client, monkeypatch):
+    from cloudforge import lab_adapters
+
+    # Simulate the previous schema using a real owner-created run and its saved deadline.
+    run_id = client.post(URL, json={"lab_type": "practical"}).raise_for_status().json()["id"]
+    with write_session(app.state.engine) as db:
+        exam = db.get(LivePractical, run_id)
+        assert (exam.adapter_id, exam.adapter_revision) == ("cka-kubernetes-practical", 1)
+        exam.started_at = practical.now()
+        exam.deadline = exam.started_at + practical.DURATION
+        row = db.get(LiveLabRun, run_id)
+        row.next_stage = "submit"
+        live_lab.append(db, row, "hint", "assisted", {}, at=exam.started_at)
+        exam.hint_at = exam.started_at
+    original = current(client, run_id)
+    with app.state.engine.begin() as conn:
+        conn.exec_driver_sql("ALTER TABLE live_practicals DROP COLUMN adapter_id")
+        conn.exec_driver_sql("ALTER TABLE live_practicals DROP COLUMN adapter_revision")
+        conn.exec_driver_sql("UPDATE schema_version SET version=20 WHERE id=1")
+    monkeypatch.setattr(lab_adapters, "CURRENT_PRACTICAL", ("future-practical", 2))
+    initialize(app.state.engine)
+    initialize(app.state.engine)
+    restored = current(client, run_id)
+    original["practical"].pop("server_now")
+    restored["practical"].pop("server_now")
+    assert restored == original
+    assert client.post(URL, json={"lab_type": "practical"}).raise_for_status().json()["id"] == run_id
+
+
+def test_missing_current_adapter_cannot_allocate_a_run_or_reservation(app, client, monkeypatch):
+    from cloudforge import lab_adapters
+
+    monkeypatch.setattr(lab_adapters, "CURRENT_PRACTICAL", ("cka-kubernetes-practical", 99))
+    response = client.post(URL, json={"lab_type": "practical"})
+    assert response.status_code == 503 and response.json()["code"] == "live_lab_adapter"
+    with app.state.engine.connect() as db:
+        for table in ("live_lab_runs", "live_lab_preparations", "live_practicals", "live_lab_events"):
+            assert db.scalar(text(f"SELECT count(*) FROM {table}")) == 0

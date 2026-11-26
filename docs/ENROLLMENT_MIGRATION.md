@@ -1,5 +1,7 @@
 # Upgrading CKA learner history to schema 20
 
+Schema 21 adds a fixed adapter ID and revision to existing timed live practicals. A pre-upgrade attempt resolves to `cka-kubernetes-practical` revision 1. Its original fields, related event rows and deadlines carry over. The read-only comparison script below also accepts a schema-20 backup and a separately migrated schema-21 copy. [Timed practical guide](../labs/cka-local/practical/README.md)
+
 The existing CKA URLs resolve the signed-in owner’s CNCF / CKA / v1.37 enrollment. All earlier result and activity IDs still work, including links saved in study plans, coach sessions, notes and live-lab history. The original score, server deadline, draft revision and frozen assessment form stay with the same record. An active timer continues to run during maintenance.
 
 ## What changes on disk

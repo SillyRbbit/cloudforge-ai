@@ -17,8 +17,8 @@ def verify(before, after, *, after_signin=False):
         db.execute("BEGIN")
         old = db.execute("SELECT version FROM legacy.schema_version WHERE id=1").fetchone()
         new = db.execute("SELECT version FROM main.schema_version WHERE id=1").fetchone()
-        if not old or not 1 <= old[0] <= 19 or new != (20,):
-            raise ValueError("Expected a pre-enrollment backup and its schema-20 upgrade")
+        if not old or not new or not (1 <= old[0] < new[0] and new[0] in (20, 21)):
+            raise ValueError("Expected an earlier SQLite backup and its schema-20 or schema-21 upgrade")
         if db.execute("PRAGMA main.integrity_check").fetchone() != ("ok",) or db.execute("PRAGMA main.foreign_key_check").fetchone():
             raise ValueError("Migrated database integrity or foreign-key check failed")
 
@@ -30,11 +30,11 @@ def verify(before, after, *, after_signin=False):
             name = quote(table)
             old_cols = [c[1] for c in db.execute(f"PRAGMA legacy.table_info({name})")]
             new_cols = {c[1] for c in db.execute(f"PRAGMA main.table_info({name})")}
-            if "owner_id" in old_cols:
+            if old[0] < 20 and "owner_id" in old_cols:
                 root_fks = {(row[3], row[2], row[4]) for row in db.execute(f"PRAGMA main.foreign_key_list({name})")}
                 if "owner_id" in new_cols or ("enrollment_id", "enrollments", "id") not in root_fks:
                     raise ValueError(f"Missing enrollment ownership on {table}")
-            projected = ["enrollment_id" if c == "owner_id" else c for c in old_cols]
+            projected = ["enrollment_id" if old[0] < 20 and c == "owner_id" else c for c in old_cols]
             if not set(projected) <= new_cols:
                 raise ValueError(f"Missing historical columns on {table}")
             if db.execute(f"SELECT (SELECT count(*) FROM legacy.{name}) = (SELECT count(*) FROM main.{name})").fetchone() != (1,):
@@ -50,6 +50,10 @@ def verify(before, after, *, after_signin=False):
             AND certification_id='cka' AND exam_version='v1.37' LIMIT 1""").fetchone()
         if missing:
             raise ValueError("A pre-existing owner lacks the matching CKA enrollment")
+        if new == (21,) and db.execute("""
+            SELECT 1 FROM main.live_practicals WHERE adapter_id IS NOT 'cka-kubernetes-practical'
+            OR adapter_revision IS NOT 1 LIMIT 1""").fetchone():
+            raise ValueError("A pre-existing timed practical lacks its original adapter pin")
         return old[0], checked
 
 
@@ -60,4 +64,4 @@ if __name__ == "__main__":
     parser.add_argument("--after-signin", action="store_true", help="Exclude sign-in bookkeeping after restarting the app")
     args = parser.parse_args()
     old, count = verify(args.before, args.after, after_signin=args.after_signin)
-    print(f"Schema {old} → 20: {count} original tables matched. CKA enrollments, integrity and FKs verified.")
+    print(f"Schema {old} upgrade: {count} original tables matched. CKA enrollments, integrity and FKs verified.")

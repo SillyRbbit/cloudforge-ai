@@ -35,7 +35,7 @@ For another explicitly approved installation, create `.data/live-lab-operator.js
 
 The [storage persistence lab](../storage/README.md) can use this same profile with an optional pair of storage class identity fields.
 
-The checked-in verifier loads the profile in a fresh terminal. Explicit target environment variables take precedence as a complete group. If using that mode, set `KUBECONFIG`, `LAB_CONTEXT`, `LAB_API_ENDPOINT`, `LAB_CLUSTER_UID`, `LAB_WITNESS_NAMESPACE` and the owner’s local SQLite `CLOUDFORGE_DATABASE_URL` together. Use the context’s exact HTTPS endpoint with certificate verification.
+The checked-in verifier loads the profile in a fresh terminal. Explicit target environment variables take precedence as a complete group. If using that mode, set `KUBECONFIG`, `LAB_CONTEXT`, `LAB_API_ENDPOINT`, `LAB_CLUSTER_UID`, `LAB_WITNESS_NAMESPACE` and the owner’s local SQLite `CLOUDFORGE_DATABASE_URL` together. Use the context’s exact HTTPS endpoint with certificate verification. The timed practical additionally requires the installed private profile with both StorageClass pins. A terminal override for a disposable learner database must keep the cluster, witness, kubeconfig and storage settings equal to that profile.
 
 ### Cluster prerequisites
 
