@@ -17,6 +17,8 @@
 
 The local working-tree fingerprint is `ff9f2d634000300326cc3c5ecd87097aa1289b9cc12e469652b7e3d14b37fb46` over 15 changed files excluding this status record, computed from sorted paths, a NUL delimiter and each file’s binary SHA-256.
 
+During PR #37 verification, one historical AI-103 browser test read the account before the save response arrived. The test now waits for the exact selection write before reading the account. All six local desktop and emulated mobile repetitions passed on the same production build.
+
 **Operator runbook.** From the SSD repository root, create a new disposable directory. The command prints private authoring material in the owner’s terminal. Use `show --revision 1` to revisit an older draft. To edit arbitrary text, pipe it to `edit --expected-revision N --body-stdin`. For a whole-document edit, pass the edited output of `show --content-only` to `edit --expected-revision N --json-stdin`.
 
 ```sh

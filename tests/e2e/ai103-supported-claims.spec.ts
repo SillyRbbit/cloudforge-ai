@@ -111,8 +111,10 @@ for (const mobile of [false, true]) {
         const subset = reviewedScenario(archive.item_id).find(claim => claim.supported)!;
         await check(archive, subset.text).check();
         await link('Switch course').click();
-        await button('Save and switch').click();
         const path = attempts + '/' + attempt.id;
+        const savedSelection = mutation(page, path + '/responses/' + archive.id, 'PUT');
+        await button('Save and switch').click();
+        await savedSelection;
         const partial = await read(path);
         const checkedId = archive.options.find(o => o.text === subset.text)!.id;
         expect(partial.questions.find((q: Scenario) => q.id === archive.id).selected_option_ids).toEqual([checkedId]);
