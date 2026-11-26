@@ -45,3 +45,4 @@ export type CourseFinal = components["schemas"]["CourseFinalView"];
 export type OverlayView = components["schemas"]["OverlayView"];
 export type LiveLabRun = components["schemas"]["LiveLabView"];
 export type PracticalCoach = components["schemas"]["PracticalCoachView"];
+export type StoragePractice = components["schemas"]["StoragePracticeView"];

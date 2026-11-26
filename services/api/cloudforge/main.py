@@ -18,14 +18,14 @@ from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.orm import Session, defer
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import practical_coach, live_lab, overlay, course, course_final, config, coach, coach_blocks, followups, outage, outage_reviews, service_case, result_explanations, selector_questions, selector_notes, note_practice, connection_comparisons
+from . import storage_practice, practical_coach, live_lab, overlay, course, course_final, config, coach, coach_blocks, followups, outage, outage_reviews, service_case, result_explanations, selector_questions, selector_notes, note_practice, connection_comparisons
 from .exercise_registry import COACH_EXERCISE_IDS, GRADERS, load_exercises
 from .catalog import CURRICULUM, DEFAULT_LESSON_ID, LESSONS, LESSON_BY_ID, get_pack, historical_lesson_title, objective_projection, snapshot_questions
 from .database import SCHEMA_VERSION, lock_owner, make_engine, write_session
 from .models import CourseFinal, PolicyConnectionComparison, CoachBlock, CoachSession, FollowupReview, OutageReview, ExerciseDraft, ExerciseResult, Attempt, AuthSession, Completion, IdempotencyRecord, LoginLimit, SchemaVersion, StudyPlan, User, SelectorNote, NoteSuggestionDismissal, ServiceCaseProgress, NotePractice, NotePracticeResult
 from .planning import generate_entries, plan_view
 from .schemas import (
-    LiveLabStart, LiveLabDiagnosis, LiveLabView, LiveLabList, LiveLabType, PracticalCoachView,
+    LiveLabStart, LiveLabDiagnosis, LiveLabView, LiveLabList, LiveLabType, PracticalCoachView, StoragePracticeAccept, StoragePracticeView,
     OverlayStart, OverlayView, OverlayDraft, OverlayCheck, OverlayHint,
     CourseView, CourseResumeInput, CourseFinalView, FinalStart, FinalDraft, FinalSubmit,
     CoachBlockAccept, CoachBlockAttempt, CoachBlockList, CoachBlockProposal, CoachBlockRevision, CoachBlockSwitch, CoachBlockView,
@@ -513,6 +513,20 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
         with Session(api.state.engine) as db:
             auth = session_from_request(db, request, required=True)
             return practical_coach.recommendation(db, auth.user_id, run_id)
+
+    practice_path = "/v1/live-lab/runs/{run_id}/results/{event_id}/storage-practice"
+
+    @api.get(practice_path, response_model=StoragePracticeView)
+    def get_storage_practice(run_id: str, event_id: str, request: Request):
+        with Session(api.state.engine) as db:
+            auth = session_from_request(db, request, required=True)
+            return storage_practice.view(db, auth.user_id, run_id, event_id)
+
+    @api.post(practice_path, response_model=StoragePracticeView)
+    def link_storage_practice(run_id: str, event_id: str, payload: StoragePracticeAccept, request: Request):
+        with write_session(api.state.engine) as db:
+            auth = mutation_session(db, request)
+            return storage_practice.accept(db, auth.user_id, run_id, event_id, payload.expected_storage_run_id)
 
     @api.post("/v1/live-lab/runs/{run_id}/hint", response_model=LiveLabView, response_model_exclude_unset=True)
     def hint_live_practical(run_id: str, _payload: EmptyInput, request: Request):

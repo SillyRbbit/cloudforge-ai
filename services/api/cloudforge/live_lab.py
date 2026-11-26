@@ -14,7 +14,7 @@ from sqlalchemy import func, select
 
 from . import live_practical as practical, live_storage as storage
 from .database import lock_owner, write_session
-from .models import LiveLabBacking, LiveLabEvent, LiveLabPreparation, LiveLabRun, LivePractical, User
+from .models import LiveLabBacking, LiveLabEvent, LiveLabPreparation, LiveLabRun, LivePractical, StoragePracticeLink, User
 from .schemas import LiveLabFields
 
 
@@ -170,6 +170,16 @@ def view(db, row):
         result["lab_type"] = row.lab_type
     if row.lab_type == practical.TYPE:
         result["practical"] = practical.view(row, db.get(LivePractical, row.id))
+    if row.lab_type == storage.TYPE:
+        sources = db.scalars(select(LivePractical)
+                             .join(LiveLabRun, LiveLabRun.id == LivePractical.run_id)
+                             .join(LiveLabEvent, LiveLabEvent.run_id == LiveLabRun.id)
+                             .join(StoragePracticeLink, StoragePracticeLink.source_event_id == LiveLabEvent.id)
+                             .where(LiveLabRun.owner_id == row.owner_id, StoragePracticeLink.storage_run_id == row.id)
+                             .order_by(LiveLabRun.number))
+        linked = [practical.evidence_ref(source) for source in sources]
+        if linked:
+            result["storage_practice_sources"] = linked
     prep = db.get(LiveLabPreparation, row.id)
     if prep is not None:
         result["namespace"] = managed_namespace(row.id)

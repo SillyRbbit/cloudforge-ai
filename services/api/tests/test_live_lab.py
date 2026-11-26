@@ -9,7 +9,7 @@ from sqlalchemy import text
 
 from cloudforge import live_lab, main
 from cloudforge.database import initialize, make_engine, write_session
-from cloudforge.models import AuthSession, LiveLabBacking, LiveLabEvent, LiveLabPreparation, LiveLabRun, LivePractical, User
+from cloudforge.models import AuthSession, LiveLabBacking, LiveLabEvent, LiveLabPreparation, LiveLabRun, LivePractical, StoragePracticeLink, User
 from conftest import ORIGIN
 
 URL = "/v1/live-lab/runs"
@@ -127,6 +127,7 @@ def test_all_stages_restart_and_cluster_credit_only_after_cleanup(local):
 def test_run_migration_account_isolation_and_no_evidence_http(app, client):
     old_course = client.get("/v1/course").json()
     with app.state.engine.begin() as conn:
+        StoragePracticeLink.__table__.drop(conn)
         LivePractical.__table__.drop(conn)
         LiveLabBacking.__table__.drop(conn)
         LiveLabPreparation.__table__.drop(conn)

@@ -1262,6 +1262,21 @@ class PracticalCoachView(BaseModel):
     unfinished: list[PracticalUnfinished]
 
 
+class StoragePracticeAccept(StrictInput):
+    expected_storage_run_id: str | None = Field(max_length=36)
+
+
+class StoragePracticeView(BaseModel):
+    source: PracticalEvidenceRef
+    state: Literal["available", "resume", "cleanup", "complete", "abandoned", "resolved", "superseded"]
+    storage_run_id: str | None
+    replacement_event_id: str | None
+    cleanup_event_id: str | None
+    resolving_result: PracticalEvidenceRef | None
+    latest_result: PracticalEvidenceRef
+    unfinished: list[PracticalUnfinished]
+
+
 class PracticalView(BaseModel):
     variant: Literal["harbor", "orchard"]
     attempt_number: int
@@ -1280,6 +1295,7 @@ class PracticalView(BaseModel):
 class LiveLabView(BaseModel):
     lab_type: Literal["storage-03", "practical"] | None = None
     practical: PracticalView | None = None
+    storage_practice_sources: list[PracticalEvidenceRef] = Field(default_factory=list)
     id: str
     revision: int
     fixture_revision: int
