@@ -1611,7 +1611,26 @@ class MultiSelectReview(PortableReviewLinks):
     option_feedback: list[OptionFeedback]
 
 
+class FoundryClaimSource(BaseModel):
+    foundry_attempt_id: str
+    question_id: Literal["count", "restock"]
+    response_id: str
+    question: str
+    answer: str
+    document: str
+    decision: Literal["unsupported"]
+    reviewed_at: str
+    mode: Literal["live", "rehearsal"]
+    evidence_label: str
+    fixture_revision: int
+    package_revision: int
+    package_digest: str
+    resource_group: str
+    cleanup_state: Literal["pending", "verified"]
+
+
 class EnrollmentAttemptResponse(AttemptResponse):
+    foundry_claim_sources: list[FoundryClaimSource] = Field(default_factory=list)
     questions: list[MultiSelectQuestion | QuestionView]
     review: list[MultiSelectReview | PortableSingleSelectReview] | None
     total: int

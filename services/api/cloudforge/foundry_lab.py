@@ -88,15 +88,19 @@ def collection(db, enrollment):
                 attempts=[view(row) for row in rows])
 
 
-def start(db, enrollment, payload):
-    _edition(enrollment)
-    if enrollment.package_revision != PACKAGE_REVISION:
-        raise _not_found()
+def require_reviewed_release():
     # Even a same-number registry replacement cannot authorize this course fixture.
     with enrolled_courses.registry_read():
         release = PackageStore(packages.registry_path(), {}).get(*EDITION, PACKAGE_REVISION)
     if release["digest"] != PACKAGE_DIGEST:
         raise _conflict("This lab requires the reviewed AI-103 release 3 digest")
+
+
+def start(db, enrollment, payload):
+    _edition(enrollment)
+    if enrollment.package_revision != PACKAGE_REVISION:
+        raise _not_found()
+    require_reviewed_release()
     previous = db.scalar(select(FoundryLabRun).where(FoundryLabRun.enrollment_id == enrollment.id)
                          .order_by(FoundryLabRun.number.desc()).limit(1).with_for_update())
     approval = payload.model_dump(include=set(FoundryLabApproval.model_fields))

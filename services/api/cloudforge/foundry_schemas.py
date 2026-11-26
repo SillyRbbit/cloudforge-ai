@@ -4,7 +4,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, model_validator
 
-from .schemas import StrictInput
+from .schemas import FoundryClaimSource, StrictInput
 
 Mode = Literal["live", "rehearsal"]
 QuestionId = Literal["count", "restock"]
@@ -110,3 +110,19 @@ class FoundryLabCollection(BaseModel):
     document: str
     questions: list[FoundryQuestion]
     attempts: list[FoundryLabAttempt]
+
+
+class FoundryClaimPracticeAccept(StrictInput):
+    expected_resume_id: str | None = Field(max_length=36)
+
+
+class FoundryClaimPracticeView(BaseModel):
+    source: FoundryClaimSource
+    lesson_id: Literal["supported-claims"]
+    practice_attempt_id: str | None
+    practice_status: Literal["in_progress", "submitted", "expired"] | None
+    deadline_at: str | None
+    score: int | None
+    total: int | None
+    resume_candidate_id: str | None
+    resume_candidate_deadline_at: str | None

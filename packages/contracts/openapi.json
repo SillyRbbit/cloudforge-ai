@@ -2195,6 +2195,13 @@
             "title": "Deadline At",
             "type": "string"
           },
+          "foundry_claim_sources": {
+            "items": {
+              "$ref": "#/components/schemas/FoundryClaimSource"
+            },
+            "title": "Foundry Claim Sources",
+            "type": "array"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -3919,6 +3926,231 @@
           "recorded_at"
         ],
         "title": "FoundryAnswer",
+        "type": "object"
+      },
+      "FoundryClaimPracticeAccept": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_resume_id": {
+            "anyOf": [
+              {
+                "maxLength": 36,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Resume Id"
+          }
+        },
+        "required": [
+          "expected_resume_id"
+        ],
+        "title": "FoundryClaimPracticeAccept",
+        "type": "object"
+      },
+      "FoundryClaimPracticeView": {
+        "properties": {
+          "deadline_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deadline At"
+          },
+          "lesson_id": {
+            "const": "supported-claims",
+            "title": "Lesson Id",
+            "type": "string"
+          },
+          "practice_attempt_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Practice Attempt Id"
+          },
+          "practice_status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "in_progress",
+                  "submitted",
+                  "expired"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Practice Status"
+          },
+          "resume_candidate_deadline_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resume Candidate Deadline At"
+          },
+          "resume_candidate_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resume Candidate Id"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "source": {
+            "$ref": "#/components/schemas/FoundryClaimSource"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total"
+          }
+        },
+        "required": [
+          "source",
+          "lesson_id",
+          "practice_attempt_id",
+          "practice_status",
+          "deadline_at",
+          "score",
+          "total",
+          "resume_candidate_id",
+          "resume_candidate_deadline_at"
+        ],
+        "title": "FoundryClaimPracticeView",
+        "type": "object"
+      },
+      "FoundryClaimSource": {
+        "properties": {
+          "answer": {
+            "title": "Answer",
+            "type": "string"
+          },
+          "cleanup_state": {
+            "enum": [
+              "pending",
+              "verified"
+            ],
+            "title": "Cleanup State",
+            "type": "string"
+          },
+          "decision": {
+            "const": "unsupported",
+            "title": "Decision",
+            "type": "string"
+          },
+          "document": {
+            "title": "Document",
+            "type": "string"
+          },
+          "evidence_label": {
+            "title": "Evidence Label",
+            "type": "string"
+          },
+          "fixture_revision": {
+            "title": "Fixture Revision",
+            "type": "integer"
+          },
+          "foundry_attempt_id": {
+            "title": "Foundry Attempt Id",
+            "type": "string"
+          },
+          "mode": {
+            "enum": [
+              "live",
+              "rehearsal"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "package_digest": {
+            "title": "Package Digest",
+            "type": "string"
+          },
+          "package_revision": {
+            "title": "Package Revision",
+            "type": "integer"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "question_id": {
+            "enum": [
+              "count",
+              "restock"
+            ],
+            "title": "Question Id",
+            "type": "string"
+          },
+          "resource_group": {
+            "title": "Resource Group",
+            "type": "string"
+          },
+          "response_id": {
+            "title": "Response Id",
+            "type": "string"
+          },
+          "reviewed_at": {
+            "title": "Reviewed At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "foundry_attempt_id",
+          "question_id",
+          "response_id",
+          "question",
+          "answer",
+          "document",
+          "decision",
+          "reviewed_at",
+          "mode",
+          "evidence_label",
+          "fixture_revision",
+          "package_revision",
+          "package_digest",
+          "resource_group",
+          "cleanup_state"
+        ],
+        "title": "FoundryClaimSource",
         "type": "object"
       },
       "FoundryInventory": {
@@ -12084,6 +12316,128 @@
           }
         },
         "summary": "Read Foundry Attempt"
+      }
+    },
+    "/v1/enrollments/{enrollment_id}/foundry-lab/attempts/{attempt_id}/answers/{question_id}/practice": {
+      "get": {
+        "operationId": "read_foundry_claim_practice_v1_enrollments__enrollment_id__foundry_lab_attempts__attempt_id__answers__question_id__practice_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "enrollment_id",
+            "required": true,
+            "schema": {
+              "title": "Enrollment Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "attempt_id",
+            "required": true,
+            "schema": {
+              "title": "Attempt Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "question_id",
+            "required": true,
+            "schema": {
+              "title": "Question Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FoundryClaimPracticeView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Foundry Claim Practice"
+      },
+      "post": {
+        "operationId": "accept_foundry_claim_practice_v1_enrollments__enrollment_id__foundry_lab_attempts__attempt_id__answers__question_id__practice_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "enrollment_id",
+            "required": true,
+            "schema": {
+              "title": "Enrollment Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "attempt_id",
+            "required": true,
+            "schema": {
+              "title": "Attempt Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "question_id",
+            "required": true,
+            "schema": {
+              "title": "Question Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FoundryClaimPracticeAccept"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FoundryClaimPracticeView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Accept Foundry Claim Practice"
       }
     },
     "/v1/enrollments/{enrollment_id}/foundry-lab/attempts/{attempt_id}/cancel": {

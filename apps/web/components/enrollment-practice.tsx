@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { request } from "../lib/api";
+import { LinkedFoundryReviews } from "./foundry-claim-practice";
 import { useCourseDraftSave } from "../lib/course-switch";
 import { useSavedMutation, useSavedRecord } from "../lib/use-saved-record";
 import type { EnrollmentAttempt } from "../lib/types";
@@ -129,6 +130,7 @@ function PracticeEditor({ root, path, csrf, onDirty, onSessionError, courseTitle
     <h1>{active ? "Knowledge practice" : "Practice result"}</h1></div></div>
     {active ? <p>Deadline <time dateTime={attempt.deadline_at}>{new Date(attempt.deadline_at).toLocaleString()}</time></p>
       : <div className="course-start"><h2>{attempt.score} / {attempt.total}</h2><p>{attempt.status === "expired" ? "Time expired" : "Submitted"} · Knowledge check</p></div>}
+    <LinkedFoundryReviews sources={attempt.foundry_claim_sources ?? []} courseRoot={root} />
     {attempt.review?.some(row => row.review_lessons?.length) && <h2>Scored criteria</h2>}
     {attempt.questions.map(question =>
       <PracticeQuestion root={root} key={question.id} question={question} review={attempt.review?.find(r => r.item_id === question.id)}

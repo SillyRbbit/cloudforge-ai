@@ -240,12 +240,17 @@ def start_lesson_attempt(db, owner, lesson_id, lesson_revision, timestamp, freez
     for item in active:
         expire_if_due(item, timestamp)
     attempt = next((item for item in active if item.status == "in_progress"), None)
-    if attempt is None:
-        attempt = Attempt(id=str(uuid.uuid4()), enrollment_id=owner, status="in_progress", lesson_id=lesson_id,
-                          lesson_revision=lesson_revision, revision=0, started_at=timestamp, deadline_at=timestamp + 600,
-                          snapshot=freeze(), responses={})
-        db.add(attempt)
-        db.flush()
+    if attempt is not None:
+        return attempt
+    return new_lesson_attempt(db, owner, lesson_id, lesson_revision, timestamp, freeze)
+
+
+def new_lesson_attempt(db, owner, lesson_id, lesson_revision, timestamp, freeze):
+    attempt = Attempt(id=str(uuid.uuid4()), enrollment_id=owner, status="in_progress", lesson_id=lesson_id,
+                      lesson_revision=lesson_revision, revision=0, started_at=timestamp, deadline_at=timestamp + 600,
+                      snapshot=freeze(), responses={})
+    db.add(attempt)
+    db.flush()
     return attempt
 
 

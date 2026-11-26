@@ -9,6 +9,14 @@ Open **AI-103 release 3 → Open guided Foundry lab**. Choose **Offline rehearsa
 3. Refresh the saved evidence. Compare both replies against the note. It supports **12 amber lamps at Alder** and supplies **no restock date**. Mark what each reply actually said and submit your review. A review can record either outcome.
 4. Open **Review cleanup**. For a rehearsal, run the displayed command with `--stage cleanup-verified` and refresh. You can first use `cleanup-failed` or `cleanup-pending` to practice recovering a failed or delayed check. Reopening this attempt still shows its original responses and your review.
 
+## Practice a claim you flagged
+
+After you submit your review, open the saved lab attempt. If you marked a reply unsupported, **Practice the claim I flagged** shows the exact question, reply and inventory note. When both replies are flagged, choose the one you want to work from. For the Friday rehearsal, compare the claimed date with the note’s last sentence.
+
+Choose whether to open **Which claims does the evidence support?** The release 3 assessment uses two different passages. You can resume an unfinished attempt with its saved selections and original deadline, or explicitly start a new one. If the available attempt changes before you accept, reopen the offer to see the current choice.
+
+Submit through the normal assessment screen. The score measures your selections on those two passages. Follow its source link to revisit your judgment of the original agent response. The lab bookmark leads back to the same linked quiz even after another lab or quiz. Cleanup has its own checklist and status.
+
 ## Live prerequisites and price
 
 You need an Azure account and access to an active Azure subscription to run this live lab. If you don’t have one, you can create a free Azure account at https://azure.microsoft.com/en-us/pricing/purchase-options/azure-account. Eligible new users can use trial credits for eligible services. Azure resources can incur charges, so check the estimated lab cost and your available credits before starting.
