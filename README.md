@@ -10,6 +10,8 @@ Open **Certification catalog** after sign-in to resume CKA or enroll in another 
 
 The local certification registry supports reviewed releases and exact historical lookup. Run `npm run packages -- list` to inspect the four built-in CKA releases. [Operator guide](docs/CERTIFICATION_REGISTRY.md) · [Multi-certification delivery plan](docs/MULTI_CERTIFICATION.md)
 
+The owner can draft and export the reviewed evidence-reading exercise from a private terminal workspace. [Phase 8 authoring pilot and operator runbook](IMPLEMENTATION_STATUS.md#phase-8-assisted-authoring-pilot)
+
 ## Start
 
 Requirements: Node.js 24 or newer, Python 3.12, and npm. The default app does not require Docker, a cloud account, an AI key or an external identity provider.
