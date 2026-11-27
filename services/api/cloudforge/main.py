@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session, defer
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from . import evidence_export, objective_evidence, packages
-from . import policy_practice, storage_practice, practical_coach, live_lab, overlay, course, course_final, config, coach, coach_blocks, followups, outage, outage_reviews, service_case, result_explanations, selector_questions, selector_notes, note_practice, connection_comparisons
+from . import service_practice, policy_practice, storage_practice, practical_coach, live_lab, overlay, course, course_final, config, coach, coach_blocks, followups, outage, outage_reviews, service_case, result_explanations, selector_questions, selector_notes, note_practice, connection_comparisons
 from .enrollment_scope import cka_edition_filter
 from .exercise_registry import COACH_EXERCISE_IDS, GRADERS, load_exercises
 from .catalog import CURRICULUM, DEFAULT_LESSON_ID, LESSONS, LESSON_BY_ID, get_pack, historical_lesson_title, objective_projection, snapshot_questions, answer_is_correct
@@ -28,7 +28,7 @@ from .database import SCHEMA_VERSION, lock_owner, make_engine, write_session
 from .models import Enrollment, CourseFinal, PolicyConnectionComparison, CoachBlock, CoachSession, FollowupReview, OutageReview, ExerciseDraft, ExerciseResult, Attempt, AuthSession, Completion, IdempotencyRecord, LoginLimit, SchemaVersion, StudyPlan, User, SelectorNote, NoteSuggestionDismissal, ServiceCaseProgress, NotePractice, NotePracticeResult
 from .planning import generate_entries, plan_view
 from .schemas import (
-    LiveLabStart, LiveLabDiagnosis, LiveLabView, LiveLabList, LiveLabType, PracticalCoachView, PolicyPracticeView, StoragePracticeAccept, StoragePracticeView,
+    LiveLabStart, LiveLabDiagnosis, LiveLabView, LiveLabList, LiveLabType, PracticalCoachView, PolicyPracticeView, ServicePracticeAccept, ServicePracticeView, StoragePracticeAccept, StoragePracticeView,
     OverlayStart, OverlayView, OverlayDraft, OverlayCheck, OverlayHint,
     CourseView, CourseResumeInput, CourseFinalView, FinalStart, FinalDraft, FinalSubmit,
     CoachBlockAccept, CoachBlockAttempt, CoachBlockList, CoachBlockProposal, CoachBlockRevision, CoachBlockSwitch, CoachBlockView,
@@ -595,6 +595,20 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
         with write_session(api.state.engine) as db:
             enrollment_id = request_cka_enrollment(db, request, mutate=True)
             return storage_practice.accept(db, enrollment_id, run_id, event_id, payload.expected_storage_run_id)
+
+    service_path = "/v1/live-lab/runs/{run_id}/results/{event_id}/service-practice"
+
+    @api.get(service_path, response_model=ServicePracticeView)
+    def get_service_practice(run_id: str, event_id: str, request: Request):
+        with Session(api.state.engine) as db:
+            enrollment_id = request_cka_enrollment(db, request)
+            return service_practice.view(db, enrollment_id, run_id, event_id)
+
+    @api.post(service_path, response_model=ServicePracticeView)
+    def accept_service_practice(run_id: str, event_id: str, payload: ServicePracticeAccept, request: Request):
+        with write_session(api.state.engine) as db:
+            enrollment_id = request_cka_enrollment(db, request, mutate=True)
+            return service_practice.accept(db, enrollment_id, run_id, event_id, payload)
 
     policy_path = "/v1/live-lab/runs/{run_id}/results/{event_id}/policy-practice"
 

@@ -3,7 +3,7 @@ import { request } from "../lib/api";
 import type { PolicyPractice } from "../lib/types";
 import { useSavedRecord, useSavedMutation } from "../lib/use-saved-record";
 import { ExerciseEditor, CheckedManifest } from "./exercise";
-import { resultHref, attemptLabel, practicalOutcomes, workHref, workLabel } from "./practical-coach";
+import { resultHref, TimedReference, workHref, workLabel } from "./practical-coach";
 import { networkPolicyId } from "./policy-comparison";
 
 type Route = { run: string; event: string; editor: boolean; result: string | null };
@@ -13,18 +13,6 @@ type Props = { route: Route; csrf: string; onDraftChange: (changed: boolean) => 
 export function readPolicyPracticeRoute(hash: string): Route | null {
   const match = /^#live-practical\/([a-zA-Z0-9-]+)\/([a-zA-Z0-9-]+)\/policy-practice(?:\/(exercise)|\/checks\/([a-zA-Z0-9-]+))?$/.exec(hash);
   return match ? { run: match[1], event: match[2], editor: !!match[3], result: match[4] ?? null } : null;
-}
-
-function TimedReference({ evidence, label }: { evidence: PolicyPractice["source"]; label: string }) {
-  const details = [
-    evidence.attempt_number !== null && attemptLabel(evidence.attempt_number),
-    evidence.variant,
-    evidence.score !== null && evidence.total !== null && `${evidence.score}/${evidence.total}`,
-    evidence.outcome && practicalOutcomes[evidence.outcome],
-    evidence.assisted === null ? null : evidence.assisted ? "Hint requested" : "No hint requested",
-  ].filter(Boolean);
-  return <p><a href={resultHref(evidence.run_id, evidence.event_id)}>{label}</a>
-    {details.length > 0 && <> · {details.join(" · ")}</>}</p>;
 }
 
 export function PolicyPracticePanel({ route, csrf, onDraftChange, onSessionError }: Props) {

@@ -1,14 +1,11 @@
 """Optional practice links between one timed isolation miss and explicitly checked local manifests."""
-import math
-from typing import get_args
-
 from sqlalchemy import select
 from sqlalchemy.orm import defer
 
 from . import coach, live_lab, practical_coach
-from .models import ExerciseDraft, ExerciseResult, LiveLabEvent, LiveLabRun, LivePractical, PolicyPracticeCheck, PolicyPracticeLink
-from .objective_live import bounded_int, checked_timed_query, original_resolutions, requirement_observation, requirement_status
-from .schemas import PracticalOutcome
+from .models import ExerciseDraft, ExerciseResult, PolicyPracticeCheck, PolicyPracticeLink
+from .objective_live import checked_miss, first_resolving_submission, requirement_observation
+from .timed_reference import historical_reference
 
 
 def _unavailable():
@@ -16,30 +13,10 @@ def _unavailable():
 
 
 def source_record(db, owner, run_id, event_id):
-    if not live_lab.canonical_uid(run_id) or not live_lab.canonical_uid(event_id):
-        raise _unavailable()
-    row = db.execute(checked_timed_query(owner, LivePractical, LiveLabRun.number, LiveLabEvent.fields)
-                     .where(LiveLabRun.id == run_id, LiveLabEvent.id == event_id)).one_or_none()
+    row = checked_miss(db, owner, run_id, event_id, "policy")
     if row is None:
         raise _unavailable()
-    exam, number, fields = row
-    if (requirement_status(exam.result, "policy") is not False or exam.result.get("event_id") != event_id):
-        raise _unavailable()
-    return exam, number, fields
-
-
-def _reference(exam):
-    result = exam.result
-    hint = exam.hint_at
-    assisted = False
-    if hint is not None:
-        assisted = True if type(hint) in (int, float) and math.isfinite(hint) and hint > 0 else None
-    return dict(run_id=exam.run_id, event_id=result["event_id"],
-                variant=exam.variant if exam.variant in ("harbor", "orchard") else None,
-                attempt_number=bounded_int(exam.attempt_number, 1, 2**31-1), assisted=assisted,
-                outcome=result.get("outcome") if result.get("outcome") in get_args(PracticalOutcome) else None,
-                score=bounded_int(result.get("score"), 0, 3), total=bounded_int(result.get("total"), 3, 3),
-                prior_exposure=None)
+    return row
 
 
 def _observation(fields):
@@ -48,19 +25,6 @@ def _observation(fields):
     if measured["worker_denied"] is False and verified and denied is not None and 0 <= denied < verified:
         return f"The worker reached {verified - denied} of {verified} healthy API listeners on TCP 8080."
     return "The timed submission missed worker isolation. Detailed listener observations are unavailable."
-
-
-def _original_resolution(db, owner, number, source_id):
-    rows = db.execute(checked_timed_query(owner, LivePractical, LiveLabEvent.id).where(LiveLabRun.number > number))
-    findings = [(source_id, False)]
-    for exam, event_id in rows:
-        passed = requirement_status(exam.result, "policy")
-        if passed is None or exam.result.get("event_id") != event_id:
-            continue
-        findings.append((event_id, passed))
-        if passed and original_resolutions(findings).get(source_id) == event_id:
-            return _reference(exam)
-    return None
 
 
 def view(db, owner, run_id, event_id, summary, *, accept_at=None):
@@ -76,9 +40,10 @@ def view(db, owner, run_id, event_id, summary, *, accept_at=None):
                                 ExerciseResult.exercise_id == coach.NETWORK)
                          .options(defer(ExerciseResult.snapshot))
                          .order_by(ExerciseResult.draft_revision, ExerciseResult.id))
-    return dict(source=_reference(exam), observation=_observation(fields), accepted=link is not None,
+    resolution = first_resolving_submission(db, owner, number, "policy")
+    return dict(source=historical_reference(exam), observation=_observation(fields), accepted=link is not None,
                 exercise_id=coach.NETWORK, results=[{**summary(result), "reused_result": reused} for result, reused in results],
-                resolving_result=_original_resolution(db, owner, number, event_id),
+                resolving_result=historical_reference(resolution) if resolution else None,
                 unfinished=practical_coach.unfinished_work(db, owner))
 
 

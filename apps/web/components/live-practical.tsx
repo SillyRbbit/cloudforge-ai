@@ -5,6 +5,7 @@ import { useSavedMutation, useSavedRecord } from "../lib/use-saved-record";
 import type { LiveLabRoute } from "./live-lab";
 import { PracticalCoaching, practicalOutcomes, practicalRequirements, resultHref } from "./practical-coach";
 
+import { ServicePracticePanel } from "./service-practice";
 import { StoragePracticePanel } from "./storage-practice";
 
 type Open = (route: LiveLabRoute | null) => void;
@@ -23,7 +24,7 @@ function title(event: LabEvent) {
 }
 
 function stateLabel(p: Practical) {
-  if (p.result) return practicalOutcomes[p.result.outcome];
+  if (p.result) return p.result.outcome ? practicalOutcomes[p.result.outcome] : "Submitted result";
   return {preparing: "Awaiting setup", running: "In progress", submitted: "Submitted", expired: "Time expired", abandoned: "Closed early"}[p.state];
 }
 
@@ -99,8 +100,11 @@ function AttemptDetails({p, fixtureRevision}: {p: Practical; fixtureRevision: nu
 }
 
 function Grade({result, onLesson}: {result: Result; onLesson: (id: string) => void}) {
-  return <section aria-label="Practical assessment result"><h2>{practicalOutcomes[result.outcome]}</h2>
-    <p><strong>{result.score} / {result.total} requirements met</strong> · Checked {date(result.checked_at)}</p>
+  const score = result.score != null && result.total != null
+    ? `${result.score} / ${result.total} requirements met`
+    : result.score != null ? `${result.score} requirements met` : "Score unavailable";
+  return <section aria-label="Practical assessment result"><h2>{result.outcome ? practicalOutcomes[result.outcome] : "Recorded practical findings"}</h2>
+    <p><strong>{score}</strong>{result.checked_at && <> · Checked {date(result.checked_at)}</>}</p>
     <ul>{result.requirements.map(row => <li key={row.id}><strong>{practicalRequirements[row.id]} · {row.passed ? "Met" : "Missed"}</strong>
       <p>{row.feedback}</p><button className="text-button" onClick={() => onLesson(row.review_lesson_id)}>Review {practicalRequirements[row.id].toLowerCase()} lesson</button></li>)}</ul>
   </section>;
@@ -130,6 +134,7 @@ function Saved({route, csrf, onOpen, onLesson, onSessionError}: {route: LiveLabR
   const event = route.eventId ? run.events.find(e => e.id === route.eventId) : null;
   const coachEvent = event && (p.result?.event_id === event.id || event.status === "expired");
   const storageMiss = event && p.result?.event_id === event.id && p.result.requirements.some(r => r.id === "volume" && !r.passed);
+  const serviceMiss = event && p.result?.event_id === event.id && p.result.requirements.some(r => r.id === "service" && !r.passed);
   if (route.practicalPage === "storage-practice") {
     return storageMiss ? <StoragePracticePanel runId={run.id} eventId={event.id} csrf={csrf} onSessionError={onSessionError} />
       : <p role="alert">This record has no graded storage miss.</p>;
@@ -143,6 +148,7 @@ function Saved({route, csrf, onOpen, onLesson, onSessionError}: {route: LiveLabR
       {coachEvent && <button className="button secondary" onClick={() => onOpen({labId: run.id, eventId: event.id, practicalPage: "coach"})}>Coach me from my live practical</button>}
       {p.result?.event_id === event.id && p.result.requirements.some(row => row.id === "policy" && !row.passed) &&
         <a className="text-button" href={resultHref(run.id, event.id) + "/policy-practice"}>Practice this NetworkPolicy miss, then retry</a>}
+      {serviceMiss && <a className="text-button" href={resultHref(run.id, event.id) + "/service-practice"}>Practice this Service routing miss, then retry</a>}
       {storageMiss && <button className="text-button" onClick={() => onOpen({labId: run.id, eventId: event.id, practicalPage: "storage-practice"})}>Practice this storage miss, then retry</button>}
       <Evidence event={event} /></article> : <p role="alert">This record is unavailable in this attempt.</p>}</>;
   const stage = run.preparation_status === "needed" && run.next_stage === "preflight" ? "prepare" : run.next_stage;
@@ -182,5 +188,7 @@ function Saved({route, csrf, onOpen, onLesson, onSessionError}: {route: LiveLabR
 export function PracticalPanel({route, csrf, onOpen, onCourse, onLesson, onSessionError}: {route: LiveLabRoute | null; csrf: string; onOpen: Open; onCourse: () => void; onLesson: (id: string) => void; onSessionError: SessionError}) {
   return <div className="live-lab"><button className="text-button back-link" onClick={onCourse}>← Back to CKA course</button>
     <header className="page-heading"><div><h1>Timed live practical</h1><p className="lead">Service access, network isolation and persistent storage on the approved local cluster.</p></div></header>
-    {route ? <Saved route={route} csrf={csrf} onOpen={onOpen} onSessionError={onSessionError} onLesson={onLesson} /> : <List csrf={csrf} onOpen={onOpen} onSessionError={onSessionError} />}</div>;
+    {route?.practicalPage === "service-practice" && route.eventId
+      ? <ServicePracticePanel runId={route.labId} eventId={route.eventId} csrf={csrf} onSessionError={onSessionError} />
+      : route ? <Saved route={route} csrf={csrf} onOpen={onOpen} onSessionError={onSessionError} onLesson={onLesson} /> : <List csrf={csrf} onOpen={onOpen} onSessionError={onSessionError} />}</div>;
 }

@@ -1363,12 +1363,21 @@ class PracticalCriterion(BaseModel):
 
 
 class PracticalResult(BaseModel):
+    """Public readback preserves unknown historical summary fields."""
     event_id: str
+    checked_at: str | None
+    score: int | None
+    total: Literal[3] | None
+    outcome: PracticalOutcome | None
+    requirements: list[PracticalCriterion]
+
+
+class GradedPracticalResult(PracticalResult):
+    """A newly graded submission always has a complete summary."""
     checked_at: str
     score: int
     total: Literal[3]
     outcome: PracticalOutcome
-    requirements: list[PracticalCriterion]
 
 
 class PracticalEvidenceRef(BaseModel):
@@ -1430,6 +1439,27 @@ class PolicyPracticeView(BaseModel):
     unfinished: list[PracticalUnfinished]
 
 
+class ServicePracticeAccept(StrictInput):
+    expected_service_run_id: str | None = Field(max_length=36)
+    confirmed_switch_ids: list[str] = Field(default_factory=list, max_length=32)
+
+
+class ServicePracticeObservation(BaseModel):
+    event_id: str
+    stage: LiveStage
+    status: Literal["verified", "blocked", "answered"]
+
+
+class ServicePracticeView(BaseModel):
+    source: PolicyPracticeEvidenceRef
+    observation: str
+    state: Literal["available", "resume", "cleanup", "complete", "abandoned"]
+    service_run_id: str | None
+    observations: list[ServicePracticeObservation]
+    resolving_result: PolicyPracticeEvidenceRef | None
+    unfinished: list[PracticalUnfinished]
+
+
 class StoragePracticeAccept(StrictInput):
     expected_storage_run_id: str | None = Field(max_length=36)
 
@@ -1466,6 +1496,7 @@ class PracticalView(BaseModel):
 class LiveLabView(BaseModel):
     lab_type: Literal["storage-03", "practical"] | None = None
     practical: PracticalView | None = None
+    service_practice_sources: list[PolicyPracticeEvidenceRef] = Field(default_factory=list)
     storage_practice_sources: list[PracticalEvidenceRef] = Field(default_factory=list)
     id: str
     revision: int

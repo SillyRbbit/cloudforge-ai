@@ -1596,6 +1596,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/live-lab/runs/{run_id}/results/{event_id}/service-practice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Service Practice */
+        get: operations["get_service_practice_v1_live_lab_runs__run_id__results__event_id__service_practice_get"];
+        put?: never;
+        /** Accept Service Practice */
+        post: operations["accept_service_practice_v1_live_lab_runs__run_id__results__event_id__service_practice_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/live-lab/runs/{run_id}/results/{event_id}/storage-practice": {
         parameters: {
             query?: never;
@@ -4340,6 +4358,8 @@ export interface components {
             preparation_status?: ("needed" | "prepared") | null;
             /** Revision */
             revision: number;
+            /** Service Practice Sources */
+            service_practice_sources?: components["schemas"]["PolicyPracticeEvidenceRef"][];
             /**
              * Status
              * @enum {string}
@@ -5304,26 +5324,23 @@ export interface components {
              */
             requirement: "service" | "policy" | "volume";
         };
-        /** PracticalResult */
+        /**
+         * PracticalResult
+         * @description Public readback preserves unknown historical summary fields.
+         */
         PracticalResult: {
             /** Checked At */
-            checked_at: string;
+            checked_at: string | null;
             /** Event Id */
             event_id: string;
-            /**
-             * Outcome
-             * @enum {string}
-             */
-            outcome: "first_unassisted" | "assisted_pass" | "retry_pass" | "repeat_pass" | "miss";
+            /** Outcome */
+            outcome: ("miss" | "first_unassisted" | "assisted_pass" | "retry_pass" | "repeat_pass") | null;
             /** Requirements */
             requirements: components["schemas"]["PracticalCriterion"][];
             /** Score */
-            score: number;
-            /**
-             * Total
-             * @constant
-             */
-            total: 3;
+            score: number | null;
+            /** Total */
+            total: 3 | null;
         };
         /** PracticalUnfinished */
         PracticalUnfinished: {
@@ -5696,6 +5713,46 @@ export interface components {
             starter_manifest: string;
             /** Ticket */
             ticket: string;
+        };
+        /** ServicePracticeAccept */
+        ServicePracticeAccept: {
+            /** Confirmed Switch Ids */
+            confirmed_switch_ids?: string[];
+            /** Expected Service Run Id */
+            expected_service_run_id: string | null;
+        };
+        /** ServicePracticeObservation */
+        ServicePracticeObservation: {
+            /** Event Id */
+            event_id: string;
+            /**
+             * Stage
+             * @enum {string}
+             */
+            stage: "setup" | "submit" | "hint" | "write" | "replace" | "preflight" | "deploy" | "baseline" | "fault" | "diagnose" | "repair" | "recovery" | "cleanup";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "verified" | "blocked" | "answered";
+        };
+        /** ServicePracticeView */
+        ServicePracticeView: {
+            /** Observation */
+            observation: string;
+            /** Observations */
+            observations: components["schemas"]["ServicePracticeObservation"][];
+            resolving_result: components["schemas"]["PolicyPracticeEvidenceRef"] | null;
+            /** Service Run Id */
+            service_run_id: string | null;
+            source: components["schemas"]["PolicyPracticeEvidenceRef"];
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "available" | "resume" | "cleanup" | "complete" | "abandoned";
+            /** Unfinished */
+            unfinished: components["schemas"]["PracticalUnfinished"][];
         };
         /** SessionResponse */
         SessionResponse: {
@@ -9143,6 +9200,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PolicyPracticeView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_service_practice_v1_live_lab_runs__run_id__results__event_id__service_practice_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+                event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServicePracticeView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    accept_service_practice_v1_live_lab_runs__run_id__results__event_id__service_practice_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+                event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ServicePracticeAccept"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServicePracticeView"];
                 };
             };
             /** @description Validation Error */

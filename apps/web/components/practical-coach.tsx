@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { LiveLabRun, PracticalCoach } from "../lib/types";
+import type { LiveLabRun, PolicyPractice, PracticalCoach } from "../lib/types";
 import { request } from "../lib/api";
 import { useSavedMutation, useSavedRecord } from "../lib/use-saved-record";
 import { networkPolicyId } from "./policy-comparison";
@@ -34,6 +34,18 @@ export function attemptLabel(number: number) {
 
 export function resultHref(runId: string, eventId: string) {
   return `#live-practical/${encodeURIComponent(runId)}/${encodeURIComponent(eventId)}`;
+}
+
+export function TimedReference({ evidence, label }: { evidence: Omit<PolicyPractice["source"], "prior_exposure">; label: string }) {
+  const details = [
+    evidence.attempt_number !== null && attemptLabel(evidence.attempt_number),
+    evidence.variant,
+    evidence.score !== null && evidence.total !== null && `${evidence.score}/${evidence.total}`,
+    evidence.outcome && practicalOutcomes[evidence.outcome],
+    evidence.assisted === null ? null : evidence.assisted ? "Hint requested" : "No hint requested",
+  ].filter(Boolean);
+  return <p><a href={resultHref(evidence.run_id, evidence.event_id)}>{label}</a>
+    {details.length > 0 && <> · {details.join(" · ")}</>}</p>;
 }
 
 function EvidenceLinks({ coach }: {coach: PracticalCoach}) {
@@ -122,6 +134,8 @@ export function PracticalCoaching({runId, eventId, practical, onSessionError}: {
       {activity && <button className="button primary" disabled={check.pending} onClick={() => choose(activity)}>{actions[activity]}</button>}
       <button className="button secondary" disabled={check.pending} onClick={() => choose("practical")}>{actions.practical}</button>
     </div>
+    {practical.result?.requirements.some(r => r.id === "service" && !r.passed) &&
+      <p><a href={resultHref(runId, eventId) + "/service-practice"}>Practice this Service routing miss, then retry</a></p>}
     {practical.result?.requirements.some(r => r.id === "policy" && !r.passed) &&
       (activity !== "network-policy" || coach.evidence?.event_id !== eventId) &&
       <p><a href={resultHref(runId, eventId) + "/policy-practice"}>View NetworkPolicy practice for this result</a></p>}

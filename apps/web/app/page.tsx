@@ -247,7 +247,7 @@ export default function Home() {
       if (hash === "live-lab" || hash === "storage-lab" || hash === "live-practical") {
         try {
           setLiveLab(lessonId ? { labId: decodeURIComponent(lessonId), eventId: attemptId ? decodeURIComponent(attemptId) : null,
-            practicalPage: hash === "live-practical" && attemptId && (followupResult === "coach" || followupResult === "storage-practice") ? followupResult : undefined } : null);
+            practicalPage: hash === "live-practical" && attemptId && (followupResult === "coach" || followupResult === "storage-practice" || followupResult === "service-practice") ? followupResult : undefined } : null);
           setView(hash);
         } catch { setView("course"); }
       }

@@ -14,7 +14,7 @@ from fastapi.testclient import TestClient
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 from scripts import backup_recovery as recovery
-from cloudforge.database import initialize
+from cloudforge.database import SCHEMA_VERSION, initialize
 from cloudforge.main import create_app
 from conftest import ORIGIN
 from test_enrolled_courses import catalog, card, enroll, start, publish
@@ -58,7 +58,7 @@ def test_roundtrip_preserves_every_record_and_exact_enrollment_links(app, client
     registry_before = rows(catalog.path)
     create(tmp_path, app, catalog.path)
     manifest = recovery.verify_bundle(tmp_path / "backup")
-    assert manifest["database"]["schema_version"] == 28
+    assert manifest["database"]["schema_version"] == SCHEMA_VERSION
     assert rows(app.state.engine.url.database) == before
     assert rows(catalog.path) == registry_before
     recovery.restore_bundle(tmp_path / "backup", tmp_path / "restored")
