@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-1",
+  "explanation": "The cloud integration block and a backend block cannot be combined in the same configuration. Version/provider requirements and outputs serve separate purposes and are not inherently in conflict."
+}

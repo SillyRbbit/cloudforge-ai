@@ -1,0 +1,21 @@
+{
+  "prompt": "A registry module upgrade changes resource addressing. The proposed plan includes replacement. What belongs before apply?",
+  "options": [
+    {
+      "id": "choice-1",
+      "text": "Review the module change and its migration guidance, then reconcile and review the resource plan."
+    },
+    {
+      "id": "choice-2",
+      "text": "Assume semantic version numbering guarantees no state impact."
+    },
+    {
+      "id": "choice-3",
+      "text": "Delete the dependency lock to preserve existing resource addresses."
+    },
+    {
+      "id": "choice-4",
+      "text": "Rename the root output to suppress the replacement plan."
+    }
+  ]
+}

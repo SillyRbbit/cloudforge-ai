@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-4",
+  "explanation": "A project groups workspaces; it does not inherently merge state or justify unrestricted permissions. Review the actual access and sharing configuration."
+}

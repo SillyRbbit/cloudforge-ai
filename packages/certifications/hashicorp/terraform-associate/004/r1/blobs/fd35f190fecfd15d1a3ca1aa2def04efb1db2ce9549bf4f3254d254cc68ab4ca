@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-4",
+  "explanation": "A saved-plan apply uses the recorded decisions and skips interactive plan approval. Review the exact file first; stale state can cause rejection, and subsequent source edits do not rewrite the file."
+}

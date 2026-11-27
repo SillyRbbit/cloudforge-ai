@@ -1,0 +1,21 @@
+{
+  "prompt": "C17 proposes importing depot-47, but another team’s state already manages it. What is the release blocker?",
+  "options": [
+    {
+      "id": "choice-1",
+      "text": "The new resource address needs a shorter name before two owners can write concurrently."
+    },
+    {
+      "id": "choice-2",
+      "text": "A new backend filename is sufficient to give both states independent ownership."
+    },
+    {
+      "id": "choice-3",
+      "text": "Successful import alone proves the first owner has released the object."
+    },
+    {
+      "id": "choice-4",
+      "text": "Ownership must be coordinated before a second state can safely adopt the same object."
+    }
+  ]
+}

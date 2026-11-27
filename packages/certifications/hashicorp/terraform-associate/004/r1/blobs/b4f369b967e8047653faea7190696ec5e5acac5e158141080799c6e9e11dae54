@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-2",
+  "explanation": "A mandatory policy is intended to block noncompliant changes. Format checks do not supersede it; the specified classic hard-mandatory check without override support blocks this run."
+}

@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-4",
+  "explanation": "A distinct local address does not make an already managed remote object safe for a second independent owner. Agree and verify the ownership transition before import."
+}

@@ -1,0 +1,21 @@
+{
+  "prompt": "A child module is stored at ./modules/label inside the checked-out project. Which source identifies it?",
+  "options": [
+    {
+      "id": "choice-1",
+      "text": "source = var.module_source with no declared value"
+    },
+    {
+      "id": "choice-2",
+      "text": "source = \"./modules/label\""
+    },
+    {
+      "id": "choice-3",
+      "text": "source = \"hashicorp/label/local\""
+    },
+    {
+      "id": "choice-4",
+      "text": "source = module.label"
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-4",
+  "explanation": "depends_on can express a genuine hidden dependency. File order and names do not define Terraform’s execution graph, and sensitivity controls disclosure rather than ordering."
+}

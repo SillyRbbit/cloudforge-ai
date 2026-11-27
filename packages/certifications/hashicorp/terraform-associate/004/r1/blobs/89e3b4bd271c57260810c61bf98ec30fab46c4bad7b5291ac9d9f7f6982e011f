@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-2",
+  "explanation": "A reference carries the data relationship and the implicit dependency. Explicit depends_on is for a dependency not expressed by values; indiscriminate ordering and display sensitivity are not substitutes."
+}

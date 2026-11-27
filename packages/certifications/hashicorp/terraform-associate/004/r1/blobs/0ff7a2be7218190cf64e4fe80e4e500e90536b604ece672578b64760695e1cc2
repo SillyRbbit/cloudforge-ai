@@ -1,0 +1,21 @@
+{
+  "prompt": "You reviewed local plan file review.tfplan. What is the relevant behavior of terraform apply review.tfplan?",
+  "options": [
+    {
+      "id": "choice-1",
+      "text": "It always creates a different plan from the latest source and asks which one to choose."
+    },
+    {
+      "id": "choice-2",
+      "text": "It only prints the saved plan and can never change state."
+    },
+    {
+      "id": "choice-3",
+      "text": "It silently rewrites the saved plan to include edits made after planning."
+    },
+    {
+      "id": "choice-4",
+      "text": "It executes that saved proposal without the usual new-plan approval prompt, unless validity checks reject it."
+    }
+  ]
+}

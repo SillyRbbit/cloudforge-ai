@@ -1,0 +1,21 @@
+{
+  "prompt": "C17’s separate legacy-label finding D17 still configures blue. Its supplied observation says green, and a refresh-only apply is recorded as updating state. Which remaining action accepts green as desired intent?",
+  "options": [
+    {
+      "id": "choice-1",
+      "text": "Forget the binding so Terraform can create a duplicate."
+    },
+    {
+      "id": "choice-2",
+      "text": "Add a blanket ignore_changes rule without an ownership review."
+    },
+    {
+      "id": "choice-3",
+      "text": "Update configuration to green and review the next normal plan."
+    },
+    {
+      "id": "choice-4",
+      "text": "Assume refresh-only rewrote the HCL to green."
+    }
+  ]
+}

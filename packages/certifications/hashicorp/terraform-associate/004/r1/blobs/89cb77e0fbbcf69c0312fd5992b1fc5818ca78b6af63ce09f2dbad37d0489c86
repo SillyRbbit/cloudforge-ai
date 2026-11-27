@@ -1,0 +1,21 @@
+{
+  "prompt": "C17’s HCP packet identifies a speculative plan from a pull request. A mandatory policy failed, and no apply exists. What should the learner record?",
+  "options": [
+    {
+      "id": "choice-1",
+      "text": "Verified live skill because the supplied packet uses an HCP workspace."
+    },
+    {
+      "id": "choice-2",
+      "text": "Completed cleanup because no successful apply is shown."
+    },
+    {
+      "id": "choice-3",
+      "text": "A blocked proposal requiring remediation and a separately authorized applyable run."
+    },
+    {
+      "id": "choice-4",
+      "text": "A successful deployment because Terraform generated a plan."
+    }
+  ]
+}

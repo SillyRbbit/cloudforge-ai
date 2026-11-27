@@ -1,0 +1,21 @@
+{
+  "prompt": "A fresh working directory references a local child module and a provider requirement. What is terraform init responsible for?",
+  "options": [
+    {
+      "id": "choice-1",
+      "text": "Converting every module input into a globally visible root variable."
+    },
+    {
+      "id": "choice-2",
+      "text": "Preparing backend and module/provider dependencies for subsequent operations."
+    },
+    {
+      "id": "choice-3",
+      "text": "Applying every declared resource with its default variable values."
+    },
+    {
+      "id": "choice-4",
+      "text": "Submitting the configuration for an HCP apply regardless of its backend."
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-2",
+  "explanation": "API-driven integration explicitly submits configuration versions and controls runs under permissions. Speculative previews and naming conventions do not implement this workflow."
+}

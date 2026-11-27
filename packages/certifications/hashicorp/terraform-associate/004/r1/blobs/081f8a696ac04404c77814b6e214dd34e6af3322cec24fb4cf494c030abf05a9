@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-3",
+  "explanation": "The supplied refresh-only result reconciles recorded state. Configuration still expresses blue until deliberately changed; accepting the outside edit requires that separate intent decision."
+}

@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-2",
+  "explanation": "Formatting and validation are distinct. Validate can identify an undeclared reference using the prepared configuration, without requiring a destructive operation."
+}

@@ -1,0 +1,21 @@
+{
+  "prompt": "C17’s supplied plan replaces a managed depot because its location differs. The count remains one after apply. Which decision follows from that evidence?",
+  "options": [
+    {
+      "id": "choice-1",
+      "text": "Treat replacement as a formatting-only change."
+    },
+    {
+      "id": "choice-2",
+      "text": "Record cleanup as completed even though no apply has run."
+    },
+    {
+      "id": "choice-3",
+      "text": "Stop to review the intended location and replacement consequences before authorization."
+    },
+    {
+      "id": "choice-4",
+      "text": "Approve automatically because the net count is zero."
+    }
+  ]
+}

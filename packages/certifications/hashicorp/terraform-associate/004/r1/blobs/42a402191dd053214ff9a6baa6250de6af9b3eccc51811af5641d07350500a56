@@ -1,0 +1,21 @@
+{
+  "prompt": "A saved plan is rejected because the state changed after planning. What is the appropriate response?",
+  "options": [
+    {
+      "id": "choice-1",
+      "text": "Inspect the intervening change, create a fresh plan and review it before applying."
+    },
+    {
+      "id": "choice-2",
+      "text": "Edit the binary plan to remove its state-version check."
+    },
+    {
+      "id": "choice-3",
+      "text": "Force the old plan through by deleting the current state."
+    },
+    {
+      "id": "choice-4",
+      "text": "Treat the rejection as successful execution because the old plan was reviewed."
+    }
+  ]
+}

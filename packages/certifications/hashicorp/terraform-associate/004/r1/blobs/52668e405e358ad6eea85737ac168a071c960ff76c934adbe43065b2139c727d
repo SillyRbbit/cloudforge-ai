@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-2",
+  "explanation": "Backend initialization precedes ordinary configuration expression evaluation. Supply approved backend settings through its supported mechanisms; a normal var reference is not valid here."
+}

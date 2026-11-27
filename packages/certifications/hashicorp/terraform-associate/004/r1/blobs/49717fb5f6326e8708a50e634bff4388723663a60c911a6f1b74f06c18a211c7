@@ -1,0 +1,21 @@
+{
+  "prompt": "A narrowly scoped provider error needs more detail. Which diagnostic approach preserves useful evidence with a bounded exposure?",
+  "options": [
+    {
+      "id": "choice-1",
+      "text": "Enable maximum logging indefinitely and paste the entire file into a public issue."
+    },
+    {
+      "id": "choice-2",
+      "text": "Treat a debug log as a credential-free substitute for reviewing the failed run."
+    },
+    {
+      "id": "choice-3",
+      "text": "Set TF_LOG_PATH alone and assume it enables the required diagnostic level."
+    },
+    {
+      "id": "choice-4",
+      "text": "Enable logging for the approved reproduction, keep the log private, then disable logging and apply the retention policy."
+    }
+  ]
+}

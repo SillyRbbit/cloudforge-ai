@@ -1,0 +1,21 @@
+{
+  "prompt": "The root defines variable name = cedar. The child also declares input name but the call passes no argument and the child has no default. What happens?",
+  "options": [
+    {
+      "id": "choice-1",
+      "text": "The required child input is missing; the root value is not inherited by name."
+    },
+    {
+      "id": "choice-2",
+      "text": "The child automatically reads the identically named root variable."
+    },
+    {
+      "id": "choice-3",
+      "text": "The child uses the module call label as its input value."
+    },
+    {
+      "id": "choice-4",
+      "text": "The backend copies every root local into the child input scope."
+    }
+  ]
+}

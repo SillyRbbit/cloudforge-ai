@@ -1,0 +1,21 @@
+{
+  "prompt": "Cedar checks in a configuration that declares two service instances, but nobody has run Terraform. What does the file establish?",
+  "options": [
+    {
+      "id": "choice-1",
+      "text": "The current number of healthy instances reported by the service API."
+    },
+    {
+      "id": "choice-2",
+      "text": "The sequence of console operations already performed by an engineer."
+    },
+    {
+      "id": "choice-3",
+      "text": "The successful completion of two instance creation operations."
+    },
+    {
+      "id": "choice-4",
+      "text": "The desired configuration to compare with saved bindings and observations."
+    }
+  ]
+}

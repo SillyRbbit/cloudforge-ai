@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-2",
+  "explanation": "The default local backend writes local state, normally terraform.tfstate for the default workspace. This is separate from dependency selections and does not provision hosted collaboration."
+}

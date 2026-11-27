@@ -1,0 +1,21 @@
+{
+  "prompt": "A supplied HCP packet shows a successful speculative plan for a pull request. What execution claim is supported?",
+  "options": [
+    {
+      "id": "choice-1",
+      "text": "Every proposed resource was created because the plan status succeeded."
+    },
+    {
+      "id": "choice-2",
+      "text": "The workspace must already be in local execution mode."
+    },
+    {
+      "id": "choice-3",
+      "text": "The learner has passed a live provider verification because the packet includes a plan."
+    },
+    {
+      "id": "choice-4",
+      "text": "The proposal was evaluated; a completed infrastructure apply is not established."
+    }
+  ]
+}

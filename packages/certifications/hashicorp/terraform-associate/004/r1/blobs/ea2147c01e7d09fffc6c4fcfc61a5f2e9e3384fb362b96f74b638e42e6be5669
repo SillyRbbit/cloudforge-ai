@@ -1,0 +1,21 @@
+{
+  "prompt": "Two AWS configurations exist: the default uses us-east-1 and alias secondary uses us-west-2. Which resource argument selects the west configuration?",
+  "options": [
+    {
+      "id": "choice-1",
+      "text": "provider = \"hashicorp/aws/secondary\""
+    },
+    {
+      "id": "choice-2",
+      "text": "version = \"secondary\""
+    },
+    {
+      "id": "choice-3",
+      "text": "source = aws.secondary"
+    },
+    {
+      "id": "choice-4",
+      "text": "provider = aws.secondary"
+    }
+  ]
+}

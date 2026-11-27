@@ -1,0 +1,21 @@
+{
+  "prompt": "A team replaces a hardcoded password with a Vault lookup, then assigns the retrieved value to an ordinary persistent resource argument. Which review concern remains?",
+  "options": [
+    {
+      "id": "choice-1",
+      "text": "The state file can now be committed without any access review."
+    },
+    {
+      "id": "choice-2",
+      "text": "The secret can still be retained in state or plan data through that argument."
+    },
+    {
+      "id": "choice-3",
+      "text": "Vault turns every persistent Terraform argument into an ephemeral argument."
+    },
+    {
+      "id": "choice-4",
+      "text": "The provider no longer needs permission because Vault issued the value."
+    }
+  ]
+}

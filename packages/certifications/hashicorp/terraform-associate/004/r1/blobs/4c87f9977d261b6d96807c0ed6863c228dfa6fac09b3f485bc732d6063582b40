@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-1",
+  "explanation": "Sets represent unique elements without preserving the input list’s ordering contract. They do not provide duplicate counts or turn positions into named object attributes."
+}

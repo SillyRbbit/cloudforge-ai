@@ -1,0 +1,21 @@
+{
+  "prompt": "The supplied dynamic ingress fragment iterates over [443, 8443] inside one resource that supports ingress blocks. What does it generate?",
+  "options": [
+    {
+      "id": "choice-1",
+      "text": "Two provider configurations named after the port numbers."
+    },
+    {
+      "id": "choice-2",
+      "text": "A lifecycle meta-argument block for each port."
+    },
+    {
+      "id": "choice-3",
+      "text": "Two nested ingress blocks in that resource."
+    },
+    {
+      "id": "choice-4",
+      "text": "Two independently addressed resource instances."
+    }
+  ]
+}

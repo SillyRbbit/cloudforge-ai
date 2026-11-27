@@ -1,0 +1,21 @@
+{
+  "prompt": "A Git module source is pinned to a reviewed commit. A newer commit is proposed. What should be reviewed with the source change?",
+  "options": [
+    {
+      "id": "choice-1",
+      "text": "Only the provider checksum because it covers all module source bytes."
+    },
+    {
+      "id": "choice-2",
+      "text": "Only the output description because resource behavior cannot change in modules."
+    },
+    {
+      "id": "choice-3",
+      "text": "The module behavior/interface changes and a fresh plan against current state."
+    },
+    {
+      "id": "choice-4",
+      "text": "Only the repository title because commit pins guarantee compatibility."
+    }
+  ]
+}

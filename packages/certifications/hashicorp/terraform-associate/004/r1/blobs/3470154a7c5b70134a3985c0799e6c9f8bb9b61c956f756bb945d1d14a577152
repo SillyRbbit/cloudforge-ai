@@ -1,0 +1,21 @@
+{
+  "prompt": "A release review needs to reconstruct why dev and production differ. Which artifact set best supports that reasoning?",
+  "options": [
+    {
+      "id": "choice-1",
+      "text": "The reviewed module revision, explicit environment inputs and corresponding plans."
+    },
+    {
+      "id": "choice-2",
+      "text": "Only a screenshot of the latest production console."
+    },
+    {
+      "id": "choice-3",
+      "text": "Only the most recent engineer’s shell history."
+    },
+    {
+      "id": "choice-4",
+      "text": "A shared state file copied between the two environments."
+    }
+  ]
+}

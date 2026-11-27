@@ -1,0 +1,21 @@
+{
+  "prompt": "The plan shows 1 to add and 1 to destroy at the same resource address. What does the review need to determine?",
+  "options": [
+    {
+      "id": "choice-1",
+      "text": "Whether fmt aligned the resource block, which authorizes replacement."
+    },
+    {
+      "id": "choice-2",
+      "text": "Whether the old object should be forgotten without deletion to conceal the change."
+    },
+    {
+      "id": "choice-3",
+      "text": "Whether the replacement and its destructive consequences are intended."
+    },
+    {
+      "id": "choice-4",
+      "text": "Whether the final count is unchanged, which alone proves safety."
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-3",
+  "explanation": "An immutable pin controls which code is used, not whether a new version is compatible. Inspect the diff and the proposed infrastructure/state consequences."
+}

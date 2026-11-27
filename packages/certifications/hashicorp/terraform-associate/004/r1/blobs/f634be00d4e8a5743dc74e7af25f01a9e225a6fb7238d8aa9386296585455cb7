@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-2",
+  "explanation": "The map is keyed by environment name and the object exposes a declared replicas attribute. Numeric positions, nonexistent attribute names and reversing key/value roles do not read these values."
+}

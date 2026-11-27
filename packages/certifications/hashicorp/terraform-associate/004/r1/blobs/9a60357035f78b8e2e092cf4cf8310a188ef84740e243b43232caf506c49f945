@@ -1,0 +1,21 @@
+{
+  "prompt": "A stored state entry says the remote label is blue. Nobody has refreshed it since yesterday. Which statement is justified?",
+  "options": [
+    {
+      "id": "choice-1",
+      "text": "Reading state automatically restores the remote label to blue."
+    },
+    {
+      "id": "choice-2",
+      "text": "The saved value proves today’s service request will succeed."
+    },
+    {
+      "id": "choice-3",
+      "text": "Blue is the recorded value, but a current remote observation is still needed."
+    },
+    {
+      "id": "choice-4",
+      "text": "The remote label cannot have changed because Terraform owns it."
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-2",
+  "explanation": "Terraform Core coordinates evaluation and operations, while the provider implements the service-specific resource behavior. Formatting, dependency metadata and state storage do not implement that remote resource API."
+}

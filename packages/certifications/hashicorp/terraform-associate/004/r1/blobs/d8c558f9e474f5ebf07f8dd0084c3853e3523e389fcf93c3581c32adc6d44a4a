@@ -1,0 +1,21 @@
+{
+  "prompt": "A project manages a cloud network and DNS records from a different service. How can Terraform use one workflow for both?",
+  "options": [
+    {
+      "id": "choice-1",
+      "text": "Core translates a network resource type directly into the DNS provider resource type."
+    },
+    {
+      "id": "choice-2",
+      "text": "The DNS provider reuses the network provider token because both share a state file."
+    },
+    {
+      "id": "choice-3",
+      "text": "One provider implements all remote APIs when a second source is added to the lock file."
+    },
+    {
+      "id": "choice-4",
+      "text": "Core coordinates the graph while each provider uses its own resource schema and service API."
+    }
+  ]
+}

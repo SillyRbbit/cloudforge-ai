@@ -1,0 +1,21 @@
+{
+  "prompt": "Inspect the two-provider example: random_id.suffix feeds aws_s3_bucket.archive, which selects aws.secondary. Which dependency description is correct?",
+  "options": [
+    {
+      "id": "choice-1",
+      "text": "Three plugin sources are required because every alias is a separate provider."
+    },
+    {
+      "id": "choice-2",
+      "text": "Only AWS is required because it consumes the generated random value."
+    },
+    {
+      "id": "choice-3",
+      "text": "Only random is required because it appears first in the expression graph."
+    },
+    {
+      "id": "choice-4",
+      "text": "Two plugin sources are required; secondary selects one AWS configuration."
+    }
+  ]
+}

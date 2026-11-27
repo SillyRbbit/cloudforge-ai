@@ -1,0 +1,21 @@
+{
+  "prompt": "A CI job must detect inconsistent HCL formatting without rewriting files. Which command fits that purpose?",
+  "options": [
+    {
+      "id": "choice-1",
+      "text": "terraform fmt -check"
+    },
+    {
+      "id": "choice-2",
+      "text": "terraform validate -json"
+    },
+    {
+      "id": "choice-3",
+      "text": "terraform plan -refresh-only"
+    },
+    {
+      "id": "choice-4",
+      "text": "terraform state list"
+    }
+  ]
+}

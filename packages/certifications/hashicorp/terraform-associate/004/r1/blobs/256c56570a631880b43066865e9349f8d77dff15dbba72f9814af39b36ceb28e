@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-3",
+  "explanation": "A replacement can destroy the existing object. The unchanged final count does not establish safety, and no execution or cleanup has been observed in this packet."
+}

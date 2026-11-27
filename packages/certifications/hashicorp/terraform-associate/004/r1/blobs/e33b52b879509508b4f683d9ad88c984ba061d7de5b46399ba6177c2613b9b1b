@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-1",
+  "explanation": "Aliases distinguish configurations of a provider, not independently selected versions of the same source within this configuration. Region and credentials remain configuration concerns."
+}

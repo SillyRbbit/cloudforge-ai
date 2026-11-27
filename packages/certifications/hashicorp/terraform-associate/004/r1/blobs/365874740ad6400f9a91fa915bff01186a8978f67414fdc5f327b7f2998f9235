@@ -1,0 +1,21 @@
+{
+  "prompt": "C17’s root calls module label. The child exposes display_name and keeps prefix as an internal local. Which root expression respects that interface?",
+  "options": [
+    {
+      "id": "choice-1",
+      "text": "var.label.prefix"
+    },
+    {
+      "id": "choice-2",
+      "text": "terraform_data.label.local.prefix"
+    },
+    {
+      "id": "choice-3",
+      "text": "module.label.display_name"
+    },
+    {
+      "id": "choice-4",
+      "text": "local.label.prefix"
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-4",
+  "explanation": "Diagnostic logs can contain sensitive data. Scope collection to the incident, protect the artifact and disable logging afterwards; logs neither sanitize secrets nor repair state."
+}

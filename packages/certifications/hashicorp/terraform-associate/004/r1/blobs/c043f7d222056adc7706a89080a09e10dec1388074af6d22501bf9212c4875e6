@@ -1,0 +1,21 @@
+{
+  "prompt": "A VCS-connected HCP workspace plans the repository root, but the intended configuration is in environments/dev. What should be checked before approving a run?",
+  "options": [
+    {
+      "id": "choice-1",
+      "text": "Only the execution mode, because it also selects the repository subdirectory."
+    },
+    {
+      "id": "choice-2",
+      "text": "The workspace repository, branch and working-directory integration settings for the exact commit."
+    },
+    {
+      "id": "choice-3",
+      "text": "Only the laptop’s current directory, because remote runs inherit it automatically."
+    },
+    {
+      "id": "choice-4",
+      "text": "Only the state filename, because it selects the repository subdirectory."
+    }
+  ]
+}

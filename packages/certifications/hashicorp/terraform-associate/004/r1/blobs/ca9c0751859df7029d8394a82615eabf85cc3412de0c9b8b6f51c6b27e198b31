@@ -1,0 +1,21 @@
+{
+  "prompt": "A team needs to block invalid input, but implements only a warning check. What is the relevant correction?",
+  "options": [
+    {
+      "id": "choice-1",
+      "text": "Use an input validation or appropriate blocking condition that enforces the stated requirement."
+    },
+    {
+      "id": "choice-2",
+      "text": "Hide the warning with sensitive so invalid input becomes valid."
+    },
+    {
+      "id": "choice-3",
+      "text": "Treat every warning check as equivalent to a failed precondition."
+    },
+    {
+      "id": "choice-4",
+      "text": "Move the check into a comment so the plan proceeds quietly."
+    }
+  ]
+}

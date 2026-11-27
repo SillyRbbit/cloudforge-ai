@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-2",
+  "explanation": "Secret retrieval and Terraform persistence are separate boundaries. A secret manager can improve issuance and rotation, while ordinary state/plan paths still need protection."
+}

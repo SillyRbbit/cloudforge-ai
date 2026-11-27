@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-2",
+  "explanation": "A relative filesystem source identifies the reviewed local directory. A registry-style address refers elsewhere, and module source selection is not a reference to an already instantiated module output."
+}

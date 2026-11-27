@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-2",
+  "explanation": "Initialization prepares the working directory’s backend and dependencies. It does not create configured resources, choose a remote execution workflow automatically or change module scoping."
+}
