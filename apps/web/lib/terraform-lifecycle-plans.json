@@ -1,0 +1,36 @@
+{
+  "terraformVersion": "1.12.2",
+  "plans": [
+    {
+      "source": "update.tfplan",
+      "address": "terraform_data.release",
+      "actions": [
+        "update"
+      ],
+      "before": {
+        "input": "blue",
+        "triggers_replace": 1
+      },
+      "after": {
+        "input": "green",
+        "triggers_replace": 1
+      }
+    },
+    {
+      "source": "replace.tfplan",
+      "address": "terraform_data.release",
+      "actions": [
+        "delete",
+        "create"
+      ],
+      "before": {
+        "input": "green",
+        "triggers_replace": 1
+      },
+      "after": {
+        "input": "green",
+        "triggers_replace": 2
+      }
+    }
+  ]
+}
