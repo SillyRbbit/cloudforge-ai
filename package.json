@@ -4,6 +4,7 @@
   "private": true,
   "workspaces": ["apps/web"],
   "scripts": {
+    "doctor": "python3 -B scripts/local_doctor.py",
     "dev": "node scripts/dev.mjs",
     "demo": "node scripts/dev.mjs --production",
     "build": "npm run build --workspace apps/web",
