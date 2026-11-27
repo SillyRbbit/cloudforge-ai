@@ -2,7 +2,8 @@
 from fastapi import Request
 from pydantic import BaseModel, Field, field_validator
 
-from . import enrolled_courses
+from . import delayed_claim, enrolled_courses, followups
+from .foundry_schemas import DelayedClaimReviewSummary
 from .models import StudyPlan
 from .planning import lesson_entry_id
 from .schemas import StrictInput, calendar_date
@@ -25,12 +26,15 @@ class ScheduledLesson(BaseModel):
 class EnrollmentPlan(BaseModel):
     revision: int
     entries: list[ScheduledLesson]
+    claim_reviews: list[DelayedClaimReviewSummary] = Field(default_factory=list, exclude_if=lambda reviews: not reviews)
 
 
-def view(plan):
-    if plan is None:
-        return {"revision": 0, "entries": []}
-    return {"revision": plan.revision, "entries": sorted(plan.entries, key=lambda row: (row["scheduled_date"], row["id"]))}
+def view(db, enrollment_id, plan):
+    from .main import now
+    entries = plan.entries if plan else []
+    return {"revision": plan.revision if plan else 0,
+            "entries": sorted(entries, key=lambda row: (row["scheduled_date"], row["id"])),
+            "claim_reviews": delayed_claim.enrolled_reviews(db, enrollment_id, followups.today(now()))}
 
 
 def attach_plan_routes(api):
@@ -47,7 +51,7 @@ def attach_plan_routes(api):
     def read_plan(enrollment_id: str, request: Request):
         with scoped_session(request, enrollment_id) as (db, enrollment):
             portable_scope(enrollment)
-            return view(db.get(StudyPlan, enrollment.id))
+            return view(db, enrollment.id, db.get(StudyPlan, enrollment.id))
 
     @api.put("/v1/enrollments/{enrollment_id}/study-plan", response_model=EnrollmentPlan)
     def schedule_lesson(enrollment_id: str, payload: LessonDate, request: Request):
@@ -60,7 +64,7 @@ def attach_plan_routes(api):
             entries = list(plan.entries) if plan else []
             existing = next((entry for entry in entries if entry["lesson_id"] == payload.lesson_id), None)
             if existing and existing["scheduled_date"] == payload.scheduled_date:
-                return view(plan)
+                return view(db, enrollment.id, plan)
             if payload.revision != (plan.revision if plan else 0):
                 raise APIError(409, "plan_revision", "Your study dates changed. Review the saved dates before saving.")
             if plan is None:
@@ -75,4 +79,4 @@ def attach_plan_routes(api):
                                 "lesson_id": payload.lesson_id, "scheduled_date": payload.scheduled_date})
             plan.entries = entries
             plan.revision += 1
-            return view(plan)
+            return view(db, enrollment.id, plan)

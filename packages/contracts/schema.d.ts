@@ -635,6 +635,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/dashboard/scheduled-reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Dashboard Scheduled Reviews */
+        get: operations["list_dashboard_scheduled_reviews_v1_dashboard_scheduled_reviews_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/enrollments": {
         parameters: {
             query?: never;
@@ -732,6 +749,74 @@ export interface paths {
         put?: never;
         /** Check Fresh Claim */
         post: operations["check_fresh_claim_v1_enrollments__enrollment_id__attempts__attempt_id__claim_practice_coach_claims__question_id___option_id__fresh_practice_checks_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/enrollments/{enrollment_id}/attempts/{attempt_id}/claim-practice-coach/claims/{question_id}/{option_id}/fresh-practice/delayed-review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Delayed Claim Review */
+        get: operations["read_delayed_claim_review_v1_enrollments__enrollment_id__attempts__attempt_id__claim_practice_coach_claims__question_id___option_id__fresh_practice_delayed_review_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/enrollments/{enrollment_id}/attempts/{attempt_id}/claim-practice-coach/claims/{question_id}/{option_id}/fresh-practice/delayed-review/checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check Delayed Claim Review */
+        post: operations["check_delayed_claim_review_v1_enrollments__enrollment_id__attempts__attempt_id__claim_practice_coach_claims__question_id___option_id__fresh_practice_delayed_review_checks_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/enrollments/{enrollment_id}/attempts/{attempt_id}/claim-practice-coach/claims/{question_id}/{option_id}/fresh-practice/delayed-review/schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Schedule Delayed Claim Review */
+        post: operations["schedule_delayed_claim_review_v1_enrollments__enrollment_id__attempts__attempt_id__claim_practice_coach_claims__question_id___option_id__fresh_practice_delayed_review_schedule_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/enrollments/{enrollment_id}/attempts/{attempt_id}/claim-practice-coach/claims/{question_id}/{option_id}/fresh-practice/delayed-review/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start Delayed Claim Review */
+        post: operations["start_delayed_claim_review_v1_enrollments__enrollment_id__attempts__attempt_id__claim_practice_coach_claims__question_id___option_id__fresh_practice_delayed_review_start_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2425,6 +2510,71 @@ export interface components {
              */
             lesson_id: string;
         };
+        /** DelayedClaimReviewSummary */
+        DelayedClaimReviewSummary: {
+            /** Attempt Id */
+            attempt_id: string;
+            /** Available */
+            available: boolean;
+            /** Enrollment Id */
+            enrollment_id: string;
+            /** Id */
+            id: string;
+            /** Option Id */
+            option_id: string;
+            /** Question Id */
+            question_id: string;
+            /** Reason */
+            reason: string;
+            /** Revision */
+            revision: number;
+            /** Scheduled Date */
+            scheduled_date: string | null;
+            /** Source Check Number */
+            source_check_number: number;
+            /** Source Practice Id */
+            source_practice_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "offered" | "scheduled" | "needs_repair" | "completed" | "skipped";
+            /** Suggested Date */
+            suggested_date: string;
+        };
+        /** DelayedClaimReviewView */
+        DelayedClaimReviewView: {
+            /** Attempt Id */
+            attempt_id: string;
+            /** Available */
+            available: boolean;
+            /** Enrollment Id */
+            enrollment_id: string;
+            /** Id */
+            id: string;
+            /** Option Id */
+            option_id: string;
+            practice: components["schemas"]["FreshClaimPracticeView"];
+            /** Question Id */
+            question_id: string;
+            /** Reason */
+            reason: string;
+            /** Revision */
+            revision: number;
+            /** Scheduled Date */
+            scheduled_date: string | null;
+            /** Source Check Number */
+            source_check_number: number;
+            /** Source Practice Id */
+            source_practice_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "offered" | "scheduled" | "needs_repair" | "completed" | "skipped";
+            /** Suggested Date */
+            suggested_date: string;
+        };
         /** DiagnosisChoice */
         DiagnosisChoice: {
             /**
@@ -2571,6 +2721,8 @@ export interface components {
         };
         /** EnrollmentPlan */
         EnrollmentPlan: {
+            /** Claim Reviews */
+            claim_reviews?: components["schemas"]["DelayedClaimReviewSummary"][];
             /** Entries */
             entries: components["schemas"]["ScheduledLesson"][];
             /** Revision */
@@ -4874,6 +5026,38 @@ export interface components {
             /** Scheduled Date */
             scheduled_date: string;
         };
+        /** ScheduledReviewEntry */
+        ScheduledReviewEntry: {
+            /** Attempt Id */
+            attempt_id: string | null;
+            /** Available */
+            available: boolean;
+            /** Enrollment Id */
+            enrollment_id: string;
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "cka_followup" | "cka_outage" | "ai103_claim";
+            /** Option Id */
+            option_id: string | null;
+            /** Question Id */
+            question_id: string | null;
+            /** Scheduled Date */
+            scheduled_date: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "scheduled" | "needs_repair";
+        };
+        /** ScheduledReviewList */
+        ScheduledReviewList: {
+            /** Reviews */
+            reviews: components["schemas"]["ScheduledReviewEntry"][];
+        };
         /** SelectorAnswer */
         SelectorAnswer: {
             citation: components["schemas"]["SourcePassage"] | null;
@@ -6296,6 +6480,26 @@ export interface operations {
             };
         };
     };
+    list_dashboard_scheduled_reviews_v1_dashboard_scheduled_reviews_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduledReviewList"];
+                };
+            };
+        };
+    };
     enroll_v1_enrollments_post: {
         parameters: {
             query?: never;
@@ -6525,6 +6729,154 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FreshClaimPracticeView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_delayed_claim_review_v1_enrollments__enrollment_id__attempts__attempt_id__claim_practice_coach_claims__question_id___option_id__fresh_practice_delayed_review_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                enrollment_id: string;
+                attempt_id: string;
+                question_id: string;
+                option_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DelayedClaimReviewView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_delayed_claim_review_v1_enrollments__enrollment_id__attempts__attempt_id__claim_practice_coach_claims__question_id___option_id__fresh_practice_delayed_review_checks_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                enrollment_id: string;
+                attempt_id: string;
+                question_id: string;
+                option_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FreshClaimAnswer"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DelayedClaimReviewView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    schedule_delayed_claim_review_v1_enrollments__enrollment_id__attempts__attempt_id__claim_practice_coach_claims__question_id___option_id__fresh_practice_delayed_review_schedule_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                enrollment_id: string;
+                attempt_id: string;
+                question_id: string;
+                option_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FollowupCommand"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DelayedClaimReviewView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_delayed_claim_review_v1_enrollments__enrollment_id__attempts__attempt_id__claim_practice_coach_claims__question_id___option_id__fresh_practice_delayed_review_start_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                enrollment_id: string;
+                attempt_id: string;
+                question_id: string;
+                option_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmptyInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DelayedClaimReviewView"];
                 };
             };
             /** @description Validation Error */

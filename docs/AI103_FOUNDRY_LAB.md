@@ -31,6 +31,14 @@ After checking, read the passage-specific explanation. If you missed the answer,
 
 CloudForge counts an item as seen when you start it. A correct first check on an unseen item earns **Correct first unassisted answer**. A successful check following a miss is a **Corrected answer**. When both items in the relevant set have been assigned, a correct first check on a previously seen item earns **Correct on repeat practice**.
 
+## Recheck this skill in three days
+
+Open the **Corrected answer** from your immediate fresh-claim practice. The review offer explains how your original selection and your correction led to the recommendation. Accept the suggested date, choose a different date, or skip. The suggested date is three calendar days after your correction. When you revisit an older correction whose suggested date has passed, the offer proposes today.
+
+Once scheduled, open the review from the dashboard or the AI-103 course study plan. Opening its details shows the date and the source evidence. On or after the scheduled date, explicitly start the review to receive a passage. Read it, decide whether it supports the new claim, and check your answer. You can return to the same assignment and reopen each submitted check individually.
+
+The server counts passages seen in both immediate and delayed practice. A correct first answer on an unseen item earns first unassisted credit. A correct first answer on a previously assigned item counts as repeat practice. If you miss, read the explanation and try the same claim again. Its successful correction and the earlier miss remain individually accessible alongside the original quiz and immediate practice history.
+
 ## Live prerequisites and price
 
 You need an Azure account and access to an active Azure subscription to run this live lab. If you don’t have one, you can create a free Azure account at https://azure.microsoft.com/en-us/pricing/purchase-options/azure-account. Eligible new users can use trial credits for eligible services. Azure resources can incur charges, so check the estimated lab cost and your available credits before starting.

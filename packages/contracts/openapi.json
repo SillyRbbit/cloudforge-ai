@@ -2018,6 +2018,184 @@
         "title": "CreateAttemptInput",
         "type": "object"
       },
+      "DelayedClaimReviewSummary": {
+        "properties": {
+          "attempt_id": {
+            "title": "Attempt Id",
+            "type": "string"
+          },
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "enrollment_id": {
+            "title": "Enrollment Id",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "option_id": {
+            "title": "Option Id",
+            "type": "string"
+          },
+          "question_id": {
+            "title": "Question Id",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "scheduled_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scheduled Date"
+          },
+          "source_check_number": {
+            "title": "Source Check Number",
+            "type": "integer"
+          },
+          "source_practice_id": {
+            "title": "Source Practice Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "offered",
+              "scheduled",
+              "needs_repair",
+              "completed",
+              "skipped"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "suggested_date": {
+            "title": "Suggested Date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "enrollment_id",
+          "attempt_id",
+          "question_id",
+          "option_id",
+          "source_practice_id",
+          "source_check_number",
+          "status",
+          "revision",
+          "reason",
+          "suggested_date",
+          "scheduled_date",
+          "available"
+        ],
+        "title": "DelayedClaimReviewSummary",
+        "type": "object"
+      },
+      "DelayedClaimReviewView": {
+        "properties": {
+          "attempt_id": {
+            "title": "Attempt Id",
+            "type": "string"
+          },
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "enrollment_id": {
+            "title": "Enrollment Id",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "option_id": {
+            "title": "Option Id",
+            "type": "string"
+          },
+          "practice": {
+            "$ref": "#/components/schemas/FreshClaimPracticeView"
+          },
+          "question_id": {
+            "title": "Question Id",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "scheduled_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scheduled Date"
+          },
+          "source_check_number": {
+            "title": "Source Check Number",
+            "type": "integer"
+          },
+          "source_practice_id": {
+            "title": "Source Practice Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "offered",
+              "scheduled",
+              "needs_repair",
+              "completed",
+              "skipped"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "suggested_date": {
+            "title": "Suggested Date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "enrollment_id",
+          "attempt_id",
+          "question_id",
+          "option_id",
+          "source_practice_id",
+          "source_check_number",
+          "status",
+          "revision",
+          "reason",
+          "suggested_date",
+          "scheduled_date",
+          "available",
+          "practice"
+        ],
+        "title": "DelayedClaimReviewView",
+        "type": "object"
+      },
       "DiagnosisChoice": {
         "properties": {
           "id": {
@@ -2483,6 +2661,13 @@
       },
       "EnrollmentPlan": {
         "properties": {
+          "claim_reviews": {
+            "items": {
+              "$ref": "#/components/schemas/DelayedClaimReviewSummary"
+            },
+            "title": "Claim Reviews",
+            "type": "array"
+          },
           "entries": {
             "items": {
               "$ref": "#/components/schemas/ScheduledLesson"
@@ -9949,6 +10134,105 @@
         "title": "ScheduledLesson",
         "type": "object"
       },
+      "ScheduledReviewEntry": {
+        "properties": {
+          "attempt_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attempt Id"
+          },
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "enrollment_id": {
+            "title": "Enrollment Id",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "cka_followup",
+              "cka_outage",
+              "ai103_claim"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "option_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Option Id"
+          },
+          "question_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Question Id"
+          },
+          "scheduled_date": {
+            "title": "Scheduled Date",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "scheduled",
+              "needs_repair"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "scheduled_date",
+          "enrollment_id",
+          "attempt_id",
+          "question_id",
+          "option_id",
+          "status",
+          "available"
+        ],
+        "title": "ScheduledReviewEntry",
+        "type": "object"
+      },
+      "ScheduledReviewList": {
+        "properties": {
+          "reviews": {
+            "items": {
+              "$ref": "#/components/schemas/ScheduledReviewEntry"
+            },
+            "title": "Reviews",
+            "type": "array"
+          }
+        },
+        "required": [
+          "reviews"
+        ],
+        "title": "ScheduledReviewList",
+        "type": "object"
+      },
       "SelectorAnswer": {
         "properties": {
           "citation": {
@@ -12190,6 +12474,24 @@
         "summary": "Save Course Position"
       }
     },
+    "/v1/dashboard/scheduled-reviews": {
+      "get": {
+        "operationId": "list_dashboard_scheduled_reviews_v1_dashboard_scheduled_reviews_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduledReviewList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Dashboard Scheduled Reviews"
+      }
+    },
     "/v1/enrollments": {
       "post": {
         "operationId": "enroll_v1_enrollments_post",
@@ -12587,6 +12889,300 @@
           }
         },
         "summary": "Check Fresh Claim"
+      }
+    },
+    "/v1/enrollments/{enrollment_id}/attempts/{attempt_id}/claim-practice-coach/claims/{question_id}/{option_id}/fresh-practice/delayed-review": {
+      "get": {
+        "operationId": "read_delayed_claim_review_v1_enrollments__enrollment_id__attempts__attempt_id__claim_practice_coach_claims__question_id___option_id__fresh_practice_delayed_review_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "enrollment_id",
+            "required": true,
+            "schema": {
+              "title": "Enrollment Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "attempt_id",
+            "required": true,
+            "schema": {
+              "title": "Attempt Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "question_id",
+            "required": true,
+            "schema": {
+              "title": "Question Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "option_id",
+            "required": true,
+            "schema": {
+              "title": "Option Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DelayedClaimReviewView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Delayed Claim Review"
+      }
+    },
+    "/v1/enrollments/{enrollment_id}/attempts/{attempt_id}/claim-practice-coach/claims/{question_id}/{option_id}/fresh-practice/delayed-review/checks": {
+      "post": {
+        "operationId": "check_delayed_claim_review_v1_enrollments__enrollment_id__attempts__attempt_id__claim_practice_coach_claims__question_id___option_id__fresh_practice_delayed_review_checks_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "enrollment_id",
+            "required": true,
+            "schema": {
+              "title": "Enrollment Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "attempt_id",
+            "required": true,
+            "schema": {
+              "title": "Attempt Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "question_id",
+            "required": true,
+            "schema": {
+              "title": "Question Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "option_id",
+            "required": true,
+            "schema": {
+              "title": "Option Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FreshClaimAnswer"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DelayedClaimReviewView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check Delayed Claim Review"
+      }
+    },
+    "/v1/enrollments/{enrollment_id}/attempts/{attempt_id}/claim-practice-coach/claims/{question_id}/{option_id}/fresh-practice/delayed-review/schedule": {
+      "post": {
+        "operationId": "schedule_delayed_claim_review_v1_enrollments__enrollment_id__attempts__attempt_id__claim_practice_coach_claims__question_id___option_id__fresh_practice_delayed_review_schedule_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "enrollment_id",
+            "required": true,
+            "schema": {
+              "title": "Enrollment Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "attempt_id",
+            "required": true,
+            "schema": {
+              "title": "Attempt Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "question_id",
+            "required": true,
+            "schema": {
+              "title": "Question Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "option_id",
+            "required": true,
+            "schema": {
+              "title": "Option Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FollowupCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DelayedClaimReviewView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Schedule Delayed Claim Review"
+      }
+    },
+    "/v1/enrollments/{enrollment_id}/attempts/{attempt_id}/claim-practice-coach/claims/{question_id}/{option_id}/fresh-practice/delayed-review/start": {
+      "post": {
+        "operationId": "start_delayed_claim_review_v1_enrollments__enrollment_id__attempts__attempt_id__claim_practice_coach_claims__question_id___option_id__fresh_practice_delayed_review_start_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "enrollment_id",
+            "required": true,
+            "schema": {
+              "title": "Enrollment Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "attempt_id",
+            "required": true,
+            "schema": {
+              "title": "Attempt Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "question_id",
+            "required": true,
+            "schema": {
+              "title": "Question Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "option_id",
+            "required": true,
+            "schema": {
+              "title": "Option Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmptyInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DelayedClaimReviewView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Delayed Claim Review"
       }
     },
     "/v1/enrollments/{enrollment_id}/attempts/{attempt_id}/claim-practice-coach/retry": {

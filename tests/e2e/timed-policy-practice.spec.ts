@@ -54,7 +54,9 @@ for (const mobile of [false, true]) {
         const { session } = await save('post', '/coach/start', { scope: 'networking-02' });
         expect(session).toMatchObject({ action: 'repair', target_id: networkExercise });
         const duePath = '/coach/followups/' + offer.id;
-        const due = await save('post', duePath, { command: 'accept', scheduled_date: new Date().toISOString().slice(0, 10), revision: offer.revision });
+        const repairDate = new Date(offer.suggested_date + 'T12:00:00Z');
+        repairDate.setUTCDate(repairDate.getUTCDate() - 3);
+        const due = await save('post', duePath, { command: 'accept', scheduled_date: repairDate.toISOString().slice(0, 10), revision: offer.revision });
         const dashboard = await save('post', '/coach/start', { scope: 'dashboard' });
         expect(dashboard.session).toMatchObject({ action: 'followup', target_id: due.id });
 

@@ -1,0 +1,38 @@
+[
+  {
+    "id": "beacon-cards",
+    "revision": 1,
+    "mistake": "extra_unsupported",
+    "passage": "A dispatch slip lists eight beacon cards for Birch Pier. Two cards were removed before the crate was sealed. The remaining cards were sealed inside.",
+    "claim": "Six beacon cards were sealed inside the crate.",
+    "supported": true,
+    "explanation": "Eight cards were listed and two were removed. The six remaining cards were sealed inside."
+  },
+  {
+    "id": "amber-trays",
+    "revision": 1,
+    "mistake": "extra_unsupported",
+    "passage": "A kiln report records the temperature of the top tray at noon. The top tray reached 90 degrees. There is no reading for the lower tray.",
+    "claim": "The lower tray reached 90 degrees at noon.",
+    "supported": false,
+    "explanation": "The noon reading of 90 degrees belongs to the top tray. The report gives no temperature for the lower tray."
+  },
+  {
+    "id": "reed-bundles",
+    "revision": 1,
+    "mistake": "missed_supported",
+    "passage": "The receipt lists four reed bundles for the morning class. A clerk crossed out the original room, Elm, and wrote Bay in its place. The quantity was unchanged.",
+    "claim": "The amended receipt assigns four reed bundles to Bay.",
+    "supported": true,
+    "explanation": "The clerk changed the room from Elm to Bay and kept the quantity at four."
+  },
+  {
+    "id": "slate-bins",
+    "revision": 1,
+    "mistake": "missed_supported",
+    "passage": "The stock sheet lists two slate bins in the workshop on Monday. On Thursday a courier collected two bins from the workshop. The pickup slip lists no material or bin identifiers.",
+    "claim": "The courier collected the two slate bins listed on Monday.",
+    "supported": false,
+    "explanation": "The pickup slip confirms the number and location, but gives no material or identifiers linking the collected bins to Monday’s slate bins."
+  }
+]

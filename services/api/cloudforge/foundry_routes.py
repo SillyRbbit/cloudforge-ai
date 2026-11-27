@@ -1,14 +1,15 @@
 """The learner may authorize, review or end a lab. Only the terminal records observations."""
 from fastapi import Request
 from fastapi.responses import JSONResponse
+from sqlalchemy.orm import Session
 
-from . import fresh_claim, foundry_claim_coach, foundry_claim_practice, foundry_lab as lab
+from . import delayed_claim, followups, fresh_claim, foundry_claim_coach, foundry_claim_practice, foundry_lab as lab
 from .enrollment_routes import scoped_session
-from .foundry_schemas import FreshClaimAnswer, FreshClaimPracticeView, FoundryClaimCoachView, FoundryClaimPracticeAccept, FoundryClaimPracticeView, FoundryLabAttempt, FoundryLabCollection, FoundryLabReview, FoundryLabStart
-from .schemas import EmptyInput
+from .foundry_schemas import DelayedClaimReviewView, ScheduledReviewList, FreshClaimAnswer, FreshClaimPracticeView, FoundryClaimCoachView, FoundryClaimPracticeAccept, FoundryClaimPracticeView, FoundryLabAttempt, FoundryLabCollection, FoundryLabReview, FoundryLabStart
+from .schemas import EmptyInput, FollowupCommand
 
 
-def attach_foundry_routes(api):
+def attach_foundry_routes(api, review_sources):
     base = "/v1/enrollments/{enrollment_id}/foundry-lab/attempts"
 
     @api.exception_handler(lab.FoundryError)
@@ -86,3 +87,36 @@ def attach_foundry_routes(api):
                           payload: FreshClaimAnswer, request: Request):
         with scoped_session(request, enrollment_id, mutate=True) as (db, enrollment):
             return fresh_claim.practice(db, enrollment, attempt_id, question_id, option_id, answer=payload)
+
+
+    delayed = fresh + "/delayed-review"
+
+    @api.get(delayed, response_model=DelayedClaimReviewView)
+    def read_delayed_claim_review(enrollment_id: str, attempt_id: str, question_id: str, option_id: str, request: Request):
+        with scoped_session(request, enrollment_id) as (db, enrollment):
+            return delayed_claim.review(db, enrollment, attempt_id, question_id, option_id)
+
+    @api.post(delayed + "/schedule", response_model=DelayedClaimReviewView)
+    def schedule_delayed_claim_review(enrollment_id: str, attempt_id: str, question_id: str, option_id: str,
+                                      payload: FollowupCommand, request: Request):
+        with scoped_session(request, enrollment_id, mutate=True) as (db, enrollment):
+            return delayed_claim.review(db, enrollment, attempt_id, question_id, option_id, schedule=payload)
+
+    @api.post(delayed + "/start", response_model=DelayedClaimReviewView)
+    def start_delayed_claim_review(enrollment_id: str, attempt_id: str, question_id: str, option_id: str,
+                                   payload: EmptyInput, request: Request):
+        with scoped_session(request, enrollment_id, mutate=True) as (db, enrollment):
+            return delayed_claim.review(db, enrollment, attempt_id, question_id, option_id, start=True)
+
+    @api.post(delayed + "/checks", response_model=DelayedClaimReviewView)
+    def check_delayed_claim_review(enrollment_id: str, attempt_id: str, question_id: str, option_id: str,
+                                   payload: FreshClaimAnswer, request: Request):
+        with scoped_session(request, enrollment_id, mutate=True) as (db, enrollment):
+            return delayed_claim.review(db, enrollment, attempt_id, question_id, option_id, answer=payload)
+
+    @api.get("/v1/dashboard/scheduled-reviews", response_model=ScheduledReviewList)
+    def list_dashboard_scheduled_reviews(request: Request):
+        from .main import now, session_from_request
+        with Session(api.state.engine) as db:
+            auth = session_from_request(db, request, required=True)
+            return delayed_claim.dashboard(db, auth.user_id, followups.today(now()), review_sources)

@@ -39,9 +39,12 @@ export function courseLocation(hash: string, search: string): "catalog" | "inval
         const detail = { page: "claim-coach" as const, id, attempt: target, claim: { question: more[2], option: more[3] } };
         if (more.length === 4) return detail;
         if (more[4] === "fresh-practice") {
-          if (more.length === 5) return { ...detail, fresh: true };
-          if (more.length === 7 && more[5] === "checks" && /^[1-9]\d*$/.test(more[6]) && Number.isSafeInteger(Number(more[6]))) {
-            return { ...detail, fresh: true, check: Number(more[6]) };
+          const delayed = more[5] === "delayed-review";
+          const review = delayed ? { ...detail, fresh: true, delayed: true } : { ...detail, fresh: true };
+          const rest = more.slice(delayed ? 6 : 5);
+          if (!rest.length) return review;
+          if (rest.length === 2 && rest[0] === "checks" && /^[1-9]\d*$/.test(rest[1]) && Number.isSafeInteger(Number(rest[1]))) {
+            return { ...review, check: Number(rest[1]) };
           }
         }
       }

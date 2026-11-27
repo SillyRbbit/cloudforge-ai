@@ -10,7 +10,7 @@ from sqlalchemy import select, text
 
 from cloudforge import fresh_claim, foundry_lab as lab, main
 from cloudforge.database import initialize, write_session
-from cloudforge.models import AuthSession, Enrollment, FoundryFreshClaimCheck as Check, FoundryFreshClaimPractice as Practice, User
+from cloudforge.models import FoundryDelayedClaimCheck, FoundryDelayedClaimReview, AuthSession, Enrollment, FoundryFreshClaimCheck as Check, FoundryFreshClaimPractice as Practice, User
 from conftest import ORIGIN
 from test_foundry_claim_coach import linked, submit
 from test_foundry_claim_practice import ledger, quiz
@@ -187,6 +187,8 @@ def test_schema25_migration_preserves_preexisting_results_and_links(app, client,
     path = practice_path(client, attempt)
     before = ledger(engine)
     with engine.begin() as db:
+        FoundryDelayedClaimCheck.__table__.drop(db)
+        FoundryDelayedClaimReview.__table__.drop(db)
         Check.__table__.drop(db)
         Practice.__table__.drop(db)
         db.execute(text("UPDATE schema_version SET version=25 WHERE id=1"))
