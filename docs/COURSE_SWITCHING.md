@@ -1,5 +1,7 @@
 # Certification catalog and course switching
 
+The catalog now uses the searchable **CloudForge Certification Library**. Combine provider filters with a course-name or exam-code search, inspect **Lab requirements**, and distinguish **Available**, **Enrolled** and **Planned** courses. Planned entries cannot be enrolled in. [Library states, source review and lab requirements](CERTIFICATION_LIBRARY.md)
+
 Open **Certification catalog** in the signed-in workspace. Each card shows the vendor, exam edition, published release and direct coverage. Your existing CKA enrollment appears automatically. A portable course appears when its reviewed release has been activated in the local operator registry. CKA is the full training course. The [Microsoft AI-103 course](AI103_COURSE.md) covers five domains and retains both earlier pilot releases. [Registry operator guide](CERTIFICATION_REGISTRY.md)
 
 - **Enroll** binds your account to that edition and release. Enrollment opens an overview. You choose when to start studying, schedule a lesson or start a timed check.

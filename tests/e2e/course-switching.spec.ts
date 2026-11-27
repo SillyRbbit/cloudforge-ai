@@ -13,7 +13,7 @@ function seedCatalog(registryPath: string) {
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const link = (page: Page, name: string) => page.getByRole('link', { name, exact: true });
 const card = (page: Page, name: string) => page.getByRole('article', { name, exact: true });
-const catalogHeading = (page: Page) => page.getByRole('heading', { name: 'Certification catalog', exact: true });
+const catalogHeading = (page: Page) => page.getByRole('heading', { name: 'CloudForge Certification Library', exact: true });
 
 function mutation(page: Page, path: string, method: string) {
   return page.waitForResponse(response =>
