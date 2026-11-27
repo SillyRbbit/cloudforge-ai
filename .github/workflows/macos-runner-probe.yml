@@ -19,11 +19,8 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
-      - uses: actions/setup-python@v7
-        with:
-          python-version: '3.12'
-      - name: Prepare the Mac's offline kubectl client
-        run: bash scripts/setup-ci-macos-kubectl.sh
+      - name: Prepare native Python and the offline kubectl client
+        run: bash scripts/setup-ci-macos-tools.sh
       - run: ./scripts/setup.sh
       - run: python3 -m unittest discover -s tests/ci
       - run: npm run content:validate
