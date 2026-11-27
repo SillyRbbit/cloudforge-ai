@@ -39,3 +39,11 @@ Open a numbered **Delayed criterion review** result and select **Coach me after 
 After a miss, open the saved check to read its feedback before deciding whether to try again. After a fresh first unassisted pass, the coach looks for another eligible criterion with less independent evidence. Hints, corrections, and repeat passes keep their recorded labels. A subsequent assessment miss on the same released question can change the recommended action while the earlier evidence remains accessible.
 
 Due reviews retain their place in the study plan. You can defer a due review for one coaching session, resume unfinished work, or explicitly switch to the recommendation. Opening the coach does not start a retry.
+
+## View evidence by criterion
+
+In the AI-103 release 3 course, select **Show my AI-103 evidence by criterion**. The view groups the seven assessment forms’ 23 scored criteria by domain. The assessment name distinguishes questions that share an objective.
+
+Use a criterion’s links to compare the original assessment finding, a numbered immediate practice check and its delayed result. The current finding can be an unresolved miss even when an earlier delayed check earned first unassisted credit. A correction retains the hint use recorded on that check. From a delayed result you can open the coach for that exact check.
+
+Filters narrow the evidence on screen. You can inspect a result and return without starting practice, moving a review date or switching your active coaching session.
