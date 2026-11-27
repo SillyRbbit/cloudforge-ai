@@ -28,6 +28,12 @@ The [local lab guide](../labs/terraform-local/README.md) provides three reproduc
 
 In the Certification Library, open **View setup guide** on the Terraform Associate (004) release 1 card before or after enrollment. You can start lessons and scored assessments with just the local app. If you choose terminal practice, the guide links to the three CLI exercises and their cleanup instructions. Preparation checkboxes are temporary self-reports. An imported doctor report shows observations from the time recorded in the file.
 
+## Compare two supplied lifecycle plans
+
+In **Certification catalog → HashiCorp → View setup guide**, choose **Compare Terraform plans** on the 004 release 1 card. You can use it before or after enrollment. Read the current and proposed attribute values, predict what happens to the existing instance in each plan, then choose **Show plan details**. Compare the resource address, the ordered actions and the input that changed. **Reset comparison** clears both choices and hides the details. Closing the exercise or leaving the guide also clears your predictions. This unscored exercise works in the browser.
+
+Both excerpts come from the [local lifecycle fixture](../labs/terraform-local/lifecycle/main.tf). The [repository fixture check](../scripts/check-terraform-labs.py) ran Terraform CLI 1.12.2 in a fresh disposable directory. Plan A comes from `terraform show -json update.tfplan` after changing `var.label` from blue to green. The check applied that saved update. Plan B comes from `terraform show -json replace.tfplan` with the label still green and `var.generation` changed from 1 to 2. Its proposed delete/create sequence was inspected only. The check later applied a separate destroy plan and observed an empty state list. The browser uses [selected teaching fields](../apps/web/lib/terraform-lifecycle-plans.json) from the two resource changes.
+
 ## Audit and explicit installation
 
 Use the project's existing Python environment. These audit commands read the course and verify deterministic generation, the captured objective inventory, activity grouping, public/private separation and actual review records:
@@ -63,7 +69,7 @@ CLOUDFORGE_API_URL="http://127.0.0.1:$CLOUDFORGE_API_PORT" npm run build
 npm run demo
 ```
 
-Open the printed loopback URL and create a disposable owner account. In **Certification catalog**, filter by **HashiCorp** and open **View setup guide** on the release 1 card. To see the enrolled view, close the guide, choose **Enroll**, then return through **Switch course** and reopen the guide. These paths keep the original learner database and registry separate. Stop only this demo with Ctrl+C. Keep its private directory to resume the same work; remove it only when the disposable records are no longer needed. Do not use the terminal lab approval or credentials from a CKA environment.
+Open the printed loopback URL and create a disposable owner account. In **Certification catalog**, filter by **HashiCorp** and open **View setup guide** on the release 1 card. Choose **Compare Terraform plans** and try the [prediction and reveal steps](#compare-two-supplied-lifecycle-plans). To see the enrolled view, close the guide, choose **Enroll**, then return through **Switch course** and reopen the guide. These paths keep the original learner database and registry separate. Stop only this demo with Ctrl+C. Keep its private directory to resume the same work; remove it only when the disposable records are no longer needed. Do not use the terminal lab approval or credentials from a CKA environment.
 
 ## Rollback and historical records
 

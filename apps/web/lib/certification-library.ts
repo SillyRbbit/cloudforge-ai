@@ -4,6 +4,7 @@ import type { CertificationCard } from "./types";
 // Names and sources reviewed 2026-11-26; see docs/CERTIFICATION_LIBRARY.md.
 export type CourseIcon = "kubernetes" | "ai" | "devops" | "cloud" | "terraform" | "security" | "book";
 export type SetupGuide = {
+  compareTerraformPlans?: boolean;
   preparation: { label: string; detail: string }[];
   steps: string[];
   evidence: string;
@@ -113,6 +114,7 @@ const terraformRunbooks = "https://github.com/SillyRbbit/cloudforge-ai/blob/d65f
 const terraformLabs = terraformRunbooks + "labs/terraform-local/README.md";
 
 const terraformSetup: SetupGuide = {
+  compareTerraformPlans: true,
   preparation: [
     { label: "I have a fresh disposable directory for my chosen lab.",
       detail: "Follow the lab guide to copy one exercise and configure the CLI to use only built-in resources." },
