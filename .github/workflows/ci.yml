@@ -52,6 +52,12 @@ jobs:
       - run: python3 -m unittest discover -s tests/ci
       - run: npm run content:validate
       - run: npm run test:packages
+      - name: Check the runner's offline Kustomize client
+        env:
+          KUBECONFIG: /dev/null
+        run: |
+          timeout 30s kubectl version --client -o json
+          timeout 30s kubectl kustomize labs/cka-local/reporting > /dev/null
       - run: npm run test:api
       - run: npm run test:live-lab
       - run: npm run test:content-upgrade
@@ -85,6 +91,13 @@ jobs:
         env:
           CLOUDFORGE_API_URL: http://127.0.0.1:8001
       - run: npx playwright install --with-deps chromium
+      - name: Check the runner's offline Kustomize client
+        if: needs.post-merge.result != 'success' || needs.post-merge.outputs.mode != 'smoke'
+        env:
+          KUBECONFIG: /dev/null
+        run: |
+          timeout 30s kubectl version --client -o json
+          timeout 30s kubectl kustomize labs/cka-local/reporting > /dev/null
       - id: e2e
         name: >-
           Full browser shard ${{ matrix.shard }}/4 at ${{ github.sha }}
