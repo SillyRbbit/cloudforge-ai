@@ -50,6 +50,7 @@ jobs:
           python-version: '3.12'
       - run: ./scripts/setup.sh
       - run: python3 -m unittest discover -s tests/ci
+      - run: node --test tests/ci/e2e-isolation.test.mjs
       - run: npm run content:validate
       - run: npm run test:packages
       - name: Check the runner's offline Kustomize client
@@ -87,9 +88,6 @@ jobs:
         with:
           python-version: '3.12'
       - run: ./scripts/setup.sh
-      - run: npm run build
-        env:
-          CLOUDFORGE_API_URL: http://127.0.0.1:8001
       - name: Install Chromium
         shell: bash
         run: |
@@ -109,23 +107,17 @@ jobs:
         name: >-
           Full browser shard ${{ matrix.shard }}/4 at ${{ github.sha }}
         if: needs.post-merge.result != 'success' || needs.post-merge.outputs.mode != 'smoke'
-        run: npm run test:e2e -- --shard=${{ matrix.shard }}/4
-        env:
-          CLOUDFORGE_TEST_BUILT_WEB_DIR: apps/web
+        run: npm run test:e2e -- --build --shard=${{ matrix.shard }}/4
       - id: smoke
         name: Start the merged app and sign in
         if: needs.post-merge.result == 'success' && needs.post-merge.outputs.mode == 'smoke'
-        run: npm run test:e2e -- --smoke
-        env:
-          CLOUDFORGE_TEST_BUILT_WEB_DIR: apps/web
+        run: npm run test:e2e -- --build --smoke
       - name: Upload browser failure diagnostics
-        if: ${{ !success() && (steps.e2e.outcome == 'failure' || steps.e2e.outcome == 'cancelled' || steps.smoke.outcome == 'failure' || steps.smoke.outcome == 'cancelled') }}
+        if: ${{ !success() && (steps.e2e.outputs.diagnostics || steps.smoke.outputs.diagnostics) && (steps.e2e.outcome == 'failure' || steps.e2e.outcome == 'cancelled' || steps.smoke.outcome == 'failure' || steps.smoke.outcome == 'cancelled') }}
         uses: actions/upload-artifact@v7
         with:
           name: browser-failures-${{ matrix.shard }}-${{ github.run_attempt }}
-          path: |
-            test-results/
-            work/e2e-server.log
+          path: ${{ steps.e2e.outputs.diagnostics || steps.smoke.outputs.diagnostics }}
           retention-days: 7
 
   browser:
