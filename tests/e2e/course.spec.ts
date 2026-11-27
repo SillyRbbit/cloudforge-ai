@@ -178,7 +178,7 @@ for (const mobile of [false, true]) {
       expect((await read('/exercise-results/'+miss.id)).score).toBe(4);
       expect(await read('/course')).toEqual(courseBefore);
       await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
-      await page.screenshot({path:'work/course-verification/final-'+(mobile?'mobile':'desktop')+'.png'});
+      await page.screenshot({path:test.info().outputPath('final-'+(mobile?'mobile':'desktop')+'.png')});
     });
   });
 }

@@ -1,6 +1,5 @@
 import { devices, type Page } from '@playwright/test';
 import type { StudyPlan } from '../../apps/web/lib/types';
-import { mkdir } from 'node:fs/promises';
 import { test, expect } from './coach-fixture';
 import { account, broadPolicy, gradedPractical, networkExercise, saveNetworkMiss, seedPolicyRepair, setupOwner, validPolicy } from './learner-fixture';
 import { preflightWithoutCluster, seedPracticalObservations, seedStorageObservations } from './live-lab-operator';
@@ -228,8 +227,7 @@ async function acceptVisibleOffer(page: Page, review: { id: string; suggested_da
 
 async function capture(page: Page, name: string) {
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await mkdir('work', { recursive: true });
-  await page.screenshot({ path: `work/coach-${name}.png`, animations: 'disabled' });
+  await page.screenshot({ path: test.info().outputPath(`coach-${name}.png`), animations: 'disabled' });
 }
 
 const checkpointPath = '/checkpoints/outage';
