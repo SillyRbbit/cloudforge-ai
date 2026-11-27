@@ -45,6 +45,18 @@ for (const device of ['desktop', 'emulated Pixel 7'] as const) {
       test.setTimeout(90_000);
       const { url, databasePath } = coachApp;
       const { read, save } = account(page, url);
+      page.on("console", message => { if (message.text().startsWith("ROUTE DEBUG")) console.log(device, message.text()); });
+      page.on("dialog", dialog => console.log(device, "ROUTE DEBUG dialog", dialog.type()));
+      await page.addInitScript(() => {
+        for (const event of ["hashchange", "popstate", "beforeunload"]) {
+          window.addEventListener(event, () => console.debug("ROUTE DEBUG", event, location.hash, document.activeElement?.getAttribute("data-testid")));
+        }
+        const replace = history.replaceState.bind(history);
+        history.replaceState = (state, title, url) => {
+          console.debug("ROUTE DEBUG replaceState", location.hash, String(url).split("#").at(-1), new Error().stack);
+          return replace(state, title, url);
+        };
+      });
       await setupOwner(page, url);
       await page.getByRole('button', { name: 'Objective map', exact: true }).click();
       for (const id of [network, storage, 'troubleshooting-05']) {
