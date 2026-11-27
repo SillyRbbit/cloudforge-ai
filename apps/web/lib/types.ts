@@ -60,6 +60,10 @@ export type EnrollmentProgress = components["schemas"]["EnrollmentProgress"];
 export type EnrolledLesson = components["schemas"]["EnrolledLessonView"];
 export type EnrolledLessonSummary = components["schemas"]["EnrolledLessonSummary"];
 export type EnrollmentAttempt = components["schemas"]["EnrollmentAttemptResponse"];
+export type AI103Activity = components["schemas"]["AI103Activity"];
+export type AI103PlannedBlock = components["schemas"]["AI103PlannedBlock"];
+export type AI103CoachView = components["schemas"]["AI103CoachView"];
+export type AI103CoachCommand = components["schemas"]["AI103CoachCommand"];
 
 export type FoundryAttempt = components["schemas"]["FoundryLabAttempt"];
 export type FoundryList = components["schemas"]["FoundryLabCollection"];

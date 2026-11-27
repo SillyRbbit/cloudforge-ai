@@ -1,6 +1,247 @@
 {
   "components": {
     "schemas": {
+      "AI103Activity": {
+        "properties": {
+          "deadline_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deadline At"
+          },
+          "evidence_href": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence Href"
+          },
+          "href": {
+            "title": "Href",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "title",
+          "reason",
+          "href",
+          "evidence_href",
+          "deadline_at"
+        ],
+        "title": "AI103Activity",
+        "type": "object"
+      },
+      "AI103CoachCommand": {
+        "additionalProperties": false,
+        "properties": {
+          "block_id": {
+            "anyOf": [
+              {
+                "maxLength": 36,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Block Id"
+          },
+          "command": {
+            "enum": [
+              "start",
+              "switch",
+              "end",
+              "plan",
+              "budget",
+              "finish_block"
+            ],
+            "title": "Command",
+            "type": "string"
+          },
+          "decision_key": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Decision Key",
+            "type": "string"
+          },
+          "scheduled_date": {
+            "anyOf": [
+              {
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scheduled Date"
+          },
+          "session_revision": {
+            "minimum": 0.0,
+            "title": "Session Revision",
+            "type": "integer"
+          },
+          "weekly_minutes": {
+            "anyOf": [
+              {
+                "maximum": 600.0,
+                "minimum": 15.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weekly Minutes"
+          }
+        },
+        "required": [
+          "command",
+          "decision_key",
+          "session_revision"
+        ],
+        "title": "AI103CoachCommand",
+        "type": "object"
+      },
+      "AI103CoachView": {
+        "properties": {
+          "active": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AI103Activity"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "blocks": {
+            "items": {
+              "$ref": "#/components/schemas/AI103PlannedBlock"
+            },
+            "title": "Blocks",
+            "type": "array"
+          },
+          "date_reason": {
+            "title": "Date Reason",
+            "type": "string"
+          },
+          "dates": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Dates",
+            "type": "object"
+          },
+          "decision_key": {
+            "title": "Decision Key",
+            "type": "string"
+          },
+          "recommendation": {
+            "$ref": "#/components/schemas/AI103Activity"
+          },
+          "scopes": {
+            "items": {
+              "$ref": "#/components/schemas/AI103Scope"
+            },
+            "title": "Scopes",
+            "type": "array"
+          },
+          "session_revision": {
+            "title": "Session Revision",
+            "type": "integer"
+          },
+          "unfinished": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AI103Activity"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "weekly_minutes": {
+            "title": "Weekly Minutes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "recommendation",
+          "unfinished",
+          "active",
+          "scopes",
+          "decision_key",
+          "session_revision",
+          "weekly_minutes",
+          "dates",
+          "date_reason",
+          "blocks"
+        ],
+        "title": "AI103CoachView",
+        "type": "object"
+      },
+      "AI103PlannedBlock": {
+        "properties": {
+          "activity": {
+            "$ref": "#/components/schemas/AI103Activity"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "scheduled_date": {
+            "title": "Scheduled Date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "scheduled_date",
+          "activity"
+        ],
+        "title": "AI103PlannedBlock",
+        "type": "object"
+      },
+      "AI103Scope": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title"
+        ],
+        "title": "AI103Scope",
+        "type": "object"
+      },
       "ActiveCertificationRelease": {
         "properties": {
           "certification_id": {
@@ -2666,6 +2907,13 @@
               "$ref": "#/components/schemas/DelayedClaimReviewSummary"
             },
             "title": "Claim Reviews",
+            "type": "array"
+          },
+          "coach_blocks": {
+            "items": {
+              "$ref": "#/components/schemas/AI103PlannedBlock"
+            },
+            "title": "Coach Blocks",
             "type": "array"
           },
           "entries": {
@@ -13374,6 +13622,112 @@
           }
         },
         "summary": "Submit"
+      }
+    },
+    "/v1/enrollments/{enrollment_id}/coach": {
+      "get": {
+        "operationId": "read_coach_v1_enrollments__enrollment_id__coach_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "enrollment_id",
+            "required": true,
+            "schema": {
+              "title": "Enrollment Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "scope",
+            "required": false,
+            "schema": {
+              "default": "course",
+              "title": "Scope",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AI103CoachView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Coach"
+      },
+      "post": {
+        "operationId": "choose_v1_enrollments__enrollment_id__coach_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "enrollment_id",
+            "required": true,
+            "schema": {
+              "title": "Enrollment Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "scope",
+            "required": false,
+            "schema": {
+              "default": "course",
+              "title": "Scope",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AI103CoachCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AI103CoachView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Choose"
       }
     },
     "/v1/enrollments/{enrollment_id}/competency-connections": {

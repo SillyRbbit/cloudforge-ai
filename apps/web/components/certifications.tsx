@@ -7,13 +7,14 @@ import { ArchivedCheckpoint } from "./checkpoint";
 import { CompetencyConnections } from "./competency-connections";
 import { FoundryEntry, FoundryLab } from "./foundry-lab";
 import { EnrollmentPlan } from "./enrollment-plan";
+import { AI103CourseCoach } from "./ai103-course-coach";
 import { ClaimPracticeCoach, type ClaimCoachLocation } from "./claim-practice-coach";
 import { EnrollmentPractice } from "./enrollment-practice";
 
 import type { CertificationCatalog, CertificationCard, EnrollmentCreated, EnrollmentProgress,
   EnrolledLesson } from "../lib/types";
 type Controls = { csrf: string; onSessionError: (error: unknown) => Promise<boolean> };
-export type CourseLocation = { id: string; page: "overview" | "resume" | "lessons" | "attempts"; target: string };
+export type CourseLocation = { id: string; page: "overview" | "completion" | "resume" | "lessons" | "attempts"; target: string; finding?: string };
 export const catalogHref = "#certifications";
 const encode = encodeURIComponent;
 
@@ -33,6 +34,11 @@ export function courseLocation(hash: string, search: string): "catalog" | "inval
   try {
     const [, id, page, target, ...more] = hash.slice(1).split("/").map(decodeURIComponent);
     if (!id) return "invalid";
+    if (page === "coach" && target && !more.length) return { id, page: "overview", target };
+    if (page === "completion" && !target && !more.length) return { id, page, target: "" };
+    if (page === "attempts" && target && more.length === 2 && more[0] === "findings" && more[1]) {
+      return { id, page, target, finding: more[1] };
+    }
     if (page === "attempts" && target && more[0] === "coach") {
       if (more.length === 1) return { page: "claim-coach", id, attempt: target };
       if (more[1] === "claims" && more[2] && more[3]) {
@@ -133,6 +139,8 @@ function EnrollmentWorkspace({ route, csrf, onSessionError, onDirty }: Controls 
   const root = "#" + api.slice(1);
   const state = useSavedRecord<EnrollmentProgress>(api + "/progress", onSessionError);
   const mutation = useSavedMutation(onSessionError);
+  const [planVersion, setPlanVersion] = useState(0);
+  const [coachVersion, setCoachVersion] = useState(0);
   const resume = state.data && resumeUrl(state.data, root);
   useEffect(() => {
     if (route.page === "resume" && resume) window.location.replace(resume);
@@ -140,6 +148,11 @@ function EnrollmentWorkspace({ route, csrf, onSessionError, onDirty }: Controls 
   if (!state.data) return <Loading {...state} />;
   if (route.page === "resume") return <p role="status">Opening your saved activity…</p>;
   const {course, lessons, attempts, study_path: studyPath} = state.data;
+  const hasCoach = course.vendor_id === "microsoft" && course.certification_id === "ai-103"
+    && course.exam_version === "2026-04-16" && course.enrolled_revision === 3;
+  if (!hasCoach && ((route.page === "overview" && route.target) || route.page === "completion" || route.finding)) {
+    return <><h1>Course link unavailable</h1><a href={root}>Course overview</a></>;
+  }
   const pathIndex = studyPath?.indexOf(route.target) ?? -1;
   const nextId = pathIndex >= 0 ? studyPath?.[pathIndex + 1] : undefined;
   const nextLesson = lessons.find(l => l.id === nextId);
@@ -154,8 +167,9 @@ function EnrollmentWorkspace({ route, csrf, onSessionError, onDirty }: Controls 
   return <>
     <nav aria-label="Course navigation" className="course-tools button-row">{route.page !== "overview" && <span className="small-note">{course.title} · {course.exam_version}</span>}{route.page !== "overview" && <a className="text-button" href={root}>Course overview</a>}
       <a className="text-button" href={catalogHref}>Switch course</a></nav>
-    {route.page === "lessons" ? <PortableLesson id={route.target} nextLesson={nextLesson} openLesson={openLesson} api={api} root={root} courseTitle={course.title} csrf={csrf} onSessionError={onSessionError} />
-      : route.page === "attempts" ? <EnrollmentPractice root={root} path={api + "/attempts/" + encode(route.target)} courseTitle={course.title} csrf={csrf} onDirty={onDirty} onSessionError={onSessionError} />
+    {route.page === "completion" ? <CourseRecord progress={state.data} root={root} />
+      : route.page === "lessons" ? <PortableLesson id={route.target} nextLesson={nextLesson} openLesson={openLesson} api={api} root={root} courseTitle={course.title} csrf={csrf} onSessionError={onSessionError} />
+      : route.page === "attempts" ? <EnrollmentPractice root={root} path={api + "/attempts/" + encode(route.target)} finding={route.finding} courseTitle={course.title} csrf={csrf} onDirty={onDirty} onSessionError={onSessionError} />
       : <>
         <CourseHeading title={course.title} context={context} />
         <section className="course-start" aria-label="Course progress"><h2>Your progress</h2>
@@ -167,21 +181,44 @@ function EnrollmentWorkspace({ route, csrf, onSessionError, onDirty }: Controls 
             {course.is_cka && <a className="text-button" href="/?course=cka#course">Open CKA course</a>}</div>
         </section>
         {mutation.error && <p role="alert" className="notice error">{mutation.error}</p>}
-        {course.vendor_id === "microsoft" && course.certification_id === "ai-103" && course.exam_version === "2026-04-16" && course.enrolled_revision === 3 &&
-          <FoundryEntry enrollmentId={route.id} onSessionError={onSessionError} />}
+        {hasCoach && <>
+          <AI103CourseCoach key={coachVersion} scope={route.target || "course"} enrollmentId={route.id}
+            csrf={csrf} onSessionError={onSessionError} onPlanChanged={() => setPlanVersion(v => v + 1)} />
+          <FoundryEntry enrollmentId={route.id} onSessionError={onSessionError} />
+        </>}
         <CompetencyConnections enrollmentId={route.id} onSessionError={onSessionError} />
         <section aria-label="Course lessons"><h2>{studyPath ? "Study path" : "Lessons"}</h2><div className="cert-grid">{lessons.map(l=><article key={l.id} className="cert-card" aria-label={l.title}>
           {studyPath && <p className="eyebrow">{studyPath.includes(l.id) ? `Step ${studyPath.indexOf(l.id) + 1} of ${studyPath.length}` : "Supplementary practice"}</p>}
           <h3>{l.title}</h3>{l.domains?.length === 1 && <p>{l.domains[0]}</p>}<p>{l.completed ? "Studied · " : ""}{l.question_count} practice questions</p>
           <button className="button secondary" disabled={mutation.pending} onClick={()=>openLesson(l.id)}>{l.practice_only ? "Open practice" : "Open lesson"}</button>
         </article>)}</div></section>
-        {!course.is_cka && <EnrollmentPlan enrollmentId={route.id} csrf={csrf} onDirty={onDirty} onOpenLesson={openLesson} lessons={lessons.filter(l=>!l.practice_only)} />}
+        {!course.is_cka && <EnrollmentPlan enrollmentId={route.id} csrf={csrf} onDirty={onDirty} onOpenLesson={openLesson}
+          refreshVersion={planVersion} onDateSaved={() => setCoachVersion(v => v + 1)} lessons={lessons.filter(l=>!l.practice_only)} />}
         {attempts.length > 0 && <section aria-label="Saved practice" className="course-syllabus"><h2>Saved practice</h2>
           <ul className="cert-attempts">{attempts.map(a=><li key={a.id}><span>{lessons.find(l=>l.id===a.lesson_id)?.title ?? a.lesson_id}
             {" · "}{a.status === "in_progress" ? "In progress" : `${a.score} / ${a.total}`}</span>
             <a className="text-button" href={course.is_cka ? (a.status === "in_progress" ? "/?course=cka#practice/" + encode(a.lesson_id) + "/" + encode(a.id) : "/#history/" + encode(a.id) + "/" + encode(a.lesson_id)) : root + "/attempts/" + encode(a.id)}>{a.status === "in_progress" ? "Resume practice" : "Open result"}</a></li>)}</ul>
         </section>}
       </>}
+  </>;
+}
+
+function CourseRecord({ progress, root }: { progress: EnrollmentProgress; root: string }) {
+  const path = progress.study_path ?? [];
+  return <>
+    <CourseHeading title="Course completion record" context={progress.course.title} />
+    <p>Study marks are self-reported. Each score opens the saved local assessment.</p>
+    <ul className="course-syllabus">{path.map(id => {
+      const lesson = progress.lessons.find(row => row.id === id);
+      if (!lesson) return null;
+      const results = progress.attempts.filter(a => a.lesson_id === id);
+      return <li key={id}><a href={root + "/lessons/" + encode(id)}>{lesson.title}</a>
+        {" · "}{lesson.completed ? "Marked studied" : "No study mark"}
+        {results.length > 0 && <ul>{results.map(a => <li key={a.id}><a href={root + "/attempts/" + encode(a.id)}>
+          {a.status === "in_progress" ? "Resume assessment" : (a.status === "expired" ? "Expired" : "Submitted") + " · " + a.score + " / " + a.total}
+        </a></li>)}</ul>}
+      </li>;
+    })}</ul>
   </>;
 }
 

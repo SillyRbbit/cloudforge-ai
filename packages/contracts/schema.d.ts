@@ -874,6 +874,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/enrollments/{enrollment_id}/coach": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Coach */
+        get: operations["read_coach_v1_enrollments__enrollment_id__coach_get"];
+        put?: never;
+        /** Choose */
+        post: operations["choose_v1_enrollments__enrollment_id__coach_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/enrollments/{enrollment_id}/competency-connections": {
         parameters: {
             query?: never;
@@ -1874,6 +1892,76 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AI103Activity */
+        AI103Activity: {
+            /** Deadline At */
+            deadline_at: string | null;
+            /** Evidence Href */
+            evidence_href: string | null;
+            /** Href */
+            href: string;
+            /** Kind */
+            kind: string;
+            /** Reason */
+            reason: string;
+            /** Title */
+            title: string;
+        };
+        /** AI103CoachCommand */
+        AI103CoachCommand: {
+            /** Block Id */
+            block_id?: string | null;
+            /**
+             * Command
+             * @enum {string}
+             */
+            command: "start" | "switch" | "end" | "plan" | "budget" | "finish_block";
+            /** Decision Key */
+            decision_key: string;
+            /** Scheduled Date */
+            scheduled_date?: string | null;
+            /** Session Revision */
+            session_revision: number;
+            /** Weekly Minutes */
+            weekly_minutes?: number | null;
+        };
+        /** AI103CoachView */
+        AI103CoachView: {
+            active: components["schemas"]["AI103Activity"] | null;
+            /** Blocks */
+            blocks: components["schemas"]["AI103PlannedBlock"][];
+            /** Date Reason */
+            date_reason: string;
+            /** Dates */
+            dates: {
+                [key: string]: string;
+            };
+            /** Decision Key */
+            decision_key: string;
+            recommendation: components["schemas"]["AI103Activity"];
+            /** Scopes */
+            scopes: components["schemas"]["AI103Scope"][];
+            /** Session Revision */
+            session_revision: number;
+            unfinished: components["schemas"]["AI103Activity"] | null;
+            /** Weekly Minutes */
+            weekly_minutes: number;
+        };
+        /** AI103PlannedBlock */
+        AI103PlannedBlock: {
+            activity: components["schemas"]["AI103Activity"];
+            /** Id */
+            id: string;
+            /** Scheduled Date */
+            scheduled_date: string;
+        };
+        /** AI103Scope */
+        AI103Scope: {
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+        };
         /** ActiveCertificationRelease */
         ActiveCertificationRelease: {
             /** Certification Id */
@@ -2723,6 +2811,8 @@ export interface components {
         EnrollmentPlan: {
             /** Claim Reviews */
             claim_reviews?: components["schemas"]["DelayedClaimReviewSummary"][];
+            /** Coach Blocks */
+            coach_blocks?: components["schemas"]["AI103PlannedBlock"][];
             /** Entries */
             entries: components["schemas"]["ScheduledLesson"][];
             /** Revision */
@@ -6986,6 +7076,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EnrollmentAttemptResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_coach_v1_enrollments__enrollment_id__coach_get: {
+        parameters: {
+            query?: {
+                scope?: string;
+            };
+            header?: never;
+            path: {
+                enrollment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AI103CoachView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    choose_v1_enrollments__enrollment_id__coach_post: {
+        parameters: {
+            query?: {
+                scope?: string;
+            };
+            header?: never;
+            path: {
+                enrollment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AI103CoachCommand"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AI103CoachView"];
                 };
             };
             /** @description Validation Error */
