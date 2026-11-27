@@ -3,6 +3,7 @@
 import { useId, useRef, useState } from "react";
 import type { LabRequirements, SetupGuide } from "../lib/certification-library";
 import styles from "./lab-readiness.module.css";
+import { DoctorReportViewer } from "./doctor-report-viewer";
 
 export function LabReadiness({ title, edition, labs, guide }: {
   title: string; edition: string; labs: LabRequirements; guide: SetupGuide;
@@ -62,6 +63,7 @@ export function LabReadiness({ title, edition, labs, guide }: {
       <h4>Preparation steps</h4>
       <ol className={styles.steps}>{guide.steps.map(step => <li key={step}>{step}</li>)}</ol>
       <h4>Where verified results belong</h4><p>{guide.evidence}</p>
+      {open && <DoctorReportViewer />}
       <h4>Runbooks and preflight instructions</h4>
       <p className={styles.linkNote}>Reviewed runbooks open on GitHub in a new tab. Repository access may be required.</p>
       <ul className={styles.links}>{guide.runbooks.map(link => <li key={link.href}>
