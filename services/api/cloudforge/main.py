@@ -28,7 +28,7 @@ from .database import SCHEMA_VERSION, lock_owner, make_engine, write_session
 from .models import Enrollment, CourseFinal, PolicyConnectionComparison, CoachBlock, CoachSession, FollowupReview, OutageReview, ExerciseDraft, ExerciseResult, Attempt, AuthSession, Completion, IdempotencyRecord, LoginLimit, SchemaVersion, StudyPlan, User, SelectorNote, NoteSuggestionDismissal, ServiceCaseProgress, NotePractice, NotePracticeResult
 from .planning import generate_entries, plan_view
 from .schemas import (
-    LiveLabStart, LiveLabDiagnosis, LiveLabView, LiveLabList, LiveLabType, PracticalCoachView, PolicyPracticeView, ServicePracticeAccept, ServicePracticeView, StoragePracticeAccept, StoragePracticeView,
+    LiveLabStart, LiveLabDiagnosis, LiveLabPrediction, LiveLabView, LiveLabList, LiveLabType, PracticalCoachView, PolicyPracticeView, ServicePracticeAccept, ServicePracticeView, StoragePracticeAccept, StoragePracticeView,
     OverlayStart, OverlayView, OverlayDraft, OverlayCheck, OverlayHint,
     CourseView, CourseResumeInput, CourseFinalView, FinalStart, FinalDraft, FinalSubmit,
     CoachBlockAccept, CoachBlockAttempt, CoachBlockList, CoachBlockProposal, CoachBlockRevision, CoachBlockSwitch, CoachBlockView,
@@ -630,6 +630,12 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
         with write_session(api.state.engine) as db:
             enrollment_id = request_cka_enrollment(db, request, mutate=True)
             return live_lab.hint(db, enrollment_id, run_id)
+
+    @api.post("/v1/live-lab/runs/{run_id}/prediction", response_model=LiveLabView, response_model_exclude_unset=True)
+    def predict_pod_incident(run_id: str, payload: LiveLabPrediction, request: Request):
+        with write_session(api.state.engine) as db:
+            enrollment_id = request_cka_enrollment(db, request, mutate=True)
+            return live_lab.predict(db, enrollment_id, run_id, payload)
 
     @api.post("/v1/live-lab/runs/{run_id}/diagnosis", response_model=LiveLabView, response_model_exclude_unset=True)
     def diagnose_live_lab(run_id: str, payload: LiveLabDiagnosis, request: Request):

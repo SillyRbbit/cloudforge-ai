@@ -149,6 +149,21 @@ class ManagedPreparationTests(unittest.TestCase):
             target.prepare(self.op)
         self.assertEqual(self.writes, [self.op.namespace_uid])
 
+    def test_cleanup_handles_a_recorded_root_which_disappears_between_list_and_get(self):
+        target = self.target()
+        self.op.run["next_stage"] = "cleanup"
+        token = self.op.create_tokens["Pod/client"] = new_uid()
+        self.op.resource_uids["Pod/client"] = new_uid()
+        self.resources["pods"] = ["client"]
+        self.assertEqual(target.inventory(self.op), set())
+
+        # A same-name object present at GET must still match the recorded UID.
+        other = self.objects[("Pod", "client")] = target.desired("Pod/client", token)
+        other["metadata"]["uid"] = new_uid()
+        with self.assertRaisesRegex(lab.Blocked, "Unfamiliar pods/client"):
+            target.inventory(self.op)
+        self.assertEqual(self.writes, [])
+
     def test_approved_cluster_and_saved_witness_are_required(self):
         self.target().prepare(self.op)
         for key, value in (("LAB_CLUSTER_UID", new_uid()), ("LAB_CONTEXT", "other"),

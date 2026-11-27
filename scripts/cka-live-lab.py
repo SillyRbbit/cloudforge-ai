@@ -21,6 +21,7 @@ from live_lab_profile import load_operator_profile, verify_practical_grant
 from cka_lab_common import Blocked, contains, observe, ready, require, uid
 from cka_storage_lab import CLAIM, StorageExercise
 import cka_rollout_lab as rollout
+import cka_pod_incidents as incidents
 from cka_practical import PracticalExercise, SCRATCH, selector
 from cloudforge.lab_adapters import PRACTICAL_V1
 from cloudforge.config import database_url
@@ -242,10 +243,15 @@ class Target:
         allowed = set(SYSTEM_OBJECTS)
         root_uids = dict(op.resource_uids)
         known = set(root_uids.values()) | set(self.preparation.get("descendant_uids", []))
-        for key, (_, plural) in self.resource_types.items():
+        for key, (api, plural) in self.resource_types.items():
             kind, name = key.split("/")
+            group = api.split("/")[2] if api.startswith("/apis/") else ""
+            listed_name = (plural + ("." + group if group else ""), name)
             obj = self.get(kind, name, ns=self.namespace)
-            if not obj:
+            if obj is None:
+                # A recorded root can finish terminating between the inventory LIST and its GET.
+                if key in root_uids and op.run.get("next_stage") == "cleanup":
+                    names.discard(listed_name)
                 continue
             token = op.create_tokens.get(key)
             annotations = obj["metadata"].get("annotations", {})
@@ -258,9 +264,7 @@ class Target:
                 self.unfamiliar(plural, name)
             root_uids[key] = uid(obj)
             known.add(uid(obj))
-            api, _ = self.resource_types[key]
-            group = api.split("/")[2] if api.startswith("/apis/") else ""
-            allowed.add((plural + ("." + group if group else ""), name))
+            allowed.add(listed_name)
 
         descendants = self.include_dependants(root_uids, allowed, resources)
         unknown = sorted(names - allowed)
@@ -616,6 +620,10 @@ class RolloutTarget(rollout.RolloutExercise, Target):
     controlled = staticmethod(controller)
 
 
+class IncidentTarget(incidents.IncidentExercise, Target):
+    controlled = staticmethod(controller)
+
+
 class StorageTarget(StorageExercise, Target):
     """The storage exercise uses the same private target, ownership, and preparation checks."""
 
@@ -652,6 +660,8 @@ PRACTICAL_TARGETS = {PRACTICAL_V1: PracticalTargetV1}
 
 def target_for(op):
     kind = op.run.get("lab_type", "service")
+    if kind == incidents.TYPE:
+        return IncidentTarget(op, ROOT)
     if kind == rollout.TYPE:
         return RolloutTarget(op, ROOT)
     if kind == "practical":
@@ -672,7 +682,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run", type=UUID, help="Run ID from your private course")
     stages = parser.add_subparsers(dest="stage", required=True)
-    for name in ("plan", "prepare", *STAGES, "write", "replace", "setup", "inspect"):
+    for name in ("plan", "prepare", *STAGES, "write", "replace", "setup", "inspect", "unready", "rejoin", "restart"):
         stages.add_parser(name)
     response = stages.add_parser("submit", description=(
         "Submit one timed practical response and record the live grade. Omitted selectors keep their current "
@@ -704,14 +714,20 @@ def main():
     try:
         if args.stage == "plan":
             with operator_preparation(engine, run_id) as op:
-                settings = rollout.pinned_target(ROOT, op.run, require_grant=False)
+                handler = IncidentTarget if op.run.get("lab_type") == incidents.TYPE else RolloutTarget
+                settings = rollout.pinned_target(ROOT, op.run, require_grant=False,
+                                                 lab_type=handler.lab_type, grant_env=handler.grant_env)
                 require(op.run["namespace"] == managed_namespace(run_id), "identity")
                 print(f"Context {settings['LAB_CONTEXT']} at {settings['LAB_API_ENDPOINT']}")
                 print(f"Cluster UID {settings['LAB_CLUSTER_UID']}; namespace {op.run['namespace']}; image {IMAGE} (Never)")
+                if handler is IncidentTarget:
+                    print("Three incidents affect one run-owned API Pod: change its readiness marker, trigger one "
+                          "liveness restart, then delete that exact Pod with UID preconditions. Only this run's "
+                          "objects hold the mutation receipts.")
                 print("Prepare creates this run's namespace. Cleanup deletes only its run-owned Deployment/report-api, "
                       "Service/report-api and Pod/client, and verifies their controller-created children are gone. "
                       "The namespace is retained. The witness is read-only.")
-                print(f"Only after approving this scope, run:\nexport LAB_APPROVED_ROLLOUT_RUN={run_id}\n"
+                print(f"Only after approving this scope, run:\nexport {handler.grant_env}={run_id}\n"
                       f".venv/bin/python scripts/cka-live-lab.py {run_id} prepare")
                 return 0
         if args.stage == "inspect":
