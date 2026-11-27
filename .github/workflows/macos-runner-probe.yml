@@ -27,8 +27,8 @@ jobs:
         env:
           CLOUDFORGE_API_URL: http://127.0.0.1:8001
       - run: npx playwright install chromium
-      - name: Reproduce the objective keyboard path on main
-        run: npm run test:e2e -- tests/e2e/objective-evidence.spec.ts --grep 'map, frozen item'
+      - name: Verify the objective keyboard path and browser history
+        run: npm run test:e2e -- tests/e2e/objective-evidence.spec.ts --grep 'map, frozen item' --repeat-each=4
         env:
           CLOUDFORGE_TEST_BUILT_WEB_DIR: apps/web
       - name: Keep failure diagnostics

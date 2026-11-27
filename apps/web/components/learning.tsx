@@ -4,7 +4,7 @@ import { liveLabEntry, storageLabEntry, storageLabTitle } from "./live-lab";
 import { evidenceHash, hasObjectiveEvidence } from "./objective-evidence";
 import { overlayLessonId, overlayTitle } from "./overlay";
 
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from "react";
 import { serviceCaseId } from "./service-case";
 import type { CoachObjective, LessonSummary, ObjectiveMap, PlanEntry, StudyPlan } from "../lib/types";
 
@@ -39,6 +39,17 @@ export function LessonLibrary({ lessons, busy, onOpen, courseAvailable }: {
     </article>)}</div>
     <p className="small-note">Studied means you marked the lesson complete. Knowledge practice and repeated scores do not establish practical competency or CKA exam readiness.</p>
   </>;
+}
+
+function followObjectiveEvidence(event: MouseEvent<HTMLAnchorElement>) {
+  if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  const oldURL = window.location.href;
+  const newURL = event.currentTarget.href;
+  if (oldURL === newURL) return;
+  event.preventDefault();
+  // Update Next's URL and notify the workspace's existing fragment router.
+  window.history.pushState(null, "", newURL);
+  window.dispatchEvent(new HashChangeEvent("hashchange", { oldURL, newURL }));
 }
 
 export function ObjectiveMapPanel({ focusObjective, map, lessons, busy, onOpen, onExercise, onOverlay, onCoach, onLiveLab, onStorageLab }: {
@@ -78,7 +89,7 @@ export function ObjectiveMapPanel({ focusObjective, map, lessons, busy, onOpen, 
         return <li key={objective.id} data-testid={`objective-${objective.id}`}>
           <div className="objective-outcome"><h3>{objective.title}</h3><span className={`badge ${coverage === "gap" ? "amber" : ""}`} data-testid={`coverage-${objective.id}`}>{coverageLabels[coverage]}</span></div>
           {hasObjectiveEvidence(objective.id) && <a className="text-button" ref={focusObjective === objective.id ? returnEntry : undefined}
-            data-testid={`objective-evidence-${objective.id}`} href={evidenceHash(objective.id)}>View objective evidence</a>}
+            data-testid={`objective-evidence-${objective.id}`} href={evidenceHash(objective.id)} onClick={followObjectiveEvidence}>View objective evidence</a>}
           <div className="objective-evidence"><div className="authored-coverage" aria-label="Direct authored content"><span className="evidence-label">Direct authored content</span><p><strong>{objective.lesson_count}</strong> {objective.lesson_count === 1 ? "lesson" : "lessons"}<span aria-hidden="true"> · </span><strong>{objective.question_count}</strong> {objective.question_count === 1 ? "question" : "questions"}</p></div><div className="learner-evidence" aria-label="Your learning progress"><span className="evidence-label">Your learning</span>{objective.total_lessons > 0 ? <><p>{objective.completed_lessons} / {objective.total_lessons} directly mapped lessons studied</p><span className={`learning-status ${objective.status === "studied" ? "teal-text" : ""}`}>{progressLabels[objective.status]}</span></> : <p>No linked lesson to study</p>}</div></div>
           <div className="objective-exercise" aria-label={isCase ? "Troubleshooting case coverage" : "Configuration exercise coverage"}><p><strong>{objective.exercise_count}</strong> {isCase ? "troubleshooting case" : `configuration ${objective.exercise_count === 1 ? "exercise" : "exercises"}`}</p>{objective.exercises.map((exercise) => <button key={exercise.id} className="text-button" data-testid={`objective-exercise-${objective.id}-${exercise.id}`} onClick={() => onExercise(exercise.id)} disabled={busy}>Open {exercise.id === serviceCaseId ? "case" : "exercise"}: {exercise.title} <span aria-hidden="true">→</span></button>)}</div>
           {hasOverlay(objective) && <div className="objective-exercise" aria-label="Local render exercise coverage">
