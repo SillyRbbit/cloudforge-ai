@@ -24,6 +24,12 @@ class Finding:
     def order(self):
         return self.attempt.submitted_at, self.attempt.submitted_at, self.attempt.id, 0
 
+    def check_order(self, check):
+        # Historical checks without a timestamp use the source submission as a lower bound.
+        _, submitted, attempt_id, _ = self.order
+        timestamp = check.get("checked_at")
+        return timestamp if timestamp is not None else submitted, submitted, attempt_id, check["number"]
+
     @property
     def missed(self):
         return not answer_is_correct(self.attempt.responses, self.item)
@@ -41,10 +47,7 @@ class Recheck:
 
     @property
     def order(self):
-        # Older saved checks have no timestamp. Their source submission supplies
-        # a known lower bound. Never infer event time from a movable review date.
-        _, submitted, attempt_id, _ = self.finding.order
-        return self.check.get("checked_at", submitted), submitted, attempt_id, self.check["number"]
+        return self.finding.check_order(self.check)
 
     @property
     def missed(self):

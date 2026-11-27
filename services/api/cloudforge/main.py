@@ -1709,12 +1709,14 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
     from .enrollment_routes import attach_enrollment_routes
     from .enrollment_plan import attach_plan_routes
     from .ai103_coach import attach_routes as attach_ai103_coach
+    from .criterion_evidence import attach_routes as attach_criterion_evidence
     from .criterion_practice import attach_routes as attach_criterion_practice
     attach_enrollment_routes(api)
     attach_foundry_routes(api, review_sources)
     attach_plan_routes(api)
     attach_ai103_coach(api)
     attach_criterion_practice(api)
+    attach_criterion_evidence(api)
     return api
 
 
