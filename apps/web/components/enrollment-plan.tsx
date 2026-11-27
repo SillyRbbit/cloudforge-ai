@@ -3,13 +3,15 @@
 import { useEffect, useState } from "react";
 import { ApiError, request } from "../lib/api";
 import { useCourseDraftSave } from "../lib/course-switch";
-import type { DelayedClaimSummary } from "../lib/types";
+import type { AI103PlannedBlock, DelayedClaimSummary } from "../lib/types";
+import { PlannedCoachBlocks } from "./ai103-course-coach";
 import { delayedClaimHref } from "./delayed-claim-review";
 import { calendarDate } from "./learning";
 
 type SavedPlan = {
   revision: number;
   claim_reviews?: DelayedClaimSummary[];
+  coach_blocks?: AI103PlannedBlock[];
   entries: { id: string; lesson_id: string; scheduled_date: string }[];
 };
 
@@ -19,13 +21,15 @@ type Props = {
   lessons: { id: string; title: string }[];
   onDirty?: (dirty: boolean) => void;
   onOpenLesson: (lessonId: string) => void;
+  refreshVersion?: number;
+  onDateSaved?: () => void;
 };
 
 export function EnrollmentPlan(props: Props) {
   return <LessonDates key={props.enrollmentId} {...props} />;
 }
 
-function LessonDates({ enrollmentId, csrf, lessons, onDirty, onOpenLesson }: Props) {
+function LessonDates({ enrollmentId, csrf, lessons, onDirty, onOpenLesson, refreshVersion, onDateSaved }: Props) {
   const path = `/enrollments/${encodeURIComponent(enrollmentId)}/study-plan`;
   const [plan, setPlan] = useState<SavedPlan | null>(null);
   const [lessonId, setLessonId] = useState(lessons[0]?.id ?? "");
@@ -45,7 +49,7 @@ function LessonDates({ enrollmentId, csrf, lessons, onDirty, onOpenLesson }: Pro
       if (!controller.signal.aborted) setNotice(error.message);
     });
     return () => controller.abort();
-  }, [path, reload]);
+  }, [path, reload, refreshVersion]);
 
   useEffect(() => {
     onDirty?.(dirty);
@@ -61,6 +65,7 @@ function LessonDates({ enrollmentId, csrf, lessons, onDirty, onOpenLesson }: Pro
       }));
       setEditedDate(null);
       setNotice("Study date saved.");
+      onDateSaved?.();
       return true;
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Your date could not be saved.");
@@ -80,6 +85,7 @@ function LessonDates({ enrollmentId, csrf, lessons, onDirty, onOpenLesson }: Pro
   if (lessons.length === 0) return null;
   return <section className="panel overlay-card" aria-label="Course study plan">
     <h2>Course study plan</h2>
+    <PlannedCoachBlocks blocks={plan?.coach_blocks ?? []} />
     {plan && (plan.entries.length ? <ul>
       {plan.entries.map(entry => <li key={entry.id}>
         <a href={`#enrollments/${encodeURIComponent(enrollmentId)}/lessons/${encodeURIComponent(entry.lesson_id)}`}

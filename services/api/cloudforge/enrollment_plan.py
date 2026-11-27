@@ -4,6 +4,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from . import delayed_claim, enrolled_courses, followups
 from .foundry_schemas import DelayedClaimReviewSummary
+from .ai103_coach import AI103PlannedBlock, planned_blocks
 from .models import StudyPlan
 from .planning import lesson_entry_id
 from .schemas import StrictInput, calendar_date
@@ -27,6 +28,7 @@ class EnrollmentPlan(BaseModel):
     revision: int
     entries: list[ScheduledLesson]
     claim_reviews: list[DelayedClaimReviewSummary] = Field(default_factory=list, exclude_if=lambda reviews: not reviews)
+    coach_blocks: list[AI103PlannedBlock] = Field(default_factory=list, exclude_if=lambda blocks: not blocks)
 
 
 def view(db, enrollment_id, plan):
@@ -34,7 +36,9 @@ def view(db, enrollment_id, plan):
     entries = plan.entries if plan else []
     return {"revision": plan.revision if plan else 0,
             "entries": sorted(entries, key=lambda row: (row["scheduled_date"], row["id"])),
-            "claim_reviews": delayed_claim.enrolled_reviews(db, enrollment_id, followups.today(now()))}
+            "claim_reviews": delayed_claim.enrolled_reviews(db, enrollment_id, followups.today(now())),
+            "coach_blocks": [dict(id=b.id, scheduled_date=b.scheduled_date, activity=b.activity)
+                             for b in planned_blocks(db, enrollment_id)]}
 
 
 def attach_plan_routes(api):

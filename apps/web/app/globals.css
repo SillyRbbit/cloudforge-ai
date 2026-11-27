@@ -306,6 +306,12 @@ select{font:inherit;color:var(--text);background:var(--side);border:1px solid va
 .overlay-card dl { display: grid; grid-template-columns: minmax(110px, 10rem) minmax(0, 1fr); gap: 7px 12px; }
 .overlay-card dt, .overlay-history small { color: var(--muted); }
 .overlay-card dd { margin: 0; overflow-wrap: anywhere; }
+.ai103-coach { overflow-wrap: anywhere; }
+.ai103-coach > section + section { margin-top: 1.2rem; border-top: 1px solid var(--line); padding-top: 1rem; }
+.ai103-coach p, .ai103-blocks p { margin-bottom: .65rem; }
+.ai103-recommendation h3 { font-size: 1.1rem; }
+.ai103-blocks { list-style: none; padding: 0; }
+.ai103-blocks li { margin: .65rem 0; border-left: 2px solid var(--line); padding-left: .85rem; }
 .overlay-evidence + .overlay-evidence { border-top: 1px solid var(--line); margin-top: 14px; }
 .overlay-hint { border-inline-start: 3px solid var(--teal); padding-inline-start: 12px; }
 .overlay-history ol { padding-inline-start: 1.4rem; }

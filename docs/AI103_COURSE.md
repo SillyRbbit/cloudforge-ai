@@ -8,6 +8,14 @@ Open the [private certification catalog](http://127.0.0.1:3014/#certifications) 
 
 The optional [guided Foundry inventory lab](AI103_FOUNDRY_LAB.md) adds two agent responses, a learner review and a separate cleanup receipt. Start with its offline rehearsal to practice the workflow locally.
 
+## Coach my next 15 minutes
+
+On the release 3 course overview, use **Coaching focus** to keep the whole course in view or choose a domain or objective. **Open supporting result** takes you to the saved check behind the recommendation. A first-time learner starts with **Choose the components of a Foundry solution**. Returning learners can encounter a due review, an unfinished assessment with its original deadline, or a lesson tied to a missed criterion.
+
+Choose **Start recommended activity** when you are ready. If another activity is unfinished, you can resume it or explicitly **Switch to recommendation**. A practice recommendation opens the assessment options. The timer starts when you choose **Start practice**.
+
+To reserve time, choose **Plan for later**, set your weekly budget, and accept an available date. The course overview and study plan then link to the same saved activity and its original evidence. Each pending scheduled lesson, claim review, and coach block reserves 15 minutes. A full week or an assessment deadline can limit the available dates.
+
 ## What the course measures
 
 The [coverage map](AI103_COVERAGE.md) links each of the 64 English outline bullets to its Microsoft Learn section, an original lesson and a server-scored decision. The catalog counts 65 CloudForge objectives because it also retains the narrower pilot objective. There are 93 scored questions across the course including the six from the pilot. Lesson completion is self-reported. Practice, domain, cumulative and capstone scores measure decisions about deterministic local fixtures. Microsoft sets its own exam requirements and scoring. [Effective English skills outline](https://learn.microsoft.com/en-us/credentials/certifications/resources/study-guides/ai-103#skills-measured-as-of-april-16-2026)

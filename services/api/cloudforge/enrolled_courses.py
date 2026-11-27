@@ -93,6 +93,8 @@ def load(edition, revision):
         reason = "This release uses a revision outside the learner database’s supported range."
     mapped = {o for v in activities.values() for o in v["direct_objective_ids"]}
     return dict(edition=edition, revision=revision, title=data["metadata"]["title"], lessons=lessons, groups=groups, study_path=study_path,
+                domains=data["curriculum"]["domains"],
+                lesson_objectives={k: v["direct_objective_ids"] for k, v in activities.items() if v["kind"] == "lesson"},
                 question_count=len(questions), questions=questions, curriculum=data["metadata"]["curriculum_revision"],
                 objectives=sum(len(d["objectives"]) for d in data["curriculum"]["domains"].values()),
                 covered=len(mapped), unavailable_reason=reason)

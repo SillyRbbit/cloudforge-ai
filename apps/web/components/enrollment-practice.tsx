@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { request } from "../lib/api";
 import { LinkedFoundryReviews } from "./foundry-claim-practice";
 import { useCourseDraftSave } from "../lib/course-switch";
@@ -9,6 +9,7 @@ import type { EnrollmentAttempt } from "../lib/types";
 
 type Props = {
   root: string; path: string; csrf: string; courseTitle: string;
+  finding?: string;
   onSessionError: (error: unknown) => Promise<boolean>; onDirty: (dirty: boolean) => void;
 };
 type Question = EnrollmentAttempt["questions"][number];
@@ -76,7 +77,27 @@ export function EnrollmentPractice(props: Props) {
   const record = useSavedRecord<EnrollmentAttempt>(props.path, props.onSessionError);
   if (!record.data) return record.error ? <div role="alert" className="notice error">{record.error}
     <button className="text-button" onClick={record.retry}>Try again</button></div> : <p role="status">Opening saved practice…</p>;
+  if (props.finding) return <AssessmentFinding attempt={record.data} finding={props.finding} root={props.root} />;
   return <PracticeEditor {...props} initial={record.data} reload={record.retry} />;
+}
+
+function AssessmentFinding({ attempt, finding, root }: { attempt: EnrollmentAttempt; finding: string; root: string }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { heading.current?.focus({ preventScroll: true }); }, []);
+  const question = attempt.questions.find(q => q.id === finding);
+  const review = attempt.review?.find(r => r.item_id === finding);
+  const resultHref = root + "/attempts/" + encodeURIComponent(attempt.id);
+  if (attempt.status !== "submitted" || !question || !review) return <p role="alert">This submitted finding is unavailable.
+    {" "}<a href={resultHref}>Open saved assessment</a></p>;
+  return <section aria-label="Saved assessment finding">
+    <div className="page-heading"><div><p className="eyebrow">{attempt.lesson_title} · Release {attempt.pack_revision}</p>
+      <h1 ref={heading} tabIndex={-1}>Saved assessment finding</h1></div></div>
+    <p>{review.correct ? "Correct" : "Missed"} · Submitted assessment {attempt.score} / {attempt.total}</p>
+    <PracticeQuestion root={root} question={question} review={review} value={savedSelection(question)} disabled change={() => {}} />
+    <nav aria-label="Assessment finding actions" className="button-row"><a href={resultHref}>Open full submitted result</a>
+      <a href={root + "/lessons/" + encodeURIComponent(attempt.lesson_id)}>Open assessment for another attempt</a></nav>
+    <LinkedFoundryReviews sources={attempt.foundry_claim_sources ?? []} courseRoot={root} />
+  </section>;
 }
 
 function PracticeEditor({ root, path, csrf, onDirty, onSessionError, courseTitle, initial, reload }: Props & { initial: EnrollmentAttempt; reload: () => void }) {
