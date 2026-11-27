@@ -18,7 +18,9 @@ if (await occupied(3001) || await occupied(8001)) {
   console.error('Test ports 3001/8001 are in use. Stop the previous test server before running this command.');
   process.exit(1);
 }
-const smoke = process.argv.includes('--smoke');
+const forwarded = process.argv.slice(2).filter(arg => arg !== '--smoke');
+const smoke = process.argv.slice(2).includes('--smoke');
+if (smoke && forwarded.length) throw new Error('--smoke cannot be combined with other test selectors.');
 const builtWeb = process.env.CLOUDFORGE_TEST_BUILT_WEB_DIR;
 if (smoke && !builtWeb) throw new Error('Set CLOUDFORGE_TEST_BUILT_WEB_DIR to the production test build for the smoke check.');
 if (builtWeb) {
@@ -65,6 +67,7 @@ try {
   if (!ready) throw new Error(`Test server did not start. Inspect ${logPath}`);
   const args = [resolve(root, 'node_modules/@playwright/test/cli.js'), 'test'];
   if (smoke) args.push('--grep', '@smoke');
+  else args.push(...forwarded);
   testProcess = spawn(process.execPath, args, {
     cwd: root, stdio: 'inherit', env: { ...process.env, TEST_BASE_URL: 'http://127.0.0.1:3001' },
   });
