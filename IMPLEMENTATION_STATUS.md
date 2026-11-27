@@ -1,3 +1,9 @@
+# CloudForge VPS browser-summary pilot
+
+GitHub Actions job 140338729565 passed on the repository-scoped `cloudforge-vps` runner (ID 21) as Linux user `cloudforge-runner`. It checked out `856aa729860e477542b4bf54cedf462c5a1f1015` and ran the repository's browser gate against attempt 1 of run 45946290827. All four recorded browser shards and their required test steps passed. The original hosted summary had failed to start. This separate pilot verified those shard results without rerunning Playwright. [Pilot job](https://github.com/SillyRbbit/cloudforge-ai/actions/runs/45948533800/job/140338729565) · [Original run](https://github.com/SillyRbbit/cloudforge-ai/actions/runs/45946290827)
+
+The CloudForge runner has its own service account, private installation and work directory. GitHub reported both `cloudforge-vps` and `cortexa-vps` online and idle after the pilot. The workflow routes the final `browser` summary for main pushes and same-repository PRs to the `cloudforge-linux` label. Fork PR summaries and all browser-test shards use GitHub-hosted runners. All 18 CI regression tests passed locally.
+
 # Export my AI-103 criterion evidence
 
 **Local review.** Open **Show my AI-103 evidence by criterion** and select **Export my AI-103 criterion evidence**. Choose a scored finding by its assessment, criterion and submission number. Leave **Delayed check (optional)** at **Finding only**, or choose a numbered check from that finding. **Preview JSON** displays the complete document. **Download JSON** saves it to your device after the server revalidates the records and the preview. The export bookmark identifies the exact selection across restarts. [Open the disposable export demo](http://127.0.0.1:3064/#enrollments/ccdfa08b-7d91-4681-a085-80ef9e51f8d4/criterion-evidence/export) · [Local sign-in](work/ai103-criterion-export/demo-state/Sign-in.txt) · [Learner walkthrough](docs/AI103_CRITERION_PRACTICE.md#export-a-criterion-finding)

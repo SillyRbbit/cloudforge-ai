@@ -124,7 +124,7 @@ jobs:
   browser:
     needs: [post-merge, browser-tests]
     if: ${{ always() }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository) && 'cloudforge-linux' || 'ubuntu-latest' }}
     timeout-minutes: 2
     permissions:
       contents: read
