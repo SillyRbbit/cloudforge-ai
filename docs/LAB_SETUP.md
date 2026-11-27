@@ -6,6 +6,8 @@ Open **Certification catalog → View setup guide** on a reviewed course row. Th
 
 For explicit terminal observations of local tools and application prerequisites, run `npm run doctor`. Its [versioned report and limitations](LOCAL_DOCTOR.md) are separate from this browser guide and from live practical verification. It does not update preparation notes or learner evidence.
 
+**Review a local doctor report** lets you select a saved JSON file within an open guide. The file is read only in the browser and discarded when the viewer/guide closes or its course leaves the view. Imported observations are unauthenticated snapshots, not environment verification or course-specific requirements. [Report viewer, validation and clearing](DOCTOR_REPORT_VIEWER.md)
+
 - **Environment not checked by this guide** is always shown. The guide does not inspect installed tools, read credentials, contact a cluster or cloud, or load historical lab observations.
 - **My preparation notes** are optional, self-reported checkboxes. Even with every box selected, the count says **reported by you · not verified**. Selecting a box grants no execution permission and establishes no practical result.
 - **Where verified results belong** explains the existing verifier's evidence and its limitations. Actual run observations remain on their original run pages. A successful preflight is not a completed practical; rehearsal evidence is simulated; unresolved cleanup stays unresolved.

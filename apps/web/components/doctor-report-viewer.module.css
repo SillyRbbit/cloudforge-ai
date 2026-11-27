@@ -1,0 +1,32 @@
+.wrapper { margin: 24px 0; min-width: 0; }
+.trigger { display: flex; gap: 16px; align-items: center; color: var(--blue); border: 1px solid var(--line); border-radius: 8px; background: var(--panel); padding: 12px; font: inherit; text-align: left; cursor: pointer; }
+.trigger span { font-size: 18px; }
+.panel { margin-top: 12px; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); overflow-wrap: anywhere; min-width: 0; }
+.header { display: flex; gap: 16px; justify-content: space-between; align-items: baseline; flex-wrap: wrap; }
+.header h4 { margin: 0; }
+.panel button { border: 0; background: transparent; color: var(--blue); font: inherit; text-decoration: underline; cursor: pointer; padding: 8px 0; }
+.panel input { width: 100%; max-width: 100%; font: inherit; padding: 8px 0; }
+.label { display: block; color: var(--text); font-weight: 600; }
+.command { white-space: pre-wrap; overflow-wrap: anywhere; padding: 12px; border: 1px solid var(--line); border-radius: 8px; color: var(--text); }
+.clear { display: block; }
+.warning { border-left: 3px solid var(--amber); padding: 8px 12px; color: var(--text); }
+.counts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 20px 0; }
+.counts > div { border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
+.counts dt { color: var(--muted); }
+.counts dd { margin: 4px 0 0; font-size: 22px; color: var(--text); }
+.panel h5 { color: var(--text); font-size: 14px; margin: 24px 0 10px; }
+.finding { padding: 12px 0; border-top: 1px solid var(--line); }
+.finding summary { cursor: pointer; color: var(--text); }
+.badge { display: inline-block; border: 1px solid var(--line); border-radius: 5px; padding: 1px 6px; font-size: 11px; margin: 0 4px 4px 0; }
+.badge[data-status="passed"] { color: var(--teal); }
+.badge[data-status="failed"], .badge[data-status="advisory"] { color: var(--amber); }
+.identity { color: var(--muted); font-size: 12px; }
+.details { display: grid; gap: 6px; }
+.details > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 12px; }
+.details dd { margin: 0; color: var(--text); }
+.trigger:focus-visible, .panel :is(button, input, summary, a):focus-visible { outline: 3px solid var(--teal); outline-offset: 4px; }
+@media (max-width: 700px) {
+  .panel { padding: 12px; }
+  .counts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .details > div { grid-template-columns: minmax(0, 1fr); gap: 0; }
+}

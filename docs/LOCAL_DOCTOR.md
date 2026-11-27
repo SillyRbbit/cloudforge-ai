@@ -13,6 +13,8 @@ The second form suppresses npm's script banner so stdout contains only JSON. The
 python3 -B scripts/local_doctor.py --json
 ```
 
+The setup guide's **Review a local doctor report** displays saved JSON entirely in the browser. Imported observations remain unauthenticated snapshots, separate from preparation notes and practical evidence. [Viewer behavior, validation and clearing](DOCTOR_REPORT_VIEWER.md)
+
 Use `--project /path/to/checkout` to inspect a different checkout. `--python /path/to/python` explicitly selects the interpreter whose version and installed distributions are inspected; otherwise doctor uses that checkout's `.venv/bin/python`. An override does not change the application launcher or create a virtual environment. Relative configuration paths are interpreted against the selected checkout, matching the normal launcher's working directory.
 
 ## Status and exit codes
@@ -78,6 +80,6 @@ This example is illustrative, not evidence about your machine. Check IDs are sta
 
 ## Verification
 
-`services/api/tests/test_local_doctor.py` covers version declarations, missing tools/packages, unsupported constraints, disposable loopback sockets, inaccessible paths, subprocess timeouts and output sanitization. SQLite fixtures cover earlier/current/future schemas, committed WAL, absent sidecars, exclusive locks, foreign files, views, symlinks and registry permissions/format. A synthetic learner and real package-store fixture retain identical database bytes after inspection and reopen the original assessment deadline. PostgreSQL configuration is tested with connection attempts forbidden. The checker has no browser interface, changes no API contract and creates no learning evidence.
+`services/api/tests/test_local_doctor.py` covers version declarations, missing tools/packages, unsupported constraints, disposable loopback sockets, inaccessible paths, subprocess timeouts and output sanitization. SQLite fixtures cover earlier/current/future schemas, committed WAL, absent sidecars, exclusive locks, foreign files, views, symlinks and registry permissions/format. A synthetic learner and real package-store fixture retain identical database bytes after inspection and reopen the original assessment deadline. PostgreSQL configuration is tested with connection attempts forbidden. The checker changes no API contract and creates no learning evidence. The separate report viewer does not execute it or verify the local environment.
 
 See [IMPLEMENTATION_STATUS.md](../IMPLEMENTATION_STATUS.md) for actual results and limitations. Implementation references: [SQLite read-only URI connections](https://docs.python.org/3.12/library/sqlite3.html#how-to-work-with-sqlite-uris) and [SQLite WAL read-only behavior](https://www.sqlite.org/wal.html#read_only_databases).
