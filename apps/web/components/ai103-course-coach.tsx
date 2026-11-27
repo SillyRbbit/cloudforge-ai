@@ -75,6 +75,9 @@ function CoachControls({ initial, path, scope, enrollmentId, csrf, onSessionErro
         window.location.assign(next.active.href);
       } else if (command.command === "end") {
         setNotice("Coaching session ended.");
+      } else if (command.command === "defer") {
+        setPlanning(false);
+        setNotice("Review deferred for this session. Its study plan date is unchanged.");
       } else {
         onPlanChanged();
         if (command.command === "plan") {
@@ -99,6 +102,7 @@ function CoachControls({ initial, path, scope, enrollmentId, csrf, onSessionErro
       <h3>{recommendation.title}</h3><p>{recommendation.reason}</p>
       <Deadline activity={recommendation} />
       {recommendation.evidence_href && <p><a href={recommendation.evidence_href}>Open supporting result</a></p>}
+      {recommendation.criterion_practice_href && <p><a href={recommendation.criterion_practice_href}>Practice the criterion I missed</a></p>}
       <div className="button-row">
         {recommendation.kind === "complete" ? <a className="button primary" href={recommendation.href}>View course progress</a>
           : !current && <button className="button primary" disabled={busy}
@@ -107,6 +111,7 @@ function CoachControls({ initial, path, scope, enrollmentId, csrf, onSessionErro
           </button>}
         {recommendation.kind !== "complete" && !booked && !planning && <button className="button secondary" disabled={busy}
           onClick={() => { setNotice(""); setPlanning(true); }}>Plan for later</button>}
+        {view.can_defer && <button className="text-button" disabled={busy} onClick={() => send({ command: "defer" })}>Defer for this session</button>}
       </div>
       {booked && <p>Planned for <time dateTime={booked.scheduled_date}>{calendarDate(booked.scheduled_date)}</time>.</p>}
     </section>
@@ -116,6 +121,8 @@ function CoachControls({ initial, path, scope, enrollmentId, csrf, onSessionErro
         {!current && active.evidence_href && <a href={active.evidence_href}>Open session evidence</a>}
         <button className="text-button" disabled={busy} onClick={() => send({ command: "end" })}>End coaching session</button></div>
     </section>}
+    {!active && view.has_deferrals && <button className="text-button" disabled={busy}
+      onClick={() => send({ command: "end" })}>End coaching session</button>}
     {unfinished && unfinished.href !== active?.href && <section aria-label="Unfinished work"><h3>Unfinished work</h3>
       <p>{unfinished.title}</p><Deadline activity={unfinished} />
       <a href={unfinished.href}>{unfinished.kind === "study_lesson" ? "Resume unfinished lesson"

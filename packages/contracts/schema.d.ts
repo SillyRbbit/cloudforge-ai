@@ -840,6 +840,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/enrollments/{enrollment_id}/attempts/{attempt_id}/findings/{question_id}/criterion-practice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Criterion Practice */
+        get: operations["read_criterion_practice_v1_enrollments__enrollment_id__attempts__attempt_id__findings__question_id__criterion_practice_get"];
+        put?: never;
+        /** Update Criterion Practice */
+        post: operations["update_criterion_practice_v1_enrollments__enrollment_id__attempts__attempt_id__findings__question_id__criterion_practice_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/enrollments/{enrollment_id}/attempts/{attempt_id}/responses/{item_id}": {
         parameters: {
             query?: never;
@@ -1894,6 +1912,8 @@ export interface components {
     schemas: {
         /** AI103Activity */
         AI103Activity: {
+            /** Criterion Practice Href */
+            criterion_practice_href?: string | null;
             /** Deadline At */
             deadline_at: string | null;
             /** Evidence Href */
@@ -1915,7 +1935,7 @@ export interface components {
              * Command
              * @enum {string}
              */
-            command: "start" | "switch" | "end" | "plan" | "budget" | "finish_block";
+            command: "start" | "switch" | "end" | "plan" | "budget" | "finish_block" | "defer";
             /** Decision Key */
             decision_key: string;
             /** Scheduled Date */
@@ -1930,6 +1950,8 @@ export interface components {
             active: components["schemas"]["AI103Activity"] | null;
             /** Blocks */
             blocks: components["schemas"]["AI103PlannedBlock"][];
+            /** Can Defer */
+            can_defer: boolean;
             /** Date Reason */
             date_reason: string;
             /** Dates */
@@ -1938,6 +1960,8 @@ export interface components {
             };
             /** Decision Key */
             decision_key: string;
+            /** Has Deferrals */
+            has_deferrals: boolean;
             recommendation: components["schemas"]["AI103Activity"];
             /** Scopes */
             scopes: components["schemas"]["AI103Scope"][];
@@ -2598,6 +2622,115 @@ export interface components {
              */
             lesson_id: string;
         };
+        /** CriterionCheck */
+        CriterionCheck: {
+            /** Answer */
+            answer: string;
+            /** Explanation */
+            explanation: string;
+            /** Hint Used */
+            hint_used: boolean;
+            /** Number */
+            number: number;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "incorrect" | "first_unassisted" | "assisted" | "correction" | "repeat";
+        };
+        /** CriterionItem */
+        CriterionItem: {
+            /** Id */
+            id: string;
+            /** Options */
+            options: components["schemas"]["CriterionOption"][];
+            /** Prompt */
+            prompt: string;
+            /** Revision */
+            revision: number;
+            /** Scenario */
+            scenario: string;
+        };
+        /** CriterionOption */
+        CriterionOption: {
+            /** Id */
+            id: string;
+            /** Text */
+            text: string;
+        };
+        /** CriterionPracticeCommand */
+        CriterionPracticeCommand: {
+            /** Answer */
+            answer?: string | null;
+            /**
+             * Command
+             * @enum {string}
+             */
+            command: "start" | "hint" | "check" | "accept" | "reschedule" | "skip";
+            /** Revision */
+            revision: number;
+            /** Scheduled Date */
+            scheduled_date?: string | null;
+        };
+        /** CriterionPracticeView */
+        CriterionPracticeView: {
+            /** Checks */
+            checks: components["schemas"]["CriterionCheck"][];
+            /** Hint */
+            hint: string | null;
+            item: components["schemas"]["CriterionItem"] | null;
+            /** Objective Id */
+            objective_id: string;
+            /**
+             * Phase
+             * @enum {string}
+             */
+            phase: "immediate" | "delayed";
+            /** Prior Exposure */
+            prior_exposure: boolean | null;
+            review: components["schemas"]["CriterionReview"] | null;
+            /** Revision */
+            revision: number;
+            /** Source Item Id */
+            source_item_id: string;
+        };
+        /** CriterionReview */
+        CriterionReview: {
+            /** Available */
+            available: boolean;
+            /** Id */
+            id: string;
+            /** Scheduled Date */
+            scheduled_date: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "offered" | "scheduled" | "needs_repair" | "completed" | "skipped";
+            /** Suggested Date */
+            suggested_date: string;
+        };
+        /** CriterionReviewSummary */
+        CriterionReviewSummary: {
+            /** Available */
+            available: boolean;
+            /** Evidence Href */
+            evidence_href: string;
+            /** Href */
+            href: string;
+            /** Id */
+            id: string;
+            /** Objective Id */
+            objective_id: string;
+            /** Reason */
+            reason: string;
+            /** Scheduled Date */
+            scheduled_date: string;
+            /** Status */
+            status: string;
+            /** Title */
+            title: string;
+        };
         /** DelayedClaimReviewSummary */
         DelayedClaimReviewSummary: {
             /** Attempt Id */
@@ -2813,6 +2946,8 @@ export interface components {
             claim_reviews?: components["schemas"]["DelayedClaimReviewSummary"][];
             /** Coach Blocks */
             coach_blocks?: components["schemas"]["AI103PlannedBlock"][];
+            /** Criterion Reviews */
+            criterion_reviews?: components["schemas"]["CriterionReviewSummary"][];
             /** Entries */
             entries: components["schemas"]["ScheduledLesson"][];
             /** Revision */
@@ -7003,6 +7138,80 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FoundryClaimCoachView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_criterion_practice_v1_enrollments__enrollment_id__attempts__attempt_id__findings__question_id__criterion_practice_get: {
+        parameters: {
+            query?: {
+                phase?: "immediate" | "delayed";
+            };
+            header?: never;
+            path: {
+                enrollment_id: string;
+                attempt_id: string;
+                question_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CriterionPracticeView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_criterion_practice_v1_enrollments__enrollment_id__attempts__attempt_id__findings__question_id__criterion_practice_post: {
+        parameters: {
+            query?: {
+                phase?: "immediate" | "delayed";
+            };
+            header?: never;
+            path: {
+                enrollment_id: string;
+                attempt_id: string;
+                question_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CriterionPracticeCommand"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CriterionPracticeView"];
                 };
             };
             /** @description Validation Error */

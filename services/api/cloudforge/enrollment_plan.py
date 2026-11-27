@@ -2,7 +2,7 @@
 from fastapi import Request
 from pydantic import BaseModel, Field, field_validator
 
-from . import delayed_claim, enrolled_courses, followups
+from . import criterion_practice, delayed_claim, enrolled_courses, followups
 from .foundry_schemas import DelayedClaimReviewSummary
 from .ai103_coach import AI103PlannedBlock, planned_blocks
 from .models import StudyPlan
@@ -24,7 +24,20 @@ class ScheduledLesson(BaseModel):
     scheduled_date: str
 
 
+class CriterionReviewSummary(BaseModel):
+    id: str
+    scheduled_date: str
+    status: str
+    available: bool
+    objective_id: str
+    href: str
+    evidence_href: str
+    title: str
+    reason: str
+
+
 class EnrollmentPlan(BaseModel):
+    criterion_reviews: list[CriterionReviewSummary] = Field(default_factory=list, exclude_if=lambda reviews: not reviews)
     revision: int
     entries: list[ScheduledLesson]
     claim_reviews: list[DelayedClaimReviewSummary] = Field(default_factory=list, exclude_if=lambda reviews: not reviews)
@@ -36,6 +49,7 @@ def view(db, enrollment_id, plan):
     entries = plan.entries if plan else []
     return {"revision": plan.revision if plan else 0,
             "entries": sorted(entries, key=lambda row: (row["scheduled_date"], row["id"])),
+            "criterion_reviews": criterion_practice.enrolled_reviews(db, enrollment_id, followups.today(now())),
             "claim_reviews": delayed_claim.enrolled_reviews(db, enrollment_id, followups.today(now())),
             "coach_blocks": [dict(id=b.id, scheduled_date=b.scheduled_date, activity=b.activity)
                              for b in planned_blocks(db, enrollment_id)]}

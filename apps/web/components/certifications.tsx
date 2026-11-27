@@ -10,11 +10,13 @@ import { EnrollmentPlan } from "./enrollment-plan";
 import { AI103CourseCoach } from "./ai103-course-coach";
 import { ClaimPracticeCoach, type ClaimCoachLocation } from "./claim-practice-coach";
 import { EnrollmentPractice } from "./enrollment-practice";
+import type { CriterionPhase } from "./criterion-practice";
 
 import type { CertificationCatalog, CertificationCard, EnrollmentCreated, EnrollmentProgress,
   EnrolledLesson } from "../lib/types";
 type Controls = { csrf: string; onSessionError: (error: unknown) => Promise<boolean> };
-export type CourseLocation = { id: string; page: "overview" | "completion" | "resume" | "lessons" | "attempts"; target: string; finding?: string };
+export type CourseLocation = { id: string; page: "overview" | "completion" | "resume" | "lessons" | "attempts"; target: string;
+  finding?: string; criterionPhase?: CriterionPhase; checkNumber?: number };
 export const catalogHref = "#certifications";
 const encode = encodeURIComponent;
 
@@ -36,8 +38,17 @@ export function courseLocation(hash: string, search: string): "catalog" | "inval
     if (!id) return "invalid";
     if (page === "coach" && target && !more.length) return { id, page: "overview", target };
     if (page === "completion" && !target && !more.length) return { id, page, target: "" };
-    if (page === "attempts" && target && more.length === 2 && more[0] === "findings" && more[1]) {
-      return { id, page, target, finding: more[1] };
+    if (page === "attempts" && target && more[0] === "findings" && more[1]) {
+      const finding = more[1];
+      if (more.length === 2) return { id, page, target, finding };
+      if (more[2] === "criterion-practice" && (more[3] === "immediate" || more[3] === "delayed")) {
+        const criterionPhase = more[3];
+        if (more.length === 4) return { id, page, target, finding, criterionPhase };
+        if (more.length === 6 && more[4] === "checks" && /^[1-9]\d*$/.test(more[5]) && Number.isSafeInteger(Number(more[5]))) {
+          return { id, page, target, finding, criterionPhase, checkNumber: Number(more[5]) };
+        }
+      }
+      return "invalid";
     }
     if (page === "attempts" && target && more[0] === "coach") {
       if (more.length === 1) return { page: "claim-coach", id, attempt: target };
@@ -169,7 +180,8 @@ function EnrollmentWorkspace({ route, csrf, onSessionError, onDirty }: Controls 
       <a className="text-button" href={catalogHref}>Switch course</a></nav>
     {route.page === "completion" ? <CourseRecord progress={state.data} root={root} />
       : route.page === "lessons" ? <PortableLesson id={route.target} nextLesson={nextLesson} openLesson={openLesson} api={api} root={root} courseTitle={course.title} csrf={csrf} onSessionError={onSessionError} />
-      : route.page === "attempts" ? <EnrollmentPractice root={root} path={api + "/attempts/" + encode(route.target)} finding={route.finding} courseTitle={course.title} csrf={csrf} onDirty={onDirty} onSessionError={onSessionError} />
+      : route.page === "attempts" ? <EnrollmentPractice root={root} path={api + "/attempts/" + encode(route.target)} finding={route.finding}
+        criterionPhase={route.criterionPhase} checkNumber={route.checkNumber} courseTitle={course.title} csrf={csrf} onDirty={onDirty} onSessionError={onSessionError} />
       : <>
         <CourseHeading title={course.title} context={context} />
         <section className="course-start" aria-label="Course progress"><h2>Your progress</h2>

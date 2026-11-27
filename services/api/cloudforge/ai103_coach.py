@@ -7,7 +7,7 @@ from fastapi import Request
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
-from . import coach_blocks, delayed_claim, followups
+from . import coach_blocks, criterion_practice, delayed_claim, followups
 from .models import CoachBlock, CoachSession, Completion, StudyPlan
 from .schemas import StrictInput
 
@@ -19,6 +19,7 @@ class AI103Activity(BaseModel):
     href: str
     evidence_href: str | None
     deadline_at: str | None
+    criterion_practice_href: str | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class AI103Scope(BaseModel):
@@ -39,6 +40,8 @@ class AI103CoachView(BaseModel):
     scopes: list[AI103Scope]
     decision_key: str
     session_revision: int
+    can_defer: bool
+    has_deferrals: bool
     weekly_minutes: int
     dates: dict[str, str]
     date_reason: str
@@ -46,7 +49,7 @@ class AI103CoachView(BaseModel):
 
 
 class AI103CoachCommand(StrictInput):
-    command: Literal["start", "switch", "end", "plan", "budget", "finish_block"]
+    command: Literal["start", "switch", "end", "plan", "budget", "finish_block", "defer"]
     decision_key: str = Field(pattern="^[0-9a-f]{64}$")
     session_revision: int = Field(strict=True, ge=0)
     scheduled_date: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
@@ -81,6 +84,8 @@ def _dates(db, enrollment_id, plan, blocks, day, activity):
     reservations = [entry for entry in plan.entries if entry["lesson_id"] not in completed]
     reservations.extend(r for r in delayed_claim.enrolled_reviews(db, enrollment_id, day)
                         if r["status"] in delayed_claim.PENDING and r["scheduled_date"])
+    reservations.extend(r for r in criterion_practice.enrolled_reviews(db, enrollment_id, day)
+                        if r["status"] in ("scheduled", "needs_repair"))
     reservations.extend({"scheduled_date": b.scheduled_date} for b in blocks)
     today = date.fromisoformat(day)
     week_start = (today - timedelta(days=today.weekday())).isoformat()
@@ -97,16 +102,17 @@ def _dates(db, enrollment_id, plan, blocks, day, activity):
 
 def _project(db, enrollment, scope, at):
     from .ai103_decisions import decide
-    decision = decide(db, enrollment, scope, at)
     session = db.get(CoachSession, _session_id(enrollment.id))
+    deferred = session.state.get("deferred_review_ids", []) if session and session.status == "active" else []
+    decision = decide(db, enrollment, scope, at, deferred)
     active = session.state.get("activity") if session and session.status == "active" else None
     blocks = planned_blocks(db, enrollment.id)
     plan = db.get(StudyPlan, enrollment.id)
     dates, reason = _dates(db, enrollment.id, plan, blocks, followups.today(at), decision["recommendation"])
     revision = session.revision if session else 0
-    key = coach_blocks.decision_key({k: decision[k] for k in ("recommendation", "unfinished")} |
+    key = coach_blocks.decision_key({k: decision[k] for k in ("recommendation", "unfinished", "due_id")} |
                                     {"scope": scope, "session_revision": revision})
-    return dict(**decision, active=active, decision_key=key, session_revision=revision,
+    return dict(**decision, can_defer=bool(decision["due_id"]), has_deferrals=bool(deferred), active=active, decision_key=key, session_revision=revision,
                 weekly_minutes=plan.weekly_minutes if plan else 0, dates=dates, date_reason=reason,
                 blocks=[dict(id=b.id, scheduled_date=b.scheduled_date, activity=b.activity) for b in blocks])
 
@@ -142,7 +148,14 @@ def _apply(db, enrollment, scope, at, view, command):
     if command.command in ("start", "switch"):
         if activity["kind"] == "complete":
             raise conflict("Open the course overview to see your results.")
-        session.state = {"scope": scope, "activity": activity}
+        previous = session.state if session.status == "active" else {}
+        session.state = {**previous, "scope": scope, "activity": activity}
+        session.status = "active"
+    elif command.command == "defer":
+        if not view["due_id"]:
+            raise conflict("Only a currently due review can be deferred.")
+        previous = session.state if session.status == "active" else {}
+        session.state = {**previous, "deferred_review_ids": [*previous.get("deferred_review_ids", []), view["due_id"]]}
         session.status = "active"
     elif command.command == "end":
         session.status = "ended"

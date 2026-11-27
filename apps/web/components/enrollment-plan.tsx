@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { ApiError, request } from "../lib/api";
 import { useCourseDraftSave } from "../lib/course-switch";
-import type { AI103PlannedBlock, DelayedClaimSummary } from "../lib/types";
+import type { AI103PlannedBlock, DelayedClaimSummary, CriterionReviewSummary } from "../lib/types";
 import { PlannedCoachBlocks } from "./ai103-course-coach";
 import { delayedClaimHref } from "./delayed-claim-review";
 import { calendarDate } from "./learning";
@@ -11,6 +11,7 @@ import { calendarDate } from "./learning";
 type SavedPlan = {
   revision: number;
   claim_reviews?: DelayedClaimSummary[];
+  criterion_reviews?: CriterionReviewSummary[];
   coach_blocks?: AI103PlannedBlock[];
   entries: { id: string; lesson_id: string; scheduled_date: string }[];
 };
@@ -86,6 +87,15 @@ function LessonDates({ enrollmentId, csrf, lessons, onDirty, onOpenLesson, refre
   return <section className="panel overlay-card" aria-label="Course study plan">
     <h2>Course study plan</h2>
     <PlannedCoachBlocks blocks={plan?.coach_blocks ?? []} />
+    {!!plan?.criterion_reviews?.length && <section aria-label="Criterion reviews"><h3>Criterion reviews</h3>
+      <ul className="ai103-blocks">{plan.criterion_reviews.map(review => <li key={review.id}>
+        <strong>{review.title}</strong>
+        <p><time dateTime={review.scheduled_date}>{calendarDate(review.scheduled_date)}</time> · {review.status === "completed" ? "Completed" :
+          review.status === "needs_repair" ? "Needs correction" : review.available ? "Ready to start" : "Scheduled"}</p>
+        <p>{review.reason}</p>
+        <div className="button-row"><a href={review.href}>Open delayed criterion review</a>
+          <a href={review.evidence_href}>Open supporting result</a></div>
+      </li>)}</ul></section>}
     {plan && (plan.entries.length ? <ul>
       {plan.entries.map(entry => <li key={entry.id}>
         <a href={`#enrollments/${encodeURIComponent(enrollmentId)}/lessons/${encodeURIComponent(entry.lesson_id)}`}

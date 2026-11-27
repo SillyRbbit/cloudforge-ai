@@ -2,7 +2,8 @@
 
 from sqlalchemy import inspect, select, text, update
 
-from .models import FoundryFreshClaimPractice, Attempt, Base, CourseFinal, Enrollment, FoundryLabRun, User, cka_enrollment_values
+from .models import (Attempt, Base, CourseFinal, CriterionPractice, Enrollment, FoundryFreshClaimPractice,
+                     FoundryLabRun, User, cka_enrollment_values)
 
 
 def prepare_legacy_enrollments(connection):
@@ -83,8 +84,9 @@ def transfer_legacy_records(connection):
     validate_legacy_edges(connection)
     inspector = inspect(connection)
     for table in Base.metadata.sorted_tables:
-        # The Foundry features were added after enrollment scope. They have no pre-enrollment records.
-        if table in (FoundryLabRun.__table__, FoundryFreshClaimPractice.__table__) or "enrollment_id" not in table.c:
+        # These AI-103 records were introduced after enrollment-scoped persistence.
+        if (table in (FoundryLabRun.__table__, FoundryFreshClaimPractice.__table__, CriterionPractice.__table__)
+                or "enrollment_id" not in table.c):
             continue
         columns = {column["name"] for column in inspector.get_columns(table.name)}
         foreign_keys = inspector.get_foreign_keys(table.name)

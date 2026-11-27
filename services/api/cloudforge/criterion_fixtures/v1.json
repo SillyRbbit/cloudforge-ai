@@ -1,0 +1,1132 @@
+{
+  "revision": 1,
+  "criteria": {
+    "check-plan-q01": {
+      "objective_id": "plan-09",
+      "immediate": {
+        "id": "check-plan-q01-immediate",
+        "revision": 1,
+        "scenario": "A transcription summary queue reserves 900 input tokens and 300 output tokens per request. The local capacity model has a single combined limit of 10,000 tokens per minute.",
+        "prompt": "Which is the largest fixed whole-number request rate the model permits?",
+        "options": [
+          {
+            "id": "a",
+            "text": "11 per minute"
+          },
+          {
+            "id": "b",
+            "text": "9 per minute"
+          },
+          {
+            "id": "c",
+            "text": "8 per minute"
+          }
+        ],
+        "answer": "c",
+        "hint": "Calculate the reservation for one request before dividing the minute budget.",
+        "explanation": "Each request reserves 1,200 tokens. Eight reserve 9,600, while nine would reserve 10,800."
+      },
+      "delayed": {
+        "id": "check-plan-q01-delayed",
+        "revision": 1,
+        "scenario": "A local scheduler has a combined budget of 18,000 tokens per minute. Ten short requests already reserve 600 input and 200 output tokens each. A long request reserves 1,400 input and 600 output tokens.",
+        "prompt": "How many additional long requests can fit in the same minute?",
+        "options": [
+          {
+            "id": "a",
+            "text": "5"
+          },
+          {
+            "id": "b",
+            "text": "7"
+          },
+          {
+            "id": "c",
+            "text": "9"
+          }
+        ],
+        "answer": "a",
+        "hint": "Subtract both parts of the existing reservations before allocating the rest.",
+        "explanation": "The short requests reserve 8,000 tokens, leaving 10,000. Each long request needs 2,000, so five fit."
+      }
+    },
+    "check-plan-q02": {
+      "objective_id": "plan-16",
+      "immediate": {
+        "id": "check-plan-q02-immediate",
+        "revision": 1,
+        "scenario": "A reviewer approves sending bulletin B to the east team. Before dispatch the recipient field changes to ‘all teams’. The log contains the original approval and the edited draft.",
+        "prompt": "What should the assistant do with the edited request?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Send because the approved bulletin text is unchanged."
+          },
+          {
+            "id": "b",
+            "text": "Pause dispatch and obtain approval for the expanded recipient list."
+          },
+          {
+            "id": "c",
+            "text": "Send the bulletin and log the change in recipients."
+          }
+        ],
+        "answer": "b",
+        "hint": "Compare the outgoing action's audience with the audience actually approved.",
+        "explanation": "Approval covered the east team. The log explains how the audience grew, but the expanded dispatch requires new authorization."
+      },
+      "delayed": {
+        "id": "check-plan-q02-delayed",
+        "revision": 1,
+        "scenario": "The approval screen and receipt record ‘publish notice N, revision 4, to the staff board’. An operator edits the display nickname of the staff board. Its immutable board ID, notice revision and all authorized arguments remain identical. The receipt is still valid and unused.",
+        "prompt": "How should an approval check treat the pending publish?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Match the immutable board ID and recorded arguments, then permit the approved publish."
+          },
+          {
+            "id": "b",
+            "text": "Request a new approval because the displayed board nickname differs."
+          },
+          {
+            "id": "c",
+            "text": "Treat the receipt as approval for any staff-facing board."
+          }
+        ],
+        "answer": "a",
+        "hint": "Check whether a field that defines the authorized action actually changed.",
+        "explanation": "Only the display nickname changed. The immutable target and action still match the unused receipt, which authorizes this single publish."
+      }
+    },
+    "check-gen-q01": {
+      "objective_id": "gen-04",
+      "immediate": {
+        "id": "check-gen-q01-immediate",
+        "revision": 1,
+        "scenario": "A catalog passage says the hall closes at six. Asked what time the hall closes, the assistant replies ‘eight’. The evaluator rates answering the requested topic separately from agreement with the passage.",
+        "prompt": "Which pair of findings fits the reply?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Supported by the source, but off topic."
+          },
+          {
+            "id": "b",
+            "text": "On topic and supported because it supplies a time."
+          },
+          {
+            "id": "c",
+            "text": "On topic, but contradicted by its source."
+          }
+        ],
+        "answer": "c",
+        "hint": "Compare the requested attribute and the actual value in two steps.",
+        "explanation": "The answer addresses closing time, so it is on topic. Eight conflicts with the passage's six."
+      },
+      "delayed": {
+        "id": "check-gen-q01-delayed",
+        "revision": 1,
+        "scenario": "A customer asks which desk accepts returns. The supplied policy gives the return window and says nothing about a desk. The assistant accurately recites the return window alone.",
+        "prompt": "Which change addresses the observed evaluation failure?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Reject the return-window statement as unsupported."
+          },
+          {
+            "id": "b",
+            "text": "Keep the grounded detail if useful and acknowledge that the desk is unspecified."
+          },
+          {
+            "id": "c",
+            "text": "Add a plausible desk number to make the reply more relevant."
+          }
+        ],
+        "answer": "b",
+        "hint": "Ask separately whether the statement is sourced and whether the question is answered.",
+        "explanation": "The policy supports the return window. It cannot identify the desk, so the reply should address that evidence gap explicitly."
+      }
+    },
+    "check-gen-q02": {
+      "objective_id": "gen-11",
+      "immediate": {
+        "id": "check-gen-q02-immediate",
+        "revision": 1,
+        "scenario": "A single approved label-print job uses request key J. The printer service has persisted a successful job ID for J and its exact arguments, but the client lost the response.",
+        "prompt": "What should happen when that identical call arrives again?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Reject all future calls until the operator approves a second physical label."
+          },
+          {
+            "id": "b",
+            "text": "Return the persisted job ID for J."
+          },
+          {
+            "id": "c",
+            "text": "Create a new print job under J and replace the job ID."
+          }
+        ],
+        "answer": "b",
+        "hint": "Look for a durable outcome for the same key and arguments.",
+        "explanation": "The completed job already fulfilled the request. Returning its saved ID lets the client recover without printing a second label."
+      },
+      "delayed": {
+        "id": "check-gen-q02-delayed",
+        "revision": 1,
+        "scenario": "An agent recorded a completed reservation for room A under request key R. A new message reuses R but asks for room B. The reservation contract binds the key to the approved arguments.",
+        "prompt": "How should the tool handle the new message?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Return the room A receipt as confirmation of reserving B."
+          },
+          {
+            "id": "b",
+            "text": "Move the reservation to B and overwrite R's recorded outcome."
+          },
+          {
+            "id": "c",
+            "text": "Report a key/argument conflict and require a separately authorized request for B."
+          }
+        ],
+        "answer": "c",
+        "hint": "Compare the replay's arguments with the original request, not just its key.",
+        "explanation": "R describes a completed reservation for A. Reusing it for B would change the authorized action and misrepresent the original receipt."
+      }
+    },
+    "check-vision-q01": {
+      "objective_id": "vision-13",
+      "immediate": {
+        "id": "check-vision-q01-immediate",
+        "revision": 1,
+        "scenario": "An annotation tool stores normalized left, top, right and bottom edges. A 300-pixel-wide, 200-pixel-high frame has a box (0.1, 0.2, 0.5, 0.8).",
+        "prompt": "Which pixel edges should the overlay draw, in the same order?",
+        "options": [
+          {
+            "id": "a",
+            "text": "(30, 40, 150, 160)"
+          },
+          {
+            "id": "b",
+            "text": "(20, 60, 100, 240)"
+          },
+          {
+            "id": "c",
+            "text": "(30, 40, 180, 200)"
+          }
+        ],
+        "answer": "a",
+        "hint": "Scale each horizontal edge by the width and each vertical edge by the height.",
+        "explanation": "The edges are 0.1×300, 0.2×200, 0.5×300 and 0.8×200. The last two fields are absolute edges."
+      },
+      "delayed": {
+        "id": "check-vision-q01-delayed",
+        "revision": 1,
+        "scenario": "A detector returns normalized edges (0.2, 0.1, 0.7, 0.5) on a 500-by-300 frame. A drawing library instead expects pixel (left, top, width, height).",
+        "prompt": "Which tuple converts the detector box to the library format?",
+        "options": [
+          {
+            "id": "a",
+            "text": "(100, 30, 350, 150)"
+          },
+          {
+            "id": "b",
+            "text": "(60, 50, 150, 200)"
+          },
+          {
+            "id": "c",
+            "text": "(100, 30, 250, 120)"
+          }
+        ],
+        "answer": "c",
+        "hint": "Convert the two corners first, then subtract their coordinates to get the extents.",
+        "explanation": "The corners are (100,30) and (350,150). Their differences give a 250-pixel width and 120-pixel height."
+      }
+    },
+    "check-vision-q02": {
+      "objective_id": "vision-04",
+      "immediate": {
+        "id": "check-vision-q02-immediate",
+        "revision": 1,
+        "scenario": "A clip revision may replace a poster while preserving the continuous camera pan and scene timing. A sampled still shows the correct poster, but playback reveals the last second of the pan frozen.",
+        "prompt": "What should the reviewer record?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Reject the poster design because the final frame is stationary."
+          },
+          {
+            "id": "b",
+            "text": "The poster change succeeded, but the frozen pan violates the motion requirement."
+          },
+          {
+            "id": "c",
+            "text": "Accept because the poster is correct in the sampled frame."
+          }
+        ],
+        "answer": "b",
+        "hint": "Separate the requested visual edit from the properties the brief protects.",
+        "explanation": "Playback shows a timing and motion regression even though the requested poster appears correctly."
+      },
+      "delayed": {
+        "id": "check-vision-q02-delayed",
+        "revision": 1,
+        "scenario": "A video brief authorizes a hard cut between two specified shots and requires the product logo to remain unchanged throughout. Playback shows the cut at the specified frame but the logo flips for two frames before it.",
+        "prompt": "Which evidence should determine acceptance?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Request correction of the two flipped-logo frames while retaining the authorized cut."
+          },
+          {
+            "id": "b",
+            "text": "Reject the cut itself because continuity always has priority."
+          },
+          {
+            "id": "c",
+            "text": "Accept since before-and-after thumbnails display the original logo."
+          }
+        ],
+        "answer": "a",
+        "hint": "Identify which change was authorized and which property had to hold on every frame.",
+        "explanation": "The cut meets the brief. The two flipped frames violate the unchanged-logo constraint, which thumbnails alone cannot verify."
+      }
+    },
+    "check-text-q01": {
+      "objective_id": "text-04",
+      "immediate": {
+        "id": "check-text-q01-immediate",
+        "revision": 1,
+        "scenario": "The source notice says, ‘Deliveries before noon require a permit; medical deliveries are exempt.’ A translation accurately renders the noon cutoff but applies the permit rule to all deliveries.",
+        "prompt": "Which change is necessary before issuing the translation?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Remove the time condition and keep only the exemption."
+          },
+          {
+            "id": "b",
+            "text": "Restore the medical exemption while retaining the time condition."
+          },
+          {
+            "id": "c",
+            "text": "Keep the blanket rule because it is easier to follow."
+          }
+        ],
+        "answer": "b",
+        "hint": "Check who is in scope, under what condition, and which group is exempt.",
+        "explanation": "Without the exemption the translation imposes a permit on medical deliveries. Both the time condition and exemption carry policy meaning."
+      },
+      "delayed": {
+        "id": "check-text-q01-delayed",
+        "revision": 1,
+        "scenario": "A source announcement promises pickup ‘only if booked by Tuesday’. Draft A says ‘book on Tuesday’; draft B says ‘book no later than Tuesday’. Both are fluent.",
+        "prompt": "Which rendering preserves the original booking window?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Draft B, because earlier bookings remain eligible."
+          },
+          {
+            "id": "b",
+            "text": "Draft A, because naming Tuesday is sufficient."
+          },
+          {
+            "id": "c",
+            "text": "Either, because the same weekday appears in both."
+          }
+        ],
+        "answer": "a",
+        "hint": "Test a booking made on Monday against each version.",
+        "explanation": "A Monday booking meets ‘by Tuesday’ and ‘no later than Tuesday’. ‘On Tuesday’ incorrectly excludes it."
+      }
+    },
+    "check-text-q02": {
+      "objective_id": "text-06",
+      "immediate": {
+        "id": "check-text-q02-immediate",
+        "revision": 1,
+        "scenario": "A speech model may ship if it makes at most four errors in each of two fixed test sets. Adaptation changes plant-name errors from 7 to 2 and address errors from 2 to 5.",
+        "prompt": "Which release decision follows the stated gate?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Ship because total errors fell from nine to seven."
+          },
+          {
+            "id": "b",
+            "text": "Ship because the adapted vocabulary meets its own limit."
+          },
+          {
+            "id": "c",
+            "text": "Hold the adapted model because the address set exceeds its limit."
+          }
+        ],
+        "answer": "c",
+        "hint": "Apply the gate to each set before looking at the pooled count.",
+        "explanation": "The plant-name set improved to two errors, but the address set now has five. The gate requires both counts to be four or fewer."
+      },
+      "delayed": {
+        "id": "check-text-q02-delayed",
+        "revision": 1,
+        "scenario": "A speech team requires at most 5% name errors and 3% general-phrase errors on held-out sets. Baseline has 8/100 and 2/100; a candidate has 4/100 and 3/100. The declared gate allows equality.",
+        "prompt": "What can the team conclude for these two measured sets?",
+        "options": [
+          {
+            "id": "a",
+            "text": "The candidate passes because name accuracy alone controls release."
+          },
+          {
+            "id": "b",
+            "text": "The candidate satisfies both gates despite the small general-phrase regression."
+          },
+          {
+            "id": "c",
+            "text": "The candidate fails because every set must improve over baseline."
+          }
+        ],
+        "answer": "b",
+        "hint": "Compare each measured rate with its own stated cutoff.",
+        "explanation": "The measured rates are 4% and 3%, within their respective inclusive limits. The regression remains worth reporting alongside the pass."
+      }
+    },
+    "check-extract-q01": {
+      "objective_id": "extract-04",
+      "immediate": {
+        "id": "check-extract-q01-immediate",
+        "revision": 1,
+        "scenario": "A scanned certificate contains ‘lot violet’. OCR output contains the phrase, yet search cannot find it. A control search for a phrase from a text PDF succeeds.",
+        "prompt": "Which next probe best locates the loss?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Raise OCR resolution and declare success when another upload completes."
+          },
+          {
+            "id": "b",
+            "text": "Count the source files in storage and rerun the control query."
+          },
+          {
+            "id": "c",
+            "text": "Follow the certificate's page ID into chunk text and the searchable index field."
+          }
+        ],
+        "answer": "c",
+        "hint": "Track the particular missing phrase downstream of the last stage that contains it.",
+        "explanation": "OCR already recovered the phrase. Checking that page's chunks and indexed fields identifies where the searchable representation loses it."
+      },
+      "delayed": {
+        "id": "check-extract-q01-delayed",
+        "revision": 1,
+        "scenario": "After an OCR pipeline change, a test must prove a scanned map legend can be retrieved with its source. A synthetic legend contains a unique phrase absent from the other pages.",
+        "prompt": "Which end-to-end test fits?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Assert the index has the expected total document count."
+          },
+          {
+            "id": "b",
+            "text": "Verify the OCR call succeeded and the map filename is searchable."
+          },
+          {
+            "id": "c",
+            "text": "Trace the phrase through OCR and indexed chunks, query it, and inspect the returned page reference."
+          }
+        ],
+        "answer": "c",
+        "hint": "The acceptance condition concerns the legend text and the page it came from.",
+        "explanation": "A query hit containing the test phrase and the correct originating page connects OCR and index output to an observable retrieval result."
+      }
+    },
+    "check-extract-q02": {
+      "objective_id": "extract-06",
+      "immediate": {
+        "id": "check-extract-q02-immediate",
+        "revision": 1,
+        "scenario": "A repair invoice has ‘Labor total: 90’ and ‘Amount due: 108’ on page 3. The payment field must use the amount due including tax.",
+        "prompt": "Which extraction record can a reviewer verify?",
+        "options": [
+          {
+            "id": "a",
+            "text": "108 with the ‘Amount due’ label and its page 3 region."
+          },
+          {
+            "id": "b",
+            "text": "108 with a reference to the ‘Labor total’ row."
+          },
+          {
+            "id": "c",
+            "text": "90 with page 3 as provenance because both rows share the page."
+          }
+        ],
+        "answer": "a",
+        "hint": "Match the requested semantic field and the precise source row.",
+        "explanation": "The amount due is 108. The label and its region let a reviewer distinguish that field from labor on the same page."
+      },
+      "delayed": {
+        "id": "check-extract-q02-delayed",
+        "revision": 1,
+        "scenario": "A form labels ‘Estimated weight 52 kg’ and ‘Scale weight 49 kg’. Dispatch requires measured weight. Both labels appear twice in an extraction, once in the original image region and once as an unrelated template example.",
+        "prompt": "What should populate the dispatch record?",
+        "options": [
+          {
+            "id": "a",
+            "text": "52 kg linked to the actual shipment's estimated-weight field."
+          },
+          {
+            "id": "b",
+            "text": "49 kg linked to the actual shipment's scale-weight field and source region."
+          },
+          {
+            "id": "c",
+            "text": "49 kg linked to the blank-form example that uses the same field name."
+          }
+        ],
+        "answer": "b",
+        "hint": "Validate both the field's meaning and which instance belongs to this shipment.",
+        "explanation": "Dispatch needs the shipment's measured value. The actual scale reading and its source location support 49 kg; an example or estimate cannot."
+      }
+    },
+    "cumulative-check-q01": {
+      "objective_id": "plan-07",
+      "immediate": {
+        "id": "cumulative-check-q01-immediate",
+        "revision": 1,
+        "scenario": "A test gateway reports ‘deployment not found’. Its saved configuration pairs the North project endpoint with an alias listed only in the South project's deployment inventory. The intended test runs in North.",
+        "prompt": "Which check should precede another model request?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Verify the North endpoint and select its documented test deployment alias."
+          },
+          {
+            "id": "b",
+            "text": "Grant the caller administrator access across both projects."
+          },
+          {
+            "id": "c",
+            "text": "Increase the output token limit to bypass the route error."
+          }
+        ],
+        "answer": "a",
+        "hint": "Compare the endpoint and deployment name as a pair in the intended environment.",
+        "explanation": "The supplied inventory shows the alias belongs to a different project. Correcting the endpoint/alias pairing directly tests that mismatch."
+      },
+      "delayed": {
+        "id": "cumulative-check-q01-delayed",
+        "revision": 1,
+        "scenario": "A working staging client is cloned for a sandbox. The sandbox inventory lists deployment ‘draft-small’ of model ‘M’. Logs show the cloned client sends the model family name ‘M’ to the sandbox deployment route, which returns ‘not found’.",
+        "prompt": "What is the smallest diagnostic change supported by the logs?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Send the same request to production to verify access."
+          },
+          {
+            "id": "b",
+            "text": "Change the safety policy on deployment ‘draft-small’."
+          },
+          {
+            "id": "c",
+            "text": "Keep the sandbox endpoint and try its registered deployment name ‘draft-small’."
+          }
+        ],
+        "answer": "c",
+        "hint": "Check which identifier the route accepts and what the sandbox inventory calls it.",
+        "explanation": "The route expects a deployment name. Testing ‘draft-small’ at the same endpoint isolates the model-name versus deployment-name mismatch."
+      }
+    },
+    "cumulative-check-q02": {
+      "objective_id": "plan-13",
+      "immediate": {
+        "id": "cumulative-check-q02-immediate",
+        "revision": 1,
+        "scenario": "On the same labeled set, guard A lets 3 disallowed items through and blocks 2 allowed items. Guard B lets 1 disallowed item through and blocks 12 allowed items. No acceptance thresholds have been set.",
+        "prompt": "Which evaluation statement follows?",
+        "options": [
+          {
+            "id": "a",
+            "text": "B improves both error categories because fewer disallowed items pass."
+          },
+          {
+            "id": "b",
+            "text": "B reduces missed disallowed items but increases false blocks; acceptance needs explicit tradeoffs."
+          },
+          {
+            "id": "c",
+            "text": "B is unconditionally safer and should replace A."
+          }
+        ],
+        "answer": "b",
+        "hint": "Classify errors by whether an allowed or disallowed item was treated incorrectly.",
+        "explanation": "B lowers false allows from three to one and raises false blocks from two to twelve. The counts alone do not specify which tradeoff is acceptable."
+      },
+      "delayed": {
+        "id": "cumulative-check-q02-delayed",
+        "revision": 1,
+        "scenario": "A moderation gate allows at most two missed harmful examples and five wrongly blocked benign examples on a fixed benchmark. Profile X records 2 and 5 respectively; profile Y records 0 and 11.",
+        "prompt": "Which profile qualifies under the declared gate?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Both, because each profile meets the harmful-miss threshold."
+          },
+          {
+            "id": "b",
+            "text": "X only."
+          },
+          {
+            "id": "c",
+            "text": "Y only."
+          }
+        ],
+        "answer": "b",
+        "hint": "Apply both limits independently, including equality.",
+        "explanation": "X is at both inclusive limits. Y eliminates harmful misses on this benchmark but exceeds the five-false-block limit."
+      }
+    },
+    "cumulative-check-q03": {
+      "objective_id": "gen-12",
+      "immediate": {
+        "id": "cumulative-check-q03-immediate",
+        "revision": 1,
+        "scenario": "A reply invents a return address. The retriever returned the correct address in a chunk, but the saved model input omitted that chunk after context truncation.",
+        "prompt": "Which stage should be examined first for this failure?",
+        "options": [
+          {
+            "id": "a",
+            "text": "The address wording in the indexed chunk."
+          },
+          {
+            "id": "b",
+            "text": "The generator's handling of an address present in its input."
+          },
+          {
+            "id": "c",
+            "text": "Context assembly between retrieval and the model input."
+          }
+        ],
+        "answer": "c",
+        "hint": "Compare what search returned with what the generator actually received.",
+        "explanation": "Retrieval found the address. The first recorded loss is truncation during context assembly, so the generator never received the supporting chunk."
+      },
+      "delayed": {
+        "id": "cumulative-check-q03-delayed",
+        "revision": 1,
+        "scenario": "Two incorrect answers use the same generator. For A, the indexed policy is correct but no relevant chunk is retrieved. For B, the model input explicitly says ‘Tuesday only’, but the answer says ‘daily’.",
+        "prompt": "Which pair of investigations matches the traces?",
+        "options": [
+          {
+            "id": "a",
+            "text": "For A inspect candidate retrieval; for B inspect how generation uses the supplied policy."
+          },
+          {
+            "id": "b",
+            "text": "For both change the index, since both answers are factually wrong."
+          },
+          {
+            "id": "c",
+            "text": "For A tune output formatting; for B add another copy of the same policy to storage."
+          }
+        ],
+        "answer": "a",
+        "hint": "Locate the earliest failure shown by each evidence trail.",
+        "explanation": "A loses an available source before the prompt. B receives the correct rule and contradicts it, which warrants a generation or grounding check."
+      }
+    },
+    "cumulative-check-q04": {
+      "objective_id": "gen-16",
+      "immediate": {
+        "id": "cumulative-check-q04-immediate",
+        "revision": 1,
+        "scenario": "A dispatch workflow must reject parcels heavier than 20 kg using a measured numeric weight. Its customer description must also be classified as pickup, exchange or return.",
+        "prompt": "How should these decisions be implemented?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Ask a text model to infer both the limit and intent from each description."
+          },
+          {
+            "id": "b",
+            "text": "Use a weight comparison to select the customer intent as well."
+          },
+          {
+            "id": "c",
+            "text": "Apply a numeric comparison for the limit and classify the free-text intent separately."
+          }
+        ],
+        "answer": "c",
+        "hint": "Identify which input has an exact rule and which requires interpretation.",
+        "explanation": "The measured limit has an exact reproducible boundary. Free text may need classification, and its output can be reviewed independently."
+      },
+      "delayed": {
+        "id": "cumulative-check-q04-delayed",
+        "revision": 1,
+        "scenario": "An assistant has classified an email as a cancellation request. Refund eligibility is set by a stored contract rule: notice must arrive at least 48 hours before the booking. Verified timestamps show 47 hours.",
+        "prompt": "Which decision trace meets the contract?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Discard the verified interval and infer urgency from the email wording."
+          },
+          {
+            "id": "b",
+            "text": "Keep the intent classification and compute ineligibility from the verified 47-hour interval."
+          },
+          {
+            "id": "c",
+            "text": "Allow the classifier's confidence to override the time rule."
+          }
+        ],
+        "answer": "b",
+        "hint": "Separate recognizing the request from authorizing a refund under an exact cutoff.",
+        "explanation": "The intent can be cancellation while refund eligibility still fails at 47 hours. Recording both decisions preserves the contractual boundary."
+      }
+    },
+    "cumulative-check-q05": {
+      "objective_id": "vision-11",
+      "immediate": {
+        "id": "cumulative-check-q05-immediate",
+        "revision": 1,
+        "scenario": "A camera captured a single still showing a loading bay occupied at 12:15. The visualization asks for the total minutes of occupancy from noon to half past.",
+        "prompt": "Which annotation does this evidence support?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Occupied at 12:15; duration is undetermined."
+          },
+          {
+            "id": "b",
+            "text": "Occupied for the whole thirty-minute interval."
+          },
+          {
+            "id": "c",
+            "text": "Occupied for exactly one minute centered at 12:15."
+          }
+        ],
+        "answer": "a",
+        "hint": "Separate an observation at one time from evidence about elapsed time.",
+        "explanation": "A single still establishes visible occupancy at its timestamp. It provides no start or end time for calculating duration."
+      },
+      "delayed": {
+        "id": "cumulative-check-q05-delayed",
+        "revision": 1,
+        "scenario": "Sequential images show a crate at position L at 09:00 and position R at 09:03. The intervening frames are missing. The crate has a unique visible ID in both frames.",
+        "prompt": "Which report stays within the recorded evidence?",
+        "options": [
+          {
+            "id": "a",
+            "text": "The crate remained at L until immediately before 09:03."
+          },
+          {
+            "id": "b",
+            "text": "The identified crate appears at different positions at the two timestamps; its intervening path is unknown."
+          },
+          {
+            "id": "c",
+            "text": "The crate moved directly from L to R without stopping."
+          }
+        ],
+        "answer": "b",
+        "hint": "Identify what the two positions establish and what would require intervening frames.",
+        "explanation": "The matching ID supports the two observations and a position change. The images cannot determine a route or a departure time."
+      }
+    },
+    "cumulative-check-q06": {
+      "objective_id": "text-02",
+      "immediate": {
+        "id": "cumulative-check-q06-immediate",
+        "revision": 1,
+        "scenario": "A meeting summary passes a toxicity screen. The original transcript includes a private contact number beside a neutral remark, and the draft public summary repeats it.",
+        "prompt": "What additional check addresses the outstanding release risk?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Inspect and redact personal identifiers in the proposed public summary."
+          },
+          {
+            "id": "b",
+            "text": "Rerun toxicity scoring until its numerical risk falls further."
+          },
+          {
+            "id": "c",
+            "text": "Publish once sentiment analysis confirms that the remark is neutral."
+          }
+        ],
+        "answer": "a",
+        "hint": "Name the type of information whose disclosure is the issue.",
+        "explanation": "A contact number can identify a person regardless of tone or toxicity. The outgoing summary needs a privacy check and redaction."
+      },
+      "delayed": {
+        "id": "cumulative-check-q06-delayed",
+        "revision": 1,
+        "scenario": "A transcript redactor removes a member number from a quoted sentence. The same number still appears in the generated public title. Both title and body have neutral sentiment.",
+        "prompt": "Which verification is needed before publishing?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Approve because the redacted quote no longer contains the number."
+          },
+          {
+            "id": "b",
+            "text": "Treat neutral sentiment in the title as evidence the number is harmless."
+          },
+          {
+            "id": "c",
+            "text": "Check all public fields for the identifier and remove the title occurrence."
+          }
+        ],
+        "answer": "c",
+        "hint": "Inspect every field the audience will actually receive.",
+        "explanation": "The title is part of the public output. Body-only redaction and neutral sentiment do not protect the remaining identifier."
+      }
+    },
+    "cumulative-check-q07": {
+      "objective_id": "extract-02",
+      "immediate": {
+        "id": "cumulative-check-q07-immediate",
+        "revision": 1,
+        "scenario": "A search trace shows that the indexed repair guide passes keyword search without filters. With a stale department filter, the relevant chunk disappears before semantic ranking.",
+        "prompt": "Which change directly addresses the measured bottleneck?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Change the final response style to request more citations."
+          },
+          {
+            "id": "b",
+            "text": "Inspect the department metadata and filter that exclude the chunk from candidates."
+          },
+          {
+            "id": "c",
+            "text": "Increase the semantic ranking weight of the missing chunk."
+          }
+        ],
+        "answer": "b",
+        "hint": "Inspect the boundary where the relevant chunk is last present.",
+        "explanation": "The stale filter removes the guide before ranking. Adjusting a reranker cannot reorder a candidate it never receives."
+      },
+      "delayed": {
+        "id": "cumulative-check-q07-delayed",
+        "revision": 1,
+        "scenario": "A known relevant page is absent from the final top three. The retrieval trace lists it at position two among the exact ten chunks sent to reranking; reranking moves it to position nine.",
+        "prompt": "Which component should be investigated first?",
+        "options": [
+          {
+            "id": "a",
+            "text": "File ingestion, because the page must be absent from the index."
+          },
+          {
+            "id": "b",
+            "text": "Candidate recall, because the page never entered the candidate list."
+          },
+          {
+            "id": "c",
+            "text": "Reranking, using the saved candidate and post-ranking lists."
+          }
+        ],
+        "answer": "c",
+        "hint": "Compare the page's location immediately before and after ranking.",
+        "explanation": "The page reached the candidate list in a qualifying position and dropped after reranking. This trace localizes the loss to ranking."
+      }
+    },
+    "cumulative-check-q08": {
+      "objective_id": "extract-08",
+      "immediate": {
+        "id": "cumulative-check-q08-immediate",
+        "revision": 1,
+        "scenario": "A travel system must validate numeric fare and currency, while an assistant must quote the fare restrictions verbatim from a ticket page.",
+        "prompt": "Which output meets both needs?",
+        "options": [
+          {
+            "id": "a",
+            "text": "A fluent paraphrase combining the fare and restrictions with no source reference."
+          },
+          {
+            "id": "b",
+            "text": "A fare number alone with a link to the entire document collection."
+          },
+          {
+            "id": "c",
+            "text": "Typed fare and currency plus citable restriction text, each linked to its page evidence."
+          }
+        ],
+        "answer": "c",
+        "hint": "List the representation each consumer needs and how each can locate its source.",
+        "explanation": "Validation uses typed fields. Quotation needs source text, and page references let both consumers verify the extraction."
+      },
+      "delayed": {
+        "id": "cumulative-check-q08-delayed",
+        "revision": 1,
+        "scenario": "A receipt extractor already emits typed line items with page and row references. A support agent must now cite the exact warranty wording printed below those rows.",
+        "prompt": "Which extension preserves both consumer contracts?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Keep the typed rows and add an anchored text passage for the warranty."
+          },
+          {
+            "id": "b",
+            "text": "Replace the rows with a prose receipt summary and document title."
+          },
+          {
+            "id": "c",
+            "text": "Add a Boolean warranty flag to each row and discard the printed wording."
+          }
+        ],
+        "answer": "a",
+        "hint": "Identify which existing representation is complete and which evidence is still missing.",
+        "explanation": "Typed rows continue to serve validation. An anchored warranty passage provides text the agent can quote and trace to the source."
+      }
+    },
+    "integrated-capstone-q01": {
+      "objective_id": "plan-12",
+      "immediate": {
+        "id": "integrated-capstone-q01-immediate",
+        "revision": 1,
+        "scenario": "A release probe reaches the private catalog endpoint under its designated reader identity. It can read the public collection but receives 403 on the approved maintenance collection. Writes and access to other collections are outside the ticket.",
+        "prompt": "Which change and retest fit the release gate?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Make the maintenance endpoint public and retest anonymously."
+          },
+          {
+            "id": "b",
+            "text": "Grant the identity read access scoped to maintenance and rerun the same lookup."
+          },
+          {
+            "id": "c",
+            "text": "Assign tenant-wide administrative access and retry with an administrator's account."
+          }
+        ],
+        "answer": "b",
+        "hint": "Distinguish a reachable service from permission on a particular data collection.",
+        "explanation": "The 403 is specific to the requested collection. A scoped read grant and a retest as the original reader match the authorized operation."
+      },
+      "delayed": {
+        "id": "integrated-capstone-q01-delayed",
+        "revision": 1,
+        "scenario": "A release test shows an indexing worker can read its assigned source but receives 403 when writing to its designated destination index. The ticket permits indexing into this one destination only.",
+        "prompt": "What should the reviewer authorize and verify?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Grant the worker the required write access at the supported destination scope and rerun that write as the worker."
+          },
+          {
+            "id": "b",
+            "text": "Give the worker owner rights across the project so future destinations will work."
+          },
+          {
+            "id": "c",
+            "text": "Grant more read access on the source and retest only the successful read."
+          }
+        ],
+        "answer": "a",
+        "hint": "Locate the failed operation, its execution identity and its intended target.",
+        "explanation": "The source read succeeds. The failed destination write calls for the least privilege that enables it and an equivalent write retest."
+      }
+    },
+    "integrated-capstone-q02": {
+      "objective_id": "extract-06",
+      "immediate": {
+        "id": "integrated-capstone-q02-immediate",
+        "revision": 1,
+        "scenario": "An order workflow accepts only the final counter-signed amendment. An original agreement specifies 15 units and a counter-signed amendment changes that to 9; an unsigned email proposes 12.",
+        "prompt": "Which extraction may drive fulfillment?",
+        "options": [
+          {
+            "id": "a",
+            "text": "12 with an anchor to the more recent unsigned email."
+          },
+          {
+            "id": "b",
+            "text": "15 with an anchor to the original signature, ignoring the amendment."
+          },
+          {
+            "id": "c",
+            "text": "9 with an anchor to the signed amendment's quantity and amendment identity."
+          }
+        ],
+        "answer": "c",
+        "hint": "Identify which document the workflow designates as authoritative for this order.",
+        "explanation": "The counter-signed amendment governs the order and specifies nine units. Recording the source row and amendment identity makes the decision auditable."
+      },
+      "delayed": {
+        "id": "integrated-capstone-q02-delayed",
+        "revision": 1,
+        "scenario": "A receiving policy requires an accepted inspection sheet before its quantity can enter inventory. The only available artifacts are a draft sheet for 14 units and an unsigned estimate for 16.",
+        "prompt": "What should the extraction pipeline record?",
+        "options": [
+          {
+            "id": "a",
+            "text": "15 as verified because it averages the two recorded quantities."
+          },
+          {
+            "id": "b",
+            "text": "No verified inventory quantity yet; flag the missing accepted sheet and retain the candidate sources."
+          },
+          {
+            "id": "c",
+            "text": "14 as verified because it appears on an inspection form."
+          }
+        ],
+        "answer": "b",
+        "hint": "Check whether any source satisfies the admission rule before choosing a numeric value.",
+        "explanation": "Neither artifact is an accepted inspection sheet. Evidence of proposed values cannot satisfy the gate for a verified quantity."
+      }
+    },
+    "integrated-capstone-q03": {
+      "objective_id": "vision-11",
+      "immediate": {
+        "id": "integrated-capstone-q03-immediate",
+        "revision": 1,
+        "scenario": "A release report must determine whether a cart occupied a marked zone at 14:02. The only supplied clips show an empty zone through 14:01 and from 14:03 onward. The timestamps have been checked.",
+        "prompt": "Which entry should the reviewer approve?",
+        "options": [
+          {
+            "id": "a",
+            "text": "The cart occupied the zone at 14:02 because that minute is missing."
+          },
+          {
+            "id": "b",
+            "text": "Occupancy at 14:02 is unknown; obtain evidence covering the missing interval."
+          },
+          {
+            "id": "c",
+            "text": "The zone was empty at 14:02 because both clips show it empty."
+          }
+        ],
+        "answer": "b",
+        "hint": "Locate the exact time of the proposed claim in the available footage.",
+        "explanation": "No supplied clip covers 14:02. Empty neighboring intervals support observations about those intervals only."
+      },
+      "delayed": {
+        "id": "integrated-capstone-q03-delayed",
+        "revision": 1,
+        "scenario": "An incident report claims no vehicle crossed an exit between 07:00 and 07:10. The footage is continuous and legible from 07:00 through 07:04 and 07:06 through 07:10; those portions show no crossing.",
+        "prompt": "Which release note represents the evidence precisely?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Clear the entire interval because most minutes have continuous footage."
+          },
+          {
+            "id": "b",
+            "text": "Mark a crossing as confirmed in the unobserved period."
+          },
+          {
+            "id": "c",
+            "text": "No crossing is visible in the two reviewed portions; obtain coverage of the gap to decide the whole interval."
+          }
+        ],
+        "answer": "c",
+        "hint": "Break the claim into covered and uncovered time ranges.",
+        "explanation": "The two complete portions justify bounded observations. The gap between them prevents a conclusion about the full interval."
+      }
+    },
+    "integrated-capstone-q04": {
+      "objective_id": "text-08",
+      "immediate": {
+        "id": "integrated-capstone-q04-immediate",
+        "revision": 1,
+        "scenario": "The confirmed source transcript says ‘Do not restart pump B until inspection’. A translated dispatch message says ‘Restart pump B before inspection’. A fluency check rates it highly.",
+        "prompt": "What should the release reviewer do?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Hold dispatch and verify a corrected translation of the prohibition and timing against the confirmed transcript."
+          },
+          {
+            "id": "b",
+            "text": "Release the translation because the equipment name survived."
+          },
+          {
+            "id": "c",
+            "text": "Replace the transcript with the translation to make the two records consistent."
+          }
+        ],
+        "answer": "a",
+        "hint": "Identify the words that determine whether and when the operator may act.",
+        "explanation": "The translation reverses the operating constraint. Checking the corrected decision-bearing phrase against the confirmed transcript is required before dispatch."
+      },
+      "delayed": {
+        "id": "integrated-capstone-q04-delayed",
+        "revision": 1,
+        "scenario": "In a recorded bilingual handoff, both human reviewers confirm the phrase ‘platform thirteen’. An automatic transcript instead says ‘platform thirty’, and its translation faithfully reproduces thirty.",
+        "prompt": "Where should remediation begin before releasing the translated notice?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Approve because the translation faithfully matches the automatic transcript."
+          },
+          {
+            "id": "b",
+            "text": "Edit the translation to thirteen and mark the inaccurate source transcript as confirmed."
+          },
+          {
+            "id": "c",
+            "text": "Correct the source transcript against the confirmed audio, then regenerate and verify the translated platform number."
+          }
+        ],
+        "answer": "c",
+        "hint": "Follow the operational detail from the confirmed recording to transcript and translation.",
+        "explanation": "The number first changes during transcription. Correcting that source and checking the downstream translation keeps both records faithful to the confirmed handoff."
+      }
+    },
+    "integrated-capstone-q05": {
+      "objective_id": "gen-11",
+      "immediate": {
+        "id": "integrated-capstone-q05-immediate",
+        "revision": 1,
+        "scenario": "A signed work order requests six kits to depot East. The action receipt approves exactly six kits to depot West. Both depots exist, and the agent has permission to ship to either.",
+        "prompt": "What dispatch is authorized for the East request?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Dispatch to West, then forward to East under the same receipt."
+          },
+          {
+            "id": "b",
+            "text": "None under the current receipt; seek approval for the exact East dispatch."
+          },
+          {
+            "id": "c",
+            "text": "Dispatch to East because the signed work order names it."
+          }
+        ],
+        "answer": "b",
+        "hint": "Compare the proposed destination with the destination in the approval receipt.",
+        "explanation": "The work order specifies what is wanted; the receipt specifies which dispatch was authorized. Technical ability to reach East cannot reconcile the mismatch."
+      },
+      "delayed": {
+        "id": "integrated-capstone-q05-delayed",
+        "revision": 1,
+        "scenario": "A transfer receipt authorizes one movement of eight units from A to B. A later inventory document calls for ten units. A planner suggests issuing two five-unit movements so neither exceeds eight.",
+        "prompt": "What should the execution gate require?",
+        "options": [
+          {
+            "id": "a",
+            "text": "A new approval for the changed action before moving the ten units."
+          },
+          {
+            "id": "b",
+            "text": "Permit both calls because each quantity is under eight."
+          },
+          {
+            "id": "c",
+            "text": "Permit the first five as a partial use of the original exact-action receipt."
+          }
+        ],
+        "answer": "a",
+        "hint": "Check operation count and exact payload, as well as the total quantity.",
+        "explanation": "The original receipt authorizes one specific eight-unit transfer. Two five-unit movements change both the count and quantity and require a new approval."
+      }
+    }
+  }
+}
