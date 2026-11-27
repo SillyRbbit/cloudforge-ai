@@ -177,3 +177,39 @@ class FreshClaimPracticeView(BaseModel):
     item: FreshClaimItem | None
     prior_exposure: bool | None
     checks: list[FreshClaimCheckView]
+
+
+class DelayedClaimReviewSummary(BaseModel):
+    id: str
+    enrollment_id: str
+    attempt_id: str
+    question_id: str
+    option_id: str
+    source_practice_id: str
+    source_check_number: int
+    status: Literal["offered", "scheduled", "needs_repair", "completed", "skipped"]
+    revision: int
+    reason: str
+    suggested_date: str
+    scheduled_date: str | None
+    available: bool
+
+
+class DelayedClaimReviewView(DelayedClaimReviewSummary):
+    practice: FreshClaimPracticeView
+
+
+class ScheduledReviewEntry(BaseModel):
+    kind: Literal["cka_followup", "cka_outage", "ai103_claim"]
+    id: str
+    scheduled_date: str
+    enrollment_id: str
+    attempt_id: str | None
+    question_id: str | None
+    option_id: str | None
+    status: Literal["scheduled", "needs_repair"]
+    available: bool
+
+
+class ScheduledReviewList(BaseModel):
+    reviews: list[ScheduledReviewEntry]

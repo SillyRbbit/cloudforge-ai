@@ -1,16 +1,18 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState } from "react";
 import { ApiError, request } from "../lib/api";
-import type { CoachScope, FollowupView } from "../lib/types";
+import type { CoachScope, FollowupView, ScheduledReviewEntry } from "../lib/types";
 import { calendarDate, localToday } from "./learning";
 import { CheckedManifest, ExerciseEditor } from "./exercise";
+import { delayedClaimHref } from "./delayed-claim-review";
+import { ScheduleControls } from "./review-schedule-controls";
 import { OutageRecheck } from "./checkpoint";
 
 export type FollowupRoute = { id: string; screen: "detail" | "exercise" | "result"; resultId?: string };
 type Surface = "coach" | "dashboard" | "plan" | "detail" | "checkpoint";
 type Command = "accept" | "reschedule" | "skip";
-type ChangeDate = (review: FollowupView, command: Command, date?: string) => Promise<void>;
+
 
 const reviewTitles: Record<FollowupView["objective_id"], string> = {
   "networking-02": "Delayed NetworkPolicy review",
@@ -38,27 +40,6 @@ export function reviewOutcomeLabel(kind: FollowupView["kind"], outcome: NonNulla
   return followupOutcomes[outcome];
 }
 
-function ScheduleControls({ review, busy, onChange }: { review: FollowupView; busy: boolean; onChange: ChangeDate }) {
-  const offer = review.status === "offered";
-  const [date, setDate] = useState(review.scheduled_date ?? review.suggested_date);
-  const today = localToday();
-  function submit(event: FormEvent) {
-    event.preventDefault();
-    void onChange(review, offer ? "accept" : "reschedule", date);
-  }
-  return <form className="follow-up-form delayed-date" onSubmit={submit}>
-    <label>Review date<input type="date" data-testid="followup-date" value={date} min={today} required
-      disabled={busy} onChange={(event) => setDate(event.target.value)} /></label>
-    <div className="button-row">
-      <button type="submit" className={offer ? "button primary" : "button secondary"}
-        data-testid={offer ? "followup-accept" : "followup-reschedule"}
-        disabled={busy || !date || (!offer && date === review.scheduled_date)}>{offer ? "Schedule review" : "Save new date"}</button>
-      {review.status !== "needs_repair" && <button type="button" className="text-button" data-testid="followup-skip" disabled={busy}
-        onClick={() => void onChange(review, "skip")}>Skip review</button>}
-    </div>
-  </form>;
-}
-
 function ReviewEvidence({ review }: { review: FollowupView }) {
   return <p data-testid="followup-evidence">{review.reason}</p>;
 }
@@ -72,6 +53,7 @@ function ReviewOutcome({ review }: { review: FollowupView }) {
 
 type Props = {
   surface: Surface;
+  ckaAvailable?: boolean;
   route?: FollowupRoute;
   coachRevision?: number;
   scope?: CoachScope;
@@ -86,8 +68,10 @@ type Props = {
   onDraftChange: (dirty: boolean) => void;
 };
 
-export function CoachFollowups({ surface, route, coachRevision, scope = "dashboard", sourceResultId, csrf, onOpen, onPlan, onCoach, currentActivity, onScheduleChanged, onSessionError, onDraftChange }: Props) {
+export function CoachFollowups({ surface, ckaAvailable = true, route, coachRevision, scope = "dashboard", sourceResultId, csrf, onOpen, onPlan, onCoach, currentActivity, onScheduleChanged, onSessionError, onDraftChange }: Props) {
   const [reviews, setReviews] = useState<FollowupView[]>([]);
+  const [scheduledClaims, setScheduledClaims] = useState<ScheduledReviewEntry[]>([]);
+  const [claimsError, setClaimsError] = useState("");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -97,6 +81,26 @@ export function CoachFollowups({ surface, route, coachRevision, scope = "dashboa
   const id = route?.id ?? sourceResultId;
 
   useEffect(() => {
+    if (surface !== "dashboard") return;
+    const controller = new AbortController();
+    setClaimsError("");
+    request<{ reviews: ScheduledReviewEntry[] }>("/dashboard/scheduled-reviews", { signal: controller.signal })
+      .then(data => {
+        if (!controller.signal.aborted) setScheduledClaims(data.reviews.filter(review => review.kind === "ai103_claim"));
+      }).catch(async (problem: unknown) => {
+        if (!controller.signal.aborted && !await onSessionError(problem)) {
+          setClaimsError(problem instanceof Error ? problem.message : "Scheduled claim reviews could not be loaded.");
+        }
+      });
+    return () => controller.abort();
+  }, [surface, reload, onSessionError]);
+
+  useEffect(() => {
+    if (!ckaAvailable) {
+      setReviews([]);
+      setLoading(false);
+      return;
+    }
     const controller = new AbortController();
     const opts = { signal: controller.signal };
     setLoading(true);
@@ -115,7 +119,7 @@ export function CoachFollowups({ surface, route, coachRevision, scope = "dashboa
       }
     }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [surface, id, route?.screen, route?.resultId, coachRevision, reload, detail, onSessionError]);
+  }, [surface, id, route?.screen, route?.resultId, coachRevision, reload, detail, ckaAvailable, onSessionError]);
 
   // An open schedule can become due while the learner is away from this tab.
   useEffect(() => {
@@ -166,7 +170,7 @@ export function CoachFollowups({ surface, route, coachRevision, scope = "dashboa
 
   const feedback = <>
     {notice && <p className="notice success" role="status">{notice}</p>}
-    {error && <div className="notice error" role="alert">{error} <button className="text-button" onClick={() => setReload((value) => value + 1)}>Reload reviews</button></div>}
+    {(error || claimsError) && <div className="notice error" role="alert">{error || claimsError} <button className="text-button" onClick={() => setReload((value) => value + 1)}>Reload reviews</button></div>}
   </>;
   if (detail && route) {
     const review = reviews.find((item) => item.id === route.id);
@@ -258,20 +262,36 @@ export function CoachFollowups({ surface, route, coachRevision, scope = "dashboa
     ? scopedReviews.filter((r) => r.status === "offered" && (scope === "dashboard" || (r.kind !== "outage" && r.objective_id === scope)))
     : reviews.filter((r) => r.scheduled_date && r.status !== "skipped" && r.status !== "offered")
       .sort((a, b) => a.scheduled_date!.localeCompare(b.scheduled_date!) || a.id.localeCompare(b.id));
-  if (!visible.length) return feedback;
+  if (!visible.length && !(surface === "dashboard" && scheduledClaims.length)) return feedback;
   if (showOffer) return <>{feedback}{visible.map((r) =>
     <section className="follow-up-panel delayed-offer" data-testid="followup-offer" data-objective={r.objective_id} data-review-id={r.id} key={r.id} aria-labelledby={`offer-${r.id}`}>
       <div><h2 id={`offer-${r.id}`}>{reviewTitle(r)}</h2><ReviewEvidence review={r} />
         <p>Suggested for <time dateTime={r.suggested_date}>{calendarDate(r.suggested_date)}</time>.</p></div>
       <ScheduleControls key={r.revision} review={r} busy={busy} onChange={change} />
     </section>)}</>;
-  return <section className="delayed-list" aria-label="Coach follow-up reviews">
-    <h2>Coach follow-up reviews</h2>{feedback}
-    {visible.map((r) => <article className="coach-entry" key={r.id} data-testid={`${surface}-followup-${r.id}`} data-objective={r.objective_id}>
+  const entries = visible.map(r => ({
+    id: r.id, date: r.scheduled_date!,
+    card: <article className="coach-entry" key={r.id} data-testid={`${surface}-followup-${r.id}`} data-objective={r.objective_id}>
       <div><h3>{reviewTitle(r)}</h3><p><time dateTime={r.scheduled_date!}>{calendarDate(r.scheduled_date!)}</time>
         {" · "}{r.status === "scheduled" && r.available ? "Ready to start" : statuses[r.status]}</p></div>
       <button className="button secondary" data-testid={`followup-open-${r.id}`}
         onClick={() => onOpen({ id: r.id, screen: "detail" })}>Open review →</button>
-    </article>)}
+    </article>,
+  }));
+  if (surface === "dashboard") {
+    for (const review of scheduledClaims) {
+      if (!review.enrollment_id || !review.attempt_id || !review.question_id || !review.option_id) continue;
+      entries.push({ id: review.id, date: review.scheduled_date,
+        card: <article className="coach-entry" key={review.id} data-testid={`dashboard-followup-${review.id}`}>
+          <div><h3>AI-103 · Delayed claim review</h3><p><time dateTime={review.scheduled_date}>{calendarDate(review.scheduled_date)}</time>
+            {" · "}{review.status === "needs_repair" ? "Needs correction" : review.available ? "Ready to start" : "Scheduled"}</p></div>
+          <a className="button secondary" href={delayedClaimHref(review.enrollment_id, review.attempt_id, review.question_id, review.option_id)}>Open delayed claim review</a>
+        </article>,
+      });
+    }
+    entries.sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
+  }
+  return <section className="delayed-list" aria-label="Coach follow-up reviews">
+    <h2>Coach follow-up reviews</h2>{feedback}{entries.map(entry => entry.card)}
   </section>;
 }

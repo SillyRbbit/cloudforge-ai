@@ -2,10 +2,11 @@ import { useEffect, useRef } from "react";
 import { request } from "../lib/api";
 import { useSavedMutation, useSavedRecord } from "../lib/use-saved-record";
 import type { EnrollmentAttempt, FoundryClaimCoach } from "../lib/types";
+import { DelayedClaimReview } from "./delayed-claim-review";
 import { FreshClaimPractice } from "./fresh-claim-practice";
 import { LinkedFoundryReviews } from "./foundry-claim-practice";
 
-export type ClaimCoachLocation = { page: "claim-coach"; id: string; attempt: string; claim?: { question: string; option: string }; fresh?: boolean; check?: number };
+export type ClaimCoachLocation = { page: "claim-coach"; id: string; attempt: string; claim?: { question: string; option: string }; fresh?: boolean; delayed?: boolean; check?: number };
 type Controls = { csrf: string; onSessionError: (error: unknown) => Promise<boolean> };
 
 const encode = encodeURIComponent;
@@ -70,7 +71,7 @@ export function ClaimPracticeCoach({ location, csrf, onSessionError }: Controls 
     {!data ? <LoadStatus {...saved} /> : <>
       <section className="cert-card" aria-label="Claim-practice coaching">
         <p className="eyebrow">AI-103 · Submitted knowledge check · {data.score} / {data.total}</p>
-        <h1 ref={heading} tabIndex={-1}>{location.fresh ? "Fresh claim practice" : detail ? "Review the scored claim" : "Coach me from my claim-practice result"}</h1>
+        <h1 ref={heading} tabIndex={-1}>{location.delayed ? "Delayed claim review" : location.fresh ? "Fresh claim practice" : detail ? "Review the scored claim" : "Coach me from my claim-practice result"}</h1>
         {detail && !exact ? <p role="alert">This claim does not match the saved recommendation. <a href={coachHref}>Open saved coaching</a></p>
           : <>{!location.fresh && <p>{data.action}</p>}
             {data.outcome === "complete" ? <a className="button primary" href={resultHref}>Finish</a>
@@ -84,8 +85,11 @@ export function ClaimPracticeCoach({ location, csrf, onSessionError }: Controls 
                     <div><dt>Scored claim</dt><dd>{finding.claim}</dd></div>
                     <div><dt>Saved feedback</dt><dd>{finding.feedback}</dd></div></dl>
                 </section>}
-                <FreshClaimPractice path={path + suffix + "/fresh-practice"} href={claimHref + "/fresh-practice"}
-                  offer={!location.fresh} checkNumber={location.check} outcome={data.outcome} csrf={csrf} onSessionError={onSessionError} />
+                {location.delayed ? <DelayedClaimReview path={path + suffix + "/fresh-practice/delayed-review"}
+                  href={claimHref + "/fresh-practice/delayed-review"} immediateHref={claimHref + "/fresh-practice"}
+                  checkNumber={location.check} csrf={csrf} onSessionError={onSessionError} />
+                  : <FreshClaimPractice path={path + suffix + "/fresh-practice"} href={claimHref + "/fresh-practice"}
+                  offer={!location.fresh} checkNumber={location.check} outcome={data.outcome} csrf={csrf} onSessionError={onSessionError} />}
                 <Retry data={data} path={path} root={root} csrf={csrf} refresh={saved.retry} onSessionError={onSessionError} />
               </>)}
           </>}

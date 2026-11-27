@@ -488,6 +488,35 @@ class FoundryFreshClaimCheck(Base):
     checked_at: Mapped[float] = mapped_column(Float)
 
 
+class FoundryDelayedClaimReview(Base):
+    """A saved scheduling decision, followed by an optional separately frozen assignment."""
+    __tablename__ = "foundry_delayed_claim_reviews"
+    id: Mapped[str] = mapped_column(ForeignKey("foundry_fresh_claim_practices.id"), primary_key=True)
+    source_check_number: Mapped[int] = mapped_column(Integer)
+    repaired_on: Mapped[str] = mapped_column(String(10))
+    reason: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(16))
+    revision: Mapped[int] = mapped_column(Integer)
+    scheduled_date: Mapped[str | None] = mapped_column(String(10))
+    practice_id: Mapped[str | None] = mapped_column(String(36), unique=True)
+    snapshot: Mapped[dict | None] = mapped_column(JSON(none_as_null=True))
+    item_id: Mapped[str | None] = mapped_column(String(80))
+    prior_exposure: Mapped[bool | None]
+    assigned_at: Mapped[float | None] = mapped_column(Float)
+
+
+class FoundryDelayedClaimCheck(Base):
+    __tablename__ = "foundry_delayed_claim_checks"
+    __table_args__ = (CheckConstraint("number > 0"),)
+    practice_id: Mapped[str] = mapped_column(ForeignKey("foundry_delayed_claim_reviews.practice_id"), primary_key=True)
+    number: Mapped[int] = mapped_column(Integer, primary_key=True)
+    answer: Mapped[bool]
+    correct: Mapped[bool]
+    outcome: Mapped[str] = mapped_column(String(24))
+    explanation: Mapped[str] = mapped_column(Text)
+    checked_at: Mapped[float] = mapped_column(Float)
+
+
 class PolicyPracticeLink(Base):
     """One explicit practice choice for one immutable timed worker-isolation miss."""
     __tablename__ = "policy_practice_links"

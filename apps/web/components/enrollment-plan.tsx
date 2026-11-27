@@ -3,10 +3,13 @@
 import { useEffect, useState } from "react";
 import { ApiError, request } from "../lib/api";
 import { useCourseDraftSave } from "../lib/course-switch";
+import type { DelayedClaimSummary } from "../lib/types";
+import { delayedClaimHref } from "./delayed-claim-review";
 import { calendarDate } from "./learning";
 
 type SavedPlan = {
   revision: number;
+  claim_reviews?: DelayedClaimSummary[];
   entries: { id: string; lesson_id: string; scheduled_date: string }[];
 };
 
@@ -73,6 +76,7 @@ function LessonDates({ enrollmentId, csrf, lessons, onDirty, onOpenLesson }: Pro
 
   useCourseDraftSave(dirty && !busy && plan ? save : null);
 
+  const claimReviews = plan?.claim_reviews ?? [];
   if (lessons.length === 0) return null;
   return <section className="panel overlay-card" aria-label="Course study plan">
     <h2>Course study plan</h2>
@@ -88,6 +92,13 @@ function LessonDates({ enrollmentId, csrf, lessons, onDirty, onOpenLesson }: Pro
         </a>{" · "}<time dateTime={entry.scheduled_date}>{calendarDate(entry.scheduled_date)}</time>
       </li>)}
     </ul> : <p>No lessons scheduled.</p>)}
+    {claimReviews.length > 0 && <div><h3>Claim reviews</h3><ul>
+      {claimReviews.map(review => <li key={review.id}>
+        <a href={delayedClaimHref(enrollmentId, review.attempt_id, review.question_id, review.option_id)}>Open delayed claim review</a>
+        {review.scheduled_date && <> · <time dateTime={review.scheduled_date}>{calendarDate(review.scheduled_date)}</time></>}
+        {" · "}{review.status === "completed" ? "Completed" : review.status === "needs_repair" ? "Needs correction" : review.available ? "Ready to start" : "Scheduled"}
+      </li>)}
+    </ul></div>}
     <form onSubmit={event => { event.preventDefault(); void save(); }}>
       <fieldset disabled={busy || !plan}>
         <label>Lesson to schedule<select value={lessonId} onChange={event => {

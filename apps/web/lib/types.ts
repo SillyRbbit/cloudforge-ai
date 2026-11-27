@@ -69,3 +69,6 @@ export type FoundryClaimSource = components["schemas"]["FoundryClaimSource"];
 export type FoundryClaimView = components["schemas"]["FoundryClaimPracticeView"];
 export type FoundryClaimCoach = components["schemas"]["FoundryClaimCoachView"];
 export type FreshClaimView = components["schemas"]["FreshClaimPracticeView"];
+export type DelayedClaimView = components["schemas"]["DelayedClaimReviewView"];
+export type ScheduledReviewEntry = components["schemas"]["ScheduledReviewEntry"];
+export type DelayedClaimSummary = components["schemas"]["DelayedClaimReviewSummary"];
