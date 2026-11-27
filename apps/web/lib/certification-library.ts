@@ -109,6 +109,29 @@ const aiFoundrySetup: SetupGuide = {
   ],
 };
 
+const terraformRunbooks = "https://github.com/SillyRbbit/cloudforge-ai/blob/d65f6212a2fa24b35a1d2974f19c14b9828a1407/";
+const terraformLabs = terraformRunbooks + "labs/terraform-local/README.md";
+
+const terraformSetup: SetupGuide = {
+  preparation: [
+    { label: "I have a fresh disposable directory for my chosen lab.",
+      detail: "Follow the lab guide to copy one exercise and configure the CLI to use only built-in resources." },
+    { label: "I have found the cleanup steps for that directory.",
+      detail: "Review the destroy plan and check that the state list is empty before removing the exercise files." },
+  ],
+  steps: [
+    "In the lifecycle lab, change the label and apply the in-place update. Then change the generation and inspect the proposed replacement without applying it.",
+    "In the module lab, pass a typed object to a local module. Try a replica count of zero to see validation reject the input, then inspect the outputs for valid input.",
+    "In the sensitive-display lab, compare ordinary terminal output with JSON output and local state. The terminal hides the fictional token while JSON and state retain its value. Use the supplied fictional token.",
+  ],
+  evidence: "CloudForge scores assessment answers. CLI observations and cleanup stay in your disposable directory. An imported doctor report shows what the checker observed at the time recorded in the file.",
+  runbooks: [
+    { label: "Terraform Associate course guide", href: terraformRunbooks + "docs/TERRAFORM_COURSE.md" },
+    { label: "Run the local CLI exercises", href: terraformLabs },
+    { label: "Clean up each exercise", href: terraformLabs + "#cleanup-for-every-fixture" },
+  ],
+};
+
 export function providerName(vendor: string): string {
   return Object.hasOwn(providers, vendor) ? providers[vendor] : vendor;
 }
@@ -136,6 +159,16 @@ export function coursePresentation(course: CertificationCard): { exam: string; i
         : "This pilot release contains local practice. Live Azure lab requirements are not specified for this release.",
       gpu: "No rented GPU is required for this reviewed release. Azure model services manage their own compute.",
       setup: revision === 3 ? aiFoundrySetup : aiPilotSetup,
+    } };
+  }
+  if (course.vendor_id === "hashicorp" && course.certification_id === "terraform-associate"
+    && course.exam_version === "004" && revision === 1) {
+    return { exam: "Terraform Associate", icon: "terraform", labs: {
+      summary: ["Local coursework", "Optional CLI labs"],
+      coursework: "You only need the local CloudForge app for lessons and scored assessments. You can start without installing Terraform or creating a cloud account.",
+      practical: "Optional terminal labs use Terraform CLI in a fresh disposable directory for each exercise. The exam baseline is Terraform 1.12. These exercises were tested with CLI versions 1.6.6 and 1.12.2.",
+      gpu: "No GPU is required for coursework or the local CLI labs.",
+      setup: terraformSetup,
     } };
   }
   return { exam: course.certification_id.toUpperCase(), icon: "book", labs: unspecifiedLabs };
