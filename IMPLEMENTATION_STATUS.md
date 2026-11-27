@@ -1,3 +1,30 @@
+# Isolated browser-test execution · November 27, 2026
+
+**Concurrent production verification.** In a separate macOS worktree based on `d65f621`, `node --test tests/ci/e2e-concurrency.test.mjs tests/ci/e2e-isolation.test.mjs` passed all eight checks. Two Playwright invocations copied the same production template and ran real Chromium course-switching journeys. Each created the same synthetic owner email in its own database. Installing the reviewed AI-103 package in the first registry made it visible only through the first frontend. Each private Next manifest pointed at the corresponding API.
+
+| Invocation | Web / API ports | Startup | Playwright | Outcome |
+| --- | --- | ---: | ---: | --- |
+| Interrupted | 63847 / 63843 | 1.657 s | 5.792 s | SIGTERM after a completed browser journey, exit 143 |
+| Survivor | 63848 / 63842 | 1.657 s | 9.803 s | Session remained accessible, four tests passed, exit 0 |
+
+All four listener ports closed, both private runtime directories were removed, and the survivor retained its results and HTML report. The source rewrite manifest and synthetic personal-data sentinel kept their original bytes. Read-only SHA-256 comparisons of the original checkout’s learner database, certification registry and live-lab lock matched before and after verification.
+
+**Failure paths.** The focused launcher suite covered invalid and duplicate ports, incompatible or contradictory frozen rewrites, conflicting production options, smoke/shard argument handling, an occupied port on either service, a missing template, a startup timeout and a Playwright selection failure. The unrelated HTTP listener received zero harness requests and continued serving. The selection failure used both explicit port overrides, retained its report and released both ports. An additional `node scripts/dev.mjs --test --production` invocation exited 130 on SIGINT, removed its runtime and emitted the run-relative diagnostics directory to a disposable GitHub step-output file.
+
+**Browser regressions.** All timings below use the launcher's startup and test intervals. Startup includes compilation when using `--build`. Template commands used `CLOUDFORGE_TEST_BUILT_WEB_DIR=apps/web` after `CLOUDFORGE_API_URL=http://127.0.0.1:8001 npm run build`.
+
+| Command | Passed | Startup | Build within startup | Playwright |
+| --- | ---: | ---: | ---: | ---: |
+| `npm run test:e2e -- --build --shard=1/4` | 61 | 6.249 s | 4.807 s | 173.425 s |
+| `CI=true npm run test:e2e -- --build --smoke` | 1 | 6.152 s | 4.741 s | 2.740 s |
+| `npm run test:e2e -- course-switching.spec.ts doctor-report-viewer.spec.ts` (template) | 8 | 1.610 s | — | 17.306 s |
+| `npm run test:e2e -- 'tests/e2e/(course\|service-case)\.spec\.ts' --grep 'trains a private owner\|independent snapshot inspection'` (template) | 4 | 1.426 s | — | 10.343 s |
+| `npm run test:e2e -- first-slice.spec.ts --grep 'owner creates an account'` (development) | 1 | 2.153 s | — | 3.929 s |
+
+The desktop and emulated mobile course and Service screenshots were present under their respective test result directories. `python3 -B -m unittest discover -s tests/ci` passed all 18 CI and merge-guard checks. The existing `services/api/tests/test_local_doctor.py` suite passed all 55 tests with the worktree API on `PYTHONPATH`. Direct `playwright test --list --grep @smoke` listed the single owner setup/sign-in check.
+
+**Local timing comparison.** Two identical `node scripts/test-e2e.mjs --smoke` invocations using the same prebuilt template took **8.365 s sequentially** and **4.629 s concurrently**, measured from process launch through teardown. Both pairs passed. Sequential startup/test intervals were 1.506/2.408 s and 1.439/2.445 s. Concurrent intervals were 1.455/2.830 s and 1.454/2.862 s. This single local sample saved 3.736 s of elapsed time across the pair. GitHub queue time and full-suite speedup were not measured. The four required shard jobs still need eligible runner slots, and each shard still pays for setup, its own production build and browser execution. Shards 2–4 remain part of full PR CI. Abrupt host shutdown or SIGKILL can prevent cleanup and artifact collection.
+
 # Practice this Service routing miss, then retry
 
 **Local review · CKA troubleshooting-05.** Sign in to the disposable demo and open the Harbor result. Its synthetic submission scored 2/3 with a hint. The Service had zero ready endpoints and the intended client access check failed. Select **Practice this Service routing miss, then retry** to see the recorded observation. Choose **Link and start Service practice**, or **Link and resume Service practice** if a guided run is already open. [Open the saved Harbor result](http://127.0.0.1:3066/#live-practical/e1dd4616-cd6f-4930-bb59-b660a22723d0/1f291840-b613-4624-905f-7ebd9799cae3) · [Disposable sign-in](work/service-routing-practice/demo-state/Sign-in.txt) · [Learner walkthrough](docs/OBJECTIVE_EVIDENCE.md#practice-a-timed-service-routing-miss)
