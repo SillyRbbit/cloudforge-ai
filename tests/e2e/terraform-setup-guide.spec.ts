@@ -6,6 +6,7 @@ import { test, expect } from './coach-fixture';
 import { account, setupOwner } from './learner-fixture';
 import { learnerDigest, syntheticDoctorReport } from './doctor-report-fixture';
 import { exercisePlanComparison, openFreshComparison } from './terraform-plan-comparison';
+import { exerciseModuleTrace, openFreshTrace } from './terraform-module-trace';
 import type { CertificationCard } from '../../apps/web/lib/types';
 
 const plannedTitle = 'HashiCorp Certified: Terraform Associate (004)';
@@ -85,6 +86,7 @@ async function exerciseGuide(page: Page, title: string, testInfo: TestInfo, name
   await expect(panel.getByText('Environment not checked by this guide', { exact: true })).toBeVisible();
   await capture(page, testInfo, name);
   await exercisePlanComparison(page, panel, mobile, testInfo, name);
+  await exerciseModuleTrace(page, panel, mobile, testInfo, name);
   await expect(reader(panel).getByRole('status')).toContainText('2 imported observations loaded');
 
   await panel.getByRole('button', { name: 'Close setup guide', exact: true }).click();
@@ -92,6 +94,7 @@ async function exerciseGuide(page: Page, title: string, testInfo: TestInfo, name
   await expect(panel).toBeHidden();
   await trigger.click();
   await expect(notes(panel).getByRole('status')).toHaveText('0 of 2 items reported by you · not verified');
+  await openFreshTrace(panel);
   const resetComparison = await openFreshComparison(panel);
   await resetComparison.getByRole('radio').first().check();
   await panel.getByRole('button', { name: 'Review a local doctor report', exact: true }).click();
@@ -222,6 +225,7 @@ test('Terraform setup follows the selected reviewed revision and never invents f
     await expect(guide(page, projected.title)).not.toContainText('Release 99');
     await expect(row(page, projected.title).getByRole('button', { name: 'Use release 99', exact: true })).toBeEnabled();
     await openFreshComparison(guide(page, projected.title));
+    await openFreshTrace(guide(page, projected.title));
 
     const unknown: CertificationCard[] = [
       { ...enrolled, title: 'Unreviewed enrolled Terraform release', enrolled_revision: 99, package_revision: 1 },
@@ -233,7 +237,7 @@ test('Terraform setup follows the selected reviewed revision and never invents f
       projected = course;
       await page.reload();
       const card = row(page, course.title);
-      await expect(card.getByRole('button', { name: /View setup guide|Review a local doctor report|Compare Terraform plans/ })).toHaveCount(0);
+      await expect(card.getByRole('button', { name: /View setup guide|Review a local doctor report|Compare Terraform plans|Trace a Terraform module/ })).toHaveCount(0);
       await card.getByText('Lab requirements', { exact: true }).click();
       await expect(card).toContainText('Requirements have not been specified');
       await expect(card.getByRole('checkbox')).toHaveCount(0);
@@ -249,7 +253,7 @@ test('Terraform setup follows the selected reviewed revision and never invents f
     projected = (await read('/certifications')).courses.find((course: CertificationCard) => course.is_cka);
     await page.reload();
     await opener(page, projected.title).click();
-    await expect(guide(page, projected.title).getByRole('button', { name: 'Compare Terraform plans', exact: true })).toHaveCount(0);
+    await expect(guide(page, projected.title).getByRole('button', { name: /Compare Terraform plans|Trace a Terraform module/ })).toHaveCount(0);
     expect(mutations).toEqual([]);
     expect(learnerDigest(databasePath)).toEqual(before);
   });

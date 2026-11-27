@@ -4,6 +4,7 @@ import { useId, useRef, useState } from "react";
 import type { LabRequirements, SetupGuide } from "../lib/certification-library";
 import styles from "./lab-readiness.module.css";
 import { DoctorReportViewer } from "./doctor-report-viewer";
+import { TerraformModulePractice } from "./terraform-module-practice";
 import { TerraformPlanPractice } from "./terraform-plan-practice";
 
 export function LabReadiness({ title, edition, labs, guide }: {
@@ -63,7 +64,10 @@ export function LabReadiness({ title, edition, labs, guide }: {
 
       <h4>Preparation steps</h4>
       <ol className={styles.steps}>{guide.steps.map(step => <li key={step}>{step}</li>)}</ol>
-      {open && guide.compareTerraformPlans && <TerraformPlanPractice />}
+      {open && guide.terraformPractice && <>
+        <TerraformPlanPractice />
+        <TerraformModulePractice />
+      </>}
       <h4>Where verified results belong</h4><p>{guide.evidence}</p>
       {open && <DoctorReportViewer />}
       <h4>Runbooks and preflight instructions</h4>
