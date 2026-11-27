@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { request } from "../lib/api";
 import { LinkedFoundryReviews } from "./foundry-claim-practice";
+import { criterionEvidencePath } from "./criterion-evidence";
 import { CriterionPractice, type CriterionPhase } from "./criterion-practice";
 import { useCourseDraftSave } from "../lib/course-switch";
 import { useSavedMutation, useSavedRecord } from "../lib/use-saved-record";
@@ -10,16 +11,25 @@ import type { EnrollmentAttempt } from "../lib/types";
 
 type Props = {
   root: string; path: string; csrf: string; courseTitle: string;
-  finding?: string; criterionPhase?: CriterionPhase; checkNumber?: number;
+  selectedQuestion?: string; finding?: string; criterionPhase?: CriterionPhase; checkNumber?: number;
   onSessionError: (error: unknown) => Promise<boolean>; onDirty: (dirty: boolean) => void;
 };
 type Question = EnrollmentAttempt["questions"][number];
 type Review = NonNullable<EnrollmentAttempt["review"]>[number];
 type Selection = string | string[];
 const criterionAssessments = new Set(["check-plan", "check-gen", "check-vision", "check-text", "check-extract", "cumulative-check", "integrated-capstone"]);
+function hasReleasedCriteria(attempt: EnrollmentAttempt) {
+  return attempt.pack_id === "microsoft/ai-103/2026-04-16" && attempt.pack_revision === 3 && criterionAssessments.has(attempt.lesson_id);
+}
+
 function hasCriterionPractice(attempt: EnrollmentAttempt, review?: Review) {
-  return attempt.status === "submitted" && attempt.pack_id === "microsoft/ai-103/2026-04-16"
-    && attempt.pack_revision === 3 && criterionAssessments.has(attempt.lesson_id) && review?.correct === false;
+  return hasReleasedCriteria(attempt) && attempt.status === "submitted" && review?.correct === false;
+}
+
+function selectedCriterionPath(root: string, attempt: EnrollmentAttempt, question: Question) {
+  if (!hasReleasedCriteria(attempt) || !question.item_id) return;
+  const source = attempt.status === "submitted" ? { attempt: attempt.id, question: question.id } : undefined;
+  return criterionEvidencePath(root, attempt.lesson_id, question.item_id, source);
 }
 
 function savedSelection(question: Question): Selection | null {
@@ -37,10 +47,10 @@ function findingLabel(selected: boolean, supported: boolean, hasEvidence: boolea
   return selected ? "Extra selection" : "Correctly left unselected";
 }
 
-function PracticeQuestion({ root, question, review, value, disabled, change, criterionHref }: {
+function PracticeQuestion({ root, question, review, value, disabled, change, criterionHref, findingHref }: {
   root: string;
   question: Question; review?: Review; value: Selection | null; disabled: boolean;
-  change: (value: Selection) => void; criterionHref?: string;
+  change: (value: Selection) => void; criterionHref?: string; findingHref?: string;
 }) {
   const multi = "selected_option_ids" in question;
   const hasEvidence = multi && !!question.source_passage && !!question.ai_reply;
@@ -76,7 +86,10 @@ function PracticeQuestion({ root, question, review, value, disabled, change, cri
       (question.options.find(o => o.id === review.correct_option_id)?.text ?? review.correct_option_id) + "."}</strong> <span>{review.explanation}</span></p>}
     {review && !review.correct && review.review_lessons?.map(lesson => <p key={lesson.id}>
       <a href={root + "/lessons/" + encodeURIComponent(lesson.id)}>Review {lesson.title}</a></p>)}
-    {criterionHref && <a className="button secondary" href={criterionHref}>Practice the criterion I missed</a>}
+    {(findingHref || criterionHref) && <div className="button-row">
+      {findingHref && <a href={findingHref}>Open scored finding</a>}
+      {criterionHref && <a className="button secondary" href={criterionHref}>Practice the criterion I missed</a>}
+    </div>}
   </fieldset>;
 }
 
@@ -97,6 +110,9 @@ export function EnrollmentPractice(props: Props) {
     </>;
   }
   if (props.finding) return <AssessmentFinding attempt={record.data} finding={props.finding} root={props.root} />;
+  if (props.selectedQuestion && (!hasReleasedCriteria(record.data) || !record.data.questions.some(q => q.id === props.selectedQuestion && q.item_id))) {
+    return <p role="alert">This criterion is unavailable in this assessment. <a href={props.root + "/criterion-evidence"}>All criterion evidence</a></p>;
+  }
   return <PracticeEditor {...props} initial={record.data} reload={record.retry} />;
 }
 
@@ -108,12 +124,14 @@ function AssessmentFinding({ attempt, finding, root }: { attempt: EnrollmentAtte
   const resultHref = root + "/attempts/" + encodeURIComponent(attempt.id);
   if (attempt.status !== "submitted" || !question || !review) return <p role="alert">This submitted finding is unavailable.
     {" "}<a href={resultHref}>Open saved assessment</a></p>;
+  const returnHref = selectedCriterionPath(root, attempt, question);
   return <section aria-label="Saved assessment finding">
     <div className="page-heading"><div><p className="eyebrow">{attempt.lesson_title} · Release {attempt.pack_revision}</p>
       <h1 ref={heading} tabIndex={-1}>Saved assessment finding</h1></div></div>
     <p>{review.correct ? "Correct" : "Missed"} · Submitted assessment {attempt.score} / {attempt.total}</p>
     <PracticeQuestion root={root} question={question} review={review} value={savedSelection(question)} disabled change={() => {}} />
     <nav aria-label="Assessment finding actions" className="button-row"><a href={resultHref}>Open full submitted result</a>
+      {returnHref && <a href={returnHref}>Return to selected criterion</a>}
       {hasCriterionPractice(attempt, review) && <a className="button secondary"
         href={resultHref + "/findings/" + encodeURIComponent(finding) + "/criterion-practice/immediate"}>Practice the criterion I missed</a>}
       <a href={root + "/lessons/" + encodeURIComponent(attempt.lesson_id)}>Open assessment for another attempt</a></nav>
@@ -121,13 +139,15 @@ function AssessmentFinding({ attempt, finding, root }: { attempt: EnrollmentAtte
   </section>;
 }
 
-function PracticeEditor({ root, path, csrf, onDirty, onSessionError, courseTitle, initial, reload }: Props & { initial: EnrollmentAttempt; reload: () => void }) {
+function PracticeEditor({ root, path, csrf, selectedQuestion, onDirty, onSessionError, courseTitle, initial, reload }: Props & { initial: EnrollmentAttempt; reload: () => void }) {
   const [attempt, setAttempt] = useState(initial);
   const [edits, setEdits] = useState<Record<string, Selection>>({});
   const [status, setStatus] = useState("");
   const mutation = useSavedMutation(onSessionError);
   const dirty = Object.keys(edits).length > 0;
   const active = attempt.status === "in_progress";
+  const selected = selectedQuestion ? attempt.questions.find(q => q.id === selectedQuestion) : undefined;
+  const returnHref = selected && selectedCriterionPath(root, attempt, selected);
   useEffect(() => {
     onDirty(dirty);
     if (!dirty) return;
@@ -172,6 +192,10 @@ function PracticeEditor({ root, path, csrf, onDirty, onSessionError, courseTitle
     <h1>{active ? "Knowledge practice" : "Practice result"}</h1></div></div>
     {active ? <p>Deadline <time dateTime={attempt.deadline_at}>{new Date(attempt.deadline_at).toLocaleString()}</time></p>
       : <div className="course-start"><h2>{attempt.score} / {attempt.total}</h2><p>{attempt.status === "expired" ? "Time expired" : "Submitted"} · Knowledge check</p></div>}
+    {selected && returnHref && <nav className="button-row" aria-label="Selected criterion">
+      {attempt.status === "submitted" && <a href={root + "/attempts/" + encodeURIComponent(attempt.id) + "/findings/" + encodeURIComponent(selected.id)}>Open my scored finding</a>}
+      <a href={returnHref}>Return to selected criterion</a>
+    </nav>}
     {attempt.claim_retry_of && <p>Retry of a saved assessment · <a href={root + "/attempts/" + encodeURIComponent(attempt.claim_retry_of)}>Open original practice result</a></p>}
     {attempt.status === "submitted" && attempt.lesson_id === "supported-claims" && attempt.pack_revision === 3 && !!attempt.foundry_claim_sources?.length &&
       <p><a className="button secondary" href={root + "/attempts/" + encodeURIComponent(attempt.id) + "/coach"}>Coach me from my claim-practice result</a></p>}
@@ -179,8 +203,10 @@ function PracticeEditor({ root, path, csrf, onDirty, onSessionError, courseTitle
     {attempt.review?.some(row => row.review_lessons?.length) && <h2>Scored criteria</h2>}
     {attempt.questions.map(question => {
       const review = attempt.review?.find(r => r.item_id === question.id);
-      return <PracticeQuestion root={root} key={question.id} question={question} review={review}
-        criterionHref={hasCriterionPractice(attempt, review) ? root + "/attempts/" + encodeURIComponent(attempt.id) + "/findings/" + encodeURIComponent(question.id) + "/criterion-practice/immediate" : undefined}
+      const findingHref = hasReleasedCriteria(attempt) && attempt.status === "submitted" && review
+        ? root + "/attempts/" + encodeURIComponent(attempt.id) + "/findings/" + encodeURIComponent(question.id) : undefined;
+      return <PracticeQuestion root={root} findingHref={findingHref} key={question.id} question={question} review={review}
+        criterionHref={findingHref && hasCriterionPractice(attempt, review) ? findingHref + "/criterion-practice/immediate" : undefined}
         value={edits[question.id] ?? savedSelection(question)} disabled={!active || mutation.pending || mutation.conflict}
         change={value => change(question, value)} />;
     })}

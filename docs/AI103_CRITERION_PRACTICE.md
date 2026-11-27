@@ -47,3 +47,11 @@ In the AI-103 release 3 course, select **Show my AI-103 evidence by criterion**.
 Use a criterion’s links to compare the original assessment finding, a numbered immediate practice check and its delayed result. The current finding can be an unresolved miss even when an earlier delayed check earned first unassisted credit. A correction retains the hint use recorded on that check. From a delayed result you can open the coach for that exact check.
 
 Filters narrow the evidence on screen. You can inspect a result and return without starting practice, moving a review date or switching your active coaching session.
+
+## Assess an unassessed criterion
+
+In **Show my AI-103 evidence by criterion**, filter to **Unassessed** and select **Assess this criterion**. The preview identifies the source assessment and shows its full length. Each domain check has two questions, the cumulative assessment has eight, and the capstone has five. Each has a ten-minute time limit.
+
+Choose **Start assessment** when you are ready to begin the timed form. If you already have an unfinished attempt for that form, choose **Resume assessment** to continue with its saved answers and original deadline. You can inspect the evidence and preview before making either choice.
+
+After you submit, **Open my scored finding** opens the selected question in that submission. **Return to selected criterion** opens its evidence history. The same objective can appear on two forms, each with its own findings.
