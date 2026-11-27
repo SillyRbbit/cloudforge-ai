@@ -15,8 +15,8 @@ import type { CriterionPhase } from "./criterion-practice";
 import type { CertificationCatalog, CertificationCard, EnrollmentCreated, EnrollmentProgress,
   EnrolledLesson } from "../lib/types";
 type Controls = { csrf: string; onSessionError: (error: unknown) => Promise<boolean> };
-export type CourseLocation = { id: string; page: "overview" | "completion" | "resume" | "lessons" | "attempts"; target: string;
-  finding?: string; criterionPhase?: CriterionPhase; checkNumber?: number };
+export type CourseLocation = { id: string; page: "overview" | "completion" | "resume" | "lessons" | "attempts" | "recheck-coach"; target: string;
+  finding?: string; criterionPhase?: CriterionPhase; checkNumber?: number; recheck?: string };
 export const catalogHref = "#certifications";
 const encode = encodeURIComponent;
 
@@ -44,7 +44,9 @@ export function courseLocation(hash: string, search: string): "catalog" | "inval
       if (more[2] === "criterion-practice" && (more[3] === "immediate" || more[3] === "delayed")) {
         const criterionPhase = more[3];
         if (more.length === 4) return { id, page, target, finding, criterionPhase };
-        if (more.length === 6 && more[4] === "checks" && /^[1-9]\d*$/.test(more[5]) && Number.isSafeInteger(Number(more[5]))) {
+        const coach = criterionPhase === "delayed" && more.length === 7 && more[6] === "coach";
+        if ((more.length === 6 || coach) && more[4] === "checks" && /^[1-9]\d*$/.test(more[5]) && Number.isSafeInteger(Number(more[5]))) {
+          if (coach) return { id, page: "recheck-coach", target: "course", recheck: hash.slice(0, hash.lastIndexOf("/")) };
           return { id, page, target, finding, criterionPhase, checkNumber: Number(more[5]) };
         }
       }
@@ -161,7 +163,7 @@ function EnrollmentWorkspace({ route, csrf, onSessionError, onDirty }: Controls 
   const {course, lessons, attempts, study_path: studyPath} = state.data;
   const hasCoach = course.vendor_id === "microsoft" && course.certification_id === "ai-103"
     && course.exam_version === "2026-04-16" && course.enrolled_revision === 3;
-  if (!hasCoach && ((route.page === "overview" && route.target) || route.page === "completion" || route.finding)) {
+  if (!hasCoach && ((route.page === "overview" && route.target) || route.page === "completion" || route.page === "recheck-coach" || route.finding)) {
     return <><h1>Course link unavailable</h1><a href={root}>Course overview</a></>;
   }
   const pathIndex = studyPath?.indexOf(route.target) ?? -1;
@@ -169,6 +171,8 @@ function EnrollmentWorkspace({ route, csrf, onSessionError, onDirty }: Controls 
   const nextLesson = lessons.find(l => l.id === nextId);
   const firstLesson = lessons.find(l => l.id === studyPath?.[0]);
   const context = course.vendor_id.toUpperCase() + " · " + course.exam_version + " · Release " + course.enrolled_revision;
+  const coach = <AI103CourseCoach key={coachVersion} scope={route.target || "course"} enrollmentId={route.id}
+    recheck={route.recheck} csrf={csrf} onSessionError={onSessionError} onPlanChanged={() => setPlanVersion(v => v + 1)} />;
   function openLesson(lessonId: string) {
     void mutation.run(async signal => {
       await request(api + "/position", {method:"PUT", csrf, signal, body:{lesson_id:lessonId}});
@@ -178,7 +182,8 @@ function EnrollmentWorkspace({ route, csrf, onSessionError, onDirty }: Controls 
   return <>
     <nav aria-label="Course navigation" className="course-tools button-row">{route.page !== "overview" && <span className="small-note">{course.title} · {course.exam_version}</span>}{route.page !== "overview" && <a className="text-button" href={root}>Course overview</a>}
       <a className="text-button" href={catalogHref}>Switch course</a></nav>
-    {route.page === "completion" ? <CourseRecord progress={state.data} root={root} />
+    {route.page === "recheck-coach" ? coach
+      : route.page === "completion" ? <CourseRecord progress={state.data} root={root} />
       : route.page === "lessons" ? <PortableLesson id={route.target} nextLesson={nextLesson} openLesson={openLesson} api={api} root={root} courseTitle={course.title} csrf={csrf} onSessionError={onSessionError} />
       : route.page === "attempts" ? <EnrollmentPractice root={root} path={api + "/attempts/" + encode(route.target)} finding={route.finding}
         criterionPhase={route.criterionPhase} checkNumber={route.checkNumber} courseTitle={course.title} csrf={csrf} onDirty={onDirty} onSessionError={onSessionError} />
@@ -194,8 +199,7 @@ function EnrollmentWorkspace({ route, csrf, onSessionError, onDirty }: Controls 
         </section>
         {mutation.error && <p role="alert" className="notice error">{mutation.error}</p>}
         {hasCoach && <>
-          <AI103CourseCoach key={coachVersion} scope={route.target || "course"} enrollmentId={route.id}
-            csrf={csrf} onSessionError={onSessionError} onPlanChanged={() => setPlanVersion(v => v + 1)} />
+          {coach}
           <FoundryEntry enrollmentId={route.id} onSessionError={onSessionError} />
         </>}
         <CompetencyConnections enrollmentId={route.id} onSessionError={onSessionError} />

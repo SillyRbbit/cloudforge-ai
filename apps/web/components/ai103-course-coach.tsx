@@ -8,7 +8,7 @@ import { calendarDate } from "./learning";
 
 type Controls = { csrf: string; onSessionError: (error: unknown) => Promise<boolean> };
 type Props = Controls & {
-  enrollmentId: string; scope: string; onPlanChanged: () => void;
+  enrollmentId: string; scope: string; recheck?: string; onPlanChanged: () => void;
 };
 type Command = Pick<AI103CoachCommand, "command" | "scheduled_date" | "weekly_minutes" | "block_id">;
 
@@ -36,18 +36,20 @@ export function PlannedCoachBlocks({ blocks, finish, busy }: {
 }
 
 export function AI103CourseCoach(props: Props) {
-  const path = "/enrollments/" + encodeURIComponent(props.enrollmentId) + "/coach?scope=" + encodeURIComponent(props.scope);
+  const query = new URLSearchParams({ scope: props.scope });
+  if (props.recheck) query.set("recheck", props.recheck);
+  const path = "/enrollments/" + encodeURIComponent(props.enrollmentId) + "/coach?" + query;
   const saved = useSavedRecord<AI103CoachView>(path, props.onSessionError);
   return <section className="panel overlay-card ai103-coach" aria-label="Coach my next 15 minutes">
-    <h2>Coach my next 15 minutes</h2>
+    {props.recheck ? <h1>Coach me after my criterion recheck</h1> : <h2>Coach my next 15 minutes</h2>}
     {saved.data ? <CoachControls {...props} initial={saved.data} path={path} refresh={saved.retry} />
       : saved.error ? <div role="alert" className="notice error">{saved.error} <button className="text-button" onClick={saved.retry}>Reload coach</button>
-        {props.scope !== "course" && <> · <a href={"#enrollments/" + encodeURIComponent(props.enrollmentId)}>Open course coach</a></>}</div>
+        {(props.scope !== "course" || props.recheck) && <> · <a href={"#enrollments/" + encodeURIComponent(props.enrollmentId)}>Open course coach</a></>}</div>
       : <p role="status">Loading your saved learning evidence…</p>}
   </section>;
 }
 
-function CoachControls({ initial, path, scope, enrollmentId, csrf, onSessionError, onPlanChanged, refresh }: Props & {
+function CoachControls({ initial, path, scope, enrollmentId, recheck, csrf, onSessionError, onPlanChanged, refresh }: Props & {
   initial: AI103CoachView; path: string; refresh: () => void;
 }) {
   const [view, setView] = useState(initial);
@@ -57,6 +59,8 @@ function CoachControls({ initial, path, scope, enrollmentId, csrf, onSessionErro
   const busy = action.pending || action.conflict;
   const { active, recommendation, unfinished } = view;
   const root = "#enrollments/" + encodeURIComponent(enrollmentId);
+  const finish = recommendation.kind === "finish_recheck";
+  const terminal = finish || recommendation.kind === "complete";
   const current = active?.href === recommendation.href && active.evidence_href === recommendation.evidence_href;
   const booked = view.blocks.find(({ activity }) => activity.kind === recommendation.kind &&
     activity.href === recommendation.href && activity.evidence_href === recommendation.evidence_href);
@@ -93,6 +97,7 @@ function CoachControls({ initial, path, scope, enrollmentId, csrf, onSessionErro
   }
 
   return <>
+    {recheck && <p><a href={recheck}>Open this recheck result</a></p>}
     <label>Coaching focus<select value={scope} disabled={action.pending} onChange={event =>
       window.location.assign(root + "/coach/" + encodeURIComponent(event.target.value))}>
       {!view.scopes.some(s => s.id === "course") && <option value="course">Entire course</option>}
@@ -104,12 +109,12 @@ function CoachControls({ initial, path, scope, enrollmentId, csrf, onSessionErro
       {recommendation.evidence_href && <p><a href={recommendation.evidence_href}>Open supporting result</a></p>}
       {recommendation.criterion_practice_href && <p><a href={recommendation.criterion_practice_href}>Practice the criterion I missed</a></p>}
       <div className="button-row">
-        {recommendation.kind === "complete" ? <a className="button primary" href={recommendation.href}>View course progress</a>
+        {terminal ? <a className="button primary" href={recommendation.href}>{finish ? "Finish this recheck" : "View course progress"}</a>
           : !current && <button className="button primary" disabled={busy}
             onClick={() => send({ command: switching ? "switch" : "start" })}>
             {switching ? "Switch to recommendation" : "Start recommended activity"}
           </button>}
-        {recommendation.kind !== "complete" && !booked && !planning && <button className="button secondary" disabled={busy}
+        {!terminal && !booked && !planning && <button className="button secondary" disabled={busy}
           onClick={() => { setNotice(""); setPlanning(true); }}>Plan for later</button>}
         {view.can_defer && <button className="text-button" disabled={busy} onClick={() => send({ command: "defer" })}>Defer for this session</button>}
       </div>
