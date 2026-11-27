@@ -191,7 +191,8 @@ class StorageLifecycleTests(unittest.TestCase):
         temp=self.enterContext(tempfile.TemporaryDirectory())
         path=Path(temp)/"kubeconfig"
         path.touch()
-        self.enterContext(patch.dict(os.environ, {"LAB_CONTEXT":"disposable","LAB_API_ENDPOINT":"https://127.0.0.1:16443",
+        self.enterContext(patch.dict(os.environ, {"CLOUDFORGE_KUBECTL": lab.local_kubectl(),
+                                            "LAB_CONTEXT":"disposable","LAB_API_ENDPOINT":"https://127.0.0.1:16443",
             "LAB_WITNESS_NAMESPACE":"witness","LAB_CLUSTER_UID":lab.uid(self.k.namespaces["kube-system"]),
             "LAB_STORAGE_CLASS":"local-path","LAB_STORAGE_CLASS_UID":lab.uid(self.k.sc),"KUBECONFIG":str(path)},clear=True))
         self.engine=make_engine("sqlite:///"+str(Path(temp)/"private.db"))
