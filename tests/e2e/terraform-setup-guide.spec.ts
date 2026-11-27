@@ -5,6 +5,7 @@ import { resolve } from 'node:path';
 import { test, expect } from './coach-fixture';
 import { account, setupOwner } from './learner-fixture';
 import { learnerDigest, syntheticDoctorReport } from './doctor-report-fixture';
+import { exercisePlanComparison, openFreshComparison } from './terraform-plan-comparison';
 import type { CertificationCard } from '../../apps/web/lib/types';
 
 const plannedTitle = 'HashiCorp Certified: Terraform Associate (004)';
@@ -30,7 +31,7 @@ async function capture(page: Page, testInfo: TestInfo, name: string) {
   await testInfo.attach(name, { path, contentType: 'image/png' });
 }
 
-async function exerciseGuide(page: Page, title: string, testInfo: TestInfo, name: string) {
+async function exerciseGuide(page: Page, title: string, testInfo: TestInfo, name: string, mobile: boolean) {
   const trigger = opener(page, title);
   await expect(trigger).toHaveAttribute('aria-expanded', 'false');
   await trigger.focus();
@@ -83,12 +84,16 @@ async function exerciseGuide(page: Page, title: string, testInfo: TestInfo, name
   await expect(notes(panel).getByRole('status')).toHaveText('1 of 2 items reported by you · not verified');
   await expect(panel.getByText('Environment not checked by this guide', { exact: true })).toBeVisible();
   await capture(page, testInfo, name);
+  await exercisePlanComparison(page, panel, mobile, testInfo, name);
+  await expect(reader(panel).getByRole('status')).toContainText('2 imported observations loaded');
 
   await panel.getByRole('button', { name: 'Close setup guide', exact: true }).click();
   await expect(trigger).toBeFocused();
   await expect(panel).toBeHidden();
   await trigger.click();
   await expect(notes(panel).getByRole('status')).toHaveText('0 of 2 items reported by you · not verified');
+  const resetComparison = await openFreshComparison(panel);
+  await resetComparison.getByRole('radio').first().check();
   await panel.getByRole('button', { name: 'Review a local doctor report', exact: true }).click();
   await expect(reader(panel).getByRole('status')).toHaveText('No report selected.');
   await reader(panel).getByRole('button', { name: 'Close report viewer', exact: true }).click();
@@ -98,6 +103,7 @@ async function exerciseGuide(page: Page, title: string, testInfo: TestInfo, name
   await page.getByRole('button', { name: 'HashiCorp', exact: true }).click();
   await trigger.click();
   await expect(notes(panel).getByRole('status')).toHaveText('0 of 2 items reported by you · not verified');
+  await openFreshComparison(panel);
   await panel.getByRole('button', { name: 'Close setup guide', exact: true }).click();
 }
 
@@ -141,7 +147,7 @@ for (const mobile of [false, true]) {
         });
         const beforeEnrollment = learnerDigest(databasePath);
         const beforeStorage = await page.evaluate(() => [JSON.stringify(localStorage), JSON.stringify(sessionStorage)]);
-        await exerciseGuide(page, course.title, testInfo, 'terraform-guide-before-enrollment');
+        await exerciseGuide(page, course.title, testInfo, 'terraform-guide-before-enrollment', mobile);
         expect(learnerDigest(databasePath)).toEqual(beforeEnrollment);
         expect(await page.evaluate(() => [JSON.stringify(localStorage), JSON.stringify(sessionStorage)])).toEqual(beforeStorage);
         expect(mutations).toEqual([]);
@@ -170,13 +176,17 @@ for (const mobile of [false, true]) {
         await expect(row(page, course.title).getByText('Enrolled', { exact: true })).toBeVisible();
         await expect(row(page, course.title).getByRole('link', { name: 'Resume course', exact: true })).toHaveAttribute('href', '#' + base.slice(1) + '/resume');
         const afterEnrollment = learnerDigest(databasePath);
+        const afterStorage = await page.evaluate(() => [JSON.stringify(localStorage), JSON.stringify(sessionStorage)]);
         mutations.length = 0;
-        await exerciseGuide(page, course.title, testInfo, 'terraform-guide-after-enrollment');
+        await exerciseGuide(page, course.title, testInfo, 'terraform-guide-after-enrollment', mobile);
         await page.reload();
         await expect(opener(page, course.title)).toHaveAttribute('aria-expanded', 'false');
+        await opener(page, course.title).click();
+        await openFreshComparison(guide(page, course.title));
         expect(mutations).toEqual([]);
         expect(external).toEqual([]);
         expect(learnerDigest(databasePath)).toEqual(afterEnrollment);
+        expect(await page.evaluate(() => [JSON.stringify(localStorage), JSON.stringify(sessionStorage)])).toEqual(afterStorage);
         expect(await read(base + '/attempts/' + attempt.id)).toMatchObject({ questions: partial.questions, revision: partial.revision,
           deadline_at: partial.deadline_at, status: 'in_progress', score: null, review: null });
         expect(await read(base + '/attempts/' + gradedAttempt.id)).toMatchObject({ id: originalGrade.id,
@@ -211,6 +221,7 @@ test('Terraform setup follows the selected reviewed revision and never invents f
     await expect(guide(page, projected.title)).toContainText('Release 1');
     await expect(guide(page, projected.title)).not.toContainText('Release 99');
     await expect(row(page, projected.title).getByRole('button', { name: 'Use release 99', exact: true })).toBeEnabled();
+    await openFreshComparison(guide(page, projected.title));
 
     const unknown: CertificationCard[] = [
       { ...enrolled, title: 'Unreviewed enrolled Terraform release', enrolled_revision: 99, package_revision: 1 },
@@ -222,10 +233,11 @@ test('Terraform setup follows the selected reviewed revision and never invents f
       projected = course;
       await page.reload();
       const card = row(page, course.title);
-      await expect(card.getByRole('button', { name: /View setup guide|Review a local doctor report/ })).toHaveCount(0);
+      await expect(card.getByRole('button', { name: /View setup guide|Review a local doctor report|Compare Terraform plans/ })).toHaveCount(0);
       await card.getByText('Lab requirements', { exact: true }).click();
       await expect(card).toContainText('Requirements have not been specified');
       await expect(card.getByRole('checkbox')).toHaveCount(0);
+      await expect(card.getByRole('radio')).toHaveCount(0);
       await expect(card.getByRole('link', { name: /CLI exercises|Clean up each exercise/ })).toHaveCount(0);
     }
     projected = { ...original, title: 'Unavailable reviewed Terraform release', unavailable_reason: 'Synthetic unsupported course capability' };
@@ -234,6 +246,10 @@ test('Terraform setup follows the selected reviewed revision and never invents f
     for (const checkbox of await notes(guide(page, projected.title)).getByRole('checkbox').all()) await checkbox.check();
     await expect(notes(guide(page, projected.title)).getByRole('status')).toHaveText('2 of 2 items reported by you · not verified');
     await expect(row(page, projected.title).getByRole('button', { name: 'Enroll', exact: true })).toBeDisabled();
+    projected = (await read('/certifications')).courses.find((course: CertificationCard) => course.is_cka);
+    await page.reload();
+    await opener(page, projected.title).click();
+    await expect(guide(page, projected.title).getByRole('button', { name: 'Compare Terraform plans', exact: true })).toHaveCount(0);
     expect(mutations).toEqual([]);
     expect(learnerDigest(databasePath)).toEqual(before);
   });
