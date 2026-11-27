@@ -16,6 +16,8 @@ The owner can draft and export the reviewed evidence-reading exercise from a pri
 
 Requirements: Node.js 24 or newer, Python 3.12, and npm. The default app does not require Docker, a cloud account, an AI key or an external identity provider.
 
+Run `npm run doctor` for local version, dependency, disk-space, port and database-format observations. It makes no repairs and runs no lab preflights. For machine-readable output use `npm run --silent doctor -- --json`. [Checker scope, statuses and troubleshooting](docs/LOCAL_DOCTOR.md)
+
 From this folder, install dependencies once:
 
 ```sh
