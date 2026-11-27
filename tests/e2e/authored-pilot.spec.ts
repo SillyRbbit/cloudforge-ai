@@ -184,7 +184,20 @@ for (const mobile of [false, true]) {
           await fresh.goto(url);
           await fresh.getByLabel('Email', { exact: true }).fill(extraOwner.email);
           await fresh.getByLabel('Password', { exact: true }).fill(extraOwner.password);
-          await fresh.getByRole('button', { name: 'Sign in', exact: true }).click();
+          // Hold the signed-in workspace load so its navigation readiness is deterministic.
+          let finishLoading!: () => void;
+          const loading = new Promise<void>(resolve => { finishLoading = resolve; });
+          await fresh.route('**/api/v1/progress', async route => {
+            await loading;
+            await route.continue();
+          }, { times: 1 });
+          try {
+            await fresh.getByRole('button', { name: 'Sign in', exact: true }).click();
+            await expect(fresh.getByRole('heading', { name: 'Opening your workspace' })).toBeVisible();
+            await expect(fresh.getByRole('link', { name: 'Certification catalog' })).toHaveCount(0);
+          } finally {
+            finishLoading();
+          }
           await fresh.getByRole('link', { name: 'Certification catalog' }).click();
           await expect(fresh.getByRole('article', { name: 'Certified Kubernetes Administrator' })).toBeVisible();
           await expect(fresh.getByRole('article', { name: pilot.title, exact: true })).toHaveCount(0);
