@@ -75,6 +75,8 @@ def _dates(db, enrollment_id, plan, blocks, day, activity):
     existing = next((b for b in blocks if _target(b.activity) == _target(activity)), None)
     if existing:
         return {}, f"This activity is already planned for {existing.scheduled_date}."
+    if activity["kind"] == "finish_recheck":
+        return {}, "You can finish this recheck."
     if activity["kind"] == "complete":
         return {}, "This scope is complete."
     if not plan or not plan.weekly_minutes:
@@ -100,18 +102,18 @@ def _dates(db, enrollment_id, plan, blocks, day, activity):
     return dates, reason
 
 
-def _project(db, enrollment, scope, at):
+def _project(db, enrollment, scope, at, recheck=None):
     from .ai103_decisions import decide
     session = db.get(CoachSession, _session_id(enrollment.id))
     deferred = session.state.get("deferred_review_ids", []) if session and session.status == "active" else []
-    decision = decide(db, enrollment, scope, at, deferred)
+    decision = decide(db, enrollment, scope, at, deferred, recheck)
     active = session.state.get("activity") if session and session.status == "active" else None
     blocks = planned_blocks(db, enrollment.id)
     plan = db.get(StudyPlan, enrollment.id)
     dates, reason = _dates(db, enrollment.id, plan, blocks, followups.today(at), decision["recommendation"])
     revision = session.revision if session else 0
     key = coach_blocks.decision_key({k: decision[k] for k in ("recommendation", "unfinished", "due_id")} |
-                                    {"scope": scope, "session_revision": revision})
+                                    {"scope": scope, "session_revision": revision, **({"recheck": recheck} if recheck else {})})
     return dict(**decision, can_defer=bool(decision["due_id"]), has_deferrals=bool(deferred), active=active, decision_key=key, session_revision=revision,
                 weekly_minutes=plan.weekly_minutes if plan else 0, dates=dates, date_reason=reason,
                 blocks=[dict(id=b.id, scheduled_date=b.scheduled_date, activity=b.activity) for b in blocks])
@@ -146,7 +148,7 @@ def _apply(db, enrollment, scope, at, view, command):
         db.add(session)
         db.flush()
     if command.command in ("start", "switch"):
-        if activity["kind"] == "complete":
+        if activity["kind"] in ("complete", "finish_recheck"):
             raise conflict("Open the course overview to see your results.")
         previous = session.state if session.status == "active" else {}
         session.state = {**previous, "scope": scope, "activity": activity}
@@ -191,14 +193,14 @@ def attach_routes(api):
     path = "/v1/enrollments/{enrollment_id}/coach"
 
     @api.get(path, response_model=AI103CoachView)
-    def read_coach(enrollment_id: str, request: Request, scope: str = "course"):
+    def read_coach(enrollment_id: str, request: Request, scope: str = "course", recheck: str | None = None):
         with scoped_session(request, enrollment_id) as (db, enrollment):
-            return _project(db, enrollment, scope, main.now())
+            return _project(db, enrollment, scope, main.now(), recheck)
 
     @api.post(path, response_model=AI103CoachView)
-    def choose(enrollment_id: str, command: AI103CoachCommand, request: Request, scope: str = "course"):
+    def choose(enrollment_id: str, command: AI103CoachCommand, request: Request, scope: str = "course", recheck: str | None = None):
         with scoped_session(request, enrollment_id, mutate=True) as (db, enrollment):
             at = main.now()
-            view = _project(db, enrollment, scope, at)
+            view = _project(db, enrollment, scope, at, recheck)
             _apply(db, enrollment, scope, at, view, command)
-            return _project(db, enrollment, scope, at)
+            return _project(db, enrollment, scope, at, recheck)

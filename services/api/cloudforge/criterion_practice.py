@@ -158,6 +158,7 @@ def _start(db, enrollment, attempt_id, item, row, fixture, phase, day):
 
 
 def _check(db, enrollment, row, assignment, payload, day):
+    from .main import now
     item = row.snapshot[assignment.phase]
     if payload.answer not in {option["id"] for option in item["options"]}:
         raise _error(422, "Choose an option from this assigned item.")
@@ -173,7 +174,7 @@ def _check(db, enrollment, row, assignment, payload, day):
         outcome = "first_unassisted"
     assignment.checks = [*assignment.checks, dict(number=len(assignment.checks) + 1, answer=payload.answer,
                          outcome=outcome, explanation=item["explanation"], hint_used=assignment.hint_used,
-                         submission_revision=payload.revision)]
+                         submission_revision=payload.revision, checked_at=now())]
     row.revision += 1
     if assignment.phase == "delayed":
         row.status = "needs_repair" if outcome == "incorrect" else "completed"
@@ -216,9 +217,12 @@ def _apply(db, enrollment, attempt_id, item, row, fixture, phase, assignment, pa
     return row, assignment
 
 
-def enrolled_reviews(db, enrollment_id, day):
+def enrolled_reviews(db, enrollment_id, day, *, for_coach=False):
+    statuses = ("scheduled", "needs_repair", "completed")
+    if for_coach:
+        statuses += ("offered", "skipped")
     rows = db.scalars(select(CriterionPractice).where(CriterionPractice.enrollment_id == enrollment_id,
-                      CriterionPractice.status.in_(("scheduled", "needs_repair", "completed")))
+                      CriterionPractice.status.in_(statuses))
                       .order_by(CriterionPractice.scheduled_date, CriterionPractice.id)).all()
     if not rows:
         return []
@@ -242,6 +246,10 @@ def enrolled_reviews(db, enrollment_id, day):
         result.append(dict(id=row.id, scheduled_date=row.scheduled_date, status=row.status,
                            available=followups.available(row, day), objective_id=row.objective_id, href=href,
                            evidence_href=evidence, title="Recheck the criterion I missed", reason=reason))
+        if for_coach:
+            result[-1].update(source_attempt_id=row.source_attempt_id, question_id=row.question_id,
+                              checks=[{k: c[k] for k in ("number", "outcome", "hint_used", "checked_at") if k in c}
+                                      for c in assignment.checks] if assignment else [])
     return result
 
 

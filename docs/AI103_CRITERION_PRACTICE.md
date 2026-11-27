@@ -31,3 +31,11 @@ Release 3 has seven assessment forms eligible for this workflow. Each question c
 Each source item has two revision 1 fixtures. Append `-immediate` or `-delayed` to the source item ID to identify them. The source attempt, saved question ID, phase, and check number identify a learner's exact result. The server freezes both variants at the first explicit start. A hint and an answer check require separate learner actions. Checking a different response after a miss records a new check.
 
 The assessed-form audit uses the installed release's question prerequisites and direct-objective mappings. Independent review compared the scenarios with all 23 released prompts and verified all 46 answer keys, targeted hints and explanations. These exercises demonstrate reasoning over supplied local scenarios. The original release and lab evidence remain independently accessible.
+
+## Get coaching from a saved recheck
+
+Open a numbered **Delayed criterion review** result and select **Coach me after my criterion recheck**. The coach uses that particular check as evidence. You can reopen the original finding to compare the assessment score, immediate practice history, and delayed result.
+
+After a miss, open the saved check to read its feedback before deciding whether to try again. After a fresh first unassisted pass, the coach looks for another eligible criterion with less independent evidence. Hints, corrections, and repeat passes keep their recorded labels. A subsequent assessment miss on the same released question can change the recommended action while the earlier evidence remains accessible.
+
+Due reviews retain their place in the study plan. You can defer a due review for one coaching session, resume unfinished work, or explicitly switch to the recommendation. Opening the coach does not start a retry.
