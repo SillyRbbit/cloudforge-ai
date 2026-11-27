@@ -1,0 +1,32 @@
+name: CloudForge VPS browser summary pilot
+on:
+  push:
+    branches: [codex/probe-cloudforge-vps-summary]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  browser:
+    name: Browser summary of merged run 45946290827
+    runs-on: [self-hosted, Linux, X64, cloudforge-linux]
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: 856aa729860e477542b4bf54cedf462c5a1f1015
+          persist-credentials: false
+      - name: Verify recorded browser shards on the CloudForge VPS
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN: '45946290827'
+          SOURCE_ATTEMPT: '1'
+          SOURCE_SHA: '856aa729860e477542b4bf54cedf462c5a1f1015'
+        run: |
+          set -euo pipefail
+          test "$RUNNER_NAME" = cloudforge-vps
+          test "$(id -un)" = cloudforge-runner
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          jobs_url="repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN/attempts/$SOURCE_ATTEMPT/jobs?per_page=100"
+          matrix=$(gh api "$jobs_url" --jq '[.jobs[] | select(.name | startswith("browser shard "))] | if length == 4 and all(.[]; .status == "completed" and .conclusion == "success") then "success" else "failure" end')
+          printf 'Runner %s, user %s, source run %s, attempt %s, commit %s\n' "$RUNNER_NAME" "$(id -un)" "$SOURCE_RUN" "$SOURCE_ATTEMPT" "$SOURCE_SHA"
+          GITHUB_RUN_ID="$SOURCE_RUN" GITHUB_RUN_ATTEMPT="$SOURCE_ATTEMPT" GITHUB_SHA="$SOURCE_SHA" BROWSER_MODE=full BROWSER_MATRIX_RESULT="$matrix" python3 -m scripts.check_browser_ci
