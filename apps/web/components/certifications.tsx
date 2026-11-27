@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { request } from "../lib/api";
 import { useSavedMutation, useSavedRecord } from "../lib/use-saved-record";
+import { CourseCatalog } from "./certification-library";
 import { ArchivedCheckpoint } from "./checkpoint";
 import { CompetencyConnections } from "./competency-connections";
 import { FoundryEntry, FoundryLab } from "./foundry-lab";
@@ -12,7 +13,7 @@ import { ClaimPracticeCoach, type ClaimCoachLocation } from "./claim-practice-co
 import { EnrollmentPractice } from "./enrollment-practice";
 import type { CriterionPhase } from "./criterion-practice";
 
-import type { CertificationCatalog, CertificationCard, EnrollmentCreated, EnrollmentProgress,
+import type { EnrollmentProgress,
   EnrolledLesson } from "../lib/types";
 type Controls = { csrf: string; onSessionError: (error: unknown) => Promise<boolean> };
 export type CourseLocation = { id: string; page: "overview" | "completion" | "resume" | "lessons" | "attempts"; target: string;
@@ -92,42 +93,6 @@ function CourseHeading({ title, context }: { title: string; context?: string }) 
   useEffect(() => { heading.current?.focus({ preventScroll: true }); }, [title]);
   return <div className="page-heading"><div>{context && <p className="eyebrow">{context}</p>}
     <h1 tabIndex={-1} ref={heading}>{title}</h1></div></div>;
-}
-
-function CourseCatalog({ csrf, onSessionError }: Controls) {
-  const list = useSavedRecord<CertificationCatalog>("/certifications", onSessionError);
-  const mutation = useSavedMutation(onSessionError);
-  function useRelease(course: CertificationCard) {
-    void mutation.run(async signal => {
-      const { vendor_id, certification_id, exam_version, package_revision, generation } = course;
-      const revision = { package_revision, generation };
-      const path = course.enrollment_id ? "/enrollments/" + encode(course.enrollment_id) + "/upgrade" : "/enrollments";
-      const body = course.enrollment_id ? revision : { vendor_id, certification_id, exam_version, ...revision };
-      const record = await request<EnrollmentCreated>(path, { method: "POST", csrf, signal, body });
-      if (!signal.aborted) window.location.hash = "#enrollments/" + encode(record.enrollment_id);
-    });
-  }
-  return <><CourseHeading title="Certification catalog" />
-    {mutation.error && <div className="notice error" role="alert"><p>{mutation.error}</p>
-      <button className="text-button" onClick={list.retry}>Refresh catalog</button></div>}
-    {!list.data ? <Loading {...list} /> : <div className="cert-grid">{list.data.courses.map(c => (
-      <article className="cert-card" key={JSON.stringify([c.vendor_id, c.certification_id, c.exam_version])} aria-label={c.title}>
-        <p className="eyebrow">{c.vendor_id.toUpperCase()} · {c.exam_version}</p><h2>{c.title}</h2>
-        <p>{c.covered_objective_count} of {c.objective_count} {c.objective_count === 1 ? "objective" : "objectives"} in this package covered · {c.lesson_count} {c.lesson_count === 1 ? "lesson" : "lessons"} · {c.question_count} {c.question_count === 1 ? "question" : "questions"}</p>
-        <p className="small-note">Release {c.enrolled_revision ?? c.package_revision} · {c.is_cka ? "Knowledge practice and practical assessments" : "Knowledge practice"}</p>
-        {c.unavailable_reason && <p>{c.unavailable_reason}</p>}
-        <div className="button-row">{c.enrollment_id ? <>
-          <a className="button primary" href={`#enrollments/${encode(c.enrollment_id)}/resume`}>Resume course</a>
-          <a className="text-button" href={`#enrollments/${encode(c.enrollment_id)}`}>Course overview</a>
-        </> : <button className="button primary" disabled={mutation.pending || !!c.unavailable_reason} onClick={() => useRelease(c)}>Enroll</button>}</div>
-        {!c.is_cka && c.enrollment_id && c.enrolled_revision !== null && c.package_revision > c.enrolled_revision &&
-          <div className="course-update">
-            <p>Release {c.package_revision} is available. Your saved practice and result links carry over.</p>
-            <button className="button secondary" disabled={mutation.pending || !!c.unavailable_reason}
-              onClick={() => useRelease(c)}>Use release {c.package_revision}</button>
-          </div>}
-      </article>))}{!list.data.courses.length && <p>No courses are available for enrollment.</p>}</div>}
-  </>;
 }
 
 function resumeUrl(progress: EnrollmentProgress, root: string) {
