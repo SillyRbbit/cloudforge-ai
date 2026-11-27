@@ -34,6 +34,30 @@ In **Certification catalog → HashiCorp → View setup guide**, choose **Compar
 
 Both excerpts come from the [local lifecycle fixture](../labs/terraform-local/lifecycle/main.tf). The [repository fixture check](../scripts/check-terraform-labs.py) ran Terraform CLI 1.12.2 in a fresh disposable directory. Plan A comes from `terraform show -json update.tfplan` after changing `var.label` from blue to green. The check applied that saved update. Plan B comes from `terraform show -json replace.tfplan` with the label still green and `var.generation` changed from 1 to 2. Its proposed delete/create sequence was inspected only. The check later applied a separate destroy plan and observed an empty state list. The browser uses [selected teaching fields](../apps/web/lib/terraform-lifecycle-plans.json) from the two resource changes.
 
+## Trace a Terraform module
+
+Open **Certification catalog → HashiCorp → View setup guide → Trace a Terraform module** on the 004 release 1 card. You can try it before enrollment or from the catalog after enrollment. Read the root and child HCL excerpts. For the default `cedar` release, predict the resource address and both root outputs. Then change only the replica count to zero in your reasoning and predict where the plan will stop. Choose **Show module trace** to compare your predictions with the supplied CLI evidence. **Reset predictions** clears all four fields and returns focus to the address. Closing the exercise or the guide also clears the fields.
+
+The root passes two attributes to the child module. The valid plan proposes creating one `module.label.terraform_data.label` with the input `{ name = "CEDAR", replicas = 2 }`. The replica count is data on that instance. Its `id` and `output` are unknown at plan time. Both root outputs depend on that resource output and are also unknown until apply. The observed root outputs after apply were `display_name = "CEDAR"` and `replicas = 2`. The separate zero-replica plan exited with code 1 during root variable validation. Both cases use the [local module fixture](../labs/terraform-local/modules-and-values/main.tf) and its [child module](../labs/terraform-local/modules-and-values/modules/label/main.tf).
+
+To reproduce the capture with a supported Terraform CLI, run the repository checker from the worktree root. Supply a new output directory each time.
+
+```sh
+python3 scripts/check-terraform-labs.py --terraform "$(command -v terraform)" \
+  --output work/module-practice/my-capture
+```
+
+The checker runs all three local fixtures. For this exercise, inspect the `modules-and-values` entries in its private `commands.json`. Terraform CLI 1.12.2 on macOS arm64 ran the following commands after formatting, initialization and validation.
+
+| Stage | Terraform command | Observed result |
+| --- | --- | --- |
+| Reject the override | `plan -no-color '-var=release={name="cedar",replicas=0}'` | The diagnostic identifies the root release variable and its integer range rule. |
+| Plan with defaults | `plan -no-color -out=review.tfplan`, then `show -json review.tfplan` | One create, known input values and the unknown values described above. |
+| Apply and inspect | `apply -no-color review.tfplan`, then `output -json` and `state list` | The two root output values and one module resource address. |
+| Clean up | `plan -destroy -no-color -out=cleanup.tfplan`, `show -json cleanup.tfplan`, `apply -no-color cleanup.tfplan`, then `state list` | The saved destroy plan deleted one instance. The final state list was empty. |
+
+The browser reads [selected teaching fields](../apps/web/lib/terraform-module-trace.json). Learners can explore both cases using only the local app. Terminal reproduction and cleanup are documented in the [lab runbook](../labs/terraform-local/README.md#cleanup-for-every-fixture).
+
 ## Audit and explicit installation
 
 Use the project's existing Python environment. These audit commands read the course and verify deterministic generation, the captured objective inventory, activity grouping, public/private separation and actual review records:
