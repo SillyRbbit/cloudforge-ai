@@ -34,7 +34,8 @@ def unfinished_work(db, owner):
     sessions = coach.active_sessions(db, owner)
     sessions.sort(key=lambda session: (session.state.get("scope") != coach.DASHBOARD, session.id))
     work = [dict(kind="coach", id=session.id, scope=session.state.get("scope", coach.WORKLOADS)) for session in sessions]
-    kinds = {"practical": "practical", "storage-03": "storage-lab", "service": "service-lab", "workloads-01": "rollout-lab"}
+    kinds = {"practical": "practical", "storage-03": "storage-lab", "service": "service-lab", "workloads-01": "rollout-lab",
+             "workloads-04": "pod-lab"}
     labs = db.execute(select(LiveLabRun.id, LiveLabRun.lab_type)
                       .where(LiveLabRun.owner_id == owner, LiveLabRun.status == "active")
                       .order_by(LiveLabRun.number))

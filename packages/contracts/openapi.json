@@ -6912,7 +6912,13 @@
               "diagnose",
               "repair",
               "recovery",
-              "cleanup"
+              "cleanup",
+              "expect_ready",
+              "unready",
+              "rejoin",
+              "expect_live",
+              "restart",
+              "expect_pod"
             ],
             "title": "Stage",
             "type": "string"
@@ -7270,6 +7276,22 @@
             ],
             "title": "Evidence Origin"
           },
+          "hint_for": {
+            "anyOf": [
+              {
+                "enum": [
+                  "expect_ready",
+                  "expect_live",
+                  "expect_pod"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hint For"
+          },
           "image_preloaded": {
             "anyOf": [
               {
@@ -7442,6 +7464,91 @@
             ],
             "title": "Owned Objects Remaining"
           },
+          "peer_name": {
+            "anyOf": [
+              {
+                "maxLength": 63,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Peer Name"
+          },
+          "peer_ready": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Peer Ready"
+          },
+          "peer_restart_count": {
+            "anyOf": [
+              {
+                "maximum": 2147483647.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Peer Restart Count"
+          },
+          "peer_uid": {
+            "anyOf": [
+              {
+                "maxLength": 36,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Peer Uid"
+          },
+          "pod_name": {
+            "anyOf": [
+              {
+                "maxLength": 63,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pod Name"
+          },
+          "pod_ready": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pod Ready"
+          },
+          "pod_uid": {
+            "anyOf": [
+              {
+                "maxLength": 36,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pod Uid"
+          },
           "policy_enforcing": {
             "anyOf": [
               {
@@ -7452,6 +7559,22 @@
               }
             ],
             "title": "Policy Enforcing"
+          },
+          "prediction": {
+            "anyOf": [
+              {
+                "enum": [
+                  "endpoint_removed",
+                  "container_restarted",
+                  "pod_replaced"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prediction"
           },
           "progressing_condition": {
             "anyOf": [
@@ -7656,6 +7779,19 @@
               }
             ],
             "title": "Resource Count"
+          },
+          "restart_count": {
+            "anyOf": [
+              {
+                "maximum": 2147483647.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Restart Count"
           },
           "restored_from_revision": {
             "anyOf": [
@@ -7908,6 +8044,32 @@
         "title": "LiveLabList",
         "type": "object"
       },
+      "LiveLabPrediction": {
+        "additionalProperties": false,
+        "properties": {
+          "choice": {
+            "enum": [
+              "endpoint_removed",
+              "container_restarted",
+              "pod_replaced"
+            ],
+            "title": "Choice",
+            "type": "string"
+          },
+          "revision": {
+            "maximum": 2147483647.0,
+            "minimum": 0.0,
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revision",
+          "choice"
+        ],
+        "title": "LiveLabPrediction",
+        "type": "object"
+      },
       "LiveLabStart": {
         "additionalProperties": false,
         "properties": {
@@ -7917,7 +8079,8 @@
               "service",
               "storage-03",
               "practical",
-              "workloads-01"
+              "workloads-01",
+              "workloads-04"
             ],
             "title": "Lab Type",
             "type": "string"
@@ -7980,7 +8143,8 @@
                 "enum": [
                   "storage-03",
                   "practical",
-                  "workloads-01"
+                  "workloads-01",
+                  "workloads-04"
                 ],
                 "type": "string"
               },
@@ -8010,7 +8174,13 @@
                   "diagnose",
                   "repair",
                   "recovery",
-                  "cleanup"
+                  "cleanup",
+                  "expect_ready",
+                  "unready",
+                  "rejoin",
+                  "expect_live",
+                  "restart",
+                  "expect_pod"
                 ],
                 "type": "string"
               },
@@ -11100,7 +11270,8 @@
               "service-lab",
               "storage-lab",
               "practical",
-              "rollout-lab"
+              "rollout-lab",
+              "pod-lab"
             ],
             "title": "Kind",
             "type": "string"
@@ -12283,7 +12454,13 @@
               "diagnose",
               "repair",
               "recovery",
-              "cleanup"
+              "cleanup",
+              "expect_ready",
+              "unready",
+              "rejoin",
+              "expect_live",
+              "restart",
+              "expect_pod"
             ],
             "title": "Stage",
             "type": "string"
@@ -17153,7 +17330,8 @@
                 "service",
                 "storage-03",
                 "practical",
-                "workloads-01"
+                "workloads-01",
+                "workloads-04"
               ],
               "title": "Lab Type",
               "type": "string"
@@ -17395,6 +17573,55 @@
           }
         },
         "summary": "Hint Live Practical"
+      }
+    },
+    "/v1/live-lab/runs/{run_id}/prediction": {
+      "post": {
+        "operationId": "predict_pod_incident_v1_live_lab_runs__run_id__prediction_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LiveLabPrediction"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveLabView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Predict Pod Incident"
       }
     },
     "/v1/live-lab/runs/{run_id}/results/{event_id}/policy-practice": {

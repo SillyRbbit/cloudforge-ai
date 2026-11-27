@@ -23,9 +23,9 @@ FIXTURE = Path(__file__).resolve().parents[1] / "labs/cka-local/rollout/v1/resou
 FIXTURE_SHA256 = "5165c1d3391a559b0481817596c6461c7f70de5e37f7df65e3e87722b92520bc"
 
 
-def pinned_target(root, run, require_grant=True):
-    require(run.get("lab_type") == TYPE and type(run.get("fixture_revision")) is int and run["fixture_revision"] == REVISION,
-            "prerequisites", "This terminal needs the saved workloads-01 fixture revision.")
+def pinned_target(root, run, require_grant=True, *, lab_type=TYPE, grant_env="LAB_APPROVED_ROLLOUT_RUN"):
+    require(run.get("lab_type") == lab_type and type(run.get("fixture_revision")) is int and run["fixture_revision"] == REVISION,
+            "prerequisites", f"This terminal needs the saved {lab_type} fixture revision.")
     settings = read_operator_profile(root)
     require(settings and settings.get("LAB_CONTEXT") == "k3d-cloudforge-cka", "identity",
             "Select the private profile for the dedicated k3d-cloudforge-cka disposable cluster.")
@@ -33,8 +33,8 @@ def pinned_target(root, run, require_grant=True):
         if field != "sqlite_database":
             require(os.getenv(name) == settings[name], "identity", f"The terminal {field} differs from the approved profile.")
     if require_grant:
-        require(os.environ.get("LAB_APPROVED_ROLLOUT_RUN") == run["id"], "prerequisites",
-                "Run plan, review the target and cleanup scope, and grant approval for this exact rollout run in the terminal.")
+        require(os.environ.get(grant_env) == run["id"], "prerequisites",
+                "Run plan, review the target and cleanup scope, and grant approval for this exact run in the terminal.")
     return settings
 
 
@@ -74,25 +74,31 @@ def saved(run, stage):
 
 class RolloutExercise:
     resource_types = cleanup_roots = ROOTS
+    lab_type = TYPE
+    grant_env = "LAB_APPROVED_ROLLOUT_RUN"
+    load_fixture = staticmethod(fixture)
 
     def __init__(self, op, root):
         self.grant_root = root
         self.saved_run = op.run
-        pinned_target(root, op.run)
+        self.check_grant()
         require(not any(e["fields"].get("evidence_origin") == "synthetic" for e in op.run["events"]),
                 "identity", "A synthetic run cannot accept live observations.")
         super().__init__(op.run["id"], namespace=op.run["namespace"], preparation=op.preparation)
         require(self.managed, "identity")
 
+    def check_grant(self):
+        pinned_target(self.grant_root, self.saved_run, lab_type=self.lab_type, grant_env=self.grant_env)
+
     def cli(self, *args, **kwargs):
         if args[0] in ("create", "patch", "delete"):
-            pinned_target(self.grant_root, self.saved_run)
+            self.check_grant()
         return super().cli(*args, **kwargs)
 
     def read_fixture(self):
         # The witness remains the independent Service lab fixture, untouched by this run.
         self.witness_policy = super().read_fixture()["NetworkPolicy/reporting-ingress"]["spec"]
-        return fixture()
+        return self.load_fixture()
 
     def network(self, ns):
         require(ns == self.witness, "identity")

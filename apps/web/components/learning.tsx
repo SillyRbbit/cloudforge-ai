@@ -1,6 +1,6 @@
 "use client";
 
-import { liveLabEntry, rolloutLabEntry, rolloutLabTitle, storageLabEntry, storageLabTitle } from "./live-lab";
+import { liveLabEntry, podLabEntry, podLabTitle, rolloutLabEntry, rolloutLabTitle, storageLabEntry, storageLabTitle } from "./live-lab";
 import { evidenceHash, hasObjectiveEvidence } from "./objective-evidence";
 import { overlayLessonId, overlayTitle } from "./overlay";
 
@@ -41,8 +41,8 @@ export function LessonLibrary({ lessons, busy, onOpen, courseAvailable }: {
   </>;
 }
 
-export function ObjectiveMapPanel({ focusObjective, map, lessons, busy, onOpen, onExercise, onOverlay, onCoach, onLiveLab, onStorageLab, onRolloutLab }: {
-  focusObjective: string | null; map: ObjectiveMap; lessons: LessonSummary[]; busy: boolean; onOpen: (id: string, practice?: boolean) => void; onExercise: (id: string) => void; onOverlay: () => void; onLiveLab: () => void; onStorageLab: () => void; onRolloutLab: () => void; onCoach?: (objective: CoachObjective) => void;
+export function ObjectiveMapPanel({ focusObjective, map, lessons, busy, onOpen, onExercise, onOverlay, onCoach, onLiveLab, onStorageLab, onRolloutLab, onPodLab }: {
+  focusObjective: string | null; map: ObjectiveMap; lessons: LessonSummary[]; busy: boolean; onOpen: (id: string, practice?: boolean) => void; onExercise: (id: string) => void; onOverlay: () => void; onLiveLab: () => void; onStorageLab: () => void; onRolloutLab: () => void; onPodLab: () => void; onCoach?: (objective: CoachObjective) => void;
 }) {
   const returnEntry = useRef<HTMLAnchorElement>(null);
   useEffect(() => { if (focusObjective) returnEntry.current?.focus(); }, [focusObjective]);
@@ -87,6 +87,9 @@ export function ObjectiveMapPanel({ focusObjective, map, lessons, busy, onOpen, 
           </div>}
           {map.pack_revision >= 4 && ["workloads-02", "networking-02", "troubleshooting-05"].includes(objective.id) && <div className="objective-exercise" aria-label="Live cluster lab">
             <p>Live lab · Repair the reporting Service</p><button className="text-button" onClick={onLiveLab} disabled={busy}>{liveLabEntry}</button>
+          </div>}
+          {map.pack_revision >= 4 && objective.id === "workloads-04" && <div className="objective-exercise" aria-label="Pod incident lab coverage">
+            <p>Guided lab · {podLabTitle}</p><button className="text-button" onClick={onPodLab} disabled={busy}>{podLabEntry}</button>
           </div>}
           {map.pack_revision >= 4 && objective.id === "workloads-01" && <div className="objective-exercise" aria-label="Deployment rollout lab coverage">
             <p>Guided lab · {rolloutLabTitle}</p><button className="text-button" onClick={onRolloutLab} disabled={busy}>{rolloutLabEntry}</button>

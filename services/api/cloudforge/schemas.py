@@ -1264,9 +1264,11 @@ class OverlayView(BaseModel):
     detail_unlocked: bool
 
 
-LiveLabType = Literal["service", "storage-03", "practical", "workloads-01"]
+LiveLabType = Literal["service", "storage-03", "practical", "workloads-01", "workloads-04"]
 RolloutEvidenceOrigin = Literal["live_cluster", "synthetic"]
-LiveStage = Literal["setup", "submit", "hint", "write", "replace", "preflight", "deploy", "baseline", "fault", "diagnose", "repair", "recovery", "cleanup"]
+LiveStage = Literal["setup", "submit", "hint", "write", "replace", "preflight", "deploy", "baseline", "fault", "diagnose",
+                    "repair", "recovery", "cleanup", "expect_ready", "unready", "rejoin", "expect_live", "restart", "expect_pod"]
+PodPrediction = Literal["endpoint_removed", "container_restarted", "pod_replaced"]
 LiveDiagnosis = Literal["selector_mismatch", "port_mismatch", "policy_exclusion", "rollback_previous", "wait_longer", "restart_pods"]
 LiveReason = Literal["storage_unavailable", "prerequisites", "identity", "unavailable", "observation", "ownership"]
 
@@ -1279,6 +1281,11 @@ class LiveLabStart(StrictInput):
 class LiveLabDiagnosis(StrictInput):
     revision: int = Field(ge=0)
     choice: LiveDiagnosis
+
+
+class LiveLabPrediction(StrictInput):
+    revision: int = Field(ge=0, le=2**31 - 1)
+    choice: PodPrediction
 
 
 class LiveLabFields(StrictInput):
@@ -1314,6 +1321,16 @@ class LiveLabFields(StrictInput):
     evidence_origin: RolloutEvidenceOrigin | None = None
     deployment_uid: str | None = Field(default=None, max_length=36)
     replicaset_uid: str | None = Field(default=None, max_length=36)
+    pod_name: str | None = Field(default=None, min_length=1, max_length=63)
+    pod_uid: str | None = Field(default=None, max_length=36)
+    pod_ready: bool | None = None
+    restart_count: int | None = Field(default=None, ge=0, le=2**31 - 1)
+    peer_name: str | None = Field(default=None, min_length=1, max_length=63)
+    peer_uid: str | None = Field(default=None, max_length=36)
+    peer_ready: bool | None = None
+    peer_restart_count: int | None = Field(default=None, ge=0, le=2**31 - 1)
+    prediction: PodPrediction | None = None
+    hint_for: Literal["expect_ready", "expect_live", "expect_pod"] | None = None
     original_replicaset_uid: str | None = Field(default=None, max_length=36)
     revision: int | None = Field(default=None, gt=0)
     original_revision: int | None = Field(default=None, gt=0)
@@ -1415,7 +1432,7 @@ class PracticalResolution(BaseModel):
 
 
 class PracticalUnfinished(BaseModel):
-    kind: Literal["coach", "service-lab", "storage-lab", "practical", "rollout-lab"]
+    kind: Literal["coach", "service-lab", "storage-lab", "practical", "rollout-lab", "pod-lab"]
     id: str
     scope: CoachScope | None
 
@@ -1512,7 +1529,7 @@ class PracticalView(BaseModel):
 
 
 class LiveLabView(BaseModel):
-    lab_type: Literal["storage-03", "practical", "workloads-01"] | None = None
+    lab_type: Literal["storage-03", "practical", "workloads-01", "workloads-04"] | None = None
     evidence_origin: RolloutEvidenceOrigin | None = None
     practical: PracticalView | None = None
     service_practice_sources: list[PolicyPracticeEvidenceRef] = Field(default_factory=list)

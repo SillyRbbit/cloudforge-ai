@@ -1,0 +1,28 @@
+{
+  "terraformVersion": "1.12.2",
+  "plan": {
+    "address": "module.label.terraform_data.label",
+    "action": "create",
+    "input": {
+      "name": "CEDAR",
+      "replicas": 2
+    },
+    "unknownAttributes": [
+      "id",
+      "output"
+    ],
+    "unknownRootOutputs": [
+      "display_name",
+      "replicas"
+    ]
+  },
+  "appliedOutputs": {
+    "display_name": "CEDAR",
+    "replicas": 2
+  },
+  "rejection": {
+    "exitCode": 1,
+    "heading": "Error: Invalid value for variable",
+    "message": "Choose an integer replica count from one through three for this local exercise."
+  }
+}

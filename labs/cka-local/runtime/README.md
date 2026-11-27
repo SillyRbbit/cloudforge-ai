@@ -39,6 +39,8 @@ The checked-in verifier loads the profile in a fresh terminal. Explicit target e
 
 The [Deployment rollout lab](../rollout/README.md) uses this profile and requires separate approval for each exact run.
 
+The [workloads-04 Pod incident lab](../pod-incidents/README.md) uses the same profile and a separate run-specific approval.
+
 ### Cluster prerequisites
 
 - Ready, schedulable Linux nodes with the exact `busybox:1.36.1` tag preloaded. The six reviewed objects use `imagePullPolicy: Never`.

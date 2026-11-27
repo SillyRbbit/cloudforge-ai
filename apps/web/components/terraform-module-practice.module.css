@@ -1,0 +1,12 @@
+.exercise { margin-top: 14px; overflow-wrap: anywhere; }
+.source { min-width: 0; margin: 0; padding: 12px; background: var(--side); border: 1px solid var(--line); border-radius: 8px; }
+.source figcaption { margin-bottom: 10px; color: var(--text); font-weight: 600; }
+.exercise pre { margin: 0; white-space: pre-wrap; color: var(--teal); font: 12px/1.6 var(--mono); }
+.case { min-width: 0; margin: 16px 0 0; padding: 10px 12px 14px; border: 1px solid var(--line); border-radius: 8px; }
+.case legend { padding-inline: 4px; color: var(--text); font-weight: 600; }
+.case p { margin-bottom: 8px; }
+.case label { display: grid; gap: 4px; margin-top: 8px; color: var(--text); }
+.case input { width: 100%; max-width: 55ch; min-height: 44px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--side); color: var(--text); }
+.trace { padding-left: 20px; }
+.trace li + li { margin-top: 8px; }
+.diagnostic { margin: 12px 0; padding: 10px 12px; border-left: 2px solid var(--amber); background: var(--side); }
