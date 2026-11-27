@@ -3,7 +3,7 @@ from collections import Counter
 
 from sqlalchemy import select
 
-from . import criterion_practice, enrolled_courses, followups, foundry_lab
+from . import criterion_practice, criterion_recheck_coach, enrolled_courses, followups, foundry_lab
 from .catalog import answer_is_correct
 from .models import (Attempt, Completion, CoursePosition, FoundryDelayedClaimCheck, FoundryDelayedClaimReview,
                      FoundryFreshClaimPractice, FoundryLabRun)
@@ -126,7 +126,7 @@ def _reading(db, enrollment_id, data, root, eligible, studied, scope):
     return reading if relevant else None, reading
 
 
-def _graded(attempts, eligible, data, root, studied, scope):
+def _graded(attempts, eligible, data, root, studied, scope, deferred_findings=()):
     seen, submitted_forms = set(), set()
     counts = Counter()
     source = None
@@ -145,6 +145,8 @@ def _graded(attempts, eligible, data, root, studied, scope):
             if not objectives or identity in seen:
                 continue
             seen.add(identity)
+            if (a.id, item["id"]) in deferred_findings:
+                continue
             evidence = f'{root}/attempts/{a.id}/findings/{item["id"]}'
             score = f"{a.score}/{len(a.snapshot)}"
             if answer_is_correct(a.responses, item):
@@ -227,7 +229,7 @@ def _next(data, root, scope, eligible, studied, submitted_forms, counts, source,
     return _action("practice" if practice else "study_lesson", title, reason, f"{root}/lessons/{key}", evidence)
 
 
-def decide(db, enrollment, scope, at, deferred=()):
+def decide(db, enrollment, scope, at, deferred=(), recheck=None):
     from .main import APIError
     if enrolled_courses.enrollment_identity(enrollment) != foundry_lab.EDITION or enrollment.package_revision != 3:
         raise APIError(404, "coach_unavailable", "This course coach requires AI-103 release 3.")
@@ -246,19 +248,23 @@ def decide(db, enrollment, scope, at, deferred=()):
     due = []
     if CLAIM_OBJECTIVE in eligible:
         due, review, delayed, independent = _reviews(db, enrollment.id, root, day)
-    for row in criterion_practice.enrolled_reviews(db, enrollment.id, day):
+    criterion_reviews = criterion_practice.enrolled_reviews(db, enrollment.id, day, for_coach=True)
+    after_recheck = criterion_recheck_coach.recommend(attempts, criterion_reviews, data, root, eligible, FORMS, deferred, recheck)
+    for row in criterion_reviews:
         if row["objective_id"] in eligible and row["available"] and row["status"] in ("scheduled", "needs_repair"):
             action = _action("due_review", row["title"], row["reason"], row["href"], row["evidence_href"])
             due.append((row["scheduled_date"], row["id"], action))
     candidate = min((r for r in due if r[1] not in deferred), key=lambda r: r[:2], default=None)
     if candidate:
         review = candidate[2]
-    chosen = review or draft
-    if not review and draft and delayed:
+    chosen = review or (after_recheck if recheck else None) or draft or after_recheck
+    if chosen is draft and draft and delayed:
         chosen = {**draft, "reason": f'{DELAYED_OUTCOMES[delayed[2]]}, and your unfinished activity is due by {draft["deadline_at"]}.',
                   "evidence_href": delayed[3]}
     if not chosen:
-        miss, counts, submitted_forms, source = _graded(attempts, eligible, data, root, studied, scope)
+        deferred_findings = {(r["source_attempt_id"], r["question_id"]) for r in criterion_reviews
+                             if r["id"] in deferred and r["available"]}
+        miss, counts, submitted_forms, source = _graded(attempts, eligible, data, root, studied, scope, deferred_findings)
         counts[CLAIM_OBJECTIVE] += len(independent)
         chosen = miss or scoped_reading or _next(data, root, scope, eligible, studied, submitted_forms, counts, source, delayed)
     return dict(recommendation=chosen, unfinished=unfinished or reading, scopes=scopes,

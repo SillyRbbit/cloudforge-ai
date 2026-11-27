@@ -97,7 +97,10 @@ function PracticeBody({ root, path, findingHref, attempt, initial, refresh, phas
         <p>{selected.explanation}</p>
         {selected.hint_used && <aside className="notice" aria-label="Saved practice hint">
           <strong>Hint used for this check</strong>{view.hint && <p>{view.hint}</p>}</aside>}
-        {selected === latest && selected.outcome === "incorrect" && available && <a className="button secondary" href={href}>Try again</a>}
+        <div className="button-row">
+          {delayed && <a className="button secondary" href={checkHref(selected.number) + "/coach"}>Coach me after my criterion recheck</a>}
+          {selected === latest && selected.outcome === "incorrect" && available && <a className="button secondary" href={href}>Try again</a>}
+        </div>
       </section> : hasPassed && latest ? <p>{labels[latest.outcome]} · <a href={checkHref(latest.number)}>Open saved result</a></p>
         : available ? <>
           <form className="foundry-form" onSubmit={event => { event.preventDefault(); send("check", { answer }); }}>
