@@ -7796,6 +7796,13 @@
             "title": "Revision",
             "type": "integer"
           },
+          "service_practice_sources": {
+            "items": {
+              "$ref": "#/components/schemas/PolicyPracticeEvidenceRef"
+            },
+            "title": "Service Practice Sources",
+            "type": "array"
+          },
           "status": {
             "enum": [
               "active",
@@ -10750,25 +10757,40 @@
         "type": "object"
       },
       "PracticalResult": {
+        "description": "Public readback preserves unknown historical summary fields.",
         "properties": {
           "checked_at": {
-            "title": "Checked At",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked At"
           },
           "event_id": {
             "title": "Event Id",
             "type": "string"
           },
           "outcome": {
-            "enum": [
-              "first_unassisted",
-              "assisted_pass",
-              "retry_pass",
-              "repeat_pass",
-              "miss"
+            "anyOf": [
+              {
+                "enum": [
+                  "miss",
+                  "first_unassisted",
+                  "assisted_pass",
+                  "retry_pass",
+                  "repeat_pass"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
             ],
-            "title": "Outcome",
-            "type": "string"
+            "title": "Outcome"
           },
           "requirements": {
             "items": {
@@ -10778,13 +10800,27 @@
             "type": "array"
           },
           "score": {
-            "title": "Score",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
           },
           "total": {
-            "const": 3,
-            "title": "Total",
-            "type": "integer"
+            "anyOf": [
+              {
+                "const": 3,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total"
           }
         },
         "required": [
@@ -11940,6 +11976,147 @@
           "diagnoses"
         ],
         "title": "ServiceCaseView",
+        "type": "object"
+      },
+      "ServicePracticeAccept": {
+        "additionalProperties": false,
+        "properties": {
+          "confirmed_switch_ids": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 32,
+            "title": "Confirmed Switch Ids",
+            "type": "array"
+          },
+          "expected_service_run_id": {
+            "anyOf": [
+              {
+                "maxLength": 36,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Service Run Id"
+          }
+        },
+        "required": [
+          "expected_service_run_id"
+        ],
+        "title": "ServicePracticeAccept",
+        "type": "object"
+      },
+      "ServicePracticeObservation": {
+        "properties": {
+          "event_id": {
+            "title": "Event Id",
+            "type": "string"
+          },
+          "stage": {
+            "enum": [
+              "setup",
+              "submit",
+              "hint",
+              "write",
+              "replace",
+              "preflight",
+              "deploy",
+              "baseline",
+              "fault",
+              "diagnose",
+              "repair",
+              "recovery",
+              "cleanup"
+            ],
+            "title": "Stage",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "verified",
+              "blocked",
+              "answered"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "stage",
+          "status"
+        ],
+        "title": "ServicePracticeObservation",
+        "type": "object"
+      },
+      "ServicePracticeView": {
+        "properties": {
+          "observation": {
+            "title": "Observation",
+            "type": "string"
+          },
+          "observations": {
+            "items": {
+              "$ref": "#/components/schemas/ServicePracticeObservation"
+            },
+            "title": "Observations",
+            "type": "array"
+          },
+          "resolving_result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PolicyPracticeEvidenceRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "service_run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Service Run Id"
+          },
+          "source": {
+            "$ref": "#/components/schemas/PolicyPracticeEvidenceRef"
+          },
+          "state": {
+            "enum": [
+              "available",
+              "resume",
+              "cleanup",
+              "complete",
+              "abandoned"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "unfinished": {
+            "items": {
+              "$ref": "#/components/schemas/PracticalUnfinished"
+            },
+            "title": "Unfinished",
+            "type": "array"
+          }
+        },
+        "required": [
+          "source",
+          "observation",
+          "state",
+          "service_run_id",
+          "observations",
+          "resolving_result",
+          "unfinished"
+        ],
+        "title": "ServicePracticeView",
         "type": "object"
       },
       "SessionResponse": {
@@ -17066,6 +17243,110 @@
           }
         },
         "summary": "Accept Policy Practice"
+      }
+    },
+    "/v1/live-lab/runs/{run_id}/results/{event_id}/service-practice": {
+      "get": {
+        "operationId": "get_service_practice_v1_live_lab_runs__run_id__results__event_id__service_practice_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServicePracticeView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Service Practice"
+      },
+      "post": {
+        "operationId": "accept_service_practice_v1_live_lab_runs__run_id__results__event_id__service_practice_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ServicePracticeAccept"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServicePracticeView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Accept Service Practice"
       }
     },
     "/v1/live-lab/runs/{run_id}/results/{event_id}/storage-practice": {

@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 import time
 
 from . import live_storage as storage
+from .schemas import GradedPracticalResult
 
 TYPE = "practical"
 DURATION = 20 * 60
@@ -61,11 +62,15 @@ def evidence_ref(exam):
 
 def view(run, exam):
     current = state(run, exam)
+    saved = exam.result
+    if saved is not None:
+        # Project absent historical metadata without changing the saved grade or deriving a new one.
+        saved = {**dict.fromkeys(("checked_at", "score", "total", "outcome")), **saved}
     return dict(variant=exam.variant, attempt_number=exam.attempt_number, ticket=TICKETS[exam.variant],
                 success_criteria=list(CRITERIA), duration_seconds=DURATION, started_at=timestamp(exam.started_at),
                 deadline_at=timestamp(exam.deadline), server_now=timestamp(now()) if current == "running" else None,
                 state=current, hint=HINT if exam.hint_at is not None else None, assisted=exam.hint_at is not None,
-                result=exam.result)
+                result=saved)
 
 
 def satisfied(stage, fields, row, backing):
@@ -127,6 +132,8 @@ def result(exam, fields, event_id, at):
         outcome = "retry_pass"
     else:
         outcome = "repeat_pass"
-    return dict(event_id=event_id, checked_at=timestamp(at), score=score, total=3, outcome=outcome,
-                requirements=[dict(id=key, passed=passed, feedback=f"{message} {examples[key]}", review_lesson_id=lesson)
-                              for key, passed, lesson, message in checks])
+    return GradedPracticalResult(
+        event_id=event_id, checked_at=timestamp(at), score=score, total=3, outcome=outcome,
+        requirements=[dict(id=key, passed=passed, feedback=f"{message} {examples[key]}", review_lesson_id=lesson)
+                      for key, passed, lesson, message in checks],
+    ).model_dump()

@@ -15,7 +15,8 @@ from sqlalchemy import func, select
 from . import lab_adapters, live_practical as practical, live_storage as storage
 from .database import lock_owner, write_session
 from .enrollment_scope import cka_edition_filter
-from .models import Enrollment, LiveLabBacking, LiveLabEvent, LiveLabPreparation, LiveLabRun, LivePractical, StoragePracticeLink, User
+from .models import Enrollment, LiveLabBacking, LiveLabEvent, LiveLabPreparation, LiveLabRun, LivePractical, ServicePracticeLink, StoragePracticeLink, User
+from .timed_reference import historical_reference
 from .schemas import LiveLabFields
 
 
@@ -175,16 +176,21 @@ def view(db, row):
         # Even an unavailable executor leaves saved events and the original score readable.
         result["practical"] = {**(handler or practical).view(row, exam), "adapter_id": exam.adapter_id,
                                "adapter_revision": exam.adapter_revision, "adapter_available": handler is not None}
-    if row.lab_type == storage.TYPE:
+    if row.lab_type in ("service", storage.TYPE):
+        if row.lab_type == "service":
+            link, guided_id, field = ServicePracticeLink, ServicePracticeLink.service_run_id, "service_practice_sources"
+        else:
+            link, guided_id, field = StoragePracticeLink, StoragePracticeLink.storage_run_id, "storage_practice_sources"
         sources = db.scalars(select(LivePractical)
                              .join(LiveLabRun, LiveLabRun.id == LivePractical.run_id)
                              .join(LiveLabEvent, LiveLabEvent.run_id == LiveLabRun.id)
-                             .join(StoragePracticeLink, StoragePracticeLink.source_event_id == LiveLabEvent.id)
-                             .where(LiveLabRun.owner_id == row.owner_id, StoragePracticeLink.storage_run_id == row.id)
+                             .join(link, link.source_event_id == LiveLabEvent.id)
+                             .where(LiveLabRun.owner_id == row.owner_id, guided_id == row.id)
                              .order_by(LiveLabRun.number))
-        linked = [practical.evidence_ref(source) for source in sources]
+        reference = historical_reference if row.lab_type == "service" else practical.evidence_ref
+        linked = [reference(source) for source in sources]
         if linked:
-            result["storage_practice_sources"] = linked
+            result[field] = linked
     prep = db.get(LiveLabPreparation, row.id)
     if prep is not None:
         result["namespace"] = managed_namespace(row.id)

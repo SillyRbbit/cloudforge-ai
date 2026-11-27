@@ -1,21 +1,21 @@
 import { useState } from "react";
 import { request } from "../lib/api";
 import type { LiveLabRun } from "../lib/types";
-import { resultHref } from "./practical-coach";
+import { resultHref, TimedReference } from "./practical-coach";
 import { useSavedMutation, useSavedRecord } from "../lib/use-saved-record";
 
 export const liveLabEntry = "Open live Kubernetes lab";
 export const liveLabLessonIds = ["cka-service-selectors", "cka-application-configuration", "cka-network-policy"];
 export const storageLabEntry = "Open live storage lab";
 export const storageLabTitle = "Prove data survives Pod replacement";
-export type LiveLabRoute = { labId: string; eventId: string | null; lab?: "storage-lab" | "live-practical"; practicalPage?: "coach" | "storage-practice" };
+export type LiveLabRoute = { labId: string; eventId: string | null; lab?: "storage-lab" | "live-practical"; practicalPage?: "coach" | "storage-practice" | "service-practice" };
 type OpenLab = (route: LiveLabRoute | null) => void;
 type SessionError = (error: unknown) => Promise<boolean>;
 type LabEvent = LiveLabRun["events"][number];
 type Stage = NonNullable<LiveLabRun["next_stage"]>;
 type RunList = { runs: LiveLabRun[] };
 
-const serviceStages = {
+export const serviceStages = {
   preflight: {name: "Check the cluster and namespace", instruction: "Verify the approved context, empty training namespace, preloaded image, cluster DNS and a working policy witness before deploying."},
   deploy: {name: "Deploy the reporting workload", instruction: "Create the fixture’s ConfigMap, two-replica API Deployment, Service, client, worker and ingress policy in the training namespace."},
   baseline: {name: "Observe the working Service", instruction: "Count the ready API targets and check the endpoint port. The reporting client should read summary while the worker resolves the Service and fails to connect."},
@@ -100,7 +100,7 @@ function blockedMessage(event: LabEvent) {
   return (issue && storageFindings[issue]) ?? blockedReasons[event.reason ?? ""] ?? "Inspect the operator’s terminal output and retry this step.";
 }
 
-function eventLabel(event: LabEvent) {
+export function eventLabel(event: Pick<LabEvent, "status">) {
   if (event.status === "answered") return "Learner diagnosis";
   return event.status === "blocked" ? "Blocked check" : "Live cluster evidence";
 }
@@ -200,15 +200,13 @@ function SavedLab({ route, csrf, onOpen, onSessionError, storage }: {
   if (!saved.data) return saved.error ? <ReadError message={saved.error} retry={saved.retry} /> : <p role="status">Opening saved lab run…</p>;
   const run = saved.data;
   if (run.lab_type === "practical" || storage !== storageRun(run)) return <p role="alert">Open this record from its matching lab in History.</p>;
-  const sources = run.storage_practice_sources ?? [];
+  const sources = (storage ? run.storage_practice_sources : run.service_practice_sources) ?? [];
+  const practicePage = storage ? "/storage-practice" : "/service-practice";
   const sourceLinks = sources.length > 0 && <section className="live-lab-card" aria-label="Linked practical results">
-    <h2>Practice for a timed storage miss</h2>
+    <h2>Practice for a timed {storage ? "storage" : "Service routing"} miss</h2>
     {sources.map(source => <div key={source.event_id}>
-      <p>Attempt {source.attempt_number} · {source.variant} · {source.score}/{source.total} on the timed practical</p>
-      <div className="button-row">
-        <a href={resultHref(source.run_id, source.event_id) + "/storage-practice"}>Return to linked storage practice</a>
-        <a href={resultHref(source.run_id, source.event_id)}>Open source practical result</a>
-      </div>
+      <TimedReference evidence={source} label="Open source practical result" />
+      <a href={resultHref(source.run_id, source.event_id) + practicePage}>Return to linked {storage ? "storage" : "Service"} practice</a>
     </div>)}
   </section>;
   if (route.eventId) {

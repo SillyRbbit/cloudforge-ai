@@ -47,6 +47,7 @@ export type LiveLabRun = components["schemas"]["LiveLabView"];
 export type PracticalCoach = components["schemas"]["PracticalCoachView"];
 export type PolicyPractice = components["schemas"]["PolicyPracticeView"];
 export type PolicyPracticeSource = NonNullable<components["schemas"]["CheckExerciseDraft"]["policy_practice_source"]>;
+export type ServicePractice = components["schemas"]["ServicePracticeView"];
 export type StoragePractice = components["schemas"]["StoragePracticeView"];
 export type ObjectiveExportSelection = components["schemas"]["ObjectiveExportSelection"];
 export type ObjectiveExportDownload = components["schemas"]["ObjectiveExportDownload"];

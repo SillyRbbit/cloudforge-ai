@@ -8,7 +8,8 @@ from sqlalchemy import select
 from . import practical_coach
 from .evidence_item import item, link, route
 from .live_lab import canonical_uid
-from .models import LiveLabEvent, LiveLabRun, LivePractical, StoragePracticeLink
+from .timed_reference import bounded_int
+from .models import LiveLabEvent, LiveLabRun, LivePractical, ServicePracticeLink, StoragePracticeLink
 
 
 REQUIREMENTS = {"storage-03": "volume", "troubleshooting-05": "service", "networking-02": "policy"}
@@ -34,10 +35,6 @@ def guided_detail(lab, event, key):
         if key == "service" and event.stage == "repair":
             return "Selector change verified", "The guided verifier observed the repaired Service selector."
     return None
-
-
-def bounded_int(value, minimum, maximum):
-    return value if type(value) is int and minimum <= value <= maximum else None
 
 
 def requirement_observation(key, fields):
@@ -130,6 +127,26 @@ def original_resolutions(ordered_findings):
     return resolutions
 
 
+def checked_miss(db, owner, run_id, event_id, requirement):
+    if not canonical_uid(run_id) or not canonical_uid(event_id):
+        return None
+    row = db.execute(checked_timed_query(owner, LivePractical, LiveLabRun.number, LiveLabEvent.fields)
+                     .where(LiveLabRun.id == run_id, LiveLabEvent.id == event_id)).one_or_none()
+    if row is None:
+        return None
+    result = row[0].result
+    return row if requirement_status(result, requirement) is False and result.get("event_id") == event_id else None
+
+
+def first_resolving_submission(db, owner, source_number, requirement):
+    """The first later checked pass, the same pairing used by the portable evidence projection."""
+    rows = db.execute(checked_timed_query(owner, LivePractical, LiveLabEvent.id).where(LiveLabRun.number > source_number))
+    for exam, event_id in rows:
+        if requirement_status(exam.result, requirement) is True and exam.result.get("event_id") == event_id:
+            return exam
+    return None
+
+
 def live_items(db, owner, objective, now):
     key = REQUIREMENTS[objective]
     kinds = ["practical", "storage-03" if key == "volume" else "service"]
@@ -145,16 +162,18 @@ def live_items(db, owner, objective, now):
         events[ev.run_id].append(ev)
     guided_links = {}
     sources = defaultdict(list)
-    if key == "volume":
-        for source_id, guided_id, timed_id in db.execute(select(StoragePracticeLink.source_event_id,
-                StoragePracticeLink.storage_run_id, LiveLabEvent.run_id)
-                .join(LiveLabEvent, LiveLabEvent.id == StoragePracticeLink.source_event_id)
+    if key in ("volume", "service"):
+        if key == "volume":
+            relation, guided, name = StoragePracticeLink, StoragePracticeLink.storage_run_id, "storage"
+        else:
+            relation, guided, name = ServicePracticeLink, ServicePracticeLink.service_run_id, "Service"
+        for source_id, guided_id, timed_id in db.execute(select(relation.source_event_id, guided, LiveLabEvent.run_id)
+                .join(LiveLabEvent, LiveLabEvent.id == relation.source_event_id)
                 .join(LiveLabRun, LiveLabRun.id == LiveLabEvent.run_id)
-                .where(LiveLabRun.owner_id == owner,
-                       StoragePracticeLink.storage_run_id.in_(select(LiveLabRun.id).where(
-                           LiveLabRun.owner_id == owner, LiveLabRun.lab_type == "storage-03")))):
+                .where(LiveLabRun.owner_id == owner, guided.in_(select(LiveLabRun.id).where(
+                    LiveLabRun.owner_id == owner, LiveLabRun.lab_type == kinds[1])))):
             guided_links[source_id] = guided_id
-            sources[guided_id].append(link("Source timed storage miss", route("live-practical", timed_id, source_id)))
+            sources[guided_id].append(link(f"Source timed {name} miss", route("live-practical", timed_id, source_id)))
     checked = {}
     rows = []
     resumes = []
@@ -225,11 +244,12 @@ def live_items(db, owner, objective, now):
         related = []
         if event_id in guided_links:
             guided_id = guided_links[event_id]
-            related.append(link("Linked guided storage run", route("storage-lab", guided_id)))
+            name, path, stage = ("storage", "storage-lab", "replace") if key == "volume" else ("Service", "live-lab", "recovery")
+            related.append(link(f"Linked guided {name} run", route(path, guided_id)))
             for guided in events[guided_id]:
-                if guided.status == "verified" and guided.stage in ("replace", "cleanup"):
-                    label = "Guided readback" if guided.stage == "replace" else "Guided cleanup"
-                    related.append(link(label, route("storage-lab", guided_id, guided.id)))
+                if guided.status == "verified" and guided.stage in (stage, "cleanup"):
+                    label = {"replace": "Guided readback", "recovery": "Guided Service recovery", "cleanup": "Guided cleanup"}[guided.stage]
+                    related.append(link(label, route(path, guided_id, guided.id)))
         entry = item("timed:" + event_id + ":" + key, "timed_live", title, outcome, detail,
                      at=_checked_time(ev, result), href=href, exposure=exposure, assistance=assistance,
                      versions=versions, related=related, finding="met" if passed else "miss")

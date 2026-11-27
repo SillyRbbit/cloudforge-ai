@@ -10,7 +10,7 @@ from sqlalchemy import text
 from cloudforge import live_lab, main
 from cloudforge.database import initialize, make_engine, write_session
 from cloudforge.models import (AuthSession, LiveLabBacking, LiveLabEvent, LiveLabPreparation, LiveLabRun, LivePractical,
-                               PolicyPracticeCheck, PolicyPracticeLink, StoragePracticeLink, User)
+                               PolicyPracticeCheck, PolicyPracticeLink, ServicePracticeLink, StoragePracticeLink, User)
 from conftest import ORIGIN
 
 URL = "/v1/live-lab/runs"
@@ -131,6 +131,7 @@ def test_run_migration_account_isolation_and_no_evidence_http(app, client):
         PolicyPracticeCheck.__table__.drop(conn)
         PolicyPracticeLink.__table__.drop(conn)
         StoragePracticeLink.__table__.drop(conn)
+        ServicePracticeLink.__table__.drop(conn)
         LivePractical.__table__.drop(conn)
         LiveLabBacking.__table__.drop(conn)
         LiveLabPreparation.__table__.drop(conn)

@@ -415,6 +415,13 @@ class StoragePracticeLink(Base):
     storage_run_id: Mapped[str] = mapped_column(ForeignKey("live_lab_runs.id"), index=True)
 
 
+class ServicePracticeLink(Base):
+    """One explicitly linked guided Service run for an exact timed submit event."""
+    __tablename__ = "service_practice_links"
+    source_event_id: Mapped[str] = mapped_column(ForeignKey("live_lab_events.id"), primary_key=True)
+    service_run_id: Mapped[str] = mapped_column(ForeignKey("live_lab_runs.id"), index=True)
+
+
 class FoundryLabRun(Base):
     """The optional AI-103 lab has independent approval, observations and review."""
     __tablename__ = "foundry_lab_runs"
