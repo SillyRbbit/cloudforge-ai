@@ -7,6 +7,7 @@ import { coursePresentation, matchesSearch, providerName, remainingPlanned, unsp
   type CourseIcon, type LabRequirements } from "../lib/certification-library";
 import type { CertificationCatalog, CertificationCard, EnrollmentCreated } from "../lib/types";
 import styles from "./certification-library.module.css";
+import { LabReadiness } from "./lab-readiness";
 
 function LibraryIcon({ name }: { name: CourseIcon | "library" | "search" }) {
   const paths = {
@@ -96,6 +97,9 @@ export function CourseCatalog({ csrf, onSessionError }: { csrf: string; onSessio
                 <p className={styles.coverage}>Release {course.enrolled_revision ?? course.package_revision} · {course.covered_objective_count} of {course.objective_count} objectives covered · {course.lesson_count} lessons · {course.question_count} questions</p>
                 <ul className={styles.tags} aria-label="Learning environments">{labs.summary.map(label => <li key={label}>{label}</li>)}</ul>
                 <Requirements labs={labs} />
+                {labs.setup && <LabReadiness key={course.enrolled_revision ?? course.package_revision}
+                  title={course.title} edition={`${exam} · ${course.exam_version} · Release ${course.enrolled_revision ?? course.package_revision}`}
+                  labs={labs} guide={labs.setup} />}
                 {course.unavailable_reason && <p className={styles.warning}>{course.unavailable_reason}</p>}
                 {!course.is_cka && course.enrollment_id && course.enrolled_revision !== null && course.package_revision > course.enrolled_revision &&
                   <div className={styles.update}><p>Release {course.package_revision} is available. Your saved practice and result links carry over.</p>

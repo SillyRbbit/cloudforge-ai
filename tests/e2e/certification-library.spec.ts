@@ -93,11 +93,16 @@ for (const mobile of [false, true]) {
         install(coachApp.packageRegistryPath, 1);
         await setupOwner(page, coachApp.url);
         const { read, save } = account(page, coachApp.url);
-        await page.goto(coachApp.url + '/#certifications');
+        // Follow the learner's navigation after sign-in instead of racing a hash-only goto with dashboard routing.
+        await page.getByRole('link', { name: 'Certification catalog', exact: true }).click();
+        await expect(heading(page)).toBeVisible();
         const oldTitle = 'Microsoft AI-103 · Grounded answers pilot';
-        const enrolled = page.waitForResponse(r => r.url().endsWith('/api/v1/enrollments') && r.request().method() === 'POST');
-        await article(page, oldTitle).getByRole('button', { name: 'Enroll', exact: true }).click();
-        const { enrollment_id: id } = await (await enrolled).json();
+        const [enrolled] = await Promise.all([
+          page.waitForResponse(r => r.url().endsWith('/api/v1/enrollments') && r.request().method() === 'POST'),
+          article(page, oldTitle).getByRole('button', { name: 'Enroll', exact: true }).click(),
+        ]);
+        expect(enrolled.ok()).toBe(true);
+        const { enrollment_id: id } = await enrolled.json();
         const path = '/enrollments/' + id;
         const created = await save('post', path + '/attempts', { lesson_id: 'evaluate-grounded-answers' }, { 'Idempotency-Key': 'catalog-upgrade' });
         const saved = await save('put', path + '/attempts/' + created.id + '/responses/' + created.questions[0].id,

@@ -17,6 +17,8 @@ The small presentation registry is `apps/web/lib/certification-library.ts`. It s
 
 Unknown providers retain their server ID. Unknown courses, exam editions and unreviewed releases explicitly show unspecified lab/GPU requirements. No GPU requirement is inferred from an AI-related name.
 
+**View setup guide** expands preparation guidance for CKA release 4 and the three reviewed AI-103 releases. Optional checklist entries are self-reported, temporary notes, never verification or execution approval. The guide links to reviewed runbooks and explains where actual tool observations belong. [Setup guidance, release scope and verification boundaries](LAB_SETUP.md)
+
 ## Reviewed lab descriptions
 
 The descriptions below concern the current CloudForge materials, not every possible vendor exam preparation activity.
