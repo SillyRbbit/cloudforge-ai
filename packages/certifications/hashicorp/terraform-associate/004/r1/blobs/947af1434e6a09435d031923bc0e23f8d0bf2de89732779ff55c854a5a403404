@@ -1,0 +1,21 @@
+{
+  "prompt": "A supplied plan says a database resource must be replaced. The final instance count stays one. What should the reviewer focus on?",
+  "options": [
+    {
+      "id": "choice-1",
+      "text": "The old plan summary, because the current action cannot change after validation."
+    },
+    {
+      "id": "choice-2",
+      "text": "The delete/create actions and their cause, including data-loss implications."
+    },
+    {
+      "id": "choice-3",
+      "text": "Only the final count, because one instance means no destructive operation."
+    },
+    {
+      "id": "choice-4",
+      "text": "Only formatting, because replacement preserves the address’s physical identity."
+    }
+  ]
+}

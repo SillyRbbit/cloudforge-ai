@@ -1,0 +1,21 @@
+{
+  "prompt": "terraform validate succeeds after initialization. The target cloud quota has not been checked. Which conclusion is supported?",
+  "options": [
+    {
+      "id": "choice-1",
+      "text": "The next apply cannot fail because validate exercised every provider operation."
+    },
+    {
+      "id": "choice-2",
+      "text": "All resource values are known because validation replaces unknown values."
+    },
+    {
+      "id": "choice-3",
+      "text": "The configuration passed internal validation; quota and apply success remain unverified."
+    },
+    {
+      "id": "choice-4",
+      "text": "The selected account has enough quota because validate reserves the requested capacity."
+    }
+  ]
+}

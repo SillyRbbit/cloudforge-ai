@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-1",
+  "explanation": "State inventory is scoped to a selected configuration/backend/workspace. An empty list there does not inventory an account or justify destructive actions elsewhere."
+}

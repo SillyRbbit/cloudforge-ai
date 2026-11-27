@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-1",
+  "explanation": "Sensitivity is primarily a display and propagation property. Ordinary persisted arguments can still retain secrets, including values read from a secret manager. Storage, access and retention controls remain necessary."
+}

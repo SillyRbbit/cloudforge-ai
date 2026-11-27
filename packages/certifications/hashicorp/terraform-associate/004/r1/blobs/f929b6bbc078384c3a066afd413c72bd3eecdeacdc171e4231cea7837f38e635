@@ -1,0 +1,21 @@
+{
+  "prompt": "For the fictional existing bucket cedar-existing-example, which import-block pairing binds the declared resource address correctly?",
+  "options": [
+    {
+      "id": "choice-1",
+      "text": "to = aws_s3_bucket.archive; id = \"cedar-existing-example\""
+    },
+    {
+      "id": "choice-2",
+      "text": "to = \"cedar-existing-example\"; id = aws_s3_bucket.archive"
+    },
+    {
+      "id": "choice-3",
+      "text": "to = var.bucket_name; id = \"aws_s3_bucket.archive\""
+    },
+    {
+      "id": "choice-4",
+      "text": "to = data.aws_s3_bucket.existing; id = \"archive\""
+    }
+  ]
+}

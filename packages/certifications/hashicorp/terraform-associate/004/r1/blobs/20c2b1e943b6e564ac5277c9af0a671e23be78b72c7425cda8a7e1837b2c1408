@@ -1,0 +1,21 @@
+{
+  "prompt": "A resource result must satisfy an invariant before dependent work proceeds. Which condition is designed to check that result rather than merely issue a check warning?",
+  "options": [
+    {
+      "id": "choice-1",
+      "text": "A formatting check applied to the condition’s indentation."
+    },
+    {
+      "id": "choice-2",
+      "text": "An input default that never inspects the resulting attribute."
+    },
+    {
+      "id": "choice-3",
+      "text": "A resource postcondition that evaluates the resulting attribute."
+    },
+    {
+      "id": "choice-4",
+      "text": "A check assertion assumed to block every apply on failure."
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "prompt": "An organization uses a classic Sentinel hard-mandatory policy check, with no policy-set override enabled, to block an unapproved public endpoint. The plan fails that check. Which response preserves the stated control?",
+  "options": [
+    {
+      "id": "choice-1",
+      "text": "Assume a successful format check overrides the policy decision."
+    },
+    {
+      "id": "choice-2",
+      "text": "Repair the configuration or rule through the authorized governance process before obtaining an allowable run."
+    },
+    {
+      "id": "choice-3",
+      "text": "Treat the failure as an advisory warning and apply the unchanged plan."
+    },
+    {
+      "id": "choice-4",
+      "text": "Disable the policy silently so the run can show green."
+    }
+  ]
+}

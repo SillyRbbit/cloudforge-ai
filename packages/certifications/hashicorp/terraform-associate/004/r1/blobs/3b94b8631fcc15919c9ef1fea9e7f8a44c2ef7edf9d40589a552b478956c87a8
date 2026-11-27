@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-3",
+  "explanation": "init -upgrade explicitly reconsiders dependency selections within constraints. Inspect the new selection and a fresh plan; aliases and state deletion are not dependency upgrade mechanisms."
+}

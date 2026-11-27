@@ -1,0 +1,21 @@
+{
+  "prompt": "Two HCP workspaces are placed in one project. What should a reviewer avoid assuming?",
+  "options": [
+    {
+      "id": "choice-1",
+      "text": "That the project provides an organizational grouping."
+    },
+    {
+      "id": "choice-2",
+      "text": "That workspace-specific configuration can remain distinct."
+    },
+    {
+      "id": "choice-3",
+      "text": "That access and state-sharing decisions need explicit review."
+    },
+    {
+      "id": "choice-4",
+      "text": "That their state is merged and every project member automatically has unrestricted apply access."
+    }
+  ]
+}

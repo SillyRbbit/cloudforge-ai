@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-2",
+  "explanation": "For this local CLI sequence, the explicit variable file has higher precedence than the automatically loaded file and environment. HCP workspace precedence should be evaluated using that workflow’s separate rules."
+}

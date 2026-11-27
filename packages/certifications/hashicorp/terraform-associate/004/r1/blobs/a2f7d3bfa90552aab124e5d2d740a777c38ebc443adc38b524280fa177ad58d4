@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-3",
+  "explanation": "A dynamic block expands supported repeatable nested blocks. Resource for_each is the mechanism for separately addressed instances, and dynamic blocks cannot generate meta-arguments such as lifecycle."
+}

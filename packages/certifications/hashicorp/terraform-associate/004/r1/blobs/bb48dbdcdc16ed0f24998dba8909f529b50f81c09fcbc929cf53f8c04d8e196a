@@ -1,0 +1,21 @@
+{
+  "prompt": "The root calls module label and wants its declared display_name output. Which change uses the module interface correctly?",
+  "options": [
+    {
+      "id": "choice-1",
+      "text": "Rename the child resource to a root resource address without a state plan."
+    },
+    {
+      "id": "choice-2",
+      "text": "Add a root output whose value is module.label.display_name."
+    },
+    {
+      "id": "choice-3",
+      "text": "Read the child’s internal local directly as local.label.display_name."
+    },
+    {
+      "id": "choice-4",
+      "text": "Copy the child’s state JSON into the root variable defaults."
+    }
+  ]
+}

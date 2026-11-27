@@ -1,0 +1,21 @@
+{
+  "prompt": "A teammate proposes running apply before inspecting the change. Which sequence preserves an explicit review boundary?",
+  "options": [
+    {
+      "id": "choice-1",
+      "text": "Initialize, apply, inspect the old configuration, then produce a plan for the audit."
+    },
+    {
+      "id": "choice-2",
+      "text": "Format, delete state, apply, then ask which account was selected."
+    },
+    {
+      "id": "choice-3",
+      "text": "Write, generate a plan, declare success and omit execution observations."
+    },
+    {
+      "id": "choice-4",
+      "text": "Write, initialize, validate, plan, inspect the proposal, then apply the approved change."
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-3",
+  "explanation": "A reviewed versioned module plus explicit inputs preserves both shared intent and legitimate differences. Copying state can bind addresses to the wrong objects; memorized clicks and overwritten files lose the change history."
+}

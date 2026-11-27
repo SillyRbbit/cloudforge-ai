@@ -1,0 +1,21 @@
+{
+  "prompt": "The approved desired label is blue, but an unauthorized outside edit changed it to red. Which workflow restores the approved intent?",
+  "options": [
+    {
+      "id": "choice-1",
+      "text": "Add ignore_changes to hide all future label differences without an ownership decision."
+    },
+    {
+      "id": "choice-2",
+      "text": "Review a normal plan that restores blue, then authorize and verify that change."
+    },
+    {
+      "id": "choice-3",
+      "text": "Apply refresh-only and assume it changes the service back to blue."
+    },
+    {
+      "id": "choice-4",
+      "text": "Remove the binding from state so the red object is destroyed."
+    }
+  ]
+}

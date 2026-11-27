@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-1",
+  "explanation": "Deleting state removes Terraform’s saved mapping; it is not a remote delete. The remaining object needs deliberate recovery or import with correct ownership, not an assumption that configuration will reconstruct every binding."
+}

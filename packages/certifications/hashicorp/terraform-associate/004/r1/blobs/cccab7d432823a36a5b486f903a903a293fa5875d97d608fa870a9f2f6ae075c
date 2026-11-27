@@ -1,0 +1,21 @@
+{
+  "prompt": "A team changes its backend configuration and needs to move the existing state. Which distinction matters during initialization?",
+  "options": [
+    {
+      "id": "choice-1",
+      "text": "Changing the backend block already copies state before init runs."
+    },
+    {
+      "id": "choice-2",
+      "text": "Any backend change is safe without checking destination permissions or source state."
+    },
+    {
+      "id": "choice-3",
+      "text": "init -migrate-state attempts migration; init -reconfigure alone does not establish that the old state was copied."
+    },
+    {
+      "id": "choice-4",
+      "text": "init -reconfigure always copies state while init -migrate-state only formats HCL."
+    }
+  ]
+}

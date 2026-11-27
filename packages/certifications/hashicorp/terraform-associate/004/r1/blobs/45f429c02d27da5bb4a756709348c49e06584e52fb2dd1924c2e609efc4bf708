@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-3",
+  "explanation": "Migration is an explicit operation with source, destination, backup and verification needs. Reconfiguration changes initialization assumptions rather than proving state transfer."
+}

@@ -1,0 +1,78 @@
+# Terraform Associate 004 local course
+
+The course adds an original 24-step study path to CloudForge's existing portable course engine: **14 teaching modules**, eight domain checks, cumulative practice and the Cedar C17 review capstone. It covers all **37 official objectives** through instruction, worked examples and direct scored lesson questions. Nine additional configuration decisions bring the bank to **78 questions**. [Objective and form coverage](TERRAFORM_COVERAGE.md)
+
+HashiCorp's [Associate 004 outline](https://docs.hashicorp.com/certifications/terraform-associate) names Terraform 1.12 as its exam baseline. Language, CLI, introductory and debugging sources use explicit 1.12 documentation paths. HCP sources are dated snapshots, and illustrative provider references identify their historical tags. This is independent local study material, not official exam content or a credential. No exam score or pass prediction is made.
+
+## Learn and resume
+
+After an operator installs and explicitly activates the reviewed package in the selected registry, sign in and open **Certification catalog**. Choose **Terraform Associate (004) · Local course → Enroll → Start course**. The existing planned `hashicorp/terraform-associate` entry is replaced by the server-provided active course automatically. The first module is **Describe the system before changing it**.
+
+Read a module's outcome, instruction, worked example, practice, expected result and cleanup. **Mark as studied** records your own reading claim. **Start practice** explicitly starts a separate server-scored form with the existing ten-minute deadline. **Save answers** persists a partial answer; switching courses does not restart its timer. A second tab can work in another enrollment.
+
+After submission, the result releases the original selected answers, score and explanations. Missed criteria link to their teaching modules. **Saved practice** reopens an exact prior result after restart. A retry creates another result; repeating this bank is familiar-material practice. The eight two-question domain checks are samples, while the 46 lesson questions supply objective-level decisions. Cumulative practice and the eight-point capstone each sample all eight domains. They do not prove mastery of every operational task.
+
+The Cedar C17 capstone is an explicitly fictional review packet. Its planned release R17 and separate legacy-label drift finding D17 have distinct facts. Some findings intentionally block release. After the graded questions, the guide offers an unscored go/no-go reflection; that reflection is neither saved nor graded by CloudForge.
+
+## What each result means
+
+| Activity | Evidence | Limit |
+| --- | --- | --- |
+| Mark as studied | Learner-reported reading | No comprehension or execution claim |
+| Lesson, domain and cumulative questions | Server-scored decisions from original supplied situations | Fixed bank; no official readiness estimate |
+| Cedar capstone | Eight separately scored decisions about the fictional packet | No actual deployment, import or HCP action |
+| Optional built-in CLI exercises | Actual commands, local plan/state observations and cleanup when run | No external provider, remote object or cloud evidence; not ingested by the app |
+| Inspect-only AWS, backend, import and HCP examples | Configuration interpretation and proposed workflow reasoning | No installation, authentication, migration or live run performed |
+
+The [local lab guide](../labs/terraform-local/README.md) provides three reproducible exercises: lifecycle/update/replacement planning, typed module values with invalid-input rejection, and sensitive display versus JSON/state. The retained checks used Terraform **1.6.6** and **1.12.2** on macOS arm64. Those tested versions are separate from the course's 1.12 exam baseline. The fixtures deliberately stay within common syntax. Ephemeral/write-only values, provider installation, import, remote drift/locking, Vault and HCP remain conceptual or inspect-only here.
+
+No cloud account or separately rented GPU is needed for coursework. The current shared setup-guide presentation registry has not been changed by this package; it can therefore display unspecified setup metadata for this newly activated edition. This document supplies the reviewed requirements. A future presentation-only integration can add scoped Terraform metadata after the concurrent diagnostics work is integrated; it is not needed for enrollment or learning.
+
+## Audit and explicit installation
+
+Use the project's existing Python environment. These audit commands read the course and verify deterministic generation, the captured objective inventory, activity grouping, public/private separation and actual review records:
+
+```sh
+.venv/bin/python scripts/build-terraform-course.py --check
+.venv/bin/python scripts/check-terraform-course.py --require-reviews
+```
+
+The source authoring module and grading blobs are operator/repository material. They are never copied into browser public assets. The installer accepts only the checked-in release with matching technical and editorial approvals. Changing any manifest-referenced bytes invalidates those approvals. The review identities describe actual independent agent reviews, not human or vendor certification.
+
+For an isolated review, select a fresh private directory and registry. The installer requires an explicit registry path; it never silently selects your existing learner registry. Publishing and activation are separate unless `--activate` is deliberately supplied:
+
+```sh
+TF_DEMO="$(mktemp -d /private/tmp/cloudforge-terraform-demo.XXXXXX)"
+chmod 700 "$TF_DEMO"
+.venv/bin/python scripts/install-terraform-course.py --registry "$TF_DEMO/packages.sqlite3"
+.venv/bin/python scripts/install-terraform-course.py --registry "$TF_DEMO/packages.sqlite3" --activate
+```
+
+The first command publishes metadata; the second activates release 1 if this edition has no active default. Repeat installation is safe and retains the same default generation. An existing later default is not rolled back. Installation does not enroll an account, upgrade it or change a learner deadline. Missing, stale or incomplete approvals fail before the registry is created or changed.
+
+## Run a separate local review app
+
+Use this worktree's own installed dependencies and build output. Choose two unused loopback ports; the following numbers are examples, not permission to replace listeners. Preserve `TF_DEMO` from the preceding shell commands. The web build's API target must match the chosen API port:
+
+```sh
+export CLOUDFORGE_API_PORT=8127
+export CLOUDFORGE_WEB_PORT=3127
+export CLOUDFORGE_DATABASE_URL="sqlite:///$TF_DEMO/learner.sqlite3"
+export CLOUDFORGE_PACKAGE_REGISTRY="$TF_DEMO/packages.sqlite3"
+CLOUDFORGE_API_URL="http://127.0.0.1:$CLOUDFORGE_API_PORT" npm run build
+npm run demo
+```
+
+Open the printed loopback URL, create a disposable owner account and follow the catalog journey above. These paths keep the original learner database and registry separate. Stop only this demo with Ctrl+C. Keep its private directory to resume the same work; remove it only when the disposable records are no longer needed. Do not use the terminal lab approval or credentials from a CKA environment.
+
+## Rollback and historical records
+
+This is the first release, so there is no earlier Terraform revision to activate. Do not invent release 0, delete historical attempts or remove a registry that existing enrollments still need. For the disposable demo, stop it and return to your original app/database/registry to undo the introduction without touching your original learning history.
+
+For a future revision 2 rollback, retain both immutable packages and their compatible application reader. Inspect the exact registry's current generation, then use the standard operator activation workflow to select `hashicorp terraform-associate 004 1` with that expected generation and the trusted HashiCorp source-host policy. This changes the default for new selections; existing revision-2 enrollments retain their bound records. Review the current registry guide before executing it. [Activation and generation checks](CERTIFICATION_REGISTRY.md#review-publish-and-change-the-default)
+
+## Maintenance and verification
+
+Original authoring lives in `scripts/terraform_course_content.py`; the deterministic builder emits `packages/certifications/hashicorp/terraform-associate/004/r1`. Source provenance is in `r1-sources.json`, with exact text captures in `sources/` and mirrored digest-named bundle assets. HTML captures omit scripts/styles and can flatten code spacing; they are review references, not executable fixtures. Capture hashes and retrieval dates are not an upstream commit. Provider Markdown captures retain their original bytes after the provenance header.
+
+The builder refuses to overwrite a changed reviewed r1. Future published content changes need a new release and corresponding review. The coverage audit checks source correspondence and mapping mechanically; independent content review supplies the semantic judgment that a count cannot establish. Installer/API tests and desktop/emulated-mobile browser journeys use disposable registries and accounts. Actual outcomes, source digest, limitations and concurrent integration boundaries are recorded in [IMPLEMENTATION_STATUS.md](../IMPLEMENTATION_STATUS.md).

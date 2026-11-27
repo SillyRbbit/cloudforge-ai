@@ -1,0 +1,21 @@
+{
+  "prompt": "A child module declares input name and exports output display_name. Which root expression reads the result of module call label?",
+  "options": [
+    {
+      "id": "choice-1",
+      "text": "local.label.output.display_name"
+    },
+    {
+      "id": "choice-2",
+      "text": "output.label.var.name"
+    },
+    {
+      "id": "choice-3",
+      "text": "module.label.display_name"
+    },
+    {
+      "id": "choice-4",
+      "text": "var.label.display_name"
+    }
+  ]
+}

@@ -1,0 +1,509 @@
+import { devices, type Page, type TestInfo } from '@playwright/test';
+import { execFileSync } from 'node:child_process';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { expect, test } from './coach-fixture';
+import { account, seedPolicyRepair, setupOwner } from './learner-fixture';
+
+const edition = resolve('packages/certifications/hashicorp/terraform-associate/004');
+const release = join(edition, 'r1');
+const aiRelease = resolve('packages/certifications/microsoft/ai-103/2026-04-16/r3');
+const checks = ['check-iac', 'check-fundamentals', 'check-workflow', 'check-configuration',
+  'check-modules', 'check-state', 'check-maintenance', 'check-hcp', 'cumulative-check', 'integrated-capstone'];
+type Option = { id: string; text: string };
+type Item = { id: string; item_id: string; prompt: string; options: Option[]; selected_option_id: string | null };
+type Form = {
+  id: string; lesson_id: string; revision: number; score: number | null; total: number; status: string;
+  pack_id: string; pack_revision: number; questions: Item[]; deadline_at: string; server_now: string;
+  review: { item_id: string; correct: boolean; explanation: string; review_lessons?: { id: string; title: string }[] }[] | null;
+};
+type Asset = { kind: string; private_grading_sha256?: string; content_sha256: string; direct_objective_ids: string[] };
+type Manifest = { title: string; study_path: string[]; activities: Record<string, Asset> };
+type Lesson = { id: string; title: string; completed: boolean; question_count: number };
+type Grade = { correct_option_id: string; explanation?: string; option_explanations?: Record<string, string> };
+
+function manifest(directory = release): Manifest {
+  return JSON.parse(readFileSync(join(directory, 'descriptor.json'), 'utf8')).manifest;
+}
+
+function blob<T>(digest: string, directory = release): T {
+  return JSON.parse(readFileSync(join(directory, 'blobs', digest), 'utf8'));
+}
+
+function install(registry: string) {
+  // The operator installer refuses missing, stale, or unapproved real review records.
+  return JSON.parse(execFileSync(resolve('.venv/bin/python'), [resolve('scripts/install-terraform-course.py'),
+    '--registry', registry, '--activate'], { encoding: 'utf8' }));
+}
+
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+const link = (page: Page, name: string) => page.getByRole('link', { name, exact: true });
+const article = (page: Page, name: string) => page.getByRole('article', { name, exact: true });
+const route = (url: string, path: string) => url + '/#' + path.slice(1);
+const formPath = (base: string, form: Form) => base + '/attempts/' + form.id;
+
+function saved(page: Page, path: string, method = 'POST') {
+  return page.waitForResponse(r => new URL(r.url()).pathname === '/api/v1' + path && r.request().method() === method)
+    .then(async r => { expect(r.ok(), path + ' ' + await r.text()).toBe(true); return r.json(); });
+}
+
+function frozen(form: Form) {
+  const { server_now, ...rest } = form;
+  void server_now;
+  return rest;
+}
+
+async function enroll(page: Page, title: string) {
+  const created = saved(page, '/enrollments');
+  await article(page, title).getByRole('button', { name: 'Enroll', exact: true }).click();
+  const base = '/enrollments/' + (await created).enrollment_id;
+  await expect(page).toHaveURL(u => u.hash === '#' + base.slice(1));
+  return base;
+}
+
+async function openLesson(page: Page, url: string, base: string, lesson: Lesson) {
+  await page.goto(route(url, base));
+  await article(page, lesson.title).getByRole('button', { name: /^Open (lesson|practice)$/ }).click();
+  await expect(page.getByRole('heading', { name: lesson.title, level: 1, exact: true })).toBeVisible();
+  await expect(page).toHaveURL(route(url, base + '/lessons/' + lesson.id));
+}
+
+async function start(page: Page, base: string, revision = 1): Promise<Form> {
+  const created = saved(page, base + '/attempts');
+  await button(page, 'Start practice').click();
+  const form: Form = await created;
+  expect(form).toMatchObject({ status: 'in_progress', pack_revision: revision, score: null, review: null });
+  expect(JSON.stringify(form)).not.toMatch(/"correct_option_ids?"|"private_grading_sha256"|"option_explanations"/);
+  await expect(page.locator('time')).toHaveAttribute('datetime', form.deadline_at);
+  return form;
+}
+
+// Private assets are read only by the Node test process. Browser interaction uses
+// ordinary, public option labels, never injected grading data or browser globals.
+async function answer(page: Page, item: Item, course: Manifest, correct: boolean) {
+  const asset = course.activities[item.item_id];
+  const key = blob<Grade>(asset.private_grading_sha256!);
+  const options = blob<{ options: Option[] }>(asset.content_sha256).options;
+  const choice = options.find(option => (option.id === key.correct_option_id) === correct)!;
+  expect(Boolean(choice), 'A suitable public choice exists for ' + item.item_id).toBe(true);
+  const group = page.getByRole('group', { name: item.prompt, exact: true });
+  const text = await group.textContent();
+  expect(Boolean(key.explanation && text?.includes(key.explanation)), 'Explanation withheld before submission').toBe(false);
+  await group.getByRole('radio', { name: choice.text, exact: true }).check();
+  return choice.text;
+}
+
+async function submit(page: Page, base: string, form: Form, score: number): Promise<Form> {
+  const closed = saved(page, formPath(base, form) + '/submit');
+  await button(page, 'Submit practice').click();
+  const result: Form = await closed;
+  expect(result).toMatchObject({ id: form.id, status: 'submitted', score, total: form.total, deadline_at: form.deadline_at });
+  expect(result.review?.filter(item => item.correct)).toHaveLength(score);
+  await expect(page.getByRole('heading', { name: score + ' / ' + form.total, exact: true })).toBeVisible();
+  return result;
+}
+
+async function capture(page: Page, testInfo: TestInfo, name: string) {
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+    { message: name + ' fits the viewport without horizontal overflow' }).toBe(true);
+  // Capture from the document top so offscreen fixed accessibility links are not
+  // composited into the middle of a full-page image after scrolling to Submit.
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.screenshot({ path: testInfo.outputPath(name + '.png'), fullPage: true });
+  await testInfo.attach(name, { path: testInfo.outputPath(name + '.png'), contentType: 'image/png' });
+}
+
+async function record(testInfo: TestInfo, name: string, evidence: object) {
+  const path = testInfo.outputPath(name + '.json');
+  writeFileSync(path, JSON.stringify(evidence, null, 2) + '\n');
+  await testInfo.attach(name, { path, contentType: 'application/json' });
+}
+
+async function schedule(page: Page, base: string, lesson: string, offset: number) {
+  const plan = page.getByRole('region', { name: 'Course study plan', exact: true });
+  const date = new Date();
+  date.setUTCDate(date.getUTCDate() + offset);
+  const scheduledDate = date.toISOString().slice(0, 10);
+  await plan.getByLabel('Lesson to schedule').selectOption(lesson);
+  await plan.getByLabel('Study date', { exact: true }).fill(scheduledDate);
+  const stored = saved(page, base + '/study-plan', 'PUT');
+  await plan.getByRole('button', { name: 'Save study date', exact: true }).click();
+  const result = await stored;
+  expect(result.entries).toEqual([expect.objectContaining({ lesson_id: lesson, scheduled_date: scheduledDate })]);
+  return result;
+}
+
+async function switchAndSave(page: Page) {
+  await link(page, 'Switch course').click();
+  const guard = page.getByRole('dialog', { name: 'Save before switching courses?', exact: true });
+  await expect(guard).toBeVisible();
+  await guard.getByRole('button', { name: 'Stay here', exact: true }).click();
+  await expect(guard).toHaveCount(0);
+  await link(page, 'Switch course').click();
+  await guard.getByRole('button', { name: 'Save and switch', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'CloudForge Certification Library', exact: true })).toBeVisible();
+}
+
+async function resume(page: Page, url: string, title: string, expected: string) {
+  await page.goto(url + '/#certifications');
+  await article(page, title).getByRole('link', { name: 'Resume course', exact: true }).click();
+  await expect(page).toHaveURL(expected);
+}
+
+for (const mobile of [false, true]) {
+  test.describe((mobile ? 'emulated Pixel 7' : 'desktop') + ' Terraform reviewed local course', () => {
+    test.use(mobile ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, userAgent: devices['Pixel 7'].userAgent }
+      : { viewport: { width: 1440, height: 900 } });
+
+    test('reads all modules, answers every question, retries domain/cumulative/capstone misses and resumes across both-service restarts',
+      { tag: '@restart-web' }, async ({ page, coachApp }, testInfo) => {
+        test.setTimeout(300_000);
+        expect(Boolean(process.env.CLOUDFORGE_TEST_BUILT_WEB_DIR), 'Both-service restart requires the isolated production build').toBe(true);
+        const { url, packageRegistryPath } = coachApp;
+        const installed = install(packageRegistryPath);
+        const course = manifest();
+        const { read } = account(page, url);
+        const external: string[] = [];
+        page.on('request', request => { if (new URL(request.url()).origin !== url) external.push(request.url()); });
+        await setupOwner(page, url);
+        await link(page, 'Certification catalog').click();
+        const base = await enroll(page, course.title);
+        const initial = await read(base + '/progress');
+        const lessons = new Map<string, Lesson>(initial.lessons.map((lesson: Lesson) => [lesson.id, lesson]));
+        const modules = course.study_path.filter(id => !checks.includes(id));
+        expect(lessons.size).toBe(24);
+        expect(modules).toHaveLength(14);
+        expect(initial.attempts).toEqual([]);
+        await capture(page, testInfo, 'course-overview');
+        await button(page, 'Start course').click();
+        await expect(page).toHaveURL(route(url, base + '/lessons/' + modules[0]));
+        for (const [index, id] of modules.entries()) {
+          if (index) await openLesson(page, url, base, lessons.get(id)!);
+          await expect(page.getByRole('heading', { name: 'Worked example', exact: true })).toBeVisible();
+          const reading = await read(base + '/lessons/' + id);
+          expect(reading.worked_example.trim().length).toBeGreaterThan(35);
+          await button(page, 'Mark as studied').click();
+          await expect(button(page, 'Mark as unread')).toBeVisible();
+          await capture(page, testInfo, 'module-' + id);
+        }
+        const studied = await read(base + '/progress');
+        expect(studied.attempts).toEqual([]); // Reading alone does not imply scored or executed evidence.
+        expect(studied.lessons.filter((lesson: Lesson) => modules.includes(lesson.id) && lesson.completed)).toHaveLength(14);
+        const results: Form[] = [];
+        const assigned = new Set<string>();
+        for (const id of course.study_path) {
+          await openLesson(page, url, base, lessons.get(id)!);
+          const form = await start(page, base);
+          expect(form.lesson_id).toBe(id);
+          expect(form.total).toBe(lessons.get(id)!.question_count);
+          if (checks.includes(id)) expect(form.total).toBe(id.startsWith('check-') ? 2 : 8);
+          for (const [index, item] of form.questions.entries()) {
+            assigned.add(item.item_id);
+            const selected = await answer(page, item, course, !checks.includes(id) || index > 0);
+            if (id === checks[0] && index === 0) {
+              await button(page, 'Save answers').click();
+              await expect(page.getByRole('status')).toHaveText('Answers saved to your account.');
+              const partial = await read(formPath(base, form));
+              expect(partial.questions.filter((q: Item) => q.selected_option_id)).toHaveLength(1);
+              await capture(page, testInfo, 'saved-partial-before-restart');
+              await coachApp.restartApp();
+              await resume(page, url, course.title, route(url, formPath(base, form)));
+              await expect(page.getByRole('group', { name: item.prompt, exact: true }).getByRole('radio', { name: selected, exact: true })).toBeChecked();
+              await expect(page.locator('time')).toHaveAttribute('datetime', form.deadline_at);
+              expect(frozen(await read(formPath(base, form)))).toEqual(frozen(partial));
+              await capture(page, testInfo, 'saved-partial-after-restart');
+            }
+          }
+          const missed = checks.includes(id);
+          const result = await submit(page, base, form, form.total - Number(missed));
+          results.push(result);
+          if (!missed) continue;
+          const group = page.getByRole('group', { name: form.questions[0].prompt, exact: true });
+          const feedback = result.review!.find(row => row.item_id === form.questions[0].id)!;
+          expect(feedback.correct).toBe(false);
+          expect(feedback.review_lessons?.length).toBeGreaterThan(0);
+          expect(await group.textContent()).toContain(feedback.explanation);
+          await expect(page.getByRole('heading', { name: 'Scored criteria', exact: true })).toBeVisible();
+          await expect(group).toContainText('Revisit this criterion');
+          await capture(page, testInfo, id + '-miss');
+          const reviewLink = group.getByRole('link', { name: /^Review / }).first();
+          const destination = await reviewLink.getAttribute('href');
+          expect(destination).toBe('#' + base.slice(1) + '/lessons/' + feedback.review_lessons![0].id);
+          await reviewLink.click();
+          await expect(page).toHaveURL(u => u.hash === destination);
+          await expect(page.getByRole('heading', { name: feedback.review_lessons![0].title, level: 1, exact: true })).toBeVisible();
+          await openLesson(page, url, base, lessons.get(id)!);
+          const retry = await start(page, base);
+          expect(retry.id).not.toBe(form.id);
+          for (const item of retry.questions) await answer(page, item, course, true);
+          results.push(await submit(page, base, retry, retry.total));
+          expect(frozen(await read(formPath(base, form)))).toEqual(frozen(result));
+          await capture(page, testInfo, id + '-retry');
+        }
+        const expected = Object.entries(course.activities).filter(([, asset]) => asset.kind === 'question').map(([id]) => id).sort();
+        expect(expected).toHaveLength(78);
+        expect([...assigned].sort()).toEqual(expected);
+        expect(results).toHaveLength(34);
+        await coachApp.restartApp();
+        for (const result of results) expect(frozen(await read(formPath(base, result)))).toEqual(frozen(result));
+        // Reopen exact original and retry bookmarks after the second full restart.
+        for (const result of results.filter(item => item.lesson_id === 'integrated-capstone')) {
+          await page.goto(route(url, formPath(base, result)));
+          await expect(page.getByRole('heading', { name: result.score + ' / ' + result.total, exact: true })).toBeVisible();
+          await capture(page, testInfo, 'retained-capstone-' + result.score);
+        }
+        expect(external).toEqual([]);
+        await record(testInfo, 'terraform-course-results', {
+          reviewedManifestSha256: JSON.parse(readFileSync(join(edition, 'r1-reviews.json'), 'utf8')).manifest_sha256,
+          installed, studiedModules: modules, distinctQuestions: assigned.size,
+          results: results.map(({ id, lesson_id, score, total, deadline_at }) => ({ id, lesson_id, score, total, deadline_at })),
+          device: mobile ? 'emulated touch Pixel 7 390 × 844' : 'Chromium 1440 × 900',
+          fullServiceRestarts: 2, externalBrowserRequests: external.length,
+          evidenceKind: 'Browser knowledge practice and self-reported reading; no Terraform command execution is asserted here.',
+        });
+      });
+
+    test('explicit switching preserves Terraform, AI-103 and CKA answers, original grades, dates and active attempts',
+      { tag: '@restart-web' }, async ({ page, coachApp }, testInfo) => {
+        test.setTimeout(150_000);
+        expect(Boolean(process.env.CLOUDFORGE_TEST_BUILT_WEB_DIR)).toBe(true);
+        const { url, packageRegistryPath } = coachApp;
+        install(packageRegistryPath);
+        execFileSync(resolve('.venv/bin/python'), [resolve('scripts/install-ai103-pilot.py'), '--registry', packageRegistryPath, '--revision', '3']);
+        await setupOwner(page, url);
+        const { read, save } = account(page, url);
+        const ckaLesson = 'cka-service-selectors';
+        const firstCKA = await save('post', '/attempts', { lesson_id: ckaLesson }, { 'Idempotency-Key': crypto.randomUUID() });
+        const ckaGrade = await save('post', '/attempts/' + firstCKA.id + '/submit', {});
+        const cka = await save('post', '/attempts', { lesson_id: ckaLesson }, { 'Idempotency-Key': crypto.randomUUID() });
+        const ckaChoice = cka.questions[0].options[0];
+        const ckaDraft = await save('put', '/attempts/' + cka.id + '/responses/' + cka.questions[0].id,
+          { revision: cka.revision, option_id: ckaChoice.id });
+        await save('put', '/study-plan', { weekly_minutes: 90, start_date: new Date().toISOString().slice(0, 10), revision: null });
+        // Create actual saved static-check evidence and an accepted due review through
+        // the supported API; no synthetic terminal observation or clock edit is used.
+        const repair = await seedPolicyRepair(page, url, false);
+        const reviewPath = '/coach/followups/' + repair.repair.id;
+        const reviewDay = new Date(Date.parse(repair.offer.suggested_date + 'T12:00:00Z') - 3 * 86_400_000).toISOString().slice(0, 10);
+        await save('post', reviewPath, { command: 'accept', revision: repair.offer.revision, scheduled_date: reviewDay });
+        const { session: activeCKACoach } = await save('post', '/coach/start', { scope: 'dashboard' });
+        expect(activeCKACoach).toMatchObject({ action: 'followup', target_id: repair.repair.id });
+        const dueCKAReview = await read(reviewPath);
+        const ckaPlan = await read('/study-plan');
+        const session = await read('/auth/session');
+        const ckaPosition = await page.request.put(url + '/api/v1/course/resume', {
+          headers: { Origin: url, 'X-CSRF-Token': session.csrf_token }, data: { kind: 'practice', lesson_id: ckaLesson },
+        });
+        expect(ckaPosition.status()).toBe(204);
+        await link(page, 'Certification catalog').click();
+
+        const ai = await enroll(page, manifest(aiRelease).title);
+        const aiPlan = await schedule(page, ai, 'check-plan', 3);
+        const aiLesson = (await read(ai + '/progress')).lessons.find((lesson: Lesson) => lesson.id === 'check-plan');
+        await openLesson(page, url, ai, aiLesson);
+        const aiInitial = await start(page, ai, 3);
+        const aiGrade = await submit(page, ai, aiInitial, 0);
+        await openLesson(page, url, ai, aiLesson);
+        const aiActive = await start(page, ai, 3);
+        const aiChoice = aiActive.questions[0].options[0];
+        await page.getByRole('group', { name: aiActive.questions[0].prompt, exact: true }).getByRole('radio', { name: aiChoice.text, exact: true }).check();
+        await switchAndSave(page);
+        const aiDraft = await read(formPath(ai, aiActive));
+        expect(aiDraft.questions.filter((q: Item) => q.selected_option_id)).toHaveLength(1);
+
+        const course = manifest();
+        const terraform = await enroll(page, course.title);
+        const terraformPlan = await schedule(page, terraform, course.study_path[0], 5);
+        const tfLesson = (await read(terraform + '/progress')).lessons.find((lesson: Lesson) => lesson.id === course.study_path[0]);
+        await openLesson(page, url, terraform, tfLesson);
+        const tfInitial = await start(page, terraform);
+        const terraformGrade = await submit(page, terraform, tfInitial, 0);
+        await openLesson(page, url, terraform, tfLesson);
+        const terraformActive = await start(page, terraform);
+        const terraformChoice = await answer(page, terraformActive.questions[0], course, true);
+        await switchAndSave(page);
+        const terraformDraft = await read(formPath(terraform, terraformActive));
+        expect(terraformDraft.questions.filter((q: Item) => q.selected_option_id)).toHaveLength(1);
+        const ckaTitle = (await read('/certifications')).courses.find((entry: { is_cka: boolean }) => entry.is_cka).title;
+
+        const verify = async () => {
+          await page.goto(url + '/#certifications');
+          await article(page, ckaTitle).getByRole('link', { name: 'Resume course', exact: true }).click();
+          await expect(button(page, 'Go to question 1, answered')).toBeVisible();
+          await button(page, 'Go to question 1, answered').click();
+          await expect(page.getByRole('radio', { name: ckaChoice.text, exact: true })).toBeChecked();
+          expect(frozen(await read('/attempts/' + cka.id))).toEqual(frozen(ckaDraft));
+          await link(page, 'Certification catalog').click();
+          await article(page, manifest(aiRelease).title).getByRole('link', { name: 'Resume course', exact: true }).click();
+          await expect(page).toHaveURL(u => u.origin === url && u.hash === '#' + formPath(ai, aiActive).slice(1));
+          await expect(page.getByRole('radio', { name: aiChoice.text, exact: true })).toBeChecked();
+          await expect(page.locator('time')).toHaveAttribute('datetime', aiActive.deadline_at);
+          await link(page, 'Switch course').click();
+          await article(page, course.title).getByRole('link', { name: 'Resume course', exact: true }).click();
+          await expect(page).toHaveURL(u => u.origin === url && u.hash === '#' + formPath(terraform, terraformActive).slice(1));
+          await expect(page.getByRole('radio', { name: terraformChoice, exact: true })).toBeChecked();
+          await expect(page.locator('time')).toHaveAttribute('datetime', terraformActive.deadline_at);
+          expect(frozen(await read(formPath(ai, aiActive)))).toEqual(frozen(aiDraft));
+          expect(frozen(await read(formPath(terraform, terraformActive)))).toEqual(frozen(terraformDraft));
+          expect(frozen(await read('/attempts/' + firstCKA.id))).toEqual(frozen(ckaGrade));
+          expect(frozen(await read(formPath(ai, aiInitial)))).toEqual(frozen(aiGrade));
+          expect(frozen(await read(formPath(terraform, tfInitial)))).toEqual(frozen(terraformGrade));
+          expect(await read('/study-plan')).toEqual(ckaPlan);
+          expect((await read('/coach?scope=dashboard')).session).toEqual(activeCKACoach);
+          expect(await read(reviewPath)).toEqual(dueCKAReview);
+          expect(await read(ai + '/study-plan')).toEqual(aiPlan);
+          expect(await read(terraform + '/study-plan')).toEqual(terraformPlan);
+          expect((await read(ai + '/progress')).resume).toMatchObject({ kind: 'practice', target_id: aiActive.id });
+          expect((await read(terraform + '/progress')).resume).toMatchObject({ kind: 'practice', target_id: terraformActive.id });
+        };
+        await verify();
+        await capture(page, testInfo, 'three-course-switch-before-restart');
+        await coachApp.restartApp();
+        await verify();
+        await capture(page, testInfo, 'three-course-switch-after-restart');
+        expect((await page.request.get(url + '/api/v1' + ai + '/attempts/' + terraformActive.id)).status()).toBe(404);
+        expect((await page.request.get(url + '/api/v1' + terraform + '/attempts/' + aiActive.id)).status()).toBe(404);
+        await record(testInfo, 'preserved-course-state', {
+          cka: { attempt: cka.id, originalGrade: firstCKA.id, deadline: ckaDraft.deadline_at, plan: ckaPlan,
+            activeCoachSession: activeCKACoach.id, dueReview: dueCKAReview.id, dueReviewDate: dueCKAReview.scheduled_date },
+          ai103: { attempt: aiActive.id, originalGrade: aiInitial.id, deadline: aiDraft.deadline_at, plan: aiPlan },
+          terraform: { attempt: terraformActive.id, originalGrade: tfInitial.id, deadline: terraformDraft.deadline_at, plan: terraformPlan },
+          fullServiceRestarts: 1,
+        });
+      });
+  });
+}
+
+test('every one of the 78 assigned questions keeps all private grading out of API projections and built JavaScript',
+  { tag: '@restart-web' }, async ({ page, coachApp }, testInfo) => {
+    test.setTimeout(120_000);
+    const build = process.env.CLOUDFORGE_TEST_BUILT_WEB_DIR;
+    expect(Boolean(build), 'A real production JS scan is required').toBe(true);
+    const { url, packageRegistryPath } = coachApp;
+    install(packageRegistryPath);
+    const course = manifest();
+    const { read, save } = account(page, url);
+    await setupOwner(page, url);
+    await link(page, 'Certification catalog').click();
+    const base = await enroll(page, course.title);
+    const progress = await read(base + '/progress');
+    const questions = Object.entries(course.activities).filter(([, asset]) => asset.kind === 'question');
+    const privateValues: string[] = [];
+    for (const [, asset] of questions) {
+      privateValues.push(asset.private_grading_sha256!);
+      const key = blob<Grade>(asset.private_grading_sha256!);
+      if (key.explanation) privateValues.push(key.explanation);
+      privateValues.push(...Object.values(key.option_explanations ?? {}));
+    }
+    const publicViews = [progress, await read('/certifications'), await read('/certifications/releases'), await read(base + '/study-plan')];
+    const assigned = new Set<string>();
+    const forms: Form[] = [];
+    for (const lesson of progress.lessons as Lesson[]) {
+      publicViews.push(await read(base + '/lessons/' + lesson.id));
+      const form: Form = await save('post', base + '/attempts', { lesson_id: lesson.id }, { 'Idempotency-Key': crypto.randomUUID() });
+      expect(form).toMatchObject({ pack_revision: 1, score: null, review: null, status: 'in_progress' });
+      const reopened = await read(formPath(base, form));
+      expect(frozen(reopened)).toEqual(frozen(form));
+      publicViews.push(form, reopened);
+      forms.push(form);
+      form.questions.forEach(item => assigned.add(item.item_id));
+    }
+    publicViews.push(await read(base + '/progress'));
+    expect(forms).toHaveLength(24);
+    expect(questions).toHaveLength(78);
+    expect([...assigned].sort()).toEqual(questions.map(([id]) => id).sort());
+    const projected = JSON.stringify(publicViews);
+    expect(projected).not.toMatch(/"correct_option_ids?"|"private_grading_sha256"|"option_explanations"|"review_lessons"/);
+    for (const value of privateValues) {
+      expect(projected.includes(JSON.stringify(value)), 'Private grading absent from learner API projections').toBe(false);
+    }
+    await page.goto(route(url, formPath(base, forms.find(form => form.lesson_id === 'integrated-capstone')!)));
+    await expect(page.getByRole('heading', { name: 'Knowledge practice', exact: true })).toBeVisible();
+    const html = await page.content();
+    for (const value of privateValues) expect(html.includes(value), 'Private grading absent from pre-submit DOM').toBe(false);
+    const folder = join(build!, '.next', 'static');
+    const files = readdirSync(folder, { recursive: true, encoding: 'utf8' }).filter(name => name.endsWith('.js'));
+    expect(files.length).toBeGreaterThan(0);
+    for (const file of files) {
+      const script = readFileSync(join(folder, file), 'utf8');
+      for (const value of privateValues) {
+        expect(script.includes(value) || script.includes(JSON.stringify(value).slice(1, -1)), 'Private grading absent from ' + file).toBe(false);
+      }
+    }
+    await record(testInfo, 'privacy-coverage', {
+      unsubmittedForms: forms.length, distinctAssignedQuestions: assigned.size,
+      privateDigestsAndExplanationsChecked: privateValues.length, staticJavaScriptFiles: files.length,
+      allPreSubmitScoresAndReviewsWithheld: true,
+    });
+  });
+
+test('a second signed-in owner cannot read or mutate Terraform enrollment evidence or inherit its answers',
+  { tag: '@restart-web' }, async ({ page, browser, coachApp }, testInfo) => {
+    test.setTimeout(90_000);
+    const { url, packageRegistryPath } = coachApp;
+    install(packageRegistryPath);
+    const course = manifest();
+    await setupOwner(page, url);
+    const { read, save } = account(page, url);
+    await link(page, 'Certification catalog').click();
+    const base = await enroll(page, course.title);
+    const beforePlan = await schedule(page, base, 'iac-foundations', 2);
+    const original: Form = await save('post', base + '/attempts', { lesson_id: 'check-iac' }, { 'Idempotency-Key': crypto.randomUUID() });
+    const result: Form = await save('post', formPath(base, original) + '/submit', { revision: original.revision });
+    const active: Form = await save('post', base + '/attempts', { lesson_id: 'iac-foundations' }, { 'Idempotency-Key': crypto.randomUUID() });
+    const item = active.questions[0];
+    const partial: Form = await save('put', formPath(base, active) + '/responses/' + item.id, { revision: active.revision, option_id: item.options[0].id });
+    const before = await read(base + '/progress');
+    const credentials = coachApp.seedSecondOwner();
+    const otherContext = await browser.newContext();
+    try {
+      const other = await otherContext.newPage();
+      await other.goto(url);
+      await other.getByLabel('Email', { exact: true }).fill(credentials.email);
+      await other.getByLabel('Password', { exact: true }).fill(credentials.password);
+      await button(other, 'Sign in').click();
+      await expect(other.getByTestId('dashboard-coach')).toBeEnabled();
+      const foreign = account(other, url);
+      const denied: string[] = [];
+      for (const path of [base + '/progress', base + '/study-plan', base + '/lessons/iac-foundations', formPath(base, active), formPath(base, original)]) {
+        const response = await other.request.get(url + '/api/v1' + path);
+        expect(response.status(), path).toBe(404);
+        const text = await response.text();
+        expect(text).not.toContain(item.prompt);
+        denied.push(path);
+      }
+      const session = await foreign.read('/auth/session');
+      const headers = { Origin: url, 'X-CSRF-Token': session.csrf_token };
+      const mutations = [
+        await other.request.put(url + '/api/v1' + formPath(base, active) + '/responses/' + item.id,
+          { headers, data: { revision: partial.revision, option_id: item.options[1].id } }),
+        await other.request.post(url + '/api/v1' + formPath(base, active) + '/submit', { headers, data: { revision: partial.revision } }),
+        await other.request.put(url + '/api/v1' + base + '/study-plan',
+          { headers, data: { revision: beforePlan.revision, lesson_id: 'iac-foundations', scheduled_date: '2027-01-01' } }),
+      ];
+      for (const response of mutations) expect(response.status()).toBe(404);
+      await other.goto(route(url, formPath(base, original)));
+      await expect(other.getByRole('alert')).toBeVisible();
+      expect(await other.locator('body').textContent()).not.toContain(original.questions[0].prompt);
+      await other.goto(url + '/#certifications');
+      const ownBase = await enroll(other, course.title);
+      expect(ownBase).not.toBe(base);
+      const own = await foreign.read(ownBase + '/progress');
+      expect(own.attempts).toEqual([]);
+      expect((await foreign.read(ownBase + '/study-plan')).entries).toEqual([]);
+      await button(other, 'Start course').click();
+      const ownForm = await start(other, ownBase);
+      expect(ownForm.questions.every(question => question.selected_option_id === null)).toBe(true);
+      expect((await other.request.get(url + '/api/v1' + ownBase + '/attempts/' + active.id)).status()).toBe(404);
+      expect(frozen(await read(formPath(base, active)))).toEqual(frozen(partial));
+      expect(frozen(await read(formPath(base, original)))).toEqual(frozen(result));
+      expect(await read(base + '/study-plan')).toEqual(beforePlan);
+      expect(await read(base + '/progress')).toEqual(before);
+      await record(testInfo, 'owner-isolation', {
+        deniedReads: denied.length, deniedMutations: mutations.length, separateEnrollment: true,
+        originalPartialAnswerGradeDeadlineAndStudyDatePreserved: true,
+      });
+    } finally {
+      await otherContext.close();
+    }
+  });

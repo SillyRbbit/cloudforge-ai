@@ -1,0 +1,21 @@
+{
+  "prompt": "What is the result of [for name in [\"elm\", \"cedar\"] : upper(name)]?",
+  "options": [
+    {
+      "id": "choice-1",
+      "text": "[\"CEDAR\", \"ELM\"]"
+    },
+    {
+      "id": "choice-2",
+      "text": "[\"ELM\", \"CEDAR\"]"
+    },
+    {
+      "id": "choice-3",
+      "text": "[\"ELMCEDAR\"]"
+    },
+    {
+      "id": "choice-4",
+      "text": "{ \"elm\" = 0, \"cedar\" = 1 }"
+    }
+  ]
+}

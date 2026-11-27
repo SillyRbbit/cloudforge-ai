@@ -1,0 +1,21 @@
+{
+  "prompt": "A lock appears abandoned after a workstation crash. What evidence is needed before a scoped force-unlock recovery?",
+  "options": [
+    {
+      "id": "choice-1",
+      "text": "A passing format check on the configuration."
+    },
+    {
+      "id": "choice-2",
+      "text": "A smaller planned resource count than the interrupted run."
+    },
+    {
+      "id": "choice-3",
+      "text": "Confirmation that the identified lock is yours to recover and no writer remains active."
+    },
+    {
+      "id": "choice-4",
+      "text": "Only proof that another teammate wants to run apply now."
+    }
+  ]
+}

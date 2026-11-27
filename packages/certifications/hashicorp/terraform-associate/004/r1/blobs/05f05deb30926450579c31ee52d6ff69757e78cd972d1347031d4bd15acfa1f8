@@ -1,0 +1,21 @@
+{
+  "prompt": "A resource creation needs a call to the fictional depot API. Which component normally translates that resource operation into the service request?",
+  "options": [
+    {
+      "id": "choice-1",
+      "text": "The backend simply because it stores the resource state."
+    },
+    {
+      "id": "choice-2",
+      "text": "The provider plugin implementing the depot resource."
+    },
+    {
+      "id": "choice-3",
+      "text": "The dependency lock file after checksum validation."
+    },
+    {
+      "id": "choice-4",
+      "text": "The HCL formatter while it rewrites the resource block."
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "prompt": "The requirement is ~> 5.20.0 and the lock file selects 5.20.2. Version 5.21.0 is available. What should ordinary terraform init do when the locked selection remains valid?",
+  "options": [
+    {
+      "id": "choice-1",
+      "text": "Discard the lock and select the earliest 5.20 release on every run."
+    },
+    {
+      "id": "choice-2",
+      "text": "Install 5.20.2 and 5.21.0 simultaneously under the same provider source."
+    },
+    {
+      "id": "choice-3",
+      "text": "Retain 5.20.2; 5.21.0 is outside the configured constraint."
+    },
+    {
+      "id": "choice-4",
+      "text": "Select 5.21.0 because a newer minor version always overrides the lock."
+    }
+  ]
+}

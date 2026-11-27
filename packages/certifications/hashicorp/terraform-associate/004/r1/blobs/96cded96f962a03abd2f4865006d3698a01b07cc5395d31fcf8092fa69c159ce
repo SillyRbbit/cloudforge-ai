@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-1",
+  "explanation": "The direct resource reference evaluates the attribute and communicates the dependency. Plain quoted text is a literal, and the var namespace cannot be used to invent a resource reference."
+}

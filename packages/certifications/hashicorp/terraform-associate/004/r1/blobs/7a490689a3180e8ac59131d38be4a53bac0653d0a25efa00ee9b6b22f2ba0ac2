@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-4",
+  "explanation": "The declared range excludes 6.0.0. A deliberate major-version change needs a reviewed requirement and compatibility plan; state deletion and alias names do not alter version semantics."
+}

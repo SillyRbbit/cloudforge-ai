@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-4",
+  "explanation": "A declared output exposes a stable interface while keeping implementation locals private. Global inheritance and direct state-file coupling are not the module value contract."
+}

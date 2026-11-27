@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-1",
+  "explanation": "fmt -check reports formatting differences without editing the configuration. Validation, refresh planning and state inspection answer different questions and cannot replace a style check."
+}

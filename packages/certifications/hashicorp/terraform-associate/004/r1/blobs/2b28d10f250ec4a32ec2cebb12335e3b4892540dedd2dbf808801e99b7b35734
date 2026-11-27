@@ -1,0 +1,21 @@
+{
+  "prompt": "A map labels is { dev = \"blue\", prod = \"green\" }; an object release is { name = \"cedar\", replicas = 2 }. Which pair reads the intended production label and replica count?",
+  "options": [
+    {
+      "id": "choice-1",
+      "text": "labels[\"green\"] and release[2]"
+    },
+    {
+      "id": "choice-2",
+      "text": "labels[\"prod\"] and release.replicas"
+    },
+    {
+      "id": "choice-3",
+      "text": "labels[1] and release[\"count\"]"
+    },
+    {
+      "id": "choice-4",
+      "text": "labels.prod[0] and release.name"
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-3",
+  "explanation": "A child module exposes results through its declared outputs, accessed as module.<call>.<output>. Inputs, locals and root output declarations use different scopes."
+}

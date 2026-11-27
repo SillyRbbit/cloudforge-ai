@@ -1,0 +1,21 @@
+{
+  "prompt": "One Terraform project configures a hosted database and an unrelated DNS service. A DNS API failure follows a successful database update. Which assumption would be unsafe?",
+  "options": [
+    {
+      "id": "choice-1",
+      "text": "Reviewing a fresh plan after repairing the DNS problem."
+    },
+    {
+      "id": "choice-2",
+      "text": "Checking the DNS provider’s separate credentials."
+    },
+    {
+      "id": "choice-3",
+      "text": "Assuming Terraform automatically rolled back the completed database update."
+    },
+    {
+      "id": "choice-4",
+      "text": "Inspecting which operations completed before the error."
+    }
+  ]
+}

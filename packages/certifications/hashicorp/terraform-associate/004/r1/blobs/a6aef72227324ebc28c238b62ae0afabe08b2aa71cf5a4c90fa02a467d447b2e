@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-3",
+  "explanation": "The packet supports a blocked proposal, not deployment, live learner execution or cleanup. Remediation and a later approved applyable run would be distinct events."
+}

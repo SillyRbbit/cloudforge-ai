@@ -1,0 +1,21 @@
+{
+  "prompt": "A child module computes local.prefix. The parent needs the computed value. What is the maintainable interface change?",
+  "options": [
+    {
+      "id": "choice-1",
+      "text": "Read local.child.prefix directly from the root."
+    },
+    {
+      "id": "choice-2",
+      "text": "Make all root variables implicitly global to child modules."
+    },
+    {
+      "id": "choice-3",
+      "text": "Copy the child’s internal state file into the parent source directory."
+    },
+    {
+      "id": "choice-4",
+      "text": "Add a child output for the value and read it through the module call."
+    }
+  ]
+}

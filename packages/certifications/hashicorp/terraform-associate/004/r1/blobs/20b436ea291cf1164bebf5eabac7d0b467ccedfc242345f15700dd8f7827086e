@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-2",
+  "explanation": "HCP access and target-provider authentication are distinct. A run needs approved provider credentials in its actual execution environment; local display or naming changes do not grant that access."
+}

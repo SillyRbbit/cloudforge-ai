@@ -1,0 +1,21 @@
+{
+  "prompt": "Two Cedar environments were configured differently by hand. Which change most directly makes future differences reviewable and repeatable?",
+  "options": [
+    {
+      "id": "choice-1",
+      "text": "Require the same engineer to repeat the console clicks from memory."
+    },
+    {
+      "id": "choice-2",
+      "text": "Keep configuration unversioned so both engineers can overwrite it quickly."
+    },
+    {
+      "id": "choice-3",
+      "text": "Use a versioned module with explicit environment inputs and review each resulting plan."
+    },
+    {
+      "id": "choice-4",
+      "text": "Copy the most recent state file into both environments before every change."
+    }
+  ]
+}

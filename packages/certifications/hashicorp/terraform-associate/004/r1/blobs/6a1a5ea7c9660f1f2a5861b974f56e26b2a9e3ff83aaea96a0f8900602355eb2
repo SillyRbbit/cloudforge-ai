@@ -1,0 +1,21 @@
+{
+  "prompt": "The provider lock selects an allowed patch. A teammate wants to try a newer allowed patch deliberately. Which action belongs in a reviewed dependency change?",
+  "options": [
+    {
+      "id": "choice-1",
+      "text": "Rename the provider alias and assume a newer plugin was installed."
+    },
+    {
+      "id": "choice-2",
+      "text": "Apply the old saved plan to test the new dependency selection."
+    },
+    {
+      "id": "choice-3",
+      "text": "Run init -upgrade, inspect the lock difference and review the resulting plan."
+    },
+    {
+      "id": "choice-4",
+      "text": "Delete state to make the provider reinstall itself."
+    }
+  ]
+}

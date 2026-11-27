@@ -1,0 +1,21 @@
+{
+  "prompt": "A fresh configuration has no backend block. Where does the default backend keep its state for the usual default workspace?",
+  "options": [
+    {
+      "id": "choice-1",
+      "text": "In the resource’s source-code comments."
+    },
+    {
+      "id": "choice-2",
+      "text": "In a local state file in the working directory."
+    },
+    {
+      "id": "choice-3",
+      "text": "In a newly created HCP Terraform organization."
+    },
+    {
+      "id": "choice-4",
+      "text": "Inside the provider dependency lock file."
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-3",
+  "explanation": "The module’s declared output is the supported cross-module interface. Internal locals and invented root resource paths are not accessible through those alternative expressions."
+}

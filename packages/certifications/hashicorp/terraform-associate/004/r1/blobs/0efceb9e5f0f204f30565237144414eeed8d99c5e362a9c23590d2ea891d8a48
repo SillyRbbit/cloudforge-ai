@@ -1,0 +1,21 @@
+{
+  "prompt": "A file is consistently formatted but contains a reference to an undeclared variable. What should the team use to check that internal configuration error?",
+  "options": [
+    {
+      "id": "choice-1",
+      "text": "Upload the dependency lock as a replacement for the variable declaration."
+    },
+    {
+      "id": "choice-2",
+      "text": "Initialize as needed and run terraform validate."
+    },
+    {
+      "id": "choice-3",
+      "text": "Accept fmt -check success as full validity."
+    },
+    {
+      "id": "choice-4",
+      "text": "Destroy the existing resources to remove the reference."
+    }
+  ]
+}

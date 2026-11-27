@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-2",
+  "explanation": "The lock file selects provider dependencies. Pin registry modules using their version argument or Git modules through a reviewed source ref; a moving branch can change independently."
+}

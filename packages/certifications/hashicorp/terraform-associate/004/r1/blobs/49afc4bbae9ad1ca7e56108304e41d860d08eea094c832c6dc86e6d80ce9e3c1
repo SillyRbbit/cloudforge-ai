@@ -1,0 +1,21 @@
+{
+  "prompt": "You need to see which addresses are managed in this lab’s selected state without changing them. Which command fits?",
+  "options": [
+    {
+      "id": "choice-1",
+      "text": "terraform state list"
+    },
+    {
+      "id": "choice-2",
+      "text": "terraform state rm"
+    },
+    {
+      "id": "choice-3",
+      "text": "terraform apply -replace=terraform_data.release"
+    },
+    {
+      "id": "choice-4",
+      "text": "terraform init -migrate-state"
+    }
+  ]
+}

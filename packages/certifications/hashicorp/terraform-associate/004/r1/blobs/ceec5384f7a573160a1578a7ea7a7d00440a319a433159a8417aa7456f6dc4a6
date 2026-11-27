@@ -1,0 +1,21 @@
+{
+  "prompt": "terraform state list is empty in directory A, while the team expected objects in directory B. What is the first useful check?",
+  "options": [
+    {
+      "id": "choice-1",
+      "text": "Confirm the selected working directory, backend and workspace before concluding objects are absent."
+    },
+    {
+      "id": "choice-2",
+      "text": "Declare the whole provider account empty."
+    },
+    {
+      "id": "choice-3",
+      "text": "Import all known objects into A without checking ownership."
+    },
+    {
+      "id": "choice-4",
+      "text": "Delete directory B because A already proved cleanup."
+    }
+  ]
+}

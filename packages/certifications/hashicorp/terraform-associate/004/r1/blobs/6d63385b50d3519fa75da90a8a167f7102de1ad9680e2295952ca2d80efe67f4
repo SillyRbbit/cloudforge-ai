@@ -1,0 +1,21 @@
+{
+  "prompt": "A private diagnostic log captured the relevant failure. The investigation is complete. What should happen to logging and the artifact?",
+  "options": [
+    {
+      "id": "choice-1",
+      "text": "Unset TF_LOG_PATH but leave TF_LOG enabled, assuming all logging has stopped."
+    },
+    {
+      "id": "choice-2",
+      "text": "Disable the logging variables and handle the private file under its retention policy."
+    },
+    {
+      "id": "choice-3",
+      "text": "Keep verbose logging permanently enabled for every future run."
+    },
+    {
+      "id": "choice-4",
+      "text": "Attach the unredacted log to the public course result for completeness."
+    }
+  ]
+}

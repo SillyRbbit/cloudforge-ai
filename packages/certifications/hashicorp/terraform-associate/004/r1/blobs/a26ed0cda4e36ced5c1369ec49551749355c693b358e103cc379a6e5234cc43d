@@ -1,0 +1,21 @@
+{
+  "prompt": "A service requires a permission binding, but no resource argument references that binding. The dependency is real and otherwise invisible in expressions. What may express it?",
+  "options": [
+    {
+      "id": "choice-1",
+      "text": "Sorting the two blocks alphabetically in the file."
+    },
+    {
+      "id": "choice-2",
+      "text": "Changing the permission resource name to come first."
+    },
+    {
+      "id": "choice-3",
+      "text": "Marking the service output sensitive."
+    },
+    {
+      "id": "choice-4",
+      "text": "A targeted depends_on on the permission binding."
+    }
+  ]
+}

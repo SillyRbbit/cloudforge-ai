@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-2",
+  "explanation": "A declared child output is the supported value interface. Reaching into locals, copying state or renaming addresses bypasses that contract and can damage maintainability or ownership."
+}

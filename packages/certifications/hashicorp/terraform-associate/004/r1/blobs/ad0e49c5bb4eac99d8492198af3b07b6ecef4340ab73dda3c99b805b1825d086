@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-2",
+  "explanation": "TF_LOG enables a supported logging level; TF_LOG_PATH selects where logs go. A scoped assignment limits collection to the chosen command, and the file still needs private handling."
+}

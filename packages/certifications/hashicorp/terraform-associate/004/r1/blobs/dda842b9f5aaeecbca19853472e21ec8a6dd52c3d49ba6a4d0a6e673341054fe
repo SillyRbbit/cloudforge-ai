@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-1",
+  "explanation": "HCP workspaces separate configuration/state/run contexts and projects organize them. Access and sharing remain deliberate; CLI named states are not equivalent security boundaries."
+}

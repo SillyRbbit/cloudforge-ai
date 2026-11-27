@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-4",
+  "explanation": "A data query supplies information without declaring ownership of that object’s lifecycle. Referencing or recording its ID does not authorize destroying it."
+}

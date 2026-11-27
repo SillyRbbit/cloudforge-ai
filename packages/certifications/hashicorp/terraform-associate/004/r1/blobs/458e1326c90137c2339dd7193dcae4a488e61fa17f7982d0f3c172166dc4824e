@@ -1,0 +1,21 @@
+{
+  "prompt": "A local CLI run has TF_VAR_label=blue, terraform.tfvars sets green, and -var-file=release.tfvars supplies gold. No later assignment exists. Which value is selected?",
+  "options": [
+    {
+      "id": "choice-1",
+      "text": "The variable’s default regardless of these assignments"
+    },
+    {
+      "id": "choice-2",
+      "text": "gold"
+    },
+    {
+      "id": "choice-3",
+      "text": "blue"
+    },
+    {
+      "id": "choice-4",
+      "text": "green"
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-1",
+  "explanation": "The Git diff records a change in desired configuration. It contains no apply result or service observation, so execution and access claims are unsupported."
+}

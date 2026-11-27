@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-1",
+  "explanation": "state list reads managed addresses in the selected state. Removal, replacement and migration change bindings or resources and are not read-only inventory commands."
+}

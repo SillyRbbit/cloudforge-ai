@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-1",
+  "explanation": "R17 provides intent and a proposal only. No R17 execution or health observation is supplied, so a deployment claim would exceed that evidence. The separate D17 refresh-only result does not establish an R17 deployment."
+}
