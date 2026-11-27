@@ -3,7 +3,7 @@ from collections import Counter
 
 from sqlalchemy import select
 
-from . import enrolled_courses, followups, foundry_lab
+from . import criterion_practice, enrolled_courses, followups, foundry_lab
 from .catalog import answer_is_correct
 from .models import (Attempt, Completion, CoursePosition, FoundryDelayedClaimCheck, FoundryDelayedClaimReview,
                      FoundryFreshClaimPractice, FoundryLabRun)
@@ -48,6 +48,7 @@ def _reviews(db, enrollment_id, root, day):
     latest = {row.practice_id: row for row in checks}
     success = None
     independent = set()
+    due = []
     rescheduled_miss = None
     for source, row in pairs:
         fresh = (f"{root}/attempts/{source.source_attempt_id}/coach/claims/{source.question_id}/{source.option_id}"
@@ -59,10 +60,14 @@ def _reviews(db, enrollment_id, root, day):
             if last and not last.correct:
                 claim = row.snapshot["claim"].rstrip(".!?")
                 reason = f'Your {row.scheduled_date} recheck is due and check {last.number} missed “{claim}”, so revisit its feedback.'
-                return _action("delayed_miss", "Review your delayed claim miss", reason, exact + "/coach", exact), None, set()
+                action = _action("delayed_miss", "Review your delayed claim miss", reason, exact + "/coach", exact)
+                due.append((row.scheduled_date, row.id, action))
+                continue
             reason = f'Your claim review is due from {row.scheduled_date} after immediate correction {row.source_check_number}.'
-            return _action("due_review", "Open your due claim review", reason, href,
-                           f"{fresh}/checks/{row.source_check_number}"), None, set()
+            action = _action("due_review", "Open your due claim review", reason, href,
+                             f"{fresh}/checks/{row.source_check_number}")
+            due.append((row.scheduled_date, row.id, action))
+            continue
         if row.status == "needs_repair" and last and not last.correct and rescheduled_miss is None:
             claim = row.snapshot["claim"].rstrip(".!?")
             reason = f'Check {last.number} missed “{claim}”, so you can read its feedback before the next check opens on {row.scheduled_date}.'
@@ -73,7 +78,7 @@ def _reviews(db, enrollment_id, root, day):
             record = (last.checked_at, row.id, last.outcome, exact)
             if success is None or record[:2] > success[:2]:
                 success = record
-    return rescheduled_miss, success, independent
+    return due, rescheduled_miss, success, independent
 
 
 def _drafts(db, enrollment_id, attempts, root, eligible, at, scope):
@@ -165,6 +170,8 @@ def _graded(attempts, eligible, data, root, studied, scope):
                     else:
                         reason = f'Your {score} result in “{item["lesson_title"]}” missed the criterion “{obj}”, so revisit “{title}”.'
                         miss = _action("review_lesson", "Review " + title, reason, f"{root}/lessons/{target}", evidence)
+                    if a.lesson_id in FORMS:
+                        miss["criterion_practice_href"] = evidence + "/criterion-practice/immediate"
     return miss, counts, submitted_forms, source
 
 
@@ -220,7 +227,7 @@ def _next(data, root, scope, eligible, studied, submitted_forms, counts, source,
     return _action("practice" if practice else "study_lesson", title, reason, f"{root}/lessons/{key}", evidence)
 
 
-def decide(db, enrollment, scope, at):
+def decide(db, enrollment, scope, at, deferred=()):
     from .main import APIError
     if enrolled_courses.enrollment_identity(enrollment) != foundry_lab.EDITION or enrollment.package_revision != 3:
         raise APIError(404, "coach_unavailable", "This course coach requires AI-103 release 3.")
@@ -235,8 +242,17 @@ def decide(db, enrollment, scope, at):
                               .where(Completion.enrollment_id == enrollment.id)).all())
     scoped_reading, reading = _reading(db, enrollment.id, data, root, eligible, studied, scope)
     review, delayed, independent = None, None, set()
+    day = followups.today(at)
+    due = []
     if CLAIM_OBJECTIVE in eligible:
-        review, delayed, independent = _reviews(db, enrollment.id, root, followups.today(at))
+        due, review, delayed, independent = _reviews(db, enrollment.id, root, day)
+    for row in criterion_practice.enrolled_reviews(db, enrollment.id, day):
+        if row["objective_id"] in eligible and row["available"] and row["status"] in ("scheduled", "needs_repair"):
+            action = _action("due_review", row["title"], row["reason"], row["href"], row["evidence_href"])
+            due.append((row["scheduled_date"], row["id"], action))
+    candidate = min((r for r in due if r[1] not in deferred), key=lambda r: r[:2], default=None)
+    if candidate:
+        review = candidate[2]
     chosen = review or draft
     if not review and draft and delayed:
         chosen = {**draft, "reason": f'{DELAYED_OUTCOMES[delayed[2]]}, and your unfinished activity is due by {draft["deadline_at"]}.',
@@ -245,4 +261,5 @@ def decide(db, enrollment, scope, at):
         miss, counts, submitted_forms, source = _graded(attempts, eligible, data, root, studied, scope)
         counts[CLAIM_OBJECTIVE] += len(independent)
         chosen = miss or scoped_reading or _next(data, root, scope, eligible, studied, submitted_forms, counts, source, delayed)
-    return dict(recommendation=chosen, unfinished=unfinished or reading, scopes=scopes)
+    return dict(recommendation=chosen, unfinished=unfinished or reading, scopes=scopes,
+                due_id=candidate[1] if candidate else None)

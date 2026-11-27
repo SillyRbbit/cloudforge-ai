@@ -517,6 +517,35 @@ class FoundryDelayedClaimCheck(Base):
     checked_at: Mapped[float] = mapped_column(Float)
 
 
+class CriterionPractice(Base):
+    """One remediation and optional review, anchored to one immutable submitted finding."""
+    __tablename__ = "criterion_practices"
+    __table_args__ = (UniqueConstraint("source_attempt_id", "question_id"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    enrollment_id: Mapped[str] = mapped_column(ForeignKey("enrollments.id"), index=True)
+    source_attempt_id: Mapped[str] = mapped_column(ForeignKey("attempts.id"))
+    question_id: Mapped[str] = mapped_column(String(36))
+    source_item_id: Mapped[str] = mapped_column(String(120))
+    objective_id: Mapped[str] = mapped_column(String(120))
+    fixture_revision: Mapped[int] = mapped_column(Integer)
+    snapshot: Mapped[dict] = mapped_column(JSON)
+    revision: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(16))
+    repaired_on: Mapped[str | None] = mapped_column(String(10))
+    scheduled_date: Mapped[str | None] = mapped_column(String(10))
+
+
+class CriterionAssignment(Base):
+    """An explicit start records exposure even when the learner never checks an answer."""
+    __tablename__ = "criterion_assignments"
+    practice_id: Mapped[str] = mapped_column(ForeignKey("criterion_practices.id"), primary_key=True)
+    phase: Mapped[str] = mapped_column(String(12), primary_key=True)
+    item_id: Mapped[str] = mapped_column(String(160), index=True)
+    prior_exposure: Mapped[bool]
+    hint_used: Mapped[bool]
+    checks: Mapped[list] = mapped_column(JSON)
+
+
 class PolicyPracticeLink(Base):
     """One explicit practice choice for one immutable timed worker-isolation miss."""
     __tablename__ = "policy_practice_links"

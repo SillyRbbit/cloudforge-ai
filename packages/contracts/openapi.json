@@ -3,6 +3,17 @@
     "schemas": {
       "AI103Activity": {
         "properties": {
+          "criterion_practice_href": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Criterion Practice Href"
+          },
           "deadline_at": {
             "anyOf": [
               {
@@ -75,7 +86,8 @@
               "end",
               "plan",
               "budget",
-              "finish_block"
+              "finish_block",
+              "defer"
             ],
             "title": "Command",
             "type": "string"
@@ -143,6 +155,10 @@
             "title": "Blocks",
             "type": "array"
           },
+          "can_defer": {
+            "title": "Can Defer",
+            "type": "boolean"
+          },
           "date_reason": {
             "title": "Date Reason",
             "type": "string"
@@ -157,6 +173,10 @@
           "decision_key": {
             "title": "Decision Key",
             "type": "string"
+          },
+          "has_deferrals": {
+            "title": "Has Deferrals",
+            "type": "boolean"
           },
           "recommendation": {
             "$ref": "#/components/schemas/AI103Activity"
@@ -194,6 +214,8 @@
           "scopes",
           "decision_key",
           "session_revision",
+          "can_defer",
+          "has_deferrals",
           "weekly_minutes",
           "dates",
           "date_reason",
@@ -2259,6 +2281,337 @@
         "title": "CreateAttemptInput",
         "type": "object"
       },
+      "CriterionCheck": {
+        "properties": {
+          "answer": {
+            "title": "Answer",
+            "type": "string"
+          },
+          "explanation": {
+            "title": "Explanation",
+            "type": "string"
+          },
+          "hint_used": {
+            "title": "Hint Used",
+            "type": "boolean"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "outcome": {
+            "enum": [
+              "incorrect",
+              "first_unassisted",
+              "assisted",
+              "correction",
+              "repeat"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          }
+        },
+        "required": [
+          "number",
+          "answer",
+          "outcome",
+          "explanation",
+          "hint_used"
+        ],
+        "title": "CriterionCheck",
+        "type": "object"
+      },
+      "CriterionItem": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/CriterionOption"
+            },
+            "title": "Options",
+            "type": "array"
+          },
+          "prompt": {
+            "title": "Prompt",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "scenario": {
+            "title": "Scenario",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "revision",
+          "scenario",
+          "prompt",
+          "options"
+        ],
+        "title": "CriterionItem",
+        "type": "object"
+      },
+      "CriterionOption": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "text"
+        ],
+        "title": "CriterionOption",
+        "type": "object"
+      },
+      "CriterionPracticeCommand": {
+        "additionalProperties": false,
+        "properties": {
+          "answer": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer"
+          },
+          "command": {
+            "enum": [
+              "start",
+              "hint",
+              "check",
+              "accept",
+              "reschedule",
+              "skip"
+            ],
+            "title": "Command",
+            "type": "string"
+          },
+          "revision": {
+            "minimum": 0.0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "scheduled_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scheduled Date"
+          }
+        },
+        "required": [
+          "command",
+          "revision"
+        ],
+        "title": "CriterionPracticeCommand",
+        "type": "object"
+      },
+      "CriterionPracticeView": {
+        "properties": {
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/CriterionCheck"
+            },
+            "title": "Checks",
+            "type": "array"
+          },
+          "hint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hint"
+          },
+          "item": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CriterionItem"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "objective_id": {
+            "title": "Objective Id",
+            "type": "string"
+          },
+          "phase": {
+            "enum": [
+              "immediate",
+              "delayed"
+            ],
+            "title": "Phase",
+            "type": "string"
+          },
+          "prior_exposure": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prior Exposure"
+          },
+          "review": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CriterionReview"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "source_item_id": {
+            "title": "Source Item Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "revision",
+          "objective_id",
+          "source_item_id",
+          "phase",
+          "item",
+          "hint",
+          "checks",
+          "prior_exposure",
+          "review"
+        ],
+        "title": "CriterionPracticeView",
+        "type": "object"
+      },
+      "CriterionReview": {
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "scheduled_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scheduled Date"
+          },
+          "status": {
+            "enum": [
+              "offered",
+              "scheduled",
+              "needs_repair",
+              "completed",
+              "skipped"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "suggested_date": {
+            "title": "Suggested Date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "scheduled_date",
+          "suggested_date",
+          "available"
+        ],
+        "title": "CriterionReview",
+        "type": "object"
+      },
+      "CriterionReviewSummary": {
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "evidence_href": {
+            "title": "Evidence Href",
+            "type": "string"
+          },
+          "href": {
+            "title": "Href",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "objective_id": {
+            "title": "Objective Id",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "scheduled_date": {
+            "title": "Scheduled Date",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "scheduled_date",
+          "status",
+          "available",
+          "objective_id",
+          "href",
+          "evidence_href",
+          "title",
+          "reason"
+        ],
+        "title": "CriterionReviewSummary",
+        "type": "object"
+      },
       "DelayedClaimReviewSummary": {
         "properties": {
           "attempt_id": {
@@ -2914,6 +3267,13 @@
               "$ref": "#/components/schemas/AI103PlannedBlock"
             },
             "title": "Coach Blocks",
+            "type": "array"
+          },
+          "criterion_reviews": {
+            "items": {
+              "$ref": "#/components/schemas/CriterionReviewSummary"
+            },
+            "title": "Criterion Reviews",
             "type": "array"
           },
           "entries": {
@@ -13489,6 +13849,156 @@
           }
         },
         "summary": "Accept Foundry Claim Retry"
+      }
+    },
+    "/v1/enrollments/{enrollment_id}/attempts/{attempt_id}/findings/{question_id}/criterion-practice": {
+      "get": {
+        "operationId": "read_criterion_practice_v1_enrollments__enrollment_id__attempts__attempt_id__findings__question_id__criterion_practice_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "enrollment_id",
+            "required": true,
+            "schema": {
+              "title": "Enrollment Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "attempt_id",
+            "required": true,
+            "schema": {
+              "title": "Attempt Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "question_id",
+            "required": true,
+            "schema": {
+              "title": "Question Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "phase",
+            "required": false,
+            "schema": {
+              "default": "immediate",
+              "enum": [
+                "immediate",
+                "delayed"
+              ],
+              "title": "Phase",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CriterionPracticeView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Criterion Practice"
+      },
+      "post": {
+        "operationId": "update_criterion_practice_v1_enrollments__enrollment_id__attempts__attempt_id__findings__question_id__criterion_practice_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "enrollment_id",
+            "required": true,
+            "schema": {
+              "title": "Enrollment Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "attempt_id",
+            "required": true,
+            "schema": {
+              "title": "Attempt Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "question_id",
+            "required": true,
+            "schema": {
+              "title": "Question Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "phase",
+            "required": false,
+            "schema": {
+              "default": "immediate",
+              "enum": [
+                "immediate",
+                "delayed"
+              ],
+              "title": "Phase",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CriterionPracticeCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CriterionPracticeView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Criterion Practice"
       }
     },
     "/v1/enrollments/{enrollment_id}/attempts/{attempt_id}/responses/{item_id}": {
