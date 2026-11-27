@@ -2,7 +2,7 @@
 
 GitHub Actions job 140338729565 passed on the repository-scoped `cloudforge-vps` runner (ID 21) as Linux user `cloudforge-runner`. It checked out `856aa729860e477542b4bf54cedf462c5a1f1015` and ran the repository's browser gate against attempt 1 of run 45946290827. All four recorded browser shards and their required test steps passed. The original hosted summary had failed to start. This separate pilot verified those shard results without rerunning Playwright. [Pilot job](https://github.com/SillyRbbit/cloudforge-ai/actions/runs/45948533800/job/140338729565) · [Original run](https://github.com/SillyRbbit/cloudforge-ai/actions/runs/45946290827)
 
-The CloudForge runner has its own service account, private installation and work directory. GitHub reported both `cloudforge-vps` and `cortexa-vps` online and idle after the pilot. The workflow routes the final `browser` summary for main pushes and same-repository PRs to the `cloudforge-linux` label. Fork PR summaries and all browser-test shards use GitHub-hosted runners. All 18 CI regression tests passed locally.
+The CloudForge runner has its own service account, private installation and work directory. GitHub reported both `cloudforge-vps` and `cortexa-vps` online and idle after the pilot. Main pushes and same-repository PRs route verification, browser tests and their summary to the repository-scoped `cloudforge-linux` runner. The push-only job that compares merged and tested trees also uses this runner. Fork PR jobs use GitHub-hosted runners. The VPS runs one job at a time and provides Chromium system libraries, Python 3.12 and the credential-free kubectl 1.34.1 client. All 18 CI regression tests passed locally.
 
 # Export my AI-103 criterion evidence
 

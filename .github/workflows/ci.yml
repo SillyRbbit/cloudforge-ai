@@ -13,7 +13,7 @@ env:
 jobs:
   post-merge:
     if: github.event_name == 'push'
-    runs-on: ubuntu-latest
+    runs-on: cloudforge-linux
     timeout-minutes: 2
     permissions:
       contents: read
@@ -35,7 +35,7 @@ jobs:
   verify:
     needs: post-merge
     if: ${{ !cancelled() && (needs.post-merge.result != 'success' || needs.post-merge.outputs.mode != 'smoke') }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository) && 'cloudforge-linux' || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
@@ -73,7 +73,7 @@ jobs:
       fail-fast: false
       matrix:
         shard: ${{ fromJSON(needs.post-merge.outputs.shards || '[1,2,3,4]') }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository) && 'cloudforge-linux' || 'ubuntu-latest' }}
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
@@ -90,7 +90,14 @@ jobs:
       - run: npm run build
         env:
           CLOUDFORGE_API_URL: http://127.0.0.1:8001
-      - run: npx playwright install --with-deps chromium
+      - name: Install Chromium
+        shell: bash
+        run: |
+          if [[ "$RUNNER_ENVIRONMENT" == "self-hosted" ]]; then
+            npx playwright install chromium
+          else
+            npx playwright install --with-deps chromium
+          fi
       - name: Check the runner's offline Kustomize client
         if: needs.post-merge.result != 'success' || needs.post-merge.outputs.mode != 'smoke'
         env:
