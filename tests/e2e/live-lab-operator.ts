@@ -113,3 +113,24 @@ export function rehearseRollout(databasePath: string, runId: string, stages: str
     env: {...env, PYTHONPATH: env.PYTHONPATH + ':' + resolve('services/api/tests')}, timeout: 15000,
   });
 }
+
+// Exercise the terminal-side ledger in the browser fixture's disposable database.
+export function rehearsePodIncidents(databasePath: string, runId: string, stages: string[]) {
+  const env = isolatedEnvironment(databasePath);
+  const script = [
+    'import os,sys',
+    'from cloudforge.database import make_engine',
+    'from cloudforge.live_lab import operator_stage',
+    'from test_live_pod_incidents import incident_success',
+    'engine = make_engine(os.environ["CLOUDFORGE_DATABASE_URL"])',
+    'for stage in sys.argv[2:]:',
+    '    if stage == "blocked_restart":',
+    '        with operator_stage(engine,sys.argv[1],"restart") as op:',
+    '            op.fail("observation", {"client_response":"unreachable"})',
+    '    else: incident_success(engine,sys.argv[1],stage)',
+    'engine.dispose()',
+  ].join('\n');
+  execFileSync(python, ['-c', script, runId, ...stages], {
+    env: {...env, PYTHONPATH: env.PYTHONPATH + ':' + resolve('services/api/tests')}, timeout: 15000,
+  });
+}

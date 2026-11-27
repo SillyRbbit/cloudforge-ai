@@ -331,6 +331,10 @@ select{font:inherit;color:var(--text);background:var(--side);border:1px solid va
 .live-lab-card label input { width: 18px; height: 18px; accent-color: var(--teal); }
 .live-lab-card dl > div { display: grid; grid-template-columns: minmax(9rem, 1fr) minmax(0, 2fr); gap: 8px; padding: 6px 0; }
 .live-lab-card dd { margin: 0; }
+.pod-evidence-table { width: 100%; table-layout: fixed; border-collapse: collapse; margin: 1rem 0; }
+.pod-evidence-table th, .pod-evidence-table td { text-align: start; vertical-align: top; padding: .45rem; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.pod-evidence-table thead { color: var(--muted); }
+.pod-evidence-table th:first-child { width: 28%; }
 .rollout-inspection { margin: 1rem 0; }
 .rollout-inspection details { border-bottom: 1px solid var(--line); }
 .rollout-inspection summary { padding: .8rem 0; }

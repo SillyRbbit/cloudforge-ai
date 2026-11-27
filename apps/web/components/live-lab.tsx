@@ -6,12 +6,14 @@ import { useSavedMutation, useSavedRecord } from "../lib/use-saved-record";
 
 import { RolloutInspection, RolloutObservations, rolloutChoices, rolloutHint, rolloutLabEntry, rolloutLabTitle, rolloutOrigin, rolloutStages } from "./rollout-observations";
 
-export { rolloutLabEntry, rolloutLabTitle };
+import { PodComparison, PodObservations, PodPredictionForm, hasPodComparison, isPrediction, podHint, podLabEntry, podLabTitle, podStages, predictionLabel, type PodPrediction } from "./pod-incidents";
+
+export { podLabEntry, podLabTitle, rolloutLabEntry, rolloutLabTitle };
 export const liveLabEntry = "Open live Kubernetes lab";
 export const liveLabLessonIds = ["cka-service-selectors", "cka-application-configuration", "cka-network-policy"];
 export const storageLabEntry = "Open live storage lab";
 export const storageLabTitle = "Prove data survives Pod replacement";
-export type LiveLabRoute = { labId: string; eventId: string | null; lab?: "storage-lab" | "rollout-lab" | "live-practical"; practicalPage?: "coach" | "storage-practice" | "service-practice" };
+export type LiveLabRoute = { labId: string; eventId: string | null; lab?: "storage-lab" | "pod-lab" | "rollout-lab" | "live-practical"; practicalPage?: "coach" | "storage-practice" | "service-practice" };
 type OpenLab = (route: LiveLabRoute | null) => void;
 type SessionError = (error: unknown) => Promise<boolean>;
 type LabEvent = LiveLabRun["events"][number];
@@ -43,6 +45,9 @@ const guidedLabs = {
   "storage-lab": {type: "storage-03", entry: storageLabEntry, history: "Live storage lab history", title: storageLabTitle,
     ticket: "Write a marker through a PVC, replace the consumer Pod, then check what the replacement can read from the same volume.",
     preparation: "Use the approved disposable cluster with a suitable StorageClass and running provisioner. The verifier checks the class before preparing this run’s namespace."},
+  "pod-lab": {type: "workloads-04", entry: podLabEntry, history: "Pod incident lab history", title: podLabTitle,
+    ticket: "One replica stopped receiving traffic, then recovered. Predict what each incident will change and use the recorded evidence to identify what happened.",
+    preparation: "Starting saves a run and proposes a fresh namespace. Review the disposable context, API endpoint, cached image and cleanup scope in the terminal before approving writes."},
   "rollout-lab": {type: "workloads-01", entry: rolloutLabEntry, history: "Deployment rollout lab history", title: rolloutLabTitle,
     ticket: "A new Deployment revision has stalled, but the previous version is still serving. Investigate the rollout, choose a recovery action and verify the application response.",
     preparation: "Starting saves a run and proposes a fresh namespace. Review the exact cluster, image and cleanup scope in the terminal before approving any cluster changes."},
@@ -53,11 +58,16 @@ function rolloutRun(run: LiveLabRun) {
   return run.lab_type === "workloads-01";
 }
 
+function podRun(run: LiveLabRun) {
+  return run.lab_type === "workloads-04";
+}
+
 function storageRun(run: LiveLabRun) {
   return run.lab_type === "storage-03";
 }
 
 function stepFor(run: LiveLabRun, stage: Stage) {
+  if (podRun(run)) return podStages[stage as keyof typeof podStages];
   if (rolloutRun(run)) return rolloutStages[stage as keyof typeof rolloutStages];
   if (storageRun(run) && stage in storageStages) return storageStages[stage as keyof typeof storageStages];
   return serviceStages[stage as keyof typeof serviceStages];
@@ -75,6 +85,8 @@ const choices = {
 type Choice = keyof typeof choices | keyof typeof rolloutChoices;
 
 const fieldLabels: Record<string, string> = {
+  pod_name: "Target Pod", pod_uid: "Target Pod UID", restart_count: "Container restarts", pod_ready: "Target ready",
+  peer_name: "Peer Pod", peer_uid: "Peer Pod UID", peer_restart_count: "Peer container restarts", peer_ready: "Peer ready",
   deployment_uid: "Deployment UID", revision: "Deployment revision", replicaset_uid: "ReplicaSet UID",
   template_digest: "Pod template digest", original_replicaset_uid: "Previous ReplicaSet UID",
   original_revision: "Previous Deployment revision", available_old_replicas: "Available replicas in previous revision",
@@ -136,9 +148,9 @@ function blockedMessage(event: LabEvent, run?: LiveLabRun) {
 }
 
 export function eventLabel(event: Pick<LabEvent, "status">, run?: LiveLabRun) {
-  if (run && rolloutRun(run)) {
+  if (run && (rolloutRun(run) || podRun(run))) {
     if (event.status === "assisted") return "Learner requested a hint";
-    if (event.status === "answered") return "Learner recovery choice";
+    if (event.status === "answered") return podRun(run) ? "Learner prediction" : "Learner recovery choice";
     if (event.status === "verified") return rolloutOrigin(run);
   }
   if (event.status === "answered") return "Learner diagnosis";
@@ -254,7 +266,7 @@ function SavedLab({ route, csrf, onOpen, onSessionError, kind }: {
   if (route.eventId) {
     const event = run.events.find(item => item.id === route.eventId);
     return <><button className="text-button" onClick={() => onOpen({labId: run.id, eventId: null})}>← Back to saved run</button>
-      {event ? <EventRecord event={event} run={run} /> : <p className="notice error" role="alert">This record is unavailable in this run.</p>}{sourceLinks}</>;
+      {event ? <EventRecord event={event} run={run} onOpen={eventId => onOpen({labId: run.id, eventId})} /> : <p className="notice error" role="alert">This record is unavailable in this run.</p>}{sourceLinks}</>;
   }
   return <>{sourceLinks}<RunSteps key={run.id} initial={run} path={path} csrf={csrf} onOpen={onOpen}
     onSessionError={onSessionError} refresh={saved.retry} /></>;
@@ -265,7 +277,7 @@ function needsPreparation(run: LiveLabRun) {
 }
 
 function stepName(run: LiveLabRun) {
-  if (needsPreparation(run) && rolloutRun(run)) return "Review the terminal approval plan";
+  if (needsPreparation(run) && (rolloutRun(run) || podRun(run))) return "Review the terminal approval plan";
   return needsPreparation(run) ? "Prepare this run’s namespace" : run.next_stage ? stepFor(run, run.next_stage).name : "";
 }
 
@@ -286,12 +298,22 @@ function RunSteps({ initial, path, csrf, onOpen, onSessionError, refresh }: {
   const diagnosis = [...run.events].reverse().find(event => event.stage === "diagnose");
   const fault = run.events.find(event => event.stage === "fault" && event.status === "verified");
   const rollout = rolloutRun(run);
-  const synthetic = rollout && run.evidence_origin === "synthetic";
+  const pod = podRun(run);
+  const requiresPlan = rollout || pod;
+  const synthetic = run.evidence_origin === "synthetic";
   const hint = run.events.find(event => event.stage === "hint");
-  const stages = rollout ? rolloutStages : storageRun(run) ? storageStages : serviceStages;
+  const stages = pod ? podStages : rollout ? rolloutStages : storageRun(run) ? storageStages : serviceStages;
   function requestHint() {
     void mutation.run(async signal => {
       const updated = await request<LiveLabRun>(path + "/hint", {method: "POST", csrf, signal, body: {}});
+      if (!signal.aborted) setRun(updated);
+    });
+  }
+  function submitPrediction(prediction: PodPrediction) {
+    void mutation.run(async signal => {
+      const updated = await request<LiveLabRun>(path + "/prediction", {
+        method: "POST", csrf, signal, body: {revision: run.revision, choice: prediction},
+      });
       if (!signal.aborted) setRun(updated);
     });
   }
@@ -307,11 +329,12 @@ function RunSteps({ initial, path, csrf, onOpen, onSessionError, refresh }: {
   return <>
     <div className="live-lab-meta"><strong>{runStatus(run)}</strong><span>Fixture revision {run.fixture_revision}</span>
       <span>Namespace <code>{run.namespace}</code></span><span>Run <code>{run.id}</code></span>
-      {rollout && <span>{hint ? "Recovery hint requested" : "No hint requested"}</span>}</div>
+      {requiresPlan && <span>{hint ? (pod ? "Pod evidence hint requested" : "Recovery hint requested") : "No hint requested"}</span>}{pod && run.evidence_origin && <span>{rolloutOrigin(run)}</span>}</div>
+    {pod && <PodObservations run={run} onOpen={eventId => onOpen({labId: run.id, eventId})} />}
     {rollout && <RolloutObservations run={run} onOpen={eventId => onOpen({labId: run.id, eventId})} />}
     {active && <section className="live-lab-card" aria-label="Current lab step">
       <p className="eyebrow">CURRENT STEP</p><h2>{stepName(run)}</h2>
-      <p>{rollout && needsPreparation(run)
+      <p>{requiresPlan && needsPreparation(run)
         ? "Print the exact context, API endpoint, proposed namespace, preloaded image and cleanup scope in your terminal. Approve this run there before preparing its namespace."
         : needsPreparation(run) ? "Run the preparation command in your operator terminal. It checks the approved cluster and prepares the namespace shown above for this run."
         : stepFor(run, next).instruction}</p>
@@ -320,7 +343,8 @@ function RunSteps({ initial, path, csrf, onOpen, onSessionError, refresh }: {
         <button className="text-button" onClick={() => onOpen({labId: run.id, eventId: latest.id})}>Inspect blocked check</button>
       </div>}
       {rollout && next === "diagnose" && fault && <RolloutInspection event={fault} />}
-      {next === "diagnose" ? <form onSubmit={event => {event.preventDefault(); submitChoice();}}>
+      {pod && isPrediction(next) ? <PodPredictionForm key={next} pending={mutation.pending} hinted={!!hint}
+        onHint={requestHint} onSave={submitPrediction} /> : next === "diagnose" ? <form onSubmit={event => {event.preventDefault(); submitChoice();}}>
         <fieldset disabled={mutation.pending}><legend>{rollout ? "Which recovery action will you take?" : "What caused the outage?"}</legend>
           {Object.entries(rollout ? rolloutChoices : choices).map(([value, text]) => <label key={value}><input type="radio" name="lab-diagnosis"
             checked={choice === value} onChange={() => setChoice(value as Choice)} />{text}</label>)}
@@ -333,7 +357,7 @@ function RunSteps({ initial, path, csrf, onOpen, onSessionError, refresh }: {
           {fault && <button type="button" className="text-button" onClick={() => onOpen({labId: run.id, eventId: fault.id})}>Review fault observation</button>}
         </div>}
       </form> : synthetic ? <p>This run uses a disposable test fixture. Refresh after the next simulated observation.</p>
-        : rollout && needsPreparation(run) ? <>
+        : requiresPlan && needsPreparation(run) ? <>
           <p>From the checkout, print the read-only plan</p>{stageCommand(run, "plan")}
           <p>After approval, follow the preparation instructions in the terminal and refresh this run.</p>
         </> : <>
@@ -358,7 +382,7 @@ function RunSteps({ initial, path, csrf, onOpen, onSessionError, refresh }: {
       {run.events.length ? <ol className="live-lab-events">{run.events.map((event, index) => <li key={event.id}>
         <span>{stepFor(run, event.stage).name} · {eventLabel(event, run)}</span>
         <button className="text-button" onClick={() => onOpen({labId: run.id, eventId: event.id})}>
-          {event.stage === "hint" ? "Open hint" : event.stage === "diagnose" ? (rollout ? "Open recovery choice" : "Open diagnosis") : "Open observation"} {index + 1}
+          {event.stage === "hint" ? "Open hint" : pod && isPrediction(event.stage) ? "Open prediction" : event.stage === "diagnose" ? (rollout ? "Open recovery choice" : "Open diagnosis") : "Open observation"} {index + 1}
         </button>
       </li>)}</ol> : <p>Awaiting the first runner observation.</p>}
     </section>
@@ -382,15 +406,20 @@ function displayField(value: unknown) {
   return String(value ?? "Unavailable");
 }
 
-function EventRecord({ event, run }: {event: LabEvent; run: LiveLabRun}) {
+function EventRecord({ event, run, onOpen }: {event: LabEvent; run: LiveLabRun; onOpen: (id: string) => void}) {
   const rollout = rolloutRun(run);
+  const pod = podRun(run);
   const fields = Object.entries(event.fields).filter(([key, value]) => key !== "evidence_origin" && value != null);
   return <article className="live-lab-card" aria-label="Saved lab record">
     <span className={event.status === "verified" ? "badge teal" : "badge"}>{eventLabel(event, run)}</span>
     <h2>{stepFor(run, event.stage).name}</h2><p>Recorded {when(event.at)}</p>
-    {rollout && <p>Fixture revision {run.fixture_revision} · Namespace <code>{run.namespace}</code>
-      {event.status !== "verified" && run.evidence_origin && <> · {rolloutOrigin(run)}</>}</p>}
-    {rollout && event.status === "assisted" ? <p>{rolloutHint}</p>
+    {(rollout || pod) && <p>Fixture revision {run.fixture_revision} · Namespace <code>{run.namespace}</code>
+      {(rollout ? event.status !== "verified" : event.status === "blocked") && run.evidence_origin && <> · {rolloutOrigin(run)}</>}</p>}
+    {pod && hasPodComparison(event) ? <PodComparison run={run} event={event} onOpen={onOpen} />
+      : pod && isPrediction(event.stage) && event.status === "answered" ? <p>Your prediction · {predictionLabel(event.fields.prediction)}</p>
+      : (rollout || pod) && event.status === "assisted" ? <>
+        {pod && event.fields.hint_for && <p>Hint requested during “{podStages[event.fields.hint_for].name}”.</p>}
+        <p>{pod ? podHint : rolloutHint}</p></>
       : event.status === "answered" ? <><p>Your choice · {choiceText(event.fields.choice, rollout)}</p>
       <p>{rollout && event.fields.correct ? "Recovery action accepted." : event.fields.correct ? "Correct diagnosis." : "Revisit the fault observation and try again."}</p></>
       : <>
