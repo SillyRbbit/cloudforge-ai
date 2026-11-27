@@ -45,6 +45,7 @@ from .schemas import (
 )
 
 COOKIE = "cf_session"
+LESSON_ATTEMPT_SECONDS = 600
 HASHER = PasswordHasher(time_cost=3, memory_cost=65536, parallelism=2, type=Type.ID)
 DUMMY_HASH = HASHER.hash("dummy-password-not-an-account")
 
@@ -247,7 +248,7 @@ def start_lesson_attempt(db, owner, lesson_id, lesson_revision, timestamp, freez
 
 def new_lesson_attempt(db, owner, lesson_id, lesson_revision, timestamp, freeze):
     attempt = Attempt(id=str(uuid.uuid4()), enrollment_id=owner, status="in_progress", lesson_id=lesson_id,
-                      lesson_revision=lesson_revision, revision=0, started_at=timestamp, deadline_at=timestamp + 600,
+                      lesson_revision=lesson_revision, revision=0, started_at=timestamp, deadline_at=timestamp + LESSON_ATTEMPT_SECONDS,
                       snapshot=freeze(), responses={})
     db.add(attempt)
     db.flush()

@@ -1,4 +1,4 @@
-"""Read-only AI-103 release 3 findings and exact links to independently saved practice."""
+"""AI-103 release 3 evidence projection and explicit entry into a criterion's full assessment."""
 from collections import defaultdict
 from typing import Literal
 
@@ -6,11 +6,26 @@ from fastapi import Request
 from pydantic import BaseModel
 from sqlalchemy import select
 
-from . import enrolled_courses, foundry_lab
+from . import course, enrolled_courses, foundry_lab
 from .ai103_decisions import FORMS
 from .criterion_recheck_coach import Finding
 from .enrollment_routes import scoped_session
-from .models import Attempt, CriterionAssignment, CriterionPractice
+from .models import Attempt, CriterionAssignment, CriterionPractice, IdempotencyRecord
+
+
+class CriterionAssessmentSelection(BaseModel):
+    previous_attempt_id: str | None
+    resume_attempt_id: str | None
+
+
+class CriterionAssessmentPreview(CriterionAssessmentSelection):
+    question_count: int
+    time_limit_seconds: int
+
+
+class CriterionAssessmentTarget(BaseModel):
+    attempt_id: str
+    question_id: str
 
 
 class CriterionEvidenceEvent(BaseModel):
@@ -31,6 +46,7 @@ class CriterionEvidenceRow(BaseModel):
     title: str
     form_id: str
     form_title: str
+    assessment_preview: CriterionAssessmentPreview | None = None
     latest: CriterionEvidenceEvent | None
     independent_passes: list[CriterionEvidenceEvent]
     history: list[CriterionEvidenceEvent]
@@ -68,6 +84,13 @@ def _criteria(course):
     return rows, list(ordered_domains.values())
 
 
+def _matches(row, item):
+    return (item.get("item_id") == row.item_id and item.get("item_revision") == row.item_revision
+            and item.get("objective_ids") == [row.objective_id]
+            and item.get("pack_id") == "/".join(foundry_lab.EDITION)
+            and item.get("pack_revision") == foundry_lab.PACKAGE_REVISION)
+
+
 def _history(db, enrollment_id, rows):
     attempts = db.scalars(select(Attempt).where(Attempt.enrollment_id == enrollment_id, Attempt.status == "submitted",
         Attempt.lesson_id.in_(FORMS), Attempt.package_revision == foundry_lab.PACKAGE_REVISION,
@@ -79,9 +102,7 @@ def _history(db, enrollment_id, rows):
         for item in attempt.snapshot:
             identity = item.get("item_id"), item.get("item_revision")
             row = rows.get(identity)
-            if (not row or row.form_id != attempt.lesson_id or item.get("objective_ids") != [row.objective_id]
-                    or item.get("pack_id") != "/".join(foundry_lab.EDITION)
-                    or item.get("pack_revision") != foundry_lab.PACKAGE_REVISION):
+            if not row or row.form_id != attempt.lesson_id or not _matches(row, item):
                 continue
             finding = Finding(attempt, item, root, row.title)
             sources[attempt.id, item["id"]] = finding
@@ -115,16 +136,92 @@ def _history(db, enrollment_id, rows):
                                   if event.kind == "delayed" and event.outcome == "first_unassisted"]
 
 
-def attach_routes(api):
+def _release(enrollment):
     from .main import APIError
+    if (enrolled_courses.enrollment_identity(enrollment) != foundry_lab.EDITION
+            or enrollment.package_revision != foundry_lab.PACKAGE_REVISION):
+        raise APIError(404, "criterion_evidence_unavailable", "Criterion evidence requires AI-103 release 3.")
+    foundry_lab.require_reviewed_release()
+    return enrolled_courses.load(foundry_lab.EDITION, enrollment.package_revision)
+
+
+def _form_previews(db, enrollment_id, data, timestamp):
+    from .main import LESSON_ATTEMPT_SECONDS
+    previews = {form: CriterionAssessmentPreview(question_count=len(data["groups"][form]),
+                time_limit_seconds=LESSON_ATTEMPT_SECONDS, resume_attempt_id=None, previous_attempt_id=None)
+                for form in FORMS}
+    attempts = db.execute(select(Attempt.lesson_id, Attempt.id, Attempt.status, Attempt.deadline_at)
+        .where(Attempt.enrollment_id == enrollment_id, Attempt.lesson_id.in_(FORMS),
+               Attempt.package_revision == foundry_lab.PACKAGE_REVISION)
+        .order_by(Attempt.started_at.desc(), Attempt.id.desc()))
+    for form, attempt_id, status, deadline in attempts:
+        preview = previews[form]
+        if preview.previous_attempt_id is None:
+            preview.previous_attempt_id = attempt_id
+        if preview.resume_attempt_id is None and status == "in_progress" and deadline > timestamp:
+            preview.resume_attempt_id = attempt_id
+    return previews
+
+
+def _target(attempt, row):
+    from .main import APIError
+    for item in attempt.snapshot:
+        if _matches(row, item):
+            return CriterionAssessmentTarget(attempt_id=attempt.id, question_id=item["id"])
+    raise APIError(409, "criterion_attempt_mismatch", "The saved assessment does not contain this released criterion.")
+
+
+def attach_routes(api):
+    from . import main as legacy
 
     @api.get("/v1/enrollments/{enrollment_id}/criterion-evidence", response_model=CriterionEvidenceView)
     def read_criterion_evidence(enrollment_id: str, request: Request):
         with scoped_session(request, enrollment_id) as (db, enrollment):
-            if (enrolled_courses.enrollment_identity(enrollment) != foundry_lab.EDITION
-                    or enrollment.package_revision != foundry_lab.PACKAGE_REVISION):
-                raise APIError(404, "criterion_evidence_unavailable", "Criterion evidence requires AI-103 release 3.")
-            foundry_lab.require_reviewed_release()
-            rows, domains = _criteria(enrolled_courses.load(foundry_lab.EDITION, enrollment.package_revision))
+            data = _release(enrollment)
+            rows, domains = _criteria(data)
             _history(db, enrollment_id, rows)
+            previews = _form_previews(db, enrollment_id, data, legacy.now())
+            for row in rows.values():
+                if row.latest is None:
+                    row.assessment_preview = previews[row.form_id]
             return CriterionEvidenceView(domains=domains)
+
+    @api.post("/v1/enrollments/{enrollment_id}/criterion-evidence/{form_id}/{item_id}/start",
+              response_model=CriterionAssessmentTarget)
+    def open_criterion_assessment(enrollment_id: str, form_id: str, item_id: str,
+                                  payload: CriterionAssessmentSelection, request: Request):
+        with scoped_session(request, enrollment_id, mutate=True) as (db, enrollment):
+            data = _release(enrollment)
+            if form_id not in FORMS or item_id not in data["groups"][form_id]:
+                raise legacy.APIError(404, "criterion_not_found", "This released criterion is unavailable in this assessment.")
+            rows, _ = _criteria(data)
+            identity = item_id, data["questions"][item_id]["revision"]
+            row = rows[identity]
+            owned = select(Attempt).where(Attempt.enrollment_id == enrollment_id, Attempt.lesson_id == form_id,
+                                          Attempt.package_revision == enrollment.package_revision)
+            if payload.resume_attempt_id is not None:
+                # A deadline or submission between preview and Resume may close this exact attempt.
+                attempt = db.scalar(owned.where(Attempt.id == payload.resume_attempt_id))
+                if attempt is None:
+                    raise legacy.APIError(404, "attempt_not_found", "This saved assessment is unavailable.")
+                return _target(attempt, row)
+
+            # The leading space reserves a namespace that public Idempotency-Key headers cannot use.
+            # All criteria in one form share one start, including a replay after submission.
+            generation = "first" if payload.previous_attempt_id is None else f"after:{payload.previous_attempt_id}"
+            key = f" criterion-start:{form_id}:{generation}"
+            replay = db.scalar(owned.join(IdempotencyRecord, IdempotencyRecord.attempt_id == Attempt.id)
+                               .where(IdempotencyRecord.enrollment_id == enrollment_id, IdempotencyRecord.key == key))
+            if replay is not None:
+                return _target(replay, row)
+            timestamp = legacy.now()
+            preview = _form_previews(db, enrollment_id, data, timestamp)[form_id]
+            _history(db, enrollment_id, {identity: row})
+            if row.latest or preview.resume_attempt_id or payload.previous_attempt_id != preview.previous_attempt_id:
+                raise legacy.APIError(409, "assessment_preview_changed", "The assessment changed. Reopen the criterion for its current status.")
+            attempt = legacy.start_lesson_attempt(db, enrollment_id, form_id, data["lessons"][form_id]["revision"],
+                                                  timestamp, lambda: enrolled_courses.snapshot(data, form_id))
+            target = _target(attempt, row)
+            db.add(IdempotencyRecord(enrollment_id=enrollment_id, key=key, attempt_id=attempt.id))
+            course.set_position(db, enrollment_id, "practice", attempt.id)
+            return target
