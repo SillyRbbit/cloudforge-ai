@@ -1652,3 +1652,17 @@ Revision 1’s catalog setup guide now offers **Compare Terraform plans** before
 During a live `--pr 66` observation, three shards were queued, one was executing, and the gate was waiting on shards. Completed push run 46046351242 showed a single smoke job, skipped verification and a five-second gate. The CLI only read these runs.
 
 `python3 -B -m unittest discover -s tests/ci` passed all 26 tests, including eight new synthetic timing cases and all 18 existing CI tests. Coverage includes missing timestamps, partial reruns, attempt-specific job pagination, cancellation before and after dispatch, failure, skipped work, active and completed workflows, and smoke selection. Scheduling delays can include GitHub dispatch overhead. Historical dependencies missing from the selected attempt have unknown durations. Separate API reads can span a job transition.
+
+## Read-only merge planning · November 27, 2026
+
+**Observed at 22:09 UTC.** With main at `a4e35fe8a3d3`, an independent read of the GitHub attempt jobs and Git commit objects matched all three tested revisions and both parents in `python3 -m scripts.merge_plan --if-merged 66 --json`.
+
+| PR | Attempt 1 | Tested merge | Base parent | PR head parent |
+| --- | --- | --- | --- | --- |
+| #61 (draft) | [46026734531](https://github.com/SillyRbbit/cloudforge-ai/actions/runs/46026734531) | `56ffbf5e7035` | `8eee0340553e` | `ac195128f036` |
+| #66 | [46068731866](https://github.com/SillyRbbit/cloudforge-ai/actions/runs/46068731866) | `d9423d1073fa` | `a4e35fe8a3d3` | `301fa3137942` |
+| #68 | [46069040486](https://github.com/SillyRbbit/cloudforge-ai/actions/runs/46069040486) | `de8c34e55898` | `a4e35fe8a3d3` | `aa8a82ae0ebb` |
+
+**Hypothetical effect.** If #66 had landed next, #68’s observed run would have become stale. #61 already used an older base. The snapshot had no non-draft guard-passing choices.
+
+**Verification.** All 35 offline CI tests passed with `python3 -B -m unittest discover -s tests/ci`, including nine new synthetic merge-plan tests. Fixtures covered two guard-passing choices, an older base, partial and queued shard evidence, drafts, superseded successes, invalid receipts, pagination, read reuse, and main or head changes during collection. The live checks read existing runs. A snapshot can become stale after its final read, and the normal exact-head guard remains required at merge time.
