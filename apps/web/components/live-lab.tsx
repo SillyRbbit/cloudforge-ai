@@ -4,11 +4,14 @@ import type { LiveLabRun } from "../lib/types";
 import { resultHref, TimedReference } from "./practical-coach";
 import { useSavedMutation, useSavedRecord } from "../lib/use-saved-record";
 
+import { RolloutInspection, RolloutObservations, rolloutChoices, rolloutHint, rolloutLabEntry, rolloutLabTitle, rolloutOrigin, rolloutStages } from "./rollout-observations";
+
+export { rolloutLabEntry, rolloutLabTitle };
 export const liveLabEntry = "Open live Kubernetes lab";
 export const liveLabLessonIds = ["cka-service-selectors", "cka-application-configuration", "cka-network-policy"];
 export const storageLabEntry = "Open live storage lab";
 export const storageLabTitle = "Prove data survives Pod replacement";
-export type LiveLabRoute = { labId: string; eventId: string | null; lab?: "storage-lab" | "live-practical"; practicalPage?: "coach" | "storage-practice" | "service-practice" };
+export type LiveLabRoute = { labId: string; eventId: string | null; lab?: "storage-lab" | "rollout-lab" | "live-practical"; practicalPage?: "coach" | "storage-practice" | "service-practice" };
 type OpenLab = (route: LiveLabRoute | null) => void;
 type SessionError = (error: unknown) => Promise<boolean>;
 type LabEvent = LiveLabRun["events"][number];
@@ -33,17 +36,35 @@ const storageStages = {
   cleanup: {name: "Verify storage cleanup", instruction: "Remove the run’s consumers and claim. Observe the bound volume’s disposition under its recorded reclaim policy."},
 };
 
+const guidedLabs = {
+  "live-lab": {type: "service", entry: liveLabEntry, history: "Live Kubernetes lab history", title: "Live workload and network repair",
+    ticket: "Restore the reporting client’s path to its API and prove the worker is still excluded.",
+    preparation: "Use a terminal configured for the approved disposable cluster. Each new run gets its own training namespace and saved observations."},
+  "storage-lab": {type: "storage-03", entry: storageLabEntry, history: "Live storage lab history", title: storageLabTitle,
+    ticket: "Write a marker through a PVC, replace the consumer Pod, then check what the replacement can read from the same volume.",
+    preparation: "Use the approved disposable cluster with a suitable StorageClass and running provisioner. The verifier checks the class before preparing this run’s namespace."},
+  "rollout-lab": {type: "workloads-01", entry: rolloutLabEntry, history: "Deployment rollout lab history", title: rolloutLabTitle,
+    ticket: "A new Deployment revision has stalled, but the previous version is still serving. Investigate the rollout, choose a recovery action and verify the application response.",
+    preparation: "Starting saves a run and proposes a fresh namespace. Review the exact cluster, image and cleanup scope in the terminal before approving any cluster changes."},
+} as const;
+type GuidedLab = keyof typeof guidedLabs;
+
+function rolloutRun(run: LiveLabRun) {
+  return run.lab_type === "workloads-01";
+}
+
 function storageRun(run: LiveLabRun) {
   return run.lab_type === "storage-03";
 }
 
 function stepFor(run: LiveLabRun, stage: Stage) {
+  if (rolloutRun(run)) return rolloutStages[stage as keyof typeof rolloutStages];
   if (storageRun(run) && stage in storageStages) return storageStages[stage as keyof typeof storageStages];
   return serviceStages[stage as keyof typeof serviceStages];
 }
 
-function collection(storage: boolean) {
-  return storage ? "/live-lab/runs?lab_type=storage-03" : "/live-lab/runs";
+function collection(kind: GuidedLab) {
+  return kind === "live-lab" ? "/live-lab/runs" : `/live-lab/runs?lab_type=${guidedLabs[kind].type}`;
 }
 
 const choices = {
@@ -51,9 +72,17 @@ const choices = {
   port_mismatch: "Service port mismatch",
   policy_exclusion: "Ingress policy exclusion",
 };
-type Choice = keyof typeof choices;
+type Choice = keyof typeof choices | keyof typeof rolloutChoices;
 
 const fieldLabels: Record<string, string> = {
+  deployment_uid: "Deployment UID", revision: "Deployment revision", replicaset_uid: "ReplicaSet UID",
+  template_digest: "Pod template digest", original_replicaset_uid: "Previous ReplicaSet UID",
+  original_revision: "Previous Deployment revision", available_old_replicas: "Available replicas in previous revision",
+  new_ready_replicas: "Ready replicas in new revision", unready_new_pods: "Unready Pods in new revision",
+  old_ready_pods: "Ready Pods in previous revision", new_unready_pods: "Unready Pods in new revision",
+  available_condition: "Available condition", progressing_condition: "Progressing condition",
+  progressing_reason: "Progressing condition reason", ready_replicas: "Ready replicas",
+  restored_from_revision: "Restored from revision", evidence_origin: "Evidence source",
   storage_class: "StorageClass", storage_class_uid: "StorageClass UID", storage_class_count: "StorageClasses observed",
   provisioner: "Provisioner", volume_binding_mode: "Volume binding mode", reclaim_policy: "Reclaim policy",
   storage_issue: "Storage finding", claim_name: "Claim", claim_uid: "Claim UID", claim_phase: "Claim phase",
@@ -93,19 +122,31 @@ const storageFindings: Record<string, string> = {
   no_usable_class: "The verifier could not identify a usable approved StorageClass. Check the class and its provisioner in the operator terminal.",
   disposition_pending: "The volume has not reached its expected disposition. Refresh the cluster observation by retrying cleanup.",
 };
-function blockedMessage(event: LabEvent) {
+function blockedMessage(event: LabEvent, run?: LiveLabRun) {
+  if (run && rolloutRun(run) && event.reason === "observation" && event.stage === "recovery") {
+    const count = event.fields.ready_replicas;
+    if (count != null && count !== 2) return `The check saw ${count} ready ${count === 1 ? "replica" : "replicas"}. Inspect the restored revision and retry the recovery check when both replicas are ready.`;
+    if (event.fields.client_response != null && event.fields.client_response !== "summary")
+      return "The client did not receive the original summary response. Inspect the saved response and retry the same recovery check.";
+  }
   const issue = event.fields.storage_issue;
   if (event.stage === "replace" && event.fields.backing_present === false)
     return "The backing directory was missing during replacement. Inspect the saved volume binding before retrying the replacement check.";
   return (issue && storageFindings[issue]) ?? blockedReasons[event.reason ?? ""] ?? "Inspect the operator’s terminal output and retry this step.";
 }
 
-export function eventLabel(event: Pick<LabEvent, "status">) {
+export function eventLabel(event: Pick<LabEvent, "status">, run?: LiveLabRun) {
+  if (run && rolloutRun(run)) {
+    if (event.status === "assisted") return "Learner requested a hint";
+    if (event.status === "answered") return "Learner recovery choice";
+    if (event.status === "verified") return rolloutOrigin(run);
+  }
   if (event.status === "answered") return "Learner diagnosis";
   return event.status === "blocked" ? "Blocked check" : "Live cluster evidence";
 }
 
 function runStatus(run: LiveLabRun) {
+  if (run.status === "rehearsed") return "Rehearsal complete";
   if (run.status === "passed") return "Passed";
   if (run.status === "abandoned") return "Closed after early cleanup";
   return run.events.at(-1)?.status === "blocked" ? "Blocked · resumable" : "In progress";
@@ -133,39 +174,39 @@ function Runs({ runs, onOpen }: {runs: LiveLabRun[]; onOpen: OpenLab}) {
   })}</ul>;
 }
 
-export function LiveLabHistory({ onOpen, onSessionError, storage = false }: {onOpen: OpenLab; onSessionError: SessionError; storage?: boolean}) {
-  const list = useSavedRecord<RunList>(collection(storage), onSessionError);
-  const title = storage ? "Live storage lab history" : "Live Kubernetes lab history";
+export function LiveLabHistory({ onOpen, onSessionError, kind = "live-lab" }: {onOpen: OpenLab; onSessionError: SessionError; kind?: GuidedLab}) {
+  const list = useSavedRecord<RunList>(collection(kind), onSessionError);
+  const title = guidedLabs[kind].history;
   return <section className="live-lab-card" aria-label={title}>
     <h2>{title}</h2>
     {list.data ? list.data.runs.length ? <Runs runs={list.data.runs} onOpen={onOpen} />
       : <p>Your runs and their recorded observations will appear here.</p>
       : list.error ? <ReadError message={list.error} retry={list.retry} /> : <p role="status">Opening saved lab runs…</p>}
-    <button className="text-button" onClick={() => onOpen(null)}>{storage ? storageLabEntry : liveLabEntry}</button>
+    <button className="text-button" onClick={() => onOpen(null)}>{guidedLabs[kind].entry}</button>
   </section>;
 }
 
-export function LiveLabPanel({ route, csrf, onOpen, onCourse, onSessionError, storage = false }: {
-  route: LiveLabRoute | null; csrf: string; onOpen: OpenLab; onCourse: () => void; onSessionError: SessionError; storage?: boolean;
+export function LiveLabPanel({ route, csrf, onOpen, onCourse, onSessionError, kind = "live-lab" }: {
+  route: LiveLabRoute | null; csrf: string; onOpen: OpenLab; onCourse: () => void; onSessionError: SessionError; kind?: GuidedLab;
 }) {
   return <div className="live-lab">
     <button className="text-button back-link" onClick={onCourse}>← Back to CKA course</button>
-    <header className="page-heading"><div><h1>{storage ? storageLabTitle : "Live workload and network repair"}</h1>
-      <p className="lead">{storage ? "Write a marker through a PVC, replace the consumer Pod, then check what the replacement can read from the same volume." : "Restore the reporting client’s path to its API and prove the worker is still excluded."}</p></div></header>
-    {route ? <SavedLab storage={storage} route={route} csrf={csrf} onOpen={onOpen} onSessionError={onSessionError} />
-      : <LabList storage={storage} csrf={csrf} onOpen={onOpen} onSessionError={onSessionError} />}
+    <header className="page-heading"><div><h1>{guidedLabs[kind].title}</h1>
+      <p className="lead">{guidedLabs[kind].ticket}</p></div></header>
+    {route ? <SavedLab kind={kind} route={route} csrf={csrf} onOpen={onOpen} onSessionError={onSessionError} />
+      : <LabList kind={kind} csrf={csrf} onOpen={onOpen} onSessionError={onSessionError} />}
   </div>;
 }
 
-function LabList({ csrf, onOpen, onSessionError, storage }: {csrf: string; onOpen: OpenLab; onSessionError: SessionError; storage: boolean}) {
-  const list = useSavedRecord<RunList>(collection(storage), onSessionError);
+function LabList({ csrf, onOpen, onSessionError, kind }: {csrf: string; onOpen: OpenLab; onSessionError: SessionError; kind: GuidedLab}) {
+  const list = useSavedRecord<RunList>(collection(kind), onSessionError);
   const mutation = useSavedMutation(onSessionError);
   const runs = list.data?.runs;
   const unfinished = runs?.find(run => run.status === "active");
   function start() {
     void mutation.run(async signal => {
       const run = await request<LiveLabRun>("/live-lab/runs", {
-        method: "POST", csrf, signal, body: {previous_run_id: runs?.[0]?.id, ...(storage && { lab_type: "storage-03" })},
+        method: "POST", csrf, signal, body: {previous_run_id: runs?.[0]?.id, ...(kind !== "live-lab" && {lab_type: guidedLabs[kind].type})},
       });
       if (!signal.aborted) onOpen({labId: run.id, eventId: null});
     });
@@ -178,7 +219,7 @@ function LabList({ csrf, onOpen, onSessionError, storage }: {csrf: string; onOpe
         <button className="button primary" onClick={() => onOpen({labId: unfinished.id, eventId: null})}>Resume live lab</button>
       </> : <>
         <h2>Before you start</h2>
-        <p>{storage ? "Use the approved disposable cluster with a suitable StorageClass and running provisioner. The verifier checks the class before preparing this run’s namespace." : "Use a terminal configured for the approved disposable cluster. Each new run gets its own training namespace and saved observations."}</p>
+        <p>{guidedLabs[kind].preparation}</p>
         {runs && <button className="button primary" disabled={mutation.pending} onClick={start}>{runs.length ? "Start another live lab" : "Start live lab"}</button>}
       </>}
       {mutation.error && <p className="notice error" role="alert">{mutation.error}</p>}
@@ -192,14 +233,15 @@ function LabList({ csrf, onOpen, onSessionError, storage }: {csrf: string; onOpe
   </>;
 }
 
-function SavedLab({ route, csrf, onOpen, onSessionError, storage }: {
-  storage: boolean; route: LiveLabRoute; csrf: string; onOpen: OpenLab; onSessionError: SessionError;
+function SavedLab({ route, csrf, onOpen, onSessionError, kind }: {
+  kind: GuidedLab; route: LiveLabRoute; csrf: string; onOpen: OpenLab; onSessionError: SessionError;
 }) {
   const path = `/live-lab/runs/${encodeURIComponent(route.labId)}`;
   const saved = useSavedRecord<LiveLabRun>(path, onSessionError);
   if (!saved.data) return saved.error ? <ReadError message={saved.error} retry={saved.retry} /> : <p role="status">Opening saved lab run…</p>;
   const run = saved.data;
-  if (run.lab_type === "practical" || storage !== storageRun(run)) return <p role="alert">Open this record from its matching lab in History.</p>;
+  if ((run.lab_type ?? "service") !== guidedLabs[kind].type) return <p role="alert">Open this record from its matching lab in History.</p>;
+  const storage = storageRun(run);
   const sources = (storage ? run.storage_practice_sources : run.service_practice_sources) ?? [];
   const practicePage = storage ? "/storage-practice" : "/service-practice";
   const sourceLinks = sources.length > 0 && <section className="live-lab-card" aria-label="Linked practical results">
@@ -223,10 +265,11 @@ function needsPreparation(run: LiveLabRun) {
 }
 
 function stepName(run: LiveLabRun) {
+  if (needsPreparation(run) && rolloutRun(run)) return "Review the terminal approval plan";
   return needsPreparation(run) ? "Prepare this run’s namespace" : run.next_stage ? stepFor(run, run.next_stage).name : "";
 }
 
-function stageCommand(run: LiveLabRun, stage: Exclude<Stage, "diagnose"> | "prepare") {
+function stageCommand(run: LiveLabRun, stage: Exclude<Stage, "diagnose"> | "prepare" | "plan") {
   if (!/^[a-z0-9-]{36}$/.test(run.id)) return null;
   return <pre aria-label="Local runner command"><code>{`.venv/bin/python scripts/cka-live-lab.py ${run.id} ${stage}`}</code></pre>;
 }
@@ -242,6 +285,16 @@ function RunSteps({ initial, path, csrf, onOpen, onSessionError, refresh }: {
   const active = run.status === "active" && next !== null;
   const diagnosis = [...run.events].reverse().find(event => event.stage === "diagnose");
   const fault = run.events.find(event => event.stage === "fault" && event.status === "verified");
+  const rollout = rolloutRun(run);
+  const synthetic = rollout && run.evidence_origin === "synthetic";
+  const hint = run.events.find(event => event.stage === "hint");
+  const stages = rollout ? rolloutStages : storageRun(run) ? storageStages : serviceStages;
+  function requestHint() {
+    void mutation.run(async signal => {
+      const updated = await request<LiveLabRun>(path + "/hint", {method: "POST", csrf, signal, body: {}});
+      if (!signal.aborted) setRun(updated);
+    });
+  }
   function submitChoice() {
     if (!choice) return;
     void mutation.run(async signal => {
@@ -253,27 +306,37 @@ function RunSteps({ initial, path, csrf, onOpen, onSessionError, refresh }: {
   }
   return <>
     <div className="live-lab-meta"><strong>{runStatus(run)}</strong><span>Fixture revision {run.fixture_revision}</span>
-      <span>Namespace <code>{run.namespace}</code></span><span>Run <code>{run.id}</code></span></div>
+      <span>Namespace <code>{run.namespace}</code></span><span>Run <code>{run.id}</code></span>
+      {rollout && <span>{hint ? "Recovery hint requested" : "No hint requested"}</span>}</div>
+    {rollout && <RolloutObservations run={run} onOpen={eventId => onOpen({labId: run.id, eventId})} />}
     {active && <section className="live-lab-card" aria-label="Current lab step">
       <p className="eyebrow">CURRENT STEP</p><h2>{stepName(run)}</h2>
-      <p>{needsPreparation(run)
-        ? "Run the preparation command in your operator terminal. It checks the approved cluster and prepares the namespace shown above for this run."
+      <p>{rollout && needsPreparation(run)
+        ? "Print the exact context, API endpoint, proposed namespace, preloaded image and cleanup scope in your terminal. Approve this run there before preparing its namespace."
+        : needsPreparation(run) ? "Run the preparation command in your operator terminal. It checks the approved cluster and prepares the namespace shown above for this run."
         : stepFor(run, next).instruction}</p>
       {latest?.status === "blocked" && <div className="live-lab-blocked" role="status">
-        <h3>Check blocked</h3><p>{blockedMessage(latest)}</p>
+        <h3>Check blocked</h3><p>{blockedMessage(latest, run)}</p>
         <button className="text-button" onClick={() => onOpen({labId: run.id, eventId: latest.id})}>Inspect blocked check</button>
       </div>}
+      {rollout && next === "diagnose" && fault && <RolloutInspection event={fault} />}
       {next === "diagnose" ? <form onSubmit={event => {event.preventDefault(); submitChoice();}}>
-        <fieldset disabled={mutation.pending}><legend>What caused the outage?</legend>
-          {Object.entries(choices).map(([value, text]) => <label key={value}><input type="radio" name="lab-diagnosis"
+        <fieldset disabled={mutation.pending}><legend>{rollout ? "Which recovery action will you take?" : "What caused the outage?"}</legend>
+          {Object.entries(rollout ? rolloutChoices : choices).map(([value, text]) => <label key={value}><input type="radio" name="lab-diagnosis"
             checked={choice === value} onChange={() => setChoice(value as Choice)} />{text}</label>)}
         </fieldset>
-        <button className="button primary" type="submit" disabled={!choice || mutation.pending}>Save diagnosis</button>
-        {diagnosis && <div className="live-lab-blocked" role="status"><h3>Revisit your diagnosis</h3>
-          <p>Your previous choice was {choiceText(diagnosis.fields.choice)}. Compare the Service selector, ready API replicas and endpoint count in the fault observation.</p>
+        <button className="button primary" type="submit" disabled={!choice || mutation.pending}>{rollout ? "Save recovery action" : "Save diagnosis"}</button>
+        {rollout && (hint ? <p role="status">Hint used · {rolloutHint}</p> :
+          <button type="button" className="text-button" disabled={mutation.pending} onClick={requestHint}>Show one hint</button>)}
+        {diagnosis && <div className="live-lab-blocked" role="status"><h3>{rollout ? "Revisit your recovery action" : "Revisit your diagnosis"}</h3>
+          <p>Your previous choice was {choiceText(diagnosis.fields.choice, rollout)}. {rollout ? "Inspect which revision still has ready replicas." : "Compare the Service selector, ready API replicas and endpoint count in the fault observation."}</p>
           {fault && <button type="button" className="text-button" onClick={() => onOpen({labId: run.id, eventId: fault.id})}>Review fault observation</button>}
         </div>}
-      </form> : <>
+      </form> : synthetic ? <p>This run uses a disposable test fixture. Refresh after the next simulated observation.</p>
+        : rollout && needsPreparation(run) ? <>
+          <p>From the checkout, print the read-only plan</p>{stageCommand(run, "plan")}
+          <p>After approval, follow the preparation instructions in the terminal and refresh this run.</p>
+        </> : <>
         {needsPreparation(run) && <p>If preparation stops, follow the reason printed in the terminal and retry the same command. Keep the same run ID.</p>}
         {next === "preflight" && !run.preparation_status && <p>In the local terminal, use the operator-approved <code>LAB_CONTEXT</code>, <code>LAB_API_ENDPOINT</code>, <code>LAB_WITNESS_NAMESPACE</code> and <code>LAB_APPROVED_RUN</code>. The run approval and namespace annotation must match this run ID. Preflight only reads the cluster.</p>}
         <p>From the checkout, run</p>{stageCommand(run, needsPreparation(run) ? "prepare" : next)}
@@ -282,33 +345,35 @@ function RunSteps({ initial, path, csrf, onOpen, onSessionError, refresh }: {
       <div className="button-row"><button className="button secondary" disabled={mutation.pending} onClick={refresh}>Refresh observations</button></div>
       {mutation.error && <p role="alert" className="notice error">{mutation.error}</p>}
     </section>}
+    {run.status === "rehearsed" && <p className="live-lab-complete">Rehearsal complete. The saved observations and cleanup used a synthetic fixture.</p>}
     {run.status === "passed" && <p className="live-lab-complete">{storageRun(run) ? "Live storage lab passed. The replacement Pod read the marker from the original claim and volume; cleanup was verified." : "Live lab passed. Recovery and cleanup were verified by the local runner."}</p>}
     {run.status === "abandoned" && <p>The lab was closed after early cleanup. Your recorded observations remain available.</p>}
     <details className="live-lab-card"><summary>All lab steps</summary><ol>
       {run.preparation_status && <li aria-current={needsPreparation(run) ? "step" : undefined}>Prepare this run’s namespace{needsPreparation(run) ? " · Current" : ""}</li>}
-      {(Object.keys(storageRun(run) ? storageStages : serviceStages) as Stage[]).map(stage =>
+      {(Object.keys(stages) as Stage[]).filter(stage => stage !== "hint").map(stage =>
         <li key={stage} aria-current={next === stage && !needsPreparation(run) ? "step" : undefined}>
           {stepFor(run, stage).name}{next === stage && !needsPreparation(run) ? " · Current" : ""}
         </li>)}</ol></details>
     <section className="live-lab-card" aria-label="Run history"><h2>Run history</h2>
       {run.events.length ? <ol className="live-lab-events">{run.events.map((event, index) => <li key={event.id}>
-        <span>{stepFor(run, event.stage).name} · {eventLabel(event)}</span>
+        <span>{stepFor(run, event.stage).name} · {eventLabel(event, run)}</span>
         <button className="text-button" onClick={() => onOpen({labId: run.id, eventId: event.id})}>
-          {event.stage === "diagnose" ? "Open diagnosis" : "Open observation"} {index + 1}
+          {event.stage === "hint" ? "Open hint" : event.stage === "diagnose" ? (rollout ? "Open recovery choice" : "Open diagnosis") : "Open observation"} {index + 1}
         </button>
       </li>)}</ol> : <p>Awaiting the first runner observation.</p>}
     </section>
     {active && next !== "cleanup" && run.events.some(event => event.stage === "preflight" && event.status === "verified") &&
       <details className="live-lab-card"><summary>Clean up early</summary>
         <p>Cleanup removes only this run’s owned resources and retains the training namespace. A successful early cleanup closes the run before completion.</p>
-        {stageCommand(run, "cleanup")}
+        {synthetic ? <p>Use the rehearsal fixture to verify cleanup for this run.</p> : stageCommand(run, "cleanup")}
       </details>}
     <button className="text-button" onClick={() => onOpen(null)}>Back to saved lab runs</button>
   </>;
 }
 
-function choiceText(value: unknown) {
-  return typeof value === "string" && Object.hasOwn(choices, value) ? choices[value as Choice] : "Unknown selection";
+function choiceText(value: unknown, isRollout = false) {
+  const labels: Record<string, string> = isRollout ? rolloutChoices : choices;
+  return typeof value === "string" && Object.hasOwn(labels, value) ? labels[value] : "Unknown selection";
 }
 
 function displayField(value: unknown) {
@@ -318,14 +383,18 @@ function displayField(value: unknown) {
 }
 
 function EventRecord({ event, run }: {event: LabEvent; run: LiveLabRun}) {
-  const fields = Object.entries(event.fields).filter(([, value]) => value != null);
+  const rollout = rolloutRun(run);
+  const fields = Object.entries(event.fields).filter(([key, value]) => key !== "evidence_origin" && value != null);
   return <article className="live-lab-card" aria-label="Saved lab record">
-    <span className={event.status === "verified" ? "badge teal" : "badge"}>{eventLabel(event)}</span>
+    <span className={event.status === "verified" ? "badge teal" : "badge"}>{eventLabel(event, run)}</span>
     <h2>{stepFor(run, event.stage).name}</h2><p>Recorded {when(event.at)}</p>
-    {event.status === "answered" ? <><p>Your choice · {choiceText(event.fields.choice)}</p>
-      <p>{event.fields.correct ? "Correct diagnosis." : "Revisit the fault observation and try again."}</p></>
+    {rollout && <p>Fixture revision {run.fixture_revision} · Namespace <code>{run.namespace}</code>
+      {event.status !== "verified" && run.evidence_origin && <> · {rolloutOrigin(run)}</>}</p>}
+    {rollout && event.status === "assisted" ? <p>{rolloutHint}</p>
+      : event.status === "answered" ? <><p>Your choice · {choiceText(event.fields.choice, rollout)}</p>
+      <p>{rollout && event.fields.correct ? "Recovery action accepted." : event.fields.correct ? "Correct diagnosis." : "Revisit the fault observation and try again."}</p></>
       : <>
-        {event.status === "blocked" && <p>{blockedMessage(event)}</p>}
+        {event.status === "blocked" && <p>{blockedMessage(event, run)}</p>}
         {storageRun(run) && event.status === "verified" && event.stage === "replace" &&
           <p>The reader has a different Pod UID and recovered the saved marker through the same claim and bound volume. Compare the UIDs with the writer observation.</p>}
         {storageRun(run) && event.status === "verified" && event.stage === "cleanup" && event.fields.backing_disposition === "retained" &&
