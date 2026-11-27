@@ -18,7 +18,7 @@ import type { EnrollmentProgress,
   EnrolledLesson } from "../lib/types";
 type Controls = { csrf: string; onSessionError: (error: unknown) => Promise<boolean> };
 export type CourseLocation = { id: string; page: "overview" | "completion" | "resume" | "lessons" | "attempts" | "recheck-coach" | "criterion-evidence"; target: string;
-  finding?: string; criterionPhase?: CriterionPhase; checkNumber?: number; recheck?: string };
+  sourceAttempt?: string; selectedQuestion?: string; criterionItem?: string; finding?: string; criterionPhase?: CriterionPhase; checkNumber?: number; recheck?: string };
 export const catalogHref = "#certifications";
 const encode = encodeURIComponent;
 
@@ -40,6 +40,16 @@ export function courseLocation(hash: string, search: string): "catalog" | "inval
     if (!id) return "invalid";
     if (page === "coach" && target && !more.length) return { id, page: "overview", target };
     if ((page === "completion" || page === "criterion-evidence") && !target && !more.length) return { id, page, target: "" };
+    if (page === "criterion-evidence" && target && more[0]) {
+      if (more.length === 1) return { id, page, target, criterionItem: more[0] };
+      if (more.length === 4 && more[1] === "from" && more[2] && more[3]) {
+        return { id, page, target, criterionItem: more[0], sourceAttempt: more[2], selectedQuestion: more[3] };
+      }
+      return "invalid";
+    }
+    if (page === "attempts" && target && more.length === 2 && more[0] === "for-criterion" && more[1]) {
+      return { id, page, target, selectedQuestion: more[1] };
+    }
     if (page === "attempts" && target && more[0] === "findings" && more[1]) {
       const finding = more[1];
       if (more.length === 2) return { id, page, target, finding };
@@ -129,7 +139,7 @@ function EnrollmentWorkspace({ route, csrf, onSessionError, onDirty }: Controls 
   const {course, lessons, attempts, study_path: studyPath} = state.data;
   const hasCoach = course.vendor_id === "microsoft" && course.certification_id === "ai-103"
     && course.exam_version === "2026-04-16" && course.enrolled_revision === 3;
-  if (!hasCoach && ((route.page === "overview" && route.target) || route.page === "completion" || route.page === "recheck-coach" || route.page === "criterion-evidence" || route.finding)) {
+  if (!hasCoach && ((route.page === "overview" && route.target) || route.page === "completion" || route.page === "recheck-coach" || route.page === "criterion-evidence" || route.finding || route.selectedQuestion)) {
     return <><h1>Course link unavailable</h1><a href={root}>Course overview</a></>;
   }
   const pathIndex = studyPath?.indexOf(route.target) ?? -1;
@@ -150,12 +160,13 @@ function EnrollmentWorkspace({ route, csrf, onSessionError, onDirty }: Controls 
       <a className="text-button" href={catalogHref}>Switch course</a></nav>
     {route.page === "recheck-coach" ? coach
       : route.page === "criterion-evidence" ? <>
-        <CourseHeading title="My AI-103 evidence by criterion" context={context} />
-        <CriterionEvidence path={api + "/criterion-evidence"} onSessionError={onSessionError} />
+        {!route.criterionItem && <CourseHeading title="My AI-103 evidence by criterion" context={context} />}
+        <CriterionEvidence path={api + "/criterion-evidence"} root={root} formId={route.target} itemId={route.criterionItem}
+          sourceAttempt={route.sourceAttempt} selectedQuestion={route.selectedQuestion} csrf={csrf} onSessionError={onSessionError} />
       </>
       : route.page === "completion" ? <CourseRecord progress={state.data} root={root} />
       : route.page === "lessons" ? <PortableLesson id={route.target} nextLesson={nextLesson} openLesson={openLesson} api={api} root={root} courseTitle={course.title} csrf={csrf} onSessionError={onSessionError} />
-      : route.page === "attempts" ? <EnrollmentPractice root={root} path={api + "/attempts/" + encode(route.target)} finding={route.finding}
+      : route.page === "attempts" ? <EnrollmentPractice root={root} path={api + "/attempts/" + encode(route.target)} finding={route.finding} selectedQuestion={route.selectedQuestion}
         criterionPhase={route.criterionPhase} checkNumber={route.checkNumber} courseTitle={course.title} csrf={csrf} onDirty={onDirty} onSessionError={onSessionError} />
       : <>
         <CourseHeading title={course.title} context={context} />

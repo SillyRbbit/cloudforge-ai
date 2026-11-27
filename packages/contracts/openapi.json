@@ -2281,6 +2281,98 @@
         "title": "CreateAttemptInput",
         "type": "object"
       },
+      "CriterionAssessmentPreview": {
+        "properties": {
+          "previous_attempt_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Attempt Id"
+          },
+          "question_count": {
+            "title": "Question Count",
+            "type": "integer"
+          },
+          "resume_attempt_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resume Attempt Id"
+          },
+          "time_limit_seconds": {
+            "title": "Time Limit Seconds",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "previous_attempt_id",
+          "resume_attempt_id",
+          "question_count",
+          "time_limit_seconds"
+        ],
+        "title": "CriterionAssessmentPreview",
+        "type": "object"
+      },
+      "CriterionAssessmentSelection": {
+        "properties": {
+          "previous_attempt_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Attempt Id"
+          },
+          "resume_attempt_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resume Attempt Id"
+          }
+        },
+        "required": [
+          "previous_attempt_id",
+          "resume_attempt_id"
+        ],
+        "title": "CriterionAssessmentSelection",
+        "type": "object"
+      },
+      "CriterionAssessmentTarget": {
+        "properties": {
+          "attempt_id": {
+            "title": "Attempt Id",
+            "type": "string"
+          },
+          "question_id": {
+            "title": "Question Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "attempt_id",
+          "question_id"
+        ],
+        "title": "CriterionAssessmentTarget",
+        "type": "object"
+      },
       "CriterionCheck": {
         "properties": {
           "answer": {
@@ -2439,6 +2531,16 @@
       },
       "CriterionEvidenceRow": {
         "properties": {
+          "assessment_preview": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CriterionAssessmentPreview"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "form_id": {
             "title": "Form Id",
             "type": "string"
@@ -14545,6 +14647,73 @@
           }
         },
         "summary": "Read Criterion Evidence"
+      }
+    },
+    "/v1/enrollments/{enrollment_id}/criterion-evidence/{form_id}/{item_id}/start": {
+      "post": {
+        "operationId": "open_criterion_assessment_v1_enrollments__enrollment_id__criterion_evidence__form_id___item_id__start_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "enrollment_id",
+            "required": true,
+            "schema": {
+              "title": "Enrollment Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "form_id",
+            "required": true,
+            "schema": {
+              "title": "Form Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CriterionAssessmentSelection"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CriterionAssessmentTarget"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Open Criterion Assessment"
       }
     },
     "/v1/enrollments/{enrollment_id}/foundry-lab/attempts": {

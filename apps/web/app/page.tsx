@@ -865,7 +865,7 @@ export default function Home() {
     mainRef.current?.focus();
   }}>Skip to main content</a>;
 
-  if (loading) return <div className="boot-screen"><Brand /><main id="main-content"><div className="loading-line" aria-hidden="true" /><h1>Opening your workspace</h1><p role="status">Connecting to your saved learning progress…</p></main></div>;
+  if (loading || (busy === "auth" && session?.user)) return <div className="boot-screen"><Brand /><main id="main-content"><div className="loading-line" aria-hidden="true" /><h1>Opening your workspace</h1><p role="status">Connecting to your saved learning progress…</p></main></div>;
 
   if (!session || !session.user) return <div className="auth-shell">
     {skipLink}

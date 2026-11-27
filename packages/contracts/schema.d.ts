@@ -944,6 +944,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/enrollments/{enrollment_id}/criterion-evidence/{form_id}/{item_id}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Open Criterion Assessment */
+        post: operations["open_criterion_assessment_v1_enrollments__enrollment_id__criterion_evidence__form_id___item_id__start_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/enrollments/{enrollment_id}/foundry-lab/attempts": {
         parameters: {
             query?: never;
@@ -2639,6 +2656,31 @@ export interface components {
              */
             lesson_id: string;
         };
+        /** CriterionAssessmentPreview */
+        CriterionAssessmentPreview: {
+            /** Previous Attempt Id */
+            previous_attempt_id: string | null;
+            /** Question Count */
+            question_count: number;
+            /** Resume Attempt Id */
+            resume_attempt_id: string | null;
+            /** Time Limit Seconds */
+            time_limit_seconds: number;
+        };
+        /** CriterionAssessmentSelection */
+        CriterionAssessmentSelection: {
+            /** Previous Attempt Id */
+            previous_attempt_id: string | null;
+            /** Resume Attempt Id */
+            resume_attempt_id: string | null;
+        };
+        /** CriterionAssessmentTarget */
+        CriterionAssessmentTarget: {
+            /** Attempt Id */
+            attempt_id: string;
+            /** Question Id */
+            question_id: string;
+        };
         /** CriterionCheck */
         CriterionCheck: {
             /** Answer */
@@ -2691,6 +2733,7 @@ export interface components {
         };
         /** CriterionEvidenceRow */
         CriterionEvidenceRow: {
+            assessment_preview?: components["schemas"]["CriterionAssessmentPreview"] | null;
             /** Form Id */
             form_id: string;
             /** Form Title */
@@ -7495,6 +7538,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CriterionEvidenceView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    open_criterion_assessment_v1_enrollments__enrollment_id__criterion_evidence__form_id___item_id__start_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                enrollment_id: string;
+                form_id: string;
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CriterionAssessmentSelection"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CriterionAssessmentTarget"];
                 };
             };
             /** @description Validation Error */

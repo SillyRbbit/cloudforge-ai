@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
-import { useSavedRecord } from "../lib/use-saved-record";
-import type { CriterionEvidenceView } from "../lib/types";
+import { useEffect, useRef, useState } from "react";
+import { request } from "../lib/api";
+import { useSavedMutation, useSavedRecord } from "../lib/use-saved-record";
+import type { CriterionAssessmentTarget, CriterionEvidenceView } from "../lib/types";
 import styles from "./criterion-evidence.module.css";
 
 type Criterion = CriterionEvidenceView["domains"][number]["criteria"][number];
@@ -51,7 +52,19 @@ function RecordedAt({ event }: { event: Evidence }) {
   return <time dateTime={date.toISOString()}>{dateFormat.format(date)}</time>;
 }
 
-function CriterionRow({ criterion }: { criterion: Criterion }) {
+export function criterionEvidencePath(root: string, form: string, item: string, source?: { attempt: string; question: string }) {
+  const criterion = root + "/criterion-evidence/" + encodeURIComponent(form) + "/" + encodeURIComponent(item);
+  return source ? criterion + "/from/" + encodeURIComponent(source.attempt) + "/" + encodeURIComponent(source.question) : criterion;
+}
+
+function assessmentScope(preview: NonNullable<Criterion["assessment_preview"]>) {
+  const minutes = Math.floor(preview.time_limit_seconds / 60);
+  const seconds = preview.time_limit_seconds % 60;
+  const limit = [minutes && minutes + " min", seconds && seconds + " sec"].filter(Boolean).join(" ");
+  return `${preview.question_count} questions · ${limit} time limit`;
+}
+
+function CriterionRow({ criterion, root }: { criterion: Criterion; root: string }) {
   const { latest, history, independent_passes: independent } = criterion;
   const assessment = history.find(event => event.kind === "assessment");
   const assessments = history.filter(event => event.kind === "assessment").reverse();
@@ -67,7 +80,12 @@ function CriterionRow({ criterion }: { criterion: Criterion }) {
         {latest.kind === "delayed" && <a href={latest.href}>Latest delayed recheck · Check {latest.number}</a>}
         {assessment && <a href={assessment.href}>Latest assessment finding · {assessmentGrade(assessment)}</a>}
         {latest.coach_href && <a href={latest.coach_href}>Coach me from this recheck</a>}
-      </> : <span className={styles.muted}>Unassessed</span>}
+      </> : <><span className={styles.muted}>Unassessed</span>
+        {criterion.assessment_preview && <>
+          <span>{assessmentScope(criterion.assessment_preview)}</span>
+          <a href={criterionEvidencePath(root, criterion.form_id, criterion.item_id)}>Assess this criterion</a>
+        </>}
+      </>}
     </div>
     <div className={styles.independent}>{independent.map(event =>
       <div key={event.href}><span>Independent delayed evidence</span><a href={event.href}>Fresh first unassisted pass</a><RecordedAt event={event} /></div>
@@ -86,8 +104,51 @@ function CriterionRow({ criterion }: { criterion: Criterion }) {
   </article>;
 }
 
-export function CriterionEvidence({ path, onSessionError }: {
-  path: string; onSessionError: (error: unknown) => Promise<boolean>;
+type EvidenceProps = {
+  path: string; root: string; csrf: string; onSessionError: (error: unknown) => Promise<boolean>;
+};
+
+function SelectedCriterion({ criterion, root, path, csrf, onSessionError, reload, pinned }: EvidenceProps & {
+  criterion: Criterion; reload: () => void; pinned?: Evidence;
+}) {
+  const mutation = useSavedMutation(onSessionError);
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { heading.current?.focus({ preventScroll: true }); }, []);
+  const preview = criterion.assessment_preview;
+  function openAssessment() {
+    if (!preview) return;
+    void mutation.run(async signal => {
+      const start = await request<CriterionAssessmentTarget>(
+        path + "/" + encodeURIComponent(criterion.form_id) + "/" + encodeURIComponent(criterion.item_id) + "/start",
+        { method: "POST", csrf, signal, body: {
+          previous_attempt_id: preview.previous_attempt_id, resume_attempt_id: preview.resume_attempt_id,
+        } });
+      if (!signal.aborted) window.location.hash = root + "/attempts/" + encodeURIComponent(start.attempt_id)
+        + "/for-criterion/" + encodeURIComponent(start.question_id);
+    });
+  }
+  return <>
+    <a href={root + "/criterion-evidence"}>All criterion evidence</a>
+    <div className="page-heading"><div><p className="eyebrow">{criterion.form_title} · {criterion.objective_id}</p>
+      <h1 ref={heading} tabIndex={-1}>{criterion.title}</h1></div></div>
+    {pinned && <p className="course-start">Selected submission · {assessmentGrade(pinned)} · <RecordedAt event={pinned} />
+      {" "}<a href={pinned.href}>Open my scored finding</a></p>}
+    {preview ? <section className="course-start" aria-label="Assessment preview">
+      <h2>{criterion.form_title}</h2>
+      <p>{assessmentScope(preview)}</p>
+      <p>{preview.resume_attempt_id
+        ? "Resume the full assessment with your saved answers and original deadline."
+        : "You’ll take the full assessment. The timer begins when you start."}</p>
+      <button className="button primary" onClick={openAssessment} disabled={mutation.pending || mutation.conflict}>
+        {preview.resume_attempt_id ? "Resume assessment" : "Start assessment"}</button>
+      {mutation.error && <p role="alert" className="notice error">{mutation.error}{" "}
+        {mutation.conflict && <button className="text-button" onClick={reload}>Refresh preview</button>}</p>}
+    </section> : <CriterionRow criterion={criterion} root={root} />}
+  </>;
+}
+
+export function CriterionEvidence({ path, root, formId, itemId, sourceAttempt, selectedQuestion, csrf, onSessionError }: EvidenceProps & {
+  formId: string; itemId?: string; sourceAttempt?: string; selectedQuestion?: string;
 }) {
   const saved = useSavedRecord<CriterionEvidenceView>(path, onSessionError);
   const [domainId, setDomainId] = useState("");
@@ -95,6 +156,16 @@ export function CriterionEvidence({ path, onSessionError }: {
   if (!saved.data) return saved.error ? <div role="alert" className="notice error">{saved.error}{" "}
     <button className="text-button" onClick={saved.retry}>Reload evidence</button></div> : <p role="status">Loading criterion evidence…</p>;
   const domains = saved.data.domains;
+  if (itemId) {
+    const criterion = domains.flatMap(domain => domain.criteria).find(row => row.item_id === itemId && row.form_id === formId);
+    if (!criterion) return <p role="alert">This criterion is unavailable. <a href={root + "/criterion-evidence"}>All criterion evidence</a></p>;
+    const sourceHref = sourceAttempt && selectedQuestion
+      ? root + "/attempts/" + encodeURIComponent(sourceAttempt) + "/findings/" + encodeURIComponent(selectedQuestion) : undefined;
+    const pinned = sourceHref ? criterion.history.find(e => e.kind === "assessment" && e.href === sourceHref) : undefined;
+    if (sourceHref && !pinned) return <p role="alert">This criterion has no such saved finding. <a href={root + "/criterion-evidence"}>All criterion evidence</a></p>;
+    return <SelectedCriterion criterion={criterion} pinned={pinned} root={root} path={path} csrf={csrf}
+      onSessionError={onSessionError} reload={saved.retry} />;
+  }
   const visible = domains.filter(domain => !domainId || domain.id === domainId).map(domain =>
     ({ ...domain, criteria: domain.criteria.filter(criterion => matches(criterion, filter)) })).filter(domain => domain.criteria.length);
   const count = visible.reduce((total, domain) => total + domain.criteria.length, 0);
@@ -112,7 +183,7 @@ export function CriterionEvidence({ path, onSessionError }: {
     <p role="status" className={styles.count}>{count} of {total} criteria shown</p>
     {visible.map(domain => <section key={domain.id} aria-label={domain.title} className={styles.domain}>
       <h2>{domain.title}</h2>{domain.criteria.map(criterion =>
-        <CriterionRow key={criterion.item_id} criterion={criterion} />)}
+        <CriterionRow key={criterion.item_id} criterion={criterion} root={root} />)}
     </section>)}
     {!count && <div className={styles.empty}><p>No criteria match these filters.</p>
       <button className="button secondary" onClick={() => { setDomainId(""); setFilter("all"); }}>Clear filters</button></div>}
