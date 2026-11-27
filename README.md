@@ -201,9 +201,19 @@ npm run test:e2e
 
 The browser-test launcher creates a fresh disposable database under `work/`, starts loopback test ports 3001/8001, runs the tests, stops those services and removes only its generated database directory. It never resets `.data/cloudforge.sqlite3`. Test reports/traces are ignored by Git; the fixtures use synthetic accounts. Read `IMPLEMENTATION_STATUS.md` for actual verified results and limitations.
 
-Pull requests run both full jobs. The `verify` job checks CI selection rules, content, the API, upgrades, generated contracts and TypeScript. The `browser` job builds the production frontend for the disposable API and runs all browser scenarios with two Playwright workers.
+Pull requests run full verification. The `verify` job checks CI selection rules, content, the API, upgrades, generated contracts and TypeScript. Four `browser shard N/4` jobs each build the production frontend for the disposable API and run one partition of the browser suite with two Playwright workers. All scenarios remain covered, including desktop, emulated mobile and real process restarts. Each shard has its own runner and disposable data. A newer commit cancels superseded runs for the same PR; pushes to `main` do not cancel an active run.
 
-On a push to `main`, GitHub checks the latest PR run for the exact head of the merged same-repository pull request. Both jobs must have passed in the same attempt. The successful full-browser step records the synthetic merge commit checked out for the PR. If its Git tree matches the pushed tree, the post-merge job builds the merged app and checks real owner setup, saved progress, sign-out and sign-in. Direct pushes, changed trees and unavailable verification evidence run both full jobs. The post-merge job summary reports the reason.
+The stable `browser` check reads the current run attempt's jobs and requires every expected shard and its actual test step to have explicitly succeeded on the same checked-out commit. Missing, duplicate, skipped, cancelled and failed shards are rejected. Shards run to completion independently, so one failing shard does not cancel the others.
+
+On a push to `main`, GitHub checks the latest PR run for the exact head of the merged same-repository pull request. Verification, the browser gate and all four shards must have passed in the same attempt. Each successful shard step records the synthetic merge commit checked out for the PR. If that commit's Git tree matches the pushed tree, only one browser smoke job builds the merged app and checks real owner setup, saved progress, sign-out and sign-in. Direct pushes, changed trees and unavailable verification evidence run full verification and all four shards. The post-merge job summary reports the reason.
+
+Before an authorized merge, use the read-only guard with the PR number and its full expected head SHA:
+
+```sh
+python3 -m scripts.check_pr_ci <PR> --repo SillyRbbit/cloudforge-ai --head <full-expected-head-SHA>
+```
+
+Require exit 0, then use that same SHA with `gh pr merge --match-head-commit`. The guard verifies the latest full workflow, every required job and shard step, and that the tested merge contains the PR's current base and expected head. A watcher exiting does not prove success. The guard does not merge or change repository settings. GitHub reported branch protection unavailable on this private repository's current plan on November 26, 2026; this procedure cannot prevent a manual bypass.
 
 To reproduce the browser job in a test checkout after installing Chromium:
 
@@ -214,7 +224,9 @@ CLOUDFORGE_TEST_BUILT_WEB_DIR=apps/web npm run test:e2e
 
 Append `-- --smoke` to the production browser test command to run the startup and sign-in check alone.
 
-If the browser step fails, GitHub retains its Playwright trace, screenshot when available, and server log in the workflow run’s artifacts for seven days. Use **Re-run failed jobs** to repeat browser verification independently of a successful API job.
+To reproduce one shard, append `-- --shard=1/4` (substitute 2, 3 or 4). The launcher forwards Playwright arguments; `--smoke` cannot be combined with other selectors. Local shard commands share test ports, so run them sequentially or in separate machines/containers.
+
+If a browser step fails or is cancelled, the workflow attempts to retain its Playwright trace, screenshot when available, and server log in separately named shard artifacts for seven days. A hard job timeout can prevent artifact upload. Use **Re-run all jobs** when a fresh complete CI receipt is needed: the gates deliberately do not combine evidence from different attempts.
 
 The optional PostgreSQL backend suite accepts `CLOUDFORGE_TEST_DATABASE_URL` and **resets tables** in that explicitly named disposable database. Its name must begin `cloudforge_test`. Never set that variable to personal application data. `tests/integration/test_postgres.py` uses a separately named `CLOUDFORGE_TEST_POSTGRES_URL` and requires an empty database ending `_test`; it provides an additional concurrency/persistence smoke check.
 

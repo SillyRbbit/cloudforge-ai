@@ -1,11 +1,9 @@
 """Select smoke testing only when the merged Git tree passed full PR verification."""
-import json
 import os
-import re
 import subprocess
 from pathlib import Path
 
-SHA = re.compile(r"[0-9a-f]{40}")
+from scripts.ci_checks import SHA, full_run_revision, github_api, latest_pr_run, run_jobs
 
 
 def select_checks(repo, commit, tree, api):
@@ -23,31 +21,21 @@ def select_checks(repo, commit, tree, api):
 
     # Check the newest run, including incomplete and unsuccessful runs. An older
     # success must never override a newer failure for the same feature commit.
-    runs = api(f"actions/workflows/ci.yml/runs?event=pull_request&head_sha={head}&per_page=1")["workflow_runs"]
-    if not runs:
-        return False, "No pull request run was found."
-    run = runs[0]
-    if (run["event"] != "pull_request" or run["path"] != ".github/workflows/ci.yml"
-            or run["head_sha"] != head or run["status"] != "completed" or run["conclusion"] != "success"
-            or (run["head_repository"] or {}).get("full_name") != repo):
+    run = latest_pr_run(repo, head, api)
+    if run is None:
         return False, "The latest pull request run could not establish a full pass."
 
-    jobs = api(f"actions/runs/{run['id']}/attempts/{run['run_attempt']}/jobs")["jobs"]
-    passed = {job["name"]: job for job in jobs if job["conclusion"] == "success"}
-    if not {"verify", "browser"} <= passed.keys():
-        return False, "Both verification jobs must have passed in the same attempt."
+    revision = full_run_revision(run_jobs(run, api))
+    if revision is None:
+        return False, "Verification, browser gate and all four shards must pass in the same attempt."
 
     # The REST run head is the branch tip. The PR checkout actually tests
-    # github.sha, a synthetic merge commit recorded in the full browser step.
-    marker = re.compile(rf"Full browser suite for PR #{pr['number']} at ([0-9a-f]{{40}})")
-    for step in passed["browser"]["steps"]:
-        receipt = marker.fullmatch(step["name"])
-        if step["conclusion"] == "success" and receipt:
-            tested = api(f"git/commits/{receipt[1]}")
-            parents = tested["parents"]
-            if (tested["sha"] == receipt[1] and len(parents) == 2 and parents[1]["sha"] == head
-                    and SHA.fullmatch(tree) and tested["tree"]["sha"] == tree):
-                return True, f"PR #{pr['number']} run {run['id']} passed both jobs on merged tree {tree}."
+    # github.sha, a synthetic merge commit recorded in every full shard step.
+    tested = api(f"git/commits/{revision}")
+    parents = tested["parents"]
+    if (tested["sha"] == revision and len(parents) == 2 and parents[1]["sha"] == head
+            and SHA.fullmatch(tree) and tested["tree"]["sha"] == tree):
+        return True, f"PR #{pr['number']} run {run['id']} passed verification and all four shards on merged tree {tree}."
     return False, "The full browser check did not prove that it tested the merged tree."
 
 
@@ -56,9 +44,7 @@ def main():
     commit = os.environ["GITHUB_SHA"]
 
     def api(path):
-        result = subprocess.run(["gh", "api", f"repos/{repo}/{path}"], capture_output=True,
-                                text=True, check=True, timeout=12)
-        return json.loads(result.stdout)
+        return github_api(repo, path)
 
     try:
         tree = subprocess.check_output(["git", "rev-parse", f"{commit}^{{tree}}"], text=True).strip()
@@ -70,6 +56,7 @@ def main():
     print(f"Post-merge checks: {mode}. {reason}")
     with Path(os.environ["GITHUB_OUTPUT"]).open("a") as output:
         output.write(f"mode={mode}\n")
+        output.write("shards=[1]\n" if reuse else "shards=[1,2,3,4]\n")
     with Path(os.environ["GITHUB_STEP_SUMMARY"]).open("a") as summary:
         summary.write(f"**Post-merge checks: {mode}.** {reason}\n")
 
