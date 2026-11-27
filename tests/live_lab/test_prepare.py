@@ -25,6 +25,7 @@ class ManagedPreparationTests(unittest.TestCase):
         self.events = []
         self.writes = []
         self.target_env = {
+            "CLOUDFORGE_KUBECTL": lab.local_kubectl(),
             "LAB_CONTEXT": "local-disposable", "LAB_API_ENDPOINT": "https://127.0.0.1:16443",
             "LAB_WITNESS_NAMESPACE": "witness", "LAB_CLUSTER_UID": self.cluster,
             "KUBECONFIG": self.enterContext(tempfile.NamedTemporaryFile()).name,
