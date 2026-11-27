@@ -927,6 +927,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/enrollments/{enrollment_id}/criterion-evidence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Criterion Evidence */
+        get: operations["read_criterion_evidence_v1_enrollments__enrollment_id__criterion_evidence_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/enrollments/{enrollment_id}/foundry-lab/attempts": {
         parameters: {
             query?: never;
@@ -2637,6 +2654,65 @@ export interface components {
              * @enum {string}
              */
             outcome: "incorrect" | "first_unassisted" | "assisted" | "correction" | "repeat";
+        };
+        /** CriterionEvidenceDomain */
+        CriterionEvidenceDomain: {
+            /** Criteria */
+            criteria: components["schemas"]["CriterionEvidenceRow"][];
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+        };
+        /** CriterionEvidenceEvent */
+        CriterionEvidenceEvent: {
+            /** Checked At */
+            checked_at: number | null;
+            /** Coach Href */
+            coach_href: string | null;
+            /** Hint Used */
+            hint_used: boolean | null;
+            /** Href */
+            href: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "assessment" | "immediate" | "delayed";
+            /** Number */
+            number: number | null;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "met" | "missed" | "incorrect" | "assisted" | "correction" | "repeat" | "first_unassisted";
+            /** Source Href */
+            source_href: string;
+        };
+        /** CriterionEvidenceRow */
+        CriterionEvidenceRow: {
+            /** Form Id */
+            form_id: string;
+            /** Form Title */
+            form_title: string;
+            /** History */
+            history: components["schemas"]["CriterionEvidenceEvent"][];
+            /** Independent Passes */
+            independent_passes: components["schemas"]["CriterionEvidenceEvent"][];
+            /** Item Id */
+            item_id: string;
+            /** Item Revision */
+            item_revision: number;
+            latest: components["schemas"]["CriterionEvidenceEvent"] | null;
+            /** Objective Id */
+            objective_id: string;
+            /** Title */
+            title: string;
+        };
+        /** CriterionEvidenceView */
+        CriterionEvidenceView: {
+            /** Domains */
+            domains: components["schemas"]["CriterionEvidenceDomain"][];
         };
         /** CriterionItem */
         CriterionItem: {
@@ -7388,6 +7464,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CompetencyConnections"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_criterion_evidence_v1_enrollments__enrollment_id__criterion_evidence_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                enrollment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CriterionEvidenceView"];
                 };
             };
             /** @description Validation Error */

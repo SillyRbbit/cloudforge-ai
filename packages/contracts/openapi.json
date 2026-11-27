@@ -2321,6 +2321,203 @@
         "title": "CriterionCheck",
         "type": "object"
       },
+      "CriterionEvidenceDomain": {
+        "properties": {
+          "criteria": {
+            "items": {
+              "$ref": "#/components/schemas/CriterionEvidenceRow"
+            },
+            "title": "Criteria",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "criteria"
+        ],
+        "title": "CriterionEvidenceDomain",
+        "type": "object"
+      },
+      "CriterionEvidenceEvent": {
+        "properties": {
+          "checked_at": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked At"
+          },
+          "coach_href": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coach Href"
+          },
+          "hint_used": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hint Used"
+          },
+          "href": {
+            "title": "Href",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "assessment",
+              "immediate",
+              "delayed"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
+          },
+          "outcome": {
+            "enum": [
+              "met",
+              "missed",
+              "incorrect",
+              "assisted",
+              "correction",
+              "repeat",
+              "first_unassisted"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "source_href": {
+            "title": "Source Href",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "outcome",
+          "hint_used",
+          "number",
+          "checked_at",
+          "href",
+          "coach_href",
+          "source_href"
+        ],
+        "title": "CriterionEvidenceEvent",
+        "type": "object"
+      },
+      "CriterionEvidenceRow": {
+        "properties": {
+          "form_id": {
+            "title": "Form Id",
+            "type": "string"
+          },
+          "form_title": {
+            "title": "Form Title",
+            "type": "string"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/CriterionEvidenceEvent"
+            },
+            "title": "History",
+            "type": "array"
+          },
+          "independent_passes": {
+            "items": {
+              "$ref": "#/components/schemas/CriterionEvidenceEvent"
+            },
+            "title": "Independent Passes",
+            "type": "array"
+          },
+          "item_id": {
+            "title": "Item Id",
+            "type": "string"
+          },
+          "item_revision": {
+            "title": "Item Revision",
+            "type": "integer"
+          },
+          "latest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CriterionEvidenceEvent"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "objective_id": {
+            "title": "Objective Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "item_id",
+          "item_revision",
+          "objective_id",
+          "title",
+          "form_id",
+          "form_title",
+          "latest",
+          "independent_passes",
+          "history"
+        ],
+        "title": "CriterionEvidenceRow",
+        "type": "object"
+      },
+      "CriterionEvidenceView": {
+        "properties": {
+          "domains": {
+            "items": {
+              "$ref": "#/components/schemas/CriterionEvidenceDomain"
+            },
+            "title": "Domains",
+            "type": "array"
+          }
+        },
+        "required": [
+          "domains"
+        ],
+        "title": "CriterionEvidenceView",
+        "type": "object"
+      },
       "CriterionItem": {
         "properties": {
           "id": {
@@ -14309,6 +14506,45 @@
           }
         },
         "summary": "Connections"
+      }
+    },
+    "/v1/enrollments/{enrollment_id}/criterion-evidence": {
+      "get": {
+        "operationId": "read_criterion_evidence_v1_enrollments__enrollment_id__criterion_evidence_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "enrollment_id",
+            "required": true,
+            "schema": {
+              "title": "Enrollment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CriterionEvidenceView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Criterion Evidence"
       }
     },
     "/v1/enrollments/{enrollment_id}/foundry-lab/attempts": {
