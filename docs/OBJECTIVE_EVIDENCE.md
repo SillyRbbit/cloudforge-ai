@@ -37,11 +37,14 @@ On **View objective evidence**, use **Export timed evidence** to select an **Ori
 
 The export includes the enrollment’s CKA release, objective, requirement and separate miss and resolution records. Both records carry their own findings, allowlisted observations and provenance. A historical fact that was never recorded is represented by JSON `null`. The exact enrollment package revision at preview time is available separately from each timed submission’s historical package revision. The server checks the authenticated enrollment, the evidence relationship and the approved preview on download. [Schema, exclusions and verification](../IMPLEMENTATION_STATUS.md#portable-learning-evidence-export)
 
+## Deployment rollout observations
+
+Open **Open Deployment rollout lab** from workloads-01 in the objective map. The run records the original response, stalled revision and verified recovery separately. Open a numbered observation to revisit its original evidence. The hint and recovery choice are learner actions. The terminal verifies cleanup before a live pass. [Lab walkthrough](../labs/cka-local/rollout/README.md)
+
 ## Proposed increments
 
 | Order | Deliverable | First acceptance check |
 | --- | --- | --- |
-| 3 | Another reviewed live objective. Workloads-01 rollout and rollback is a candidate from the course guide. | Review the fixture, namespace ownership, runnable images, availability observation and cleanup before requesting any additional live execution permission. |
 | 4 | Curriculum change impact analysis. Today the registry loads one pinned curriculum and validates every immutable pack against it. First index curriculum manifests by revision and digest and pin each pack to its own manifest. | Replay old attempts, lessons and citations under the old manifest. Report changed, split, retired and unmapped objectives before enabling a new default. |
 | 5 | Additional certification and AI engineering packs. Reuse the proven assessment and evidence surfaces where their semantics match. | Independently review a small pack against its own authoritative sources, objectives and versions. Verify that its records cannot be credited to CKA. |
 | 6 | Grounded teaching assistance. Start with a learner asking why one saved observation supports a finding. | On an opted-in, sanitized example, cite the frozen observation and a pinned passage, abstain when evidence is insufficient, and preserve learner control and deterministic grading. Evaluate this teaching outcome before choosing a model, provider or orchestration framework. |

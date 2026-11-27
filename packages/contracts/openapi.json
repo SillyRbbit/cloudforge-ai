@@ -6845,7 +6845,10 @@
             "enum": [
               "selector_mismatch",
               "port_mismatch",
-              "policy_exclusion"
+              "policy_exclusion",
+              "rollback_previous",
+              "wait_longer",
+              "restart_pods"
             ],
             "title": "Choice",
             "type": "string"
@@ -6992,6 +6995,35 @@
             ],
             "title": "Api Targets Only"
           },
+          "available_condition": {
+            "anyOf": [
+              {
+                "enum": [
+                  "True",
+                  "False",
+                  "Unknown"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Available Condition"
+          },
+          "available_old_replicas": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Available Old Replicas"
+          },
           "backing_disposition": {
             "anyOf": [
               {
@@ -7037,7 +7069,10 @@
                 "enum": [
                   "selector_mismatch",
                   "port_mismatch",
-                  "policy_exclusion"
+                  "policy_exclusion",
+                  "rollback_previous",
+                  "wait_longer",
+                  "restart_pods"
                 ],
                 "type": "string"
               },
@@ -7184,6 +7219,18 @@
             ],
             "title": "Correct"
           },
+          "deployment_uid": {
+            "anyOf": [
+              {
+                "maxLength": 36,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deployment Uid"
+          },
           "dns_ready": {
             "anyOf": [
               {
@@ -7207,6 +7254,21 @@
               }
             ],
             "title": "Endpoint Port"
+          },
+          "evidence_origin": {
+            "anyOf": [
+              {
+                "enum": [
+                  "live_cluster",
+                  "synthetic"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence Origin"
           },
           "image_preloaded": {
             "anyOf": [
@@ -7287,6 +7349,34 @@
             ],
             "title": "Namespace Uid"
           },
+          "new_ready_replicas": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New Ready Replicas"
+          },
+          "new_unready_pods": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 100,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New Unready Pods"
+          },
           "nodes_ready": {
             "anyOf": [
               {
@@ -7299,6 +7389,45 @@
               }
             ],
             "title": "Nodes Ready"
+          },
+          "old_ready_pods": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 100,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Old Ready Pods"
+          },
+          "original_replicaset_uid": {
+            "anyOf": [
+              {
+                "maxLength": 36,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Original Replicaset Uid"
+          },
+          "original_revision": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Original Revision"
           },
           "owned_objects_remaining": {
             "anyOf": [
@@ -7323,6 +7452,39 @@
               }
             ],
             "title": "Policy Enforcing"
+          },
+          "progressing_condition": {
+            "anyOf": [
+              {
+                "enum": [
+                  "True",
+                  "False",
+                  "Unknown"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Progressing Condition"
+          },
+          "progressing_reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "ProgressDeadlineExceeded",
+                  "ReplicaSetUpdated",
+                  "NewReplicaSetAvailable",
+                  "other"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Progressing Reason"
           },
           "provisioner": {
             "anyOf": [
@@ -7403,6 +7565,19 @@
             ],
             "title": "Ready Endpoints"
           },
+          "ready_replicas": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ready Replicas"
+          },
           "ready_targets": {
             "anyOf": [
               {
@@ -7457,6 +7632,18 @@
             ],
             "title": "Replacement Uid"
           },
+          "replicaset_uid": {
+            "anyOf": [
+              {
+                "maxLength": 36,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replicaset Uid"
+          },
           "resource_count": {
             "anyOf": [
               {
@@ -7469,6 +7656,30 @@
               }
             ],
             "title": "Resource Count"
+          },
+          "restored_from_revision": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Restored From Revision"
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision"
           },
           "selector": {
             "anyOf": [
@@ -7556,6 +7767,31 @@
               }
             ],
             "title": "Storage Issue"
+          },
+          "template_digest": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Template Digest"
+          },
+          "unready_new_pods": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unready New Pods"
           },
           "volume_binding_mode": {
             "anyOf": [
@@ -7680,7 +7916,8 @@
             "enum": [
               "service",
               "storage-03",
-              "practical"
+              "practical",
+              "workloads-01"
             ],
             "title": "Lab Type",
             "type": "string"
@@ -7714,6 +7951,21 @@
             "title": "Events",
             "type": "array"
           },
+          "evidence_origin": {
+            "anyOf": [
+              {
+                "enum": [
+                  "live_cluster",
+                  "synthetic"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence Origin"
+          },
           "fixture_revision": {
             "title": "Fixture Revision",
             "type": "integer"
@@ -7727,7 +7979,8 @@
               {
                 "enum": [
                   "storage-03",
-                  "practical"
+                  "practical",
+                  "workloads-01"
                 ],
                 "type": "string"
               },
@@ -7809,7 +8062,8 @@
               "passed",
               "abandoned",
               "failed",
-              "expired"
+              "expired",
+              "rehearsed"
             ],
             "title": "Status",
             "type": "string"
@@ -10845,7 +11099,8 @@
               "coach",
               "service-lab",
               "storage-lab",
-              "practical"
+              "practical",
+              "rollout-lab"
             ],
             "title": "Kind",
             "type": "string"
@@ -16897,7 +17152,8 @@
               "enum": [
                 "service",
                 "storage-03",
-                "practical"
+                "practical",
+                "workloads-01"
               ],
               "title": "Lab Type",
               "type": "string"

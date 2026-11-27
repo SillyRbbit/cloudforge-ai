@@ -1264,9 +1264,10 @@ class OverlayView(BaseModel):
     detail_unlocked: bool
 
 
-LiveLabType = Literal["service", "storage-03", "practical"]
+LiveLabType = Literal["service", "storage-03", "practical", "workloads-01"]
+RolloutEvidenceOrigin = Literal["live_cluster", "synthetic"]
 LiveStage = Literal["setup", "submit", "hint", "write", "replace", "preflight", "deploy", "baseline", "fault", "diagnose", "repair", "recovery", "cleanup"]
-LiveDiagnosis = Literal["selector_mismatch", "port_mismatch", "policy_exclusion"]
+LiveDiagnosis = Literal["selector_mismatch", "port_mismatch", "policy_exclusion", "rollback_previous", "wait_longer", "restart_pods"]
 LiveReason = Literal["storage_unavailable", "prerequisites", "identity", "unavailable", "observation", "ownership"]
 
 
@@ -1310,6 +1311,23 @@ class LiveLabFields(StrictInput):
     namespace_retained: bool | None = None
     choice: LiveDiagnosis | None = None
     correct: bool | None = None
+    evidence_origin: RolloutEvidenceOrigin | None = None
+    deployment_uid: str | None = Field(default=None, max_length=36)
+    replicaset_uid: str | None = Field(default=None, max_length=36)
+    original_replicaset_uid: str | None = Field(default=None, max_length=36)
+    revision: int | None = Field(default=None, gt=0)
+    original_revision: int | None = Field(default=None, gt=0)
+    restored_from_revision: int | None = Field(default=None, gt=0)
+    template_digest: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+    ready_replicas: int | None = Field(default=None, ge=0, le=100)
+    available_old_replicas: int | None = Field(default=None, ge=0, le=100)
+    new_ready_replicas: int | None = Field(default=None, ge=0, le=100)
+    unready_new_pods: int | None = Field(default=None, ge=0, le=100)
+    available_condition: Literal["True", "False", "Unknown"] | None = None
+    progressing_condition: Literal["True", "False", "Unknown"] | None = None
+    progressing_reason: Literal["ProgressDeadlineExceeded", "ReplicaSetUpdated", "NewReplicaSetAvailable", "other"] | None = None
+    old_ready_pods: list[str] | None = Field(default=None, max_length=100)
+    new_unready_pods: list[str] | None = Field(default=None, max_length=100)
     storage_class_count: int | None = Field(default=None, ge=0, le=10000)
     storage_issue: Literal["no_classes", "class_missing", "class_changed", "unsupported_provisioner",
                            "provisioner_unready", "no_usable_class", "disposition_pending"] | None = None
@@ -1397,7 +1415,7 @@ class PracticalResolution(BaseModel):
 
 
 class PracticalUnfinished(BaseModel):
-    kind: Literal["coach", "service-lab", "storage-lab", "practical"]
+    kind: Literal["coach", "service-lab", "storage-lab", "practical", "rollout-lab"]
     id: str
     scope: CoachScope | None
 
@@ -1494,7 +1512,8 @@ class PracticalView(BaseModel):
 
 
 class LiveLabView(BaseModel):
-    lab_type: Literal["storage-03", "practical"] | None = None
+    lab_type: Literal["storage-03", "practical", "workloads-01"] | None = None
+    evidence_origin: RolloutEvidenceOrigin | None = None
     practical: PracticalView | None = None
     service_practice_sources: list[PolicyPracticeEvidenceRef] = Field(default_factory=list)
     storage_practice_sources: list[PracticalEvidenceRef] = Field(default_factory=list)
@@ -1503,7 +1522,7 @@ class LiveLabView(BaseModel):
     fixture_revision: int
     namespace: str
     preparation_status: Literal["needed", "prepared"] | None = None
-    status: Literal["active", "passed", "abandoned", "failed", "expired"]
+    status: Literal["active", "passed", "abandoned", "failed", "expired", "rehearsed"]
     next_stage: LiveStage | None
     events: list[LiveLabEventView]
     created_at: str

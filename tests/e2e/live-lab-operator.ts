@@ -92,3 +92,24 @@ export function seedUnavailablePracticalAdapter(databasePath: string, runId: str
   ].join('\n');
   execFileSync(python, ['-c', script, databasePath, runId], { env: isolatedEnvironment(databasePath) });
 }
+
+// Rehearsal observations are generated inside the temporary browser database only.
+export function rehearseRollout(databasePath: string, runId: string, stages: string[]) {
+  const env = isolatedEnvironment(databasePath);
+  const script = [
+    'import os,sys',
+    'from cloudforge.database import make_engine',
+    'from cloudforge.live_lab import operator_stage',
+    'from test_live_rollout import rollout_success',
+    'engine=make_engine(os.environ["CLOUDFORGE_DATABASE_URL"])',
+    'for stage in sys.argv[2:]:',
+    '    if stage == "failed_recovery":',
+    '        with operator_stage(engine,sys.argv[1],"recovery") as op:',
+    '            op.fail("observation", {"ready_replicas":1,"client_response":"unreachable"})',
+    '    else: rollout_success(engine,sys.argv[1],stage)',
+    'engine.dispose()',
+  ].join('\n');
+  execFileSync(python, ['-c', script, runId, ...stages], {
+    env: {...env, PYTHONPATH: env.PYTHONPATH + ':' + resolve('services/api/tests')}, timeout: 15000,
+  });
+}

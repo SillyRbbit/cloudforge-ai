@@ -4179,7 +4179,7 @@ export interface components {
              * Choice
              * @enum {string}
              */
-            choice: "selector_mismatch" | "port_mismatch" | "policy_exclusion";
+            choice: "selector_mismatch" | "port_mismatch" | "policy_exclusion" | "rollback_previous" | "wait_longer" | "restart_pods";
             /** Revision */
             revision: number;
         };
@@ -4216,6 +4216,10 @@ export interface components {
             api_ready?: number | null;
             /** Api Targets Only */
             api_targets_only?: boolean | null;
+            /** Available Condition */
+            available_condition?: ("True" | "False" | "Unknown") | null;
+            /** Available Old Replicas */
+            available_old_replicas?: number | null;
             /** Backing Disposition */
             backing_disposition?: ("removed" | "retained" | "never_bound") | null;
             /** Backing Id */
@@ -4223,7 +4227,7 @@ export interface components {
             /** Backing Present */
             backing_present?: boolean | null;
             /** Choice */
-            choice?: ("selector_mismatch" | "port_mismatch" | "policy_exclusion") | null;
+            choice?: ("selector_mismatch" | "port_mismatch" | "policy_exclusion" | "rollback_previous" | "wait_longer" | "restart_pods") | null;
             /** Claim Name */
             claim_name?: "marker-claim" | null;
             /** Claim Phase */
@@ -4246,10 +4250,14 @@ export interface components {
             context?: string | null;
             /** Correct */
             correct?: boolean | null;
+            /** Deployment Uid */
+            deployment_uid?: string | null;
             /** Dns Ready */
             dns_ready?: boolean | null;
             /** Endpoint Port */
             endpoint_port?: number | null;
+            /** Evidence Origin */
+            evidence_origin?: ("live_cluster" | "synthetic") | null;
             /** Image Preloaded */
             image_preloaded?: boolean | null;
             /** Marker */
@@ -4264,12 +4272,26 @@ export interface components {
             namespace_retained?: boolean | null;
             /** Namespace Uid */
             namespace_uid?: string | null;
+            /** New Ready Replicas */
+            new_ready_replicas?: number | null;
+            /** New Unready Pods */
+            new_unready_pods?: string[] | null;
             /** Nodes Ready */
             nodes_ready?: number | null;
+            /** Old Ready Pods */
+            old_ready_pods?: string[] | null;
+            /** Original Replicaset Uid */
+            original_replicaset_uid?: string | null;
+            /** Original Revision */
+            original_revision?: number | null;
             /** Owned Objects Remaining */
             owned_objects_remaining?: number | null;
             /** Policy Enforcing */
             policy_enforcing?: boolean | null;
+            /** Progressing Condition */
+            progressing_condition?: ("True" | "False" | "Unknown") | null;
+            /** Progressing Reason */
+            progressing_reason?: ("ProgressDeadlineExceeded" | "ReplicaSetUpdated" | "NewReplicaSetAvailable" | "other") | null;
             /** Provisioner */
             provisioner?: string | null;
             /** Pv Disposition */
@@ -4282,6 +4304,8 @@ export interface components {
             reader_uid?: string | null;
             /** Ready Endpoints */
             ready_endpoints?: number | null;
+            /** Ready Replicas */
+            ready_replicas?: number | null;
             /** Ready Targets */
             ready_targets?: string[] | null;
             /** Reclaim Policy */
@@ -4290,8 +4314,14 @@ export interface components {
             replacement_mount?: "emptyDir" | null;
             /** Replacement Uid */
             replacement_uid?: string | null;
+            /** Replicaset Uid */
+            replicaset_uid?: string | null;
             /** Resource Count */
             resource_count?: number | null;
+            /** Restored From Revision */
+            restored_from_revision?: number | null;
+            /** Revision */
+            revision?: number | null;
             /** Selector */
             selector?: ("app=report-api" | "app=report-old" | "unexpected") | null;
             /** Server Version */
@@ -4304,6 +4334,10 @@ export interface components {
             storage_class_uid?: string | null;
             /** Storage Issue */
             storage_issue?: ("no_classes" | "class_missing" | "class_changed" | "unsupported_provisioner" | "provisioner_unready" | "no_usable_class" | "disposition_pending") | null;
+            /** Template Digest */
+            template_digest?: string | null;
+            /** Unready New Pods */
+            unready_new_pods?: number | null;
             /** Volume Binding Mode */
             volume_binding_mode?: ("Immediate" | "WaitForFirstConsumer") | null;
             /** Worker Denied */
@@ -4333,7 +4367,7 @@ export interface components {
              * @default service
              * @enum {string}
              */
-            lab_type: "service" | "storage-03" | "practical";
+            lab_type: "service" | "storage-03" | "practical" | "workloads-01";
             /** Previous Run Id */
             previous_run_id?: string | null;
         };
@@ -4343,12 +4377,14 @@ export interface components {
             created_at: string;
             /** Events */
             events: components["schemas"]["LiveLabEventView"][];
+            /** Evidence Origin */
+            evidence_origin?: ("live_cluster" | "synthetic") | null;
             /** Fixture Revision */
             fixture_revision: number;
             /** Id */
             id: string;
             /** Lab Type */
-            lab_type?: ("storage-03" | "practical") | null;
+            lab_type?: ("storage-03" | "practical" | "workloads-01") | null;
             /** Namespace */
             namespace: string;
             /** Next Stage */
@@ -4364,7 +4400,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "active" | "passed" | "abandoned" | "failed" | "expired";
+            status: "active" | "passed" | "abandoned" | "failed" | "expired" | "rehearsed";
             /** Storage Practice Sources */
             storage_practice_sources?: components["schemas"]["PracticalEvidenceRef"][];
         };
@@ -5350,7 +5386,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "coach" | "service-lab" | "storage-lab" | "practical";
+            kind: "coach" | "service-lab" | "storage-lab" | "practical" | "rollout-lab";
             /** Scope */
             scope: ("dashboard" | "workloads-02" | "networking-02" | "troubleshooting-05") | null;
         };
@@ -8952,7 +8988,7 @@ export interface operations {
     list_live_labs_v1_live_lab_runs_get: {
         parameters: {
             query?: {
-                lab_type?: "service" | "storage-03" | "practical";
+                lab_type?: "service" | "storage-03" | "practical" | "workloads-01";
             };
             header?: never;
             path?: never;

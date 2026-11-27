@@ -26,7 +26,7 @@ The Cedar C17 capstone is an explicitly fictional review packet. Its planned rel
 
 The [local lab guide](../labs/terraform-local/README.md) provides three reproducible exercises: lifecycle/update/replacement planning, typed module values with invalid-input rejection, and sensitive display versus JSON/state. The retained checks used Terraform **1.6.6** and **1.12.2** on macOS arm64. Those tested versions are separate from the course's 1.12 exam baseline. The fixtures deliberately stay within common syntax. Ephemeral/write-only values, provider installation, import, remote drift/locking, Vault and HCP remain conceptual or inspect-only here.
 
-No cloud account or separately rented GPU is needed for coursework. The current shared setup-guide presentation registry has not been changed by this package; it can therefore display unspecified setup metadata for this newly activated edition. This document supplies the reviewed requirements. A future presentation-only integration can add scoped Terraform metadata after the concurrent diagnostics work is integrated; it is not needed for enrollment or learning.
+In the Certification Library, open **View setup guide** on the Terraform Associate (004) release 1 card before or after enrollment. You can start lessons and scored assessments with just the local app. If you choose terminal practice, the guide links to the three CLI exercises and their cleanup instructions. Preparation checkboxes are temporary self-reports. An imported doctor report shows observations from the time recorded in the file.
 
 ## Audit and explicit installation
 
@@ -63,7 +63,7 @@ CLOUDFORGE_API_URL="http://127.0.0.1:$CLOUDFORGE_API_PORT" npm run build
 npm run demo
 ```
 
-Open the printed loopback URL, create a disposable owner account and follow the catalog journey above. These paths keep the original learner database and registry separate. Stop only this demo with Ctrl+C. Keep its private directory to resume the same work; remove it only when the disposable records are no longer needed. Do not use the terminal lab approval or credentials from a CKA environment.
+Open the printed loopback URL and create a disposable owner account. In **Certification catalog**, filter by **HashiCorp** and open **View setup guide** on the release 1 card. To see the enrolled view, close the guide, choose **Enroll**, then return through **Switch course** and reopen the guide. These paths keep the original learner database and registry separate. Stop only this demo with Ctrl+C. Keep its private directory to resume the same work; remove it only when the disposable records are no longer needed. Do not use the terminal lab approval or credentials from a CKA environment.
 
 ## Rollback and historical records
 
