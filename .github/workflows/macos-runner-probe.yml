@@ -1,0 +1,65 @@
+name: Validate CloudForge on Apple Silicon
+on:
+  push:
+    branches: [codex/probe-cloudforge-mac]
+permissions:
+  contents: read
+env:
+  NEXT_TELEMETRY_DISABLED: '1'
+  KUBECONFIG: /dev/null
+jobs:
+  validate:
+    runs-on: [self-hosted, macOS, ARM64, cloudforge-macos-staging]
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Prepare the Mac's offline kubectl client
+        run: bash scripts/setup-ci-macos-kubectl.sh
+      - run: ./scripts/setup.sh
+      - run: python3 -m unittest discover -s tests/ci
+      - run: npm run content:validate
+      - run: npm run test:packages
+      - name: Check the runner's offline Kustomize client
+        env:
+          KUBECONFIG: /dev/null
+        run: |
+          timeout 30s kubectl version --client -o json
+          timeout 30s kubectl kustomize labs/cka-local/reporting > /dev/null
+      - run: npm run test:api
+      - run: npm run test:live-lab
+      - run: npm run test:content-upgrade
+      - run: npm run contracts
+      - run: git diff --exit-code -- packages/contracts
+      - run: npm run typecheck
+
+      - name: Build the disposable test frontend
+        run: npm run build
+        env:
+          CLOUDFORGE_API_URL: http://127.0.0.1:8001
+      - run: npx playwright install chromium
+      - name: Run startup and sign-in smoke
+        run: npm run test:e2e -- --smoke
+        env:
+          CLOUDFORGE_TEST_BUILT_WEB_DIR: apps/web
+      - name: Test genuine offline Kustomize rendering
+        run: npm run test:e2e -- tests/e2e/kustomize-overlay.spec.ts
+        env:
+          CLOUDFORGE_TEST_BUILT_WEB_DIR: apps/web
+      - name: Keep failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: mac-validation-failures
+          path: |
+            test-results/
+            work/e2e-server.log
+          retention-days: 7
