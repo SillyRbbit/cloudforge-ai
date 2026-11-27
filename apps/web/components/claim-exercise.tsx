@@ -16,6 +16,7 @@ function Result({ check, href, latest, delayed }: { check: Check; href: string; 
     <h2>{classifications[check.outcome]}</h2>
     <p>Check {check.number} · Your answer: {check.answer ? "Yes, supported" : "No, unsupported"}</p>
     <p>{check.explanation}</p>
+    {delayed && <a className="button secondary" href={href + "/checks/" + check.number + "/coach"}>Coach me after my recheck</a>}
     {!check.correct && latest && <a className="button secondary" href={href}>Correct my answer</a>}
   </section>;
 }

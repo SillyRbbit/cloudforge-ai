@@ -43,8 +43,9 @@ export function courseLocation(hash: string, search: string): "catalog" | "inval
           const review = delayed ? { ...detail, fresh: true, delayed: true } : { ...detail, fresh: true };
           const rest = more.slice(delayed ? 6 : 5);
           if (!rest.length) return review;
-          if (rest.length === 2 && rest[0] === "checks" && /^[1-9]\d*$/.test(rest[1]) && Number.isSafeInteger(Number(rest[1]))) {
-            return { ...review, check: Number(rest[1]) };
+          const recheckCoach = delayed && rest.length === 3 && rest[2] === "coach";
+          if ((rest.length === 2 || recheckCoach) && rest[0] === "checks" && /^[1-9]\d*$/.test(rest[1]) && Number.isSafeInteger(Number(rest[1]))) {
+            return { ...review, check: Number(rest[1]), recheckCoach };
           }
         }
       }

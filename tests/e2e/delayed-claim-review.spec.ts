@@ -79,7 +79,8 @@ for (const mobile of [false, true]) {
               expect(learnerState(databasePath)).toBe(beforeOffer);
               sources.push({ url: freshUrl, path: review, id: offer.id, revision: offer.revision, fresh, quiz, prior: graded.review, item: assigned.item.id });
             }
-            quizId = (await save('post', coach + '/retry', { expected_resume_id: null })).retry_attempt_id;
+            if (i < 5) quizId = (await save('post', coach + '/retry', { expected_resume_id: null })).retry_attempt_id;
+            else quizId = (await save('post', quizzes, { lesson_id: 'supported-claims' }, { 'Idempotency-Key': crypto.randomUUID() })).id;
           }
           const retryPath = quizzes + '/' + quizId, retry = await read(retryPath);
           const unanswered = retry.questions[0];
@@ -182,6 +183,18 @@ for (const mobile of [false, true]) {
             expect((await read(source.path)).practice).toEqual(assigned);
             expect(learnerState(databasePath)).toBe(beforeAgain);
             const resultRegion = page.getByRole('region', { name: 'Delayed claim result' });
+            const coaching = page.getByRole('region', { name: 'Recheck coaching' });
+            async function openCoach(number: number, reason: string) {
+              const before = learnerState(databasePath);
+              await link(page, 'Coach me after my recheck').click();
+              await expect(page).toHaveURL(exact + '/checks/' + number + '/coach');
+              await expect(coaching).toContainText(reason);
+              await expect(coaching).toContainText(item.claim);
+              await expect(coaching).toContainText(item.passage);
+              await expect(coaching).toContainText(item.explanation);
+              await expect(page.getByRole('region', { name: 'Linked Foundry reviews' })).toContainText(reminder);
+              expect(learnerState(databasePath)).toBe(before);
+            }
             async function grade(yes: boolean, number: number, outcome: string) {
               await answer(page, yes).check();
               const graded = saveResponse(page, source.path + '/checks');
@@ -197,18 +210,38 @@ for (const mobile of [false, true]) {
             if (i === 1) {
               const missed = await grade(!truth[item.id], 1, 'incorrect');
               expect(missed.status).toBe('needs_repair');
+              await openCoach(1, truth[item.id] ? 'look for the passage detail' : 'compare the claim');
               await coachApp.restartApp();
               await page.reload();
+              await expect(page).toHaveURL(exact + '/checks/1/coach');
+              await expect(coaching).toContainText(item.passage);
+              await expect(coaching).toContainText(item.explanation);
+              await link(page, 'Reopen passage and feedback').click();
+              await expect(page).toHaveURL(exact + '/checks/1');
               await expect(resultRegion).toContainText(item.explanation);
               await link(page, 'Correct my answer').click();
               const repaired = await grade(truth[item.id], 2, 'correction');
               expect(repaired.practice.checks[0]).toEqual(missed.practice.checks[0]);
+              await openCoach(2, 'after an earlier miss');
+              await link(page, 'Open this saved recheck result').click();
               await link(page, 'Open delayed check 1').click();
               await expect(page).toHaveURL(exact + '/checks/1');
-              await link(page, 'Open delayed check 2').click();
+              await openCoach(1, 'corrected it on check 2');
+              await link(page, 'Open the saved correction').click();
               await expect(page).toHaveURL(exact + '/checks/2');
             } else {
               await grade(truth[item.id], 1, i === 0 ? 'first_unassisted' : 'repeat');
+              await openCoach(1, i === 0 ? 'first unassisted' : 'already seen');
+              const unchanged = learnerState(databasePath);
+              await coaching.getByText('Full assessment options', { exact: true }).click();
+              await link(page, 'Resume full assessment').click();
+              await expect(page).toHaveURL(url + '/#' + retryPath.slice(1));
+              await expect(page.getByRole('checkbox', { name: unanswered.options[0].text, exact: true })).toBeChecked();
+              await page.goto(exact + '/checks/1/coach');
+              await link(page, 'Finish recheck').click();
+              await expect(page).toHaveURL(url + '/#' + enrollment.slice(1));
+              expect(learnerState(databasePath)).toBe(unchanged);
+              await page.goto(exact + '/checks/1');
             }
             expect((await read(source.path)).status).toBe('completed');
             const endHash = await page.url();
@@ -261,6 +294,30 @@ for (const mobile of [false, true]) {
           await page.reload();
           await expect(button(page, 'Start delayed review')).toBeVisible();
           expect(learnerState(databasePath)).toBe(reserved);
+          const started = saveResponse(page, calendar.path + '/start');
+          await button(page, 'Start delayed review').click();
+          const item = (await started).practice.item;
+          await answer(page, truth[item.id]).check();
+          await button(page, 'Check answer').click();
+          await link(page, 'Coach me after my recheck').click();
+          const coachUrl = calendarUrl + '/checks/1/coach';
+          await expect(page).toHaveURL(coachUrl);
+          const beforeOptions = learnerState(databasePath);
+          await page.getByText('Full assessment options', { exact: true }).click();
+          await expect(button(page, 'Start full assessment retry')).toBeVisible();
+          expect(learnerState(databasePath)).toBe(beforeOptions);
+          const newRetry = saveResponse(page, calendar.quiz + '/claim-practice-coach/retry');
+          await button(page, 'Start full assessment retry').click();
+          const newId = (await newRetry).retry_attempt_id;
+          await expect(page).toHaveURL(url + '/#' + quizzes.slice(1) + '/' + newId);
+          const attempt = await read(quizzes + '/' + newId);
+          expect(attempt.claim_retry_of).toBe(calendar.quiz.split('/').at(-1));
+          await coachApp.restartApp();
+          await page.goto(coachUrl);
+          await page.getByText('Full assessment options', { exact: true }).click();
+          await link(page, 'Resume retry').click();
+          await expect(page).toHaveURL(url + '/#' + quizzes.slice(1) + '/' + newId);
+          expect((await read(quizzes + '/' + newId)).deadline_at).toBe(attempt.deadline_at);
         });
     }
   });
