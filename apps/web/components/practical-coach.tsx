@@ -25,7 +25,7 @@ const actions: Record<Activity, string> = {
   practical: "View timed practical attempts",
 };
 
-const labRoutes = { "service-lab": "#live-lab", "storage-lab": "#storage-lab", practical: "#live-practical" };
+const labRoutes = { "service-lab": "#live-lab", "rollout-lab": "#rollout-lab", "storage-lab": "#storage-lab", practical: "#live-practical" };
 
 export function attemptLabel(number: number) {
   const kind = number === 1 ? "first attempt" : number === 2 ? "retry" : "repeat";
@@ -73,7 +73,7 @@ export function workHref(work: Unfinished) {
 
 export function workLabel(work: Unfinished) {
   if (work.kind === "coach") return `Resume coach session · ${work.scope ?? "workloads-02"}`;
-  return { "service-lab": "Resume guided Service repair lab", "storage-lab": "Resume storage persistence lab", practical: "Resume timed practical" }[work.kind];
+  return { "rollout-lab": "Resume Deployment rollout lab", "service-lab": "Resume guided Service repair lab", "storage-lab": "Resume storage persistence lab", practical: "Resume timed practical" }[work.kind];
 }
 
 function activityHref(activity: Activity, unfinished: Unfinished[]) {

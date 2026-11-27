@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the guided Service lab, storage lab, or timed CKA practical on the approved disposable cluster."""
+"""Run a bounded CloudForge CKA lab on the approved disposable cluster."""
 import argparse
 import ipaddress
 import json
@@ -20,6 +20,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from live_lab_profile import load_operator_profile, verify_practical_grant
 from cka_lab_common import Blocked, contains, observe, ready, require, uid
 from cka_storage_lab import CLAIM, StorageExercise
+import cka_rollout_lab as rollout
 from cka_practical import PracticalExercise, SCRATCH, selector
 from cloudforge.lab_adapters import PRACTICAL_V1
 from cloudforge.config import database_url
@@ -88,6 +89,7 @@ def matches_dns_answer(output, fqdn, address):
 
 class Target:
     resource_types = ROOTS
+    cleanup_roots = ROOTS
 
     def __init__(self, run_id, *, namespace=NS, preparation=None):
         self.managed = namespace != NS
@@ -374,7 +376,7 @@ class Target:
                 selected[ref["name"]] = ref["uid"]
         return selected
 
-    def request(self, ns, pod, addr, allowed):
+    def request(self, ns, pod, addr, allowed, *, record_failed_fetch=False):
         item = self.get("pod", pod, ns=ns)
         require(item and ready(item) and item["metadata"]["labels"].get("role") == pod)
         config = self.cli("exec", pod, "-c", "shell", "--", "cat", "/etc/resolv.conf", ns=ns)
@@ -387,6 +389,10 @@ class Target:
         if allowed:
             if fetch.returncode == 0 and fetch.stdout.strip() != "summary":
                 raise Blocked("observation", {"client_response": "unexpected"})
+            if (record_failed_fetch and fetch.returncode != 0 and not fetch.stdout.strip()
+                    and re.search(r"wget:.*(?:timed out|connection refused|reset by peer|no route to host)", fetch.stderr, re.I)
+                    and re.search(r"command terminated with exit code [1-9]", fetch.stderr)):
+                raise Blocked("observation", {"client_response": "unreachable"})
             require(fetch.returncode == 0)
         else:
             if fetch.returncode == 0:
@@ -531,11 +537,11 @@ class Target:
 
     def cleanup(self, op):
         # Check ownership before entering early cleanup. Once withdrawals begin, only cleanup may continue.
-        for key in ROOTS:
+        for key in self.cleanup_roots:
             self.owned(op, key, allow_missing=True)
         self.before_write()
         op.begin_cleanup()
-        for key in reversed(ROOTS):
+        for key in reversed(self.cleanup_roots):
             found = self.owned(op, key, allow_missing=True)
             if found is None or found["metadata"].get("deletionTimestamp"):
                 continue
@@ -544,7 +550,7 @@ class Target:
 
         def empty_of_lab_objects():
             self.identity()
-            for key in ROOTS:
+            for key in self.cleanup_roots:
                 current = self.get(*key.split("/"), ns=self.namespace)
                 if current:
                     require(uid(current) == op.resource_uids.get(key), "ownership")
@@ -606,6 +612,10 @@ class Target:
         return {"selector": "app=report-api"}
 
 
+class RolloutTarget(rollout.RolloutExercise, Target):
+    controlled = staticmethod(controller)
+
+
 class StorageTarget(StorageExercise, Target):
     """The storage exercise uses the same private target, ownership, and preparation checks."""
 
@@ -642,6 +652,8 @@ PRACTICAL_TARGETS = {PRACTICAL_V1: PracticalTargetV1}
 
 def target_for(op):
     kind = op.run.get("lab_type", "service")
+    if kind == rollout.TYPE:
+        return RolloutTarget(op, ROOT)
     if kind == "practical":
         practical = op.run["practical"]
         adapter_id, revision = practical.get("adapter_id"), practical.get("adapter_revision")
@@ -660,7 +672,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run", type=UUID, help="Run ID from your private course")
     stages = parser.add_subparsers(dest="stage", required=True)
-    for name in ("prepare", *STAGES, "write", "replace", "setup", "inspect"):
+    for name in ("plan", "prepare", *STAGES, "write", "replace", "setup", "inspect"):
         stages.add_parser(name)
     response = stages.add_parser("submit", description=(
         "Submit one timed practical response and record the live grade. Omitted selectors keep their current "
@@ -690,8 +702,26 @@ def main():
         return 1
     engine = make_engine(str(url))
     try:
+        if args.stage == "plan":
+            with operator_preparation(engine, run_id) as op:
+                settings = rollout.pinned_target(ROOT, op.run, require_grant=False)
+                require(op.run["namespace"] == managed_namespace(run_id), "identity")
+                print(f"Context {settings['LAB_CONTEXT']} at {settings['LAB_API_ENDPOINT']}")
+                print(f"Cluster UID {settings['LAB_CLUSTER_UID']}; namespace {op.run['namespace']}; image {IMAGE} (Never)")
+                print("Prepare creates this run's namespace. Cleanup deletes only its run-owned Deployment/report-api, "
+                      "Service/report-api and Pod/client, and verifies their controller-created children are gone. "
+                      "The namespace is retained. The witness is read-only.")
+                print(f"Only after approving this scope, run:\nexport LAB_APPROVED_ROLLOUT_RUN={run_id}\n"
+                      f".venv/bin/python scripts/cka-live-lab.py {run_id} prepare")
+                return 0
         if args.stage == "inspect":
             with operator_preparation(engine, run_id) as op:
+                if op.run.get("lab_type") == rollout.TYPE:
+                    require(op.run["next_stage"] == "diagnose", "prerequisites", "Complete the fault check first.")
+                    target = target_for(op)
+                    target.identity()
+                    print(json.dumps(target.stalled(op), indent=2))
+                    return 0
                 require(op.run.get("lab_type") == "practical", "prerequisites",
                         "Use inspect for an active timed practical.")
                 print(json.dumps(target_for(op).inspect(op), indent=2))

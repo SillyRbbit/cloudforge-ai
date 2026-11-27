@@ -12,7 +12,7 @@ from uuid import UUID, uuid4
 from pydantic import ValidationError
 from sqlalchemy import func, select
 
-from . import lab_adapters, live_practical as practical, live_storage as storage
+from . import lab_adapters, live_practical as practical, live_rollout as rollout, live_storage as storage
 from .database import lock_owner, write_session
 from .enrollment_scope import cka_edition_filter
 from .models import Enrollment, LiveLabBacking, LiveLabEvent, LiveLabPreparation, LiveLabRun, LivePractical, ServicePracticeLink, StoragePracticeLink, User
@@ -78,6 +78,8 @@ def valid_endpoint(value):
 def stage_fields(lab_type, adapter):
     if lab_type == practical.TYPE:
         return adapter.FIELDS
+    if lab_type == rollout.TYPE:
+        return rollout.STAGE_FIELDS
     return storage.STAGE_FIELDS if lab_type == storage.TYPE else STAGE_FIELDS
 
 
@@ -104,7 +106,8 @@ def observation_fields(stage, fields, *, blocked, lab_type="service", adapter=No
         raise invalid_fields() from None
     if clean.keys() != fields.keys():
         raise invalid_fields()
-    for key in ("namespace_uid", "cluster_uid", "storage_class_uid", "claim_uid", "pv_uid", "writer_uid", "reader_uid", "replacement_uid"):
+    for key in ("namespace_uid", "cluster_uid", "storage_class_uid", "claim_uid", "pv_uid", "writer_uid", "reader_uid",
+                "replacement_uid", "deployment_uid", "replicaset_uid", "original_replicaset_uid"):
         if key in clean and not canonical_uid(clean[key]):
             raise invalid_fields()
     if "api_endpoint" in clean and not valid_endpoint(clean["api_endpoint"]):
@@ -114,9 +117,10 @@ def observation_fields(stage, fields, *, blocked, lab_type="service", adapter=No
             raise invalid_fields()
     if "provisioner" in clean and not re.fullmatch(r"[a-z0-9.-]+(?:/[a-z0-9.-]+)?", clean["provisioner"]):
         raise invalid_fields()
-    targets = clean.get("ready_targets", [])
-    if any(not DNS_LABEL.fullmatch(name) for name in targets) or len(set(targets)) != len(targets):
-        raise invalid_fields()
+    for key in ("ready_targets", "old_ready_pods", "new_unready_pods"):
+        names = clean.get(key, [])
+        if any(not DNS_LABEL.fullmatch(name) for name in names) or len(set(names)) != len(names):
+            raise invalid_fields()
     return clean
 
 
@@ -176,6 +180,10 @@ def view(db, row):
         # Even an unavailable executor leaves saved events and the original score readable.
         result["practical"] = {**(handler or practical).view(row, exam), "adapter_id": exam.adapter_id,
                                "adapter_revision": exam.adapter_revision, "adapter_available": handler is not None}
+    if row.lab_type == rollout.TYPE:
+        preflight = next((event for event in events if event["stage"] == "preflight" and event["status"] == "verified"), None)
+        if preflight:
+            result["evidence_origin"] = preflight["fields"]["evidence_origin"]
     if row.lab_type in ("service", storage.TYPE):
         if row.lab_type == "service":
             link, guided_id, field = ServicePracticeLink, ServicePracticeLink.service_run_id, "service_practice_sources"
@@ -267,6 +275,13 @@ def current_view(db, row):
 def hint(db, owner, run_id):
     lock_owner(db, owner)
     row = owned(db, owner, run_id)
+    if row.lab_type == rollout.TYPE:
+        prior = db.scalar(select(LiveLabEvent.id).where(LiveLabEvent.run_id == row.id, LiveLabEvent.stage == "hint"))
+        if not prior:
+            if row.next_stage != "diagnose":
+                raise LiveLabError(409, "live_lab_sequence", "Inspect the verified stalled revision before requesting a recovery hint.")
+            append(db, row, "hint", "assisted", {})
+        return view(db, row)
     resolve_operator_adapter(db, row)
     at = practical.now()
     if settle_expiry(db, row, at):
@@ -288,12 +303,14 @@ def diagnose(db, owner, run_id, payload):
     lock_owner(db, owner)
     row = owned(db, owner, run_id)
     last = db.scalar(select(LiveLabEvent).where(LiveLabEvent.run_id == row.id).order_by(LiveLabEvent.ordinal.desc()).limit(1))
+    if (payload.choice in rollout.CHOICES) != (row.lab_type == rollout.TYPE):
+        raise LiveLabError(422, "live_lab_choice", "Choose a recovery action for this lab.")
     if (last and last.stage == "diagnose" and payload.revision in (row.revision, row.revision-1)
             and last.fields["choice"] == payload.choice):
         return row
     if row.next_stage != "diagnose" or row.revision != payload.revision:
         raise LiveLabError(409, "live_lab_changed", "Reopen the current stage before answering.")
-    correct = payload.choice == "selector_mismatch"
+    correct = payload.choice == ("rollback_previous" if row.lab_type == rollout.TYPE else "selector_mismatch")
     append(db, row, "diagnose", "answered", {"choice": payload.choice, "correct": correct})
     if correct:
         row.next_stage = "repair"
@@ -373,7 +390,8 @@ class OperatorStage:
                     "cleanup": self.adapter.SETUP_KEYS | self.adapter.REPLACEMENTS}.get(self.stage, ())
         if lab_type == storage.TYPE:
             return storage.RESOURCE_KEYS if self.stage == "cleanup" else storage.CREATES.get(self.stage, ())
-        return RESOURCE_KEYS if self.stage in ("deploy", "cleanup") else ()
+        keys = rollout.RESOURCE_KEYS if lab_type == rollout.TYPE else RESOURCE_KEYS
+        return keys if self.stage in ("deploy", "cleanup") else ()
 
     def begin_cleanup(self):
         """Called only after identity and ownership checks, immediately before the first removal."""
@@ -494,6 +512,9 @@ class OperatorStage:
             if lab_type in (practical.TYPE, storage.TYPE):
                 rubric = self.adapter or storage
                 satisfied = rubric.satisfied(self.stage, clean, row, backing_snapshot(db, row.id))
+            elif lab_type == rollout.TYPE and self.stage not in ("preflight", "cleanup"):
+                verified = {ev.stage: ev.fields for ev in history(db, row.id) if ev.status == "verified"}
+                satisfied = rollout.satisfied(self.stage, clean, row, verified)
             else:
                 satisfied = stage_satisfied(self.stage, clean, row)
             if not satisfied:
@@ -521,6 +542,8 @@ class OperatorStage:
                 recovered = db.scalar(select(LiveLabEvent.id).where(LiveLabEvent.run_id == row.id,
                                       LiveLabEvent.stage == stages[-2], LiveLabEvent.status == "verified").limit(1))
                 row.status = "passed" if recovered else "abandoned"
+                if recovered and lab_type == rollout.TYPE and self.run.get("evidence_origin") == "synthetic":
+                    row.status = "rehearsed"
                 row.next_stage = None
             else:
                 row.next_stage = stages[stages.index(self.stage) + 1]
