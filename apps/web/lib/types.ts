@@ -64,6 +64,7 @@ export type AI103Activity = components["schemas"]["AI103Activity"];
 export type AI103PlannedBlock = components["schemas"]["AI103PlannedBlock"];
 export type AI103CoachView = components["schemas"]["AI103CoachView"];
 export type AI103CoachCommand = components["schemas"]["AI103CoachCommand"];
+export type CriterionExportSelection = components["schemas"]["CriterionExportSelection"];
 export type CriterionAssessmentTarget = components["schemas"]["CriterionAssessmentTarget"];
 export type CriterionEvidenceView = components["schemas"]["CriterionEvidenceView"];
 export type CriterionPracticeView = components["schemas"]["CriterionPracticeView"];

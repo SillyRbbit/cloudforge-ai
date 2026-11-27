@@ -4,6 +4,7 @@ import hmac
 import json
 import math
 
+from fastapi import Response
 from sqlalchemy import case, select
 
 from .catalog import CURRICULUM
@@ -35,7 +36,7 @@ def _enum(value, allowed):
     return value if isinstance(value, str) and value in allowed else None
 
 
-def _time(value):
+def export_time(value):
     if type(value) in (float, int) and math.isfinite(value) and 0 <= value < 253402300799:
         return timestamp(value)
     return None
@@ -48,10 +49,10 @@ def _finding(row, passed, requirement):
     # schema records neither prior exposure nor the course pack at submission.
     assistance = "no_hint_requested"
     if row.hint_at is not None:
-        assistance = "hint_requested" if _time(row.hint_at) is not None else None
+        assistance = "hint_requested" if export_time(row.hint_at) is not None else None
     return dict(finding="met" if passed else "miss", observation=observation, provenance=dict(
         event_id=row.event_id, attempt_number=bounded_int(row.attempt_number, 1, 2**31-1),
-        variant=_enum(row.variant, ("harbor", "orchard")), checked_at=_time(row.created_at),
+        variant=_enum(row.variant, ("harbor", "orchard")), checked_at=export_time(row.created_at),
         fixture_revision=bounded_int(row.fixture_revision, 1, 2**31-1),
         adapter_id=_enum(row.adapter_id, (PRACTICAL_V1[0],)),
         adapter_revision=bounded_int(row.adapter_revision, 1, 2**31-1),
@@ -100,7 +101,15 @@ def selected_text(db, enrollment, objective_id, selection):
     return json.dumps(document.model_dump(), ensure_ascii=False, indent=2) + "\n"
 
 
-def token(secret, enrollment, objective_id, selection, text):
-    identity = [enrollment.owner_id, enrollment.id, objective_id, selection.miss_id, selection.resolution_id]
+def token(secret, enrollment, selected_ids, text):
+    identity = [enrollment.owner_id, enrollment.id, *selected_ids]
     binding = json.dumps(identity, separators=(",", ":")).encode() + b"\x00" + text.encode()
     return hmac.new(secret, binding, hashlib.sha256).hexdigest()
+
+
+def attachment(text, approved_token, expected_token, filename):
+    from .main import APIError
+    if not approved_token.isascii() or not hmac.compare_digest(approved_token, expected_token):
+        raise APIError(409, "export_preview_changed", "Preview the selected evidence again before downloading.")
+    return Response(content=text.encode(), media_type="application/json",
+                    headers={"Content-Disposition": f'attachment; filename="{filename}"'})
