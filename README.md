@@ -216,6 +216,20 @@ The stable `browser` check reads the current run attempt's jobs and requires eve
 
 On a push to `main`, GitHub checks the latest PR run for the exact head of the merged same-repository pull request. Verification, the browser gate and all four shards must have passed in the same attempt. Each successful shard step records the synthetic merge commit checked out for the PR. If that commit's Git tree matches the pushed tree, only one browser smoke job builds the merged app and checks real owner setup, saved progress, sign-out and sign-in. Direct pushes, changed trees and unavailable verification evidence run full verification and all four shards. The post-merge job summary reports the reason.
 
+To see what a PR is waiting for, use an authenticated GitHub CLI with read access to CloudForge. Substitute the PR number, or select a run and attempt for a reproducible report.
+
+```sh
+python3 -m scripts.ci_timing --pr 64
+```
+
+```sh
+python3 -m scripts.ci_timing --run 46046524200 --attempt 1 --json
+```
+
+The report uses UTC. **Elapsed** is wall time from workflow creation (attempt 1) or the recorded rerun start to observation or the completed attempt’s last update. Job executions can overlap. **Wait** is inferred from the later of job creation and the last recorded prerequisite completion until dispatch or observation. It includes scheduler delay. GitHub does not identify the cause of each second. The browser gate depends on the selector and the shard matrix or smoke job. Verification is a separate dependency of overall workflow completion.
+
+Missing timings appear as `unknown` (JSON `null`). Partial reruns can omit jobs completed in earlier attempts. Without `--attempt`, a run ID selects the latest attempt. A successful command means the report was retrieved, including for failed runs. Merge authorization still uses the guard below.
+
 Before an authorized merge, use the read-only guard with the PR number and its full expected head SHA:
 
 ```sh
