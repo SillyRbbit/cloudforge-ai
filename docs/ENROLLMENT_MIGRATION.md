@@ -14,7 +14,7 @@ The existing CKA URLs resolve the signed-in owner’s CNCF / CKA / v1.37 enrollm
 ## Operator procedure
 
 1. Identify the database actually used by each demo instance. Stop its web and API processes, pause terminal lab commands and acquire exclusive use of its learner database. Keep the matching application revision available for recovery.
-2. Take a private backup. Use SQLite’s backup facility to include committed WAL contents, or PostgreSQL’s `pg_dump -Fc` against the selected learner database. Rehearse restoring it into a separate database, check integrity and record representative historical result links before cutover.
+2. Take a private backup. The [backup and recovery operator tool](BACKUP_RECOVERY.md) captures the learner database, separate certification registry and matching committed source; it refuses in-place restoration. Use SQLite’s backup facility to include committed WAL contents, or PostgreSQL’s `pg_dump -Fc` against the selected learner database. Rehearse restoring it into a separate database, check integrity and record representative historical result links before cutover.
 3. Point `CLOUDFORGE_DATABASE_URL` at the restored database first. From the checkout run the following command. Run it twice to verify repeat initialization.
 
    ```sh

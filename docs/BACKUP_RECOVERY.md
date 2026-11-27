@@ -1,0 +1,86 @@
+# Private backup and recovery
+
+`scripts/backup_recovery.py` captures learner history, the separate certification registry and the exact committed application source. It works locally as an explicit operator command. It never starts services, migrates a database, overwrites an existing destination or changes the selected course. No backup of the personal demo is made by installing this feature.
+
+## What the bundle preserves
+
+The learner snapshot includes all tables: account credentials and sessions, enrollment pins, saved drafts, frozen private assessment forms, grades, assistance and exposure records, deadlines, study dates, coach sessions and exact result IDs. The registry snapshot includes staged content, private grading blobs, reviews, released versions and activation defaults. The Git archive contains the committed application, built-in CKA releases and their source assets, dependency locks and runbooks. Historical assessment release pins are checked as well as current enrollments.
+
+The manifest records the application commit, schema version, release dependencies, engine, checksums and creation time. It contains no database connection string. All bundle files are private (0600) inside a private directory (0700). These permissions are **not encryption**. Keep the entire bundle on private storage and protect copies made outside this machine. It contains the server's grading keys and authentication state; never publish it as a course export or attach it to a public issue.
+
+The archive excludes untracked and ignored files. It does **not** preserve `.env`, external operator profiles, kubeconfig, Azure credentials, external source-policy files, PostgreSQL roles/ACLs/tablespaces, dependencies, generated builds or cloud/cluster resources. Record any required custom configuration privately and separately. Do not restore old infrastructure approvals as authorization to run a practical again.
+
+## Create a backup
+
+Identify the exact learner database and registry configured for the running app first. Stop its web/API processes and terminal writers, and stop registry publication/activation. The command requires `--writers-stopped` as an **operator assertion**; it does not inspect or stop processes. Each database snapshot is consistent, but there is no distributed transaction across the learner store and registry. Keep both stores quiescent until the command finishes.
+
+Use a checkout whose committed runtime source and schema match that app. Runtime edits or untracked runtime source cause refusal. The command does not stash changes or copy unfinished edits. An older schema requires the matching older application checkout; migration remains a separate, rehearsed operation.
+
+Create a private parent directory and choose a new backup name. From the matching checkout:
+
+```sh
+umask 077
+mkdir -p "$HOME/CloudForgeBackups"
+.venv/bin/python scripts/backup_recovery.py create \
+  "$HOME/CloudForgeBackups/before-upgrade-2026-11-26" \
+  --sqlite .data/cloudforge.sqlite3 \
+  --registry .data/certification-packages.sqlite3 \
+  --writers-stopped
+```
+
+Substitute the actual configured paths. If there is no package registry, explicitly replace `--registry ...` with `--without-registry`. An enrollment or historical attempt requiring a portable release makes that omission fail. Missing databases are never initialized. SQLite uses its backup API, including committed WAL pages, rather than copying an open database file.
+
+For PostgreSQL, install the project's existing `postgres` dependency and compatible `pg_dump`/`pg_restore` clients separately. Configure libpq locally with `PGHOST`, `PGPORT`, `PGUSER`, a plain database name in `PGDATABASE`, and an operator-owned password file if needed. Do not put credentials in the command or shell history. Replace `--sqlite ...` with `--postgres`. The command exports a read-only repeatable-read snapshot and passes its identifier to `pg_dump`; dependency metadata and the custom-format dump use that same snapshot. PostgreSQL ownership and grants are intentionally excluded from the dump.
+
+The destination must not already exist. Normal failures and interrupts remove only the newly created partial directory. SQLite snapshot attempts are bounded to 60 seconds and external commands to 120 seconds; a large or busy backup may need a different operator procedure. After a hard kill or power loss, a partial directory can remain: use a new name and do not rely on it unless a complete verification succeeds. The manifest is written last as the completion marker. The command checks its completed bundle before reporting success.
+
+## Verify and restore into a separate directory
+
+```sh
+.venv/bin/python scripts/backup_recovery.py verify \
+  "$HOME/CloudForgeBackups/before-upgrade-2026-11-26"
+
+.venv/bin/python scripts/backup_recovery.py restore \
+  "$HOME/CloudForgeBackups/before-upgrade-2026-11-26" \
+  /private/tmp/cloudforge-recovery-rehearsal
+```
+
+Choose a new destination on your platform with an existing parent directory. Verification checks the exact file inventory, private permissions, checksums, archive safety and application revision, schema agreement, SQLite integrity/foreign keys, registry blob digests and referenced course releases. PostgreSQL verification additionally reads the dump's table of contents with `pg_restore`. Checksums detect damage; they do not authenticate a bundle from someone else. Only restore your own trusted backups.
+
+Restoration first copies and re-verifies the bundle, then extracts only regular files and directories. Links, special files, traversal paths and embedded data/configuration directories are rejected. The destination contains:
+
+```text
+backup/                         retained, verified bundle
+application/                    matching committed source, without Git metadata
+  .data/cloudforge.sqlite3       SQLite learner copy, when applicable
+  .data/learner.dump             PostgreSQL dump, when applicable
+  .data/certification-packages.sqlite3  registry, when included
+```
+
+The command does not load PostgreSQL data into a server. For a PostgreSQL rehearsal, use a new, uniquely named local database and compatible PostgreSQL tools. After configuring libpq for the intended disposable server, the following fails if the database already exists and does not use `--clean`:
+
+```sh
+set -eu
+createdb --no-password --template=template0 cloudforge_recovery_rehearsal_20261126
+pg_restore --no-password --single-transaction --exit-on-error --no-owner --no-acl \
+  --dbname=cloudforge_recovery_rehearsal_20261126 \
+  < /private/tmp/cloudforge-recovery-rehearsal/application/.data/learner.dump
+```
+
+This is an explicit operator step, not an automatic side effect of browsing or verifying a backup. Use a private database URL for this new database when starting the restored app. Do not point it at the original learner database.
+
+## Rehearse application recovery
+
+**Bundle integrity checked** does not mean **application recovery verified**. Restore into the separate destination, review the recorded commit, and install dependencies from its lockfiles using the normal setup instructions. The restored source is an archive, not a Git checkout; obtain a checkout of the recorded commit before using it as the source for a later backup.
+
+Before starting a rehearsal, explicitly set `CLOUDFORGE_DATABASE_URL` to the restored learner copy and `CLOUDFORGE_PACKAGE_REGISTRY` to the restored registry path. If the bundle has no registry, use an absent path inside the restored `.data` directory. Clear any inherited configuration pointing at the personal app. Use separate free `CLOUDFORGE_WEB_PORT` and `CLOUDFORGE_API_PORT` values and matching origins. Never reuse the other session's build directory, ports or database.
+
+In that disposable copy, sign in and reopen representative **original** links: a submitted grade, saved draft, enrollment, historical course release, active coach session and study-plan date. Confirm the same IDs, frozen questions, assistance labels, scores and deadlines. Record the bundle commit, restore destination, checks performed and actual result privately. Opening the app may update sign-in bookkeeping or expire elapsed assessments. Deadlines retain their original wall-clock values; backup and restore do not pause timers.
+
+Keep the original bundle unchanged. In-place recovery and live cutover are not automated. Preserve any writes made since the backup before deciding how to reconcile them. Follow [enrollment migration and recovery](ENROLLMENT_MIGRATION.md) for a separately rehearsed schema upgrade. Automated scheduling, encryption, off-device replication, retention pruning and SQLite↔PostgreSQL conversion are not implemented.
+
+## Verification development
+
+`npm run test:api` includes disposable SQLite roundtrips and refusal cases. The additional PostgreSQL test requires **two empty, dedicated databases**, client tools on `PATH`, `CLOUDFORGE_BACKUP_TEST_POSTGRES_URL` and `CLOUDFORGE_BACKUP_TEST_POSTGRES_RESTORE_DB`. Both names must start with `cloudforge_test_backup`; the test refuses existing tables and does not delete them. It compares every table after a real dump/restore and reopens an exact assessment link. Hosted CI skips this optional case unless configured; record real PostgreSQL rehearsal results separately.
+
+Implementation references: [Python SQLite backup API](https://docs.python.org/3.12/library/sqlite3.html#sqlite3.Connection.backup), [PostgreSQL 16 pg_dump and exported snapshots](https://www.postgresql.org/docs/16/app-pgdump.html), [PostgreSQL 16 pg_restore](https://www.postgresql.org/docs/16/app-pgrestore.html).
