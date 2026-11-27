@@ -55,3 +55,11 @@ In **Show my AI-103 evidence by criterion**, filter to **Unassessed** and select
 Choose **Start assessment** when you are ready to begin the timed form. If you already have an unfinished attempt for that form, choose **Resume assessment** to continue with its saved answers and original deadline. You can inspect the evidence and preview before making either choice.
 
 After you submit, **Open my scored finding** opens the selected question in that submission. **Return to selected criterion** opens its evidence history. The same objective can appear on two forms, each with its own findings.
+
+## Export a criterion finding
+
+Open **Show my AI-103 evidence by criterion** and choose **Export my AI-103 criterion evidence**. Select the scored finding from the submission you want to keep. The source assessment identifies the form when two questions share an objective. You can export the finding on its own or add one numbered delayed check from that same finding.
+
+Choose **Preview JSON** to inspect the complete document. **Download JSON** saves the approved bytes as `cloudforge-ai103-criterion-evidence-v1.json`. To revisit the selection, bookmark its page and preview it again after restarting the app.
+
+The file records the full assessment score and the selected question’s point separately. A delayed check carries its recorded outcome, hint use for that check and prior exposure at assignment. An unknown value appears as `null`. The file contains the result identifiers you need to distinguish submissions, including when a newer score exists.

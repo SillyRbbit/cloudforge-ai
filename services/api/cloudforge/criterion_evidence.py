@@ -1,6 +1,6 @@
 """AI-103 release 3 evidence projection and explicit entry into a criterion's full assessment."""
 from collections import defaultdict
-from typing import Literal
+from typing import Literal, get_args
 
 from fastapi import Request
 from pydantic import BaseModel
@@ -8,6 +8,7 @@ from sqlalchemy import select
 
 from . import course, enrolled_courses, foundry_lab
 from .ai103_decisions import FORMS
+from .criterion_practice import Outcome
 from .criterion_recheck_coach import Finding
 from .enrollment_routes import scoped_session
 from .models import Attempt, CriterionAssignment, CriterionPractice, IdempotencyRecord
@@ -30,7 +31,7 @@ class CriterionAssessmentTarget(BaseModel):
 
 class CriterionEvidenceEvent(BaseModel):
     kind: Literal["assessment", "immediate", "delayed"]
-    outcome: Literal["met", "missed", "incorrect", "assisted", "correction", "repeat", "first_unassisted"]
+    outcome: Literal["met", "missed"] | Outcome | None
     hint_used: bool | None
     number: int | None
     checked_at: float | None
@@ -91,6 +92,16 @@ def _matches(row, item):
             and item.get("pack_revision") == foundry_lab.PACKAGE_REVISION)
 
 
+def saved_outcome(check):
+    outcome = check.get("outcome")
+    return outcome if outcome in get_args(Outcome) else None
+
+
+def saved_hint(check):
+    value = check.get("hint_used")
+    return value if type(value) is bool else None
+
+
 def _history(db, enrollment_id, rows):
     attempts = db.scalars(select(Attempt).where(Attempt.enrollment_id == enrollment_id, Attempt.status == "submitted",
         Attempt.lesson_id.in_(FORMS), Attempt.package_revision == foundry_lab.PACKAGE_REVISION,
@@ -121,8 +132,8 @@ def _history(db, enrollment_id, rows):
             continue
         for check in checks:
             href = f'{source.href}/criterion-practice/{phase}/checks/{check["number"]}'
-            event = CriterionEvidenceEvent(kind=phase, outcome=check["outcome"], number=check["number"],
-                hint_used=check["hint_used"], checked_at=check.get("checked_at"), source_href=source.href,
+            event = CriterionEvidenceEvent(kind=phase, outcome=saved_outcome(check), number=check["number"],
+                hint_used=saved_hint(check), checked_at=check.get("checked_at"), source_href=source.href,
                 href=href, coach_href=href + "/coach" if phase == "delayed" else None)
             events[source.identity].append((source.check_order(check), 2 if phase == "delayed" else 1, event))
     for identity, recorded in events.items():

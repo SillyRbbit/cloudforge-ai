@@ -38,13 +38,16 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
   return data as T;
 }
 
-export async function requestJsonAttachment(path: string, options: RequestOptions) {
+export async function requestJsonAttachment(path: string, options: RequestOptions, expectedFilename: string) {
   const response = await fetchResponse(path, options);
   const disposition = response.headers.get("Content-Disposition") ?? "";
   if (response.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase() !== "application/json" ||
       !/^attachment(?:;|$)/i.test(disposition)) {
     throw new ApiError(response.status, "INVALID_ATTACHMENT", "The learning service did not return a JSON attachment. Preview the selection again.");
   }
-  const filename = /;\s*filename="([a-zA-Z0-9_-]+\.json)"/i.exec(disposition)?.[1] ?? "cloudforge-cka-evidence-v1.json";
+  const filename = /;\s*filename="([a-zA-Z0-9_-]+\.json)"/i.exec(disposition)?.[1];
+  if (filename !== expectedFilename) {
+    throw new ApiError(response.status, "INVALID_ATTACHMENT", "The attachment filename differs from the requested export. Preview the selection again.");
+  }
   return { filename, bytes: new Uint8Array(await response.arrayBuffer()) };
 }

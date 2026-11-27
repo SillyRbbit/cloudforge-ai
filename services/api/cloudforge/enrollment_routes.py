@@ -16,11 +16,11 @@ from .schemas import (CertificationCatalog, CompetencyConnections, CompletionInp
 
 
 @contextmanager
-def scoped_session(request, enrollment_id, *, mutate=False):
+def scoped_session(request, enrollment_id, *, mutate=False, require_csrf=False):
     from . import main as legacy
     engine = request.app.state.engine
     with (write_session(engine) if mutate else Session(engine)) as db:
-        auth = legacy.mutation_session(db, request) if mutate else legacy.session_from_request(db, request, required=True)
+        auth = legacy.mutation_session(db, request) if (mutate or require_csrf) else legacy.session_from_request(db, request, required=True)
         query = select(Enrollment).where(Enrollment.id == enrollment_id, Enrollment.owner_id == auth.user_id)
         enrollment = db.scalar(query.with_for_update() if mutate else query)
         if enrollment is None:

@@ -944,6 +944,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/enrollments/{enrollment_id}/criterion-evidence/export/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Download Criterion Export */
+        post: operations["download_criterion_export_v1_enrollments__enrollment_id__criterion_evidence_export_download_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/enrollments/{enrollment_id}/criterion-evidence/export/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview Criterion Export */
+        post: operations["preview_criterion_export_v1_enrollments__enrollment_id__criterion_evidence_export_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/enrollments/{enrollment_id}/criterion-evidence/{form_id}/{item_id}/start": {
         parameters: {
             query?: never;
@@ -2723,11 +2757,8 @@ export interface components {
             kind: "assessment" | "immediate" | "delayed";
             /** Number */
             number: number | null;
-            /**
-             * Outcome
-             * @enum {string}
-             */
-            outcome: "met" | "missed" | "incorrect" | "assisted" | "correction" | "repeat" | "first_unassisted";
+            /** Outcome */
+            outcome: ("met" | "missed") | ("incorrect" | "first_unassisted" | "assisted" | "correction" | "repeat") | null;
             /** Source Href */
             source_href: string;
         };
@@ -2756,6 +2787,136 @@ export interface components {
         CriterionEvidenceView: {
             /** Domains */
             domains: components["schemas"]["CriterionEvidenceDomain"][];
+        };
+        /** CriterionExportAssessment */
+        CriterionExportAssessment: {
+            /** Attempt Id */
+            attempt_id: string;
+            /** Form Id */
+            form_id: string;
+            /** Score */
+            score: number;
+            /** Submitted At */
+            submitted_at: string | null;
+            /** Title */
+            title: string;
+            /** Total */
+            total: number;
+        };
+        /** CriterionExportCourse */
+        CriterionExportCourse: {
+            /**
+             * Certification Id
+             * @constant
+             */
+            certification_id: "ai-103";
+            /**
+             * Exam Version
+             * @constant
+             */
+            exam_version: "2026-04-16";
+            /**
+             * Package Revision
+             * @constant
+             */
+            package_revision: 3;
+            /**
+             * Vendor Id
+             * @constant
+             */
+            vendor_id: "microsoft";
+        };
+        /** CriterionExportDelayed */
+        CriterionExportDelayed: {
+            /** Checked At */
+            checked_at: string | null;
+            /** Fixture Revision */
+            fixture_revision: number | null;
+            /** Hint Used */
+            hint_used: boolean | null;
+            /** Number */
+            number: number;
+            /** Outcome */
+            outcome: ("incorrect" | "first_unassisted" | "assisted" | "correction" | "repeat") | null;
+            /** Prior Exposure */
+            prior_exposure: boolean | null;
+        };
+        /** CriterionExportDocument */
+        CriterionExportDocument: {
+            assessment: components["schemas"]["CriterionExportAssessment"];
+            course: components["schemas"]["CriterionExportCourse"];
+            criterion: components["schemas"]["CriterionExportFinding"];
+            delayed_check: components["schemas"]["CriterionExportDelayed"] | null;
+            /**
+             * Evidence Type
+             * @constant
+             */
+            evidence_type: "ai103_criterion";
+            /**
+             * Schema Version
+             * @constant
+             */
+            schema_version: 1;
+        };
+        /** CriterionExportDownload */
+        CriterionExportDownload: {
+            /** Attempt Id */
+            attempt_id: string;
+            /** Delayed Check Number */
+            delayed_check_number?: number | null;
+            /** Form Id */
+            form_id: string;
+            /** Item Id */
+            item_id: string;
+            /** Preview Token */
+            preview_token: string;
+            /** Question Id */
+            question_id: string;
+        };
+        /** CriterionExportFinding */
+        CriterionExportFinding: {
+            /** Hint Used */
+            hint_used: null;
+            /** Item Id */
+            item_id: string;
+            /** Item Revision */
+            item_revision: number;
+            /** Objective Id */
+            objective_id: string;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "met" | "missed";
+            /** Prior Exposure */
+            prior_exposure: null;
+            /** Question Id */
+            question_id: string;
+            /**
+             * Score
+             * @enum {integer}
+             */
+            score: 0 | 1;
+            /** Title */
+            title: string;
+            /**
+             * Total
+             * @constant
+             */
+            total: 1;
+        };
+        /** CriterionExportSelection */
+        CriterionExportSelection: {
+            /** Attempt Id */
+            attempt_id: string;
+            /** Delayed Check Number */
+            delayed_check_number?: number | null;
+            /** Form Id */
+            form_id: string;
+            /** Item Id */
+            item_id: string;
+            /** Question Id */
+            question_id: string;
         };
         /** CriterionItem */
         CriterionItem: {
@@ -7538,6 +7699,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CriterionEvidenceView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_criterion_export_v1_enrollments__enrollment_id__criterion_evidence_export_download_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                enrollment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CriterionExportDownload"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CriterionExportDocument"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_criterion_export_v1_enrollments__enrollment_id__criterion_evidence_export_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                enrollment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CriterionExportSelection"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ObjectiveExportPreview"];
                 };
             };
             /** @description Validation Error */

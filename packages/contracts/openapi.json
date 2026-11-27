@@ -2499,17 +2499,29 @@
             "title": "Number"
           },
           "outcome": {
-            "enum": [
-              "met",
-              "missed",
-              "incorrect",
-              "assisted",
-              "correction",
-              "repeat",
-              "first_unassisted"
+            "anyOf": [
+              {
+                "enum": [
+                  "met",
+                  "missed"
+                ],
+                "type": "string"
+              },
+              {
+                "enum": [
+                  "incorrect",
+                  "first_unassisted",
+                  "assisted",
+                  "correction",
+                  "repeat"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
             ],
-            "title": "Outcome",
-            "type": "string"
+            "title": "Outcome"
           },
           "source_href": {
             "title": "Source Href",
@@ -2618,6 +2630,383 @@
           "domains"
         ],
         "title": "CriterionEvidenceView",
+        "type": "object"
+      },
+      "CriterionExportAssessment": {
+        "additionalProperties": false,
+        "properties": {
+          "attempt_id": {
+            "title": "Attempt Id",
+            "type": "string"
+          },
+          "form_id": {
+            "title": "Form Id",
+            "type": "string"
+          },
+          "score": {
+            "title": "Score",
+            "type": "integer"
+          },
+          "submitted_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Submitted At"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "form_id",
+          "title",
+          "attempt_id",
+          "score",
+          "total",
+          "submitted_at"
+        ],
+        "title": "CriterionExportAssessment",
+        "type": "object"
+      },
+      "CriterionExportCourse": {
+        "additionalProperties": false,
+        "properties": {
+          "certification_id": {
+            "const": "ai-103",
+            "title": "Certification Id",
+            "type": "string"
+          },
+          "exam_version": {
+            "const": "2026-04-16",
+            "title": "Exam Version",
+            "type": "string"
+          },
+          "package_revision": {
+            "const": 3,
+            "title": "Package Revision",
+            "type": "integer"
+          },
+          "vendor_id": {
+            "const": "microsoft",
+            "title": "Vendor Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "vendor_id",
+          "certification_id",
+          "exam_version",
+          "package_revision"
+        ],
+        "title": "CriterionExportCourse",
+        "type": "object"
+      },
+      "CriterionExportDelayed": {
+        "additionalProperties": false,
+        "properties": {
+          "checked_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked At"
+          },
+          "fixture_revision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fixture Revision"
+          },
+          "hint_used": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hint Used"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "enum": [
+                  "incorrect",
+                  "first_unassisted",
+                  "assisted",
+                  "correction",
+                  "repeat"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome"
+          },
+          "prior_exposure": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prior Exposure"
+          }
+        },
+        "required": [
+          "number",
+          "outcome",
+          "hint_used",
+          "prior_exposure",
+          "fixture_revision",
+          "checked_at"
+        ],
+        "title": "CriterionExportDelayed",
+        "type": "object"
+      },
+      "CriterionExportDocument": {
+        "additionalProperties": false,
+        "properties": {
+          "assessment": {
+            "$ref": "#/components/schemas/CriterionExportAssessment"
+          },
+          "course": {
+            "$ref": "#/components/schemas/CriterionExportCourse"
+          },
+          "criterion": {
+            "$ref": "#/components/schemas/CriterionExportFinding"
+          },
+          "delayed_check": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CriterionExportDelayed"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "evidence_type": {
+            "const": "ai103_criterion",
+            "title": "Evidence Type",
+            "type": "string"
+          },
+          "schema_version": {
+            "const": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "schema_version",
+          "evidence_type",
+          "course",
+          "assessment",
+          "criterion",
+          "delayed_check"
+        ],
+        "title": "CriterionExportDocument",
+        "type": "object"
+      },
+      "CriterionExportDownload": {
+        "additionalProperties": false,
+        "properties": {
+          "attempt_id": {
+            "maxLength": 36,
+            "minLength": 1,
+            "title": "Attempt Id",
+            "type": "string"
+          },
+          "delayed_check_number": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delayed Check Number"
+          },
+          "form_id": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Form Id",
+            "type": "string"
+          },
+          "item_id": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Item Id",
+            "type": "string"
+          },
+          "preview_token": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Preview Token",
+            "type": "string"
+          },
+          "question_id": {
+            "maxLength": 36,
+            "minLength": 1,
+            "title": "Question Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "form_id",
+          "item_id",
+          "attempt_id",
+          "question_id",
+          "preview_token"
+        ],
+        "title": "CriterionExportDownload",
+        "type": "object"
+      },
+      "CriterionExportFinding": {
+        "additionalProperties": false,
+        "properties": {
+          "hint_used": {
+            "title": "Hint Used",
+            "type": "null"
+          },
+          "item_id": {
+            "title": "Item Id",
+            "type": "string"
+          },
+          "item_revision": {
+            "title": "Item Revision",
+            "type": "integer"
+          },
+          "objective_id": {
+            "title": "Objective Id",
+            "type": "string"
+          },
+          "outcome": {
+            "enum": [
+              "met",
+              "missed"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "prior_exposure": {
+            "title": "Prior Exposure",
+            "type": "null"
+          },
+          "question_id": {
+            "title": "Question Id",
+            "type": "string"
+          },
+          "score": {
+            "enum": [
+              0,
+              1
+            ],
+            "title": "Score",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "total": {
+            "const": 1,
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "item_id",
+          "item_revision",
+          "objective_id",
+          "title",
+          "question_id",
+          "outcome",
+          "score",
+          "total",
+          "hint_used",
+          "prior_exposure"
+        ],
+        "title": "CriterionExportFinding",
+        "type": "object"
+      },
+      "CriterionExportSelection": {
+        "additionalProperties": false,
+        "properties": {
+          "attempt_id": {
+            "maxLength": 36,
+            "minLength": 1,
+            "title": "Attempt Id",
+            "type": "string"
+          },
+          "delayed_check_number": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delayed Check Number"
+          },
+          "form_id": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Form Id",
+            "type": "string"
+          },
+          "item_id": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Item Id",
+            "type": "string"
+          },
+          "question_id": {
+            "maxLength": 36,
+            "minLength": 1,
+            "title": "Question Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "form_id",
+          "item_id",
+          "attempt_id",
+          "question_id"
+        ],
+        "title": "CriterionExportSelection",
         "type": "object"
       },
       "CriterionItem": {
@@ -14647,6 +15036,104 @@
           }
         },
         "summary": "Read Criterion Evidence"
+      }
+    },
+    "/v1/enrollments/{enrollment_id}/criterion-evidence/export/download": {
+      "post": {
+        "operationId": "download_criterion_export_v1_enrollments__enrollment_id__criterion_evidence_export_download_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "enrollment_id",
+            "required": true,
+            "schema": {
+              "title": "Enrollment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CriterionExportDownload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CriterionExportDocument"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Download Criterion Export"
+      }
+    },
+    "/v1/enrollments/{enrollment_id}/criterion-evidence/export/preview": {
+      "post": {
+        "operationId": "preview_criterion_export_v1_enrollments__enrollment_id__criterion_evidence_export_preview_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "enrollment_id",
+            "required": true,
+            "schema": {
+              "title": "Enrollment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CriterionExportSelection"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObjectiveExportPreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Criterion Export"
       }
     },
     "/v1/enrollments/{enrollment_id}/criterion-evidence/{form_id}/{item_id}/start": {

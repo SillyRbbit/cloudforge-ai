@@ -14,11 +14,11 @@ import { ClaimPracticeCoach, type ClaimCoachLocation } from "./claim-practice-co
 import { EnrollmentPractice } from "./enrollment-practice";
 import type { CriterionPhase } from "./criterion-practice";
 
-import type { EnrollmentProgress,
+import type { CriterionExportSelection, EnrollmentProgress,
   EnrolledLesson } from "../lib/types";
 type Controls = { csrf: string; onSessionError: (error: unknown) => Promise<boolean> };
 export type CourseLocation = { id: string; page: "overview" | "completion" | "resume" | "lessons" | "attempts" | "recheck-coach" | "criterion-evidence"; target: string;
-  sourceAttempt?: string; selectedQuestion?: string; criterionItem?: string; finding?: string; criterionPhase?: CriterionPhase; checkNumber?: number; recheck?: string };
+  exportSelection?: CriterionExportSelection | null; sourceAttempt?: string; selectedQuestion?: string; criterionItem?: string; finding?: string; criterionPhase?: CriterionPhase; checkNumber?: number; recheck?: string };
 export const catalogHref = "#certifications";
 const encode = encodeURIComponent;
 
@@ -40,6 +40,15 @@ export function courseLocation(hash: string, search: string): "catalog" | "inval
     if (!id) return "invalid";
     if (page === "coach" && target && !more.length) return { id, page: "overview", target };
     if ((page === "completion" || page === "criterion-evidence") && !target && !more.length) return { id, page, target: "" };
+    if (page === "criterion-evidence" && target === "export") {
+      if (!more.length) return { id, page, target, exportSelection: null };
+      const [form_id, item_id, attempt_id, question_id, phase, number] = more;
+      const delayed = more.length === 6 && phase === "delayed" && /^[1-9]\d*$/.test(number) && Number.isSafeInteger(Number(number));
+      if (form_id && item_id && attempt_id && question_id && (more.length === 4 || delayed)) {
+        return { id, page, target, exportSelection: { form_id, item_id, attempt_id, question_id, delayed_check_number: delayed ? Number(number) : null } };
+      }
+      return "invalid";
+    }
     if (page === "criterion-evidence" && target && more[0]) {
       if (more.length === 1) return { id, page, target, criterionItem: more[0] };
       if (more.length === 4 && more[1] === "from" && more[2] && more[3]) {
@@ -160,8 +169,8 @@ function EnrollmentWorkspace({ route, csrf, onSessionError, onDirty }: Controls 
       <a className="text-button" href={catalogHref}>Switch course</a></nav>
     {route.page === "recheck-coach" ? coach
       : route.page === "criterion-evidence" ? <>
-        {!route.criterionItem && <CourseHeading title="My AI-103 evidence by criterion" context={context} />}
-        <CriterionEvidence path={api + "/criterion-evidence"} root={root} formId={route.target} itemId={route.criterionItem}
+        {!route.criterionItem && <CourseHeading title={route.exportSelection !== undefined ? "Export my AI-103 criterion evidence" : "My AI-103 evidence by criterion"} context={context} />}
+        <CriterionEvidence exportSelection={route.exportSelection} path={api + "/criterion-evidence"} root={root} formId={route.target} itemId={route.criterionItem}
           sourceAttempt={route.sourceAttempt} selectedQuestion={route.selectedQuestion} csrf={csrf} onSessionError={onSessionError} />
       </>
       : route.page === "completion" ? <CourseRecord progress={state.data} root={root} />

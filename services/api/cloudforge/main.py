@@ -326,7 +326,7 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
     async def private_responses(request, call_next):
         response = await call_next(request)
         response.headers["Cache-Control"] = (
-            "private, no-store" if "/evidence/export/" in request.url.path else "no-store"
+            "private, no-store" if "/export/" in request.url.path else "no-store"
         )
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "no-referrer"
@@ -849,7 +849,7 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
                 text = evidence_export.selected_text(db, enrollment, objective_id, payload)
             except evidence_export.PairUnavailable:
                 raise APIError(404, "export_pair_unavailable", "This evidence pair is unavailable.") from None
-            return text, evidence_export.token(export_signing_key, enrollment, objective_id, payload, text)
+            return text, evidence_export.token(export_signing_key, enrollment, [objective_id, payload.miss_id, payload.resolution_id], text)
 
     @api.post("/v1/objectives/{objective_id}/evidence/export/preview", response_model=ObjectiveExportPreview)
     def preview_objective_export(objective_id: str, payload: ObjectiveExportSelection, request: Request):
@@ -859,10 +859,7 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
     @api.post("/v1/objectives/{objective_id}/evidence/export/download", response_model=ObjectiveExportDocument)
     def download_objective_export(objective_id: str, payload: ObjectiveExportDownload, request: Request):
         text, token = selected_export(objective_id, payload, request)
-        if not payload.preview_token.isascii() or not secrets.compare_digest(payload.preview_token, token):
-            raise APIError(409, "export_preview_changed", "Preview the selected evidence again before downloading.")
-        return Response(content=text.encode(), media_type="application/json",
-                        headers={"Content-Disposition": f'attachment; filename="{evidence_export.FILENAME}"'})
+        return evidence_export.attachment(text, payload.preview_token, token, evidence_export.FILENAME)
 
     def owned_followup(db, owner, review_id):
         row = db.get(FollowupReview, review_id)
@@ -1710,6 +1707,7 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
     from .enrollment_routes import attach_enrollment_routes
     from .enrollment_plan import attach_plan_routes
     from .ai103_coach import attach_routes as attach_ai103_coach
+    from .criterion_export import attach_routes as attach_criterion_export
     from .criterion_evidence import attach_routes as attach_criterion_evidence
     from .criterion_practice import attach_routes as attach_criterion_practice
     attach_enrollment_routes(api)
@@ -1718,6 +1716,7 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
     attach_ai103_coach(api)
     attach_criterion_practice(api)
     attach_criterion_evidence(api)
+    attach_criterion_export(api, export_signing_key)
     return api
 
 

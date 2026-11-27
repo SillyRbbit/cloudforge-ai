@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { request } from "../lib/api";
 import { useSavedMutation, useSavedRecord } from "../lib/use-saved-record";
-import type { CriterionAssessmentTarget, CriterionEvidenceView } from "../lib/types";
+import { ExportActions } from "./evidence-export-actions";
+import type { CriterionAssessmentTarget, CriterionEvidenceView, CriterionExportSelection } from "../lib/types";
 import styles from "./criterion-evidence.module.css";
 
 type Criterion = CriterionEvidenceView["domains"][number]["criteria"][number];
@@ -16,12 +17,13 @@ function unresolved(event: Evidence | null) {
 
 function outcome(event: Evidence) {
   switch (event.outcome) {
+    case null: return "Outcome not recorded";
     case "met": return "Criterion met";
     case "missed": return "Criterion missed";
-    case "incorrect": return event.hint_used ? "Missed with a hint" : "Missed";
+    case "incorrect": return event.hint_used == null ? "Missed · hint use unknown" : event.hint_used ? "Missed with a hint" : "Missed";
     case "assisted": return "Hinted pass";
-    case "correction": return event.hint_used ? "Hinted correction" : "Correction";
-    case "repeat": return event.hint_used ? "Repeat pass with a hint" : "Repeat pass";
+    case "correction": return event.hint_used == null ? "Correction · hint use unknown" : event.hint_used ? "Hinted correction" : "Correction";
+    case "repeat": return event.hint_used == null ? "Repeat pass · hint use unknown" : event.hint_used ? "Repeat pass with a hint" : "Repeat pass";
     case "first_unassisted": return "Fresh first unassisted pass";
   }
 }
@@ -43,7 +45,8 @@ function eventName(event: Evidence) {
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
 function assessmentGrade(event: Evidence) {
-  return event.outcome === "met" ? "Met · 1/1" : "Missed · 0/1";
+  if (event.outcome === "met") return "Met · 1/1";
+  return event.outcome === "missed" ? "Missed · 0/1" : "Score not recorded";
 }
 
 function RecordedAt({ event }: { event: Evidence }) {
@@ -108,6 +111,65 @@ type EvidenceProps = {
   path: string; root: string; csrf: string; onSessionError: (error: unknown) => Promise<boolean>;
 };
 
+function exportPath(root: string, selection: CriterionExportSelection) {
+  const finding = [selection.form_id, selection.item_id, selection.attempt_id, selection.question_id].map(encodeURIComponent).join("/");
+  const check = selection.delayed_check_number;
+  return root + "/criterion-evidence/export/" + finding + (check == null ? "" : "/delayed/" + check);
+}
+
+function CriterionExport({ domains, selection, path, root, csrf, onSessionError }: EvidenceProps & {
+  domains: CriterionEvidenceView["domains"]; selection: CriterionExportSelection | null;
+}) {
+  const base = root + "/criterion-evidence/export";
+  const prefix = root + "/attempts/";
+  const options = domains.flatMap(domain => domain.criteria.flatMap(criterion => {
+    const sources = criterion.history.filter(event => event.kind === "assessment");
+    return sources.flatMap((event, index) => {
+      if (!event.href.startsWith(prefix)) return [];
+      const match = /^([^/]+)\/findings\/([^/]+)$/.exec(event.href.slice(prefix.length));
+      if (!match) return [];
+      const value = exportPath(root, { form_id: criterion.form_id, item_id: criterion.item_id, attempt_id: match[1],
+        question_id: match[2], delayed_check_number: null });
+      const label = [criterion.form_title, criterion.title, "Submission " + (sources.length - index), assessmentGrade(event)].join(" · ");
+      return [{ value, label, criterion, event }];
+    });
+  }));
+  const findingPath = selection && exportPath(root, { ...selection, delayed_check_number: null });
+  const finding = options.find(option => option.value === findingPath);
+  const checks = finding?.criterion.history.filter(event => event.kind === "delayed" && event.source_href === finding.event.href) ?? [];
+  const number = selection?.delayed_check_number;
+  const missingCheck = number != null && !checks.some(event => event.number === number);
+  return <section className="evidence-export" aria-label="Criterion evidence export">
+    <a href={root + "/criterion-evidence"}>All criterion evidence</a>
+    {selection && (!finding || missingCheck) && <p role="alert" className="notice error">
+      The saved selection is unavailable. Choose another finding or delayed check.
+    </p>}
+    {!options.length ? <p>A submitted assessment finding is needed for an export.</p> : <>
+      <label>Scored assessment finding
+        <select value={finding?.value ?? ""} onChange={event => { window.location.hash = event.target.value || base; }}>
+          <option value="">Choose a finding</option>
+          {options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+        </select>
+      </label>
+      {finding && selection && <>
+        <p><a href={finding.event.href}>Open selected finding</a> · <RecordedAt event={finding.event} /></p>
+        <label>Delayed check (optional)
+          <select value={number ?? ""} disabled={!checks.length && !missingCheck} onChange={event => {
+            window.location.hash = exportPath(root, { ...selection, delayed_check_number: event.target.value ? Number(event.target.value) : null });
+          }}>
+            <option value="">Finding only</option>
+            {missingCheck && <option value={number} disabled>Unavailable · Check {number}</option>}
+            {checks.map(check => <option key={check.href} value={check.number!}>Check {check.number} · {outcome(check)}</option>)}
+          </select>
+        </label>
+      </>}
+      {selection && finding && !missingCheck ? <ExportActions key={JSON.stringify([path, selection, csrf])}
+        path={path} csrf={csrf} onSessionError={onSessionError} selection={selection} filename="cloudforge-ai103-criterion-evidence-v1.json" />
+        : <button className="button secondary" disabled>Preview JSON</button>}
+    </>}
+  </section>;
+}
+
 function SelectedCriterion({ criterion, root, path, csrf, onSessionError, reload, pinned }: EvidenceProps & {
   criterion: Criterion; reload: () => void; pinned?: Evidence;
 }) {
@@ -147,8 +209,8 @@ function SelectedCriterion({ criterion, root, path, csrf, onSessionError, reload
   </>;
 }
 
-export function CriterionEvidence({ path, root, formId, itemId, sourceAttempt, selectedQuestion, csrf, onSessionError }: EvidenceProps & {
-  formId: string; itemId?: string; sourceAttempt?: string; selectedQuestion?: string;
+export function CriterionEvidence({ path, root, formId, itemId, sourceAttempt, selectedQuestion, exportSelection, csrf, onSessionError }: EvidenceProps & {
+  formId: string; itemId?: string; sourceAttempt?: string; selectedQuestion?: string; exportSelection?: CriterionExportSelection | null;
 }) {
   const saved = useSavedRecord<CriterionEvidenceView>(path, onSessionError);
   const [domainId, setDomainId] = useState("");
@@ -156,6 +218,8 @@ export function CriterionEvidence({ path, root, formId, itemId, sourceAttempt, s
   if (!saved.data) return saved.error ? <div role="alert" className="notice error">{saved.error}{" "}
     <button className="text-button" onClick={saved.retry}>Reload evidence</button></div> : <p role="status">Loading criterion evidence…</p>;
   const domains = saved.data.domains;
+  if (exportSelection !== undefined) return <CriterionExport domains={domains} selection={exportSelection} path={path}
+    root={root} csrf={csrf} onSessionError={onSessionError} />;
   if (itemId) {
     const criterion = domains.flatMap(domain => domain.criteria).find(row => row.item_id === itemId && row.form_id === formId);
     if (!criterion) return <p role="alert">This criterion is unavailable. <a href={root + "/criterion-evidence"}>All criterion evidence</a></p>;
@@ -171,6 +235,7 @@ export function CriterionEvidence({ path, root, formId, itemId, sourceAttempt, s
   const count = visible.reduce((total, domain) => total + domain.criteria.length, 0);
   const total = domains.reduce((sum, domain) => sum + domain.criteria.length, 0);
   return <div className={styles.evidence}>
+    <p><a href={root + "/criterion-evidence/export"}>Export my AI-103 criterion evidence</a></p>
     <div className={styles.filters}>
       <div><label htmlFor="criterion-domain">Domain</label><select id="criterion-domain" value={domainId} onChange={e => setDomainId(e.target.value)}>
         <option value="">All domains</option>{domains.map(domain => <option key={domain.id} value={domain.id}>{domain.title}</option>)}
