@@ -1684,3 +1684,17 @@ The release 1 setup guide now offers **Trace a Terraform module** beside the pla
 **Application checks.** The production build, application and focused browser-spec TypeScript checks, deterministic package build and required-review audit passed. Release 1 retained manifest SHA-256 `7b8ed497d35585814a1ddfd93b7ee632d3795df0f2850ab1d967abe59e774266`. All 14 production browser tests in the Terraform course, Terraform setup guide and lab readiness suites passed in 57.3 seconds. A final run of the three setup-guide tests with revealed-trace screenshots passed in 11.9 seconds. The harness used disposable registries, learner databases and dynamically allocated loopback ports. Desktop Chromium and emulated Pixel 7 exercised both activities before and after real enrollment. Keyboard checks covered field order, reveal, reset, focus restoration and clearing on close. On mobile the root HCL, child HCL and both prediction cases appeared in reading order. The tests compared saved answers, original deadlines, the submitted grade and review, the study plan, active CKA work, learner table digests and browser storage. Guide use issued zero browser mutations or external requests.
 
 Future revisions, editions and vendors were tested with synthetic catalog projections. The module capture is a repository CLI observation. The browser exercise records no learner execution or grade. Device coverage used Chromium and mobile emulation. Browser diagnostics and screenshots are under `work/e2e/run-DRX5TJ/diagnostics/` and `work/e2e/run-RCQfYd/diagnostics/`.
+
+## Read-only merge planning · November 27, 2026
+
+**Observed at 22:09 UTC.** With main at `a4e35fe8a3d3`, an independent read of the GitHub attempt jobs and Git commit objects matched all three tested revisions and both parents in `python3 -m scripts.merge_plan --if-merged 66 --json`.
+
+| PR | Attempt 1 | Tested merge | Base parent | PR head parent |
+| --- | --- | --- | --- | --- |
+| #61 (draft) | [46026734531](https://github.com/SillyRbbit/cloudforge-ai/actions/runs/46026734531) | `56ffbf5e7035` | `8eee0340553e` | `ac195128f036` |
+| #66 | [46068731866](https://github.com/SillyRbbit/cloudforge-ai/actions/runs/46068731866) | `d9423d1073fa` | `a4e35fe8a3d3` | `301fa3137942` |
+| #68 | [46069040486](https://github.com/SillyRbbit/cloudforge-ai/actions/runs/46069040486) | `de8c34e55898` | `a4e35fe8a3d3` | `aa8a82ae0ebb` |
+
+**Hypothetical effect.** If #66 had landed next, #68’s observed run would have become stale. #61 already used an older base. The snapshot had no non-draft guard-passing choices.
+
+**Verification.** All 35 offline CI tests passed with `python3 -B -m unittest discover -s tests/ci`, including nine new synthetic merge-plan tests. Fixtures covered two guard-passing choices, an older base, partial and queued shard evidence, drafts, superseded successes, invalid receipts, pagination, read reuse, and main or head changes during collection. The live checks read existing runs. A snapshot can become stale after its final read, and the normal exact-head guard remains required at merge time.
