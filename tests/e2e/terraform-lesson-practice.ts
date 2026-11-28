@@ -3,16 +3,19 @@ import { learnerDigest } from './doctor-report-fixture';
 import { exercisePlanComparison, openFreshComparison } from './terraform-plan-comparison';
 import { exerciseModuleTrace, openFreshTrace } from './terraform-module-trace';
 import { exerciseSensitiveDisplay, openFreshDisplay } from './terraform-sensitive-display';
+import { exerciseCleanup, openFreshCleanup } from './terraform-apply-cleanup';
 
 const cases = [
   { id: 'review-workflow', lesson: 'Initialize, validate and review a plan', action: 'Compare Terraform plans',
     exercise: exercisePlanComparison, reopen: openFreshComparison },
+  { id: 'apply-cleanup', lesson: 'Apply deliberately and verify cleanup', action: 'Which plan actually ran?',
+    exercise: exerciseCleanup, reopen: openFreshCleanup },
   { id: 'module-interfaces', lesson: 'Compose modules through explicit interfaces', action: 'Trace a Terraform module',
     exercise: exerciseModuleTrace, reopen: openFreshTrace },
   { id: 'sensitive-data', lesson: 'Protect secrets beyond terminal redaction', action: 'Where does the sensitive value go?',
     exercise: exerciseSensitiveDisplay, reopen: openFreshDisplay },
 ];
-const actions = /^(Compare Terraform plans|Trace a Terraform module|Where does the sensitive value go\?)$/;
+const actions = /^(Compare Terraform plans|Trace a Terraform module|Where does the sensitive value go\?|Which plan actually ran\?)$/;
 
 export async function exerciseSyllabus(page: Page, database: string, mobile: boolean, info: TestInfo, writes: readonly string[]) {
   const reader = page.getByRole('main');

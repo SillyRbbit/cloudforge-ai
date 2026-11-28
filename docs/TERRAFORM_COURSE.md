@@ -21,10 +21,11 @@ In the enrolled revision 1 **Course overview**, find the lesson in **Study path*
 | Lesson | Exercise |
 | --- | --- |
 | Initialize, validate and review a plan | Compare Terraform plans |
+| Apply deliberately and verify cleanup | Which plan actually ran? |
 | Compose modules through explicit interfaces | Trace a Terraform module |
 | Protect secrets beyond terminal redaction | Where does the sensitive value go? |
 
-Make a prediction, reveal the supplied CLI observations, then reset to try again or close the exercise to continue reading. Returning to the lesson starts with the exercise collapsed and its choices empty. Only the local app is required. **Mark as studied** and **Start practice** remain separate actions below the exercise. The same three exercises are available through the catalog’s **View setup guide** before and after enrollment.
+Make a prediction, reveal the supplied CLI observations, then reset to try again or close the exercise to continue reading. Returning to the lesson starts with the exercise collapsed and its choices empty. Only the local app is required. **Mark as studied** and **Start practice** remain separate actions below the exercise. The catalog’s **View setup guide** also offers the plan comparison, module trace, and sensitive-value exercise before and after enrollment.
 
 ## What each result means
 
@@ -45,6 +46,27 @@ In the Certification Library, open **View setup guide** on the Terraform Associa
 In **Certification catalog → HashiCorp → View setup guide**, choose **Compare Terraform plans** on the 004 release 1 card. You can use it before or after enrollment. Read the current and proposed attribute values, predict what happens to the existing instance in each plan, then choose **Show plan details**. Compare the resource address, the ordered actions and the input that changed. **Reset comparison** clears both choices and hides the details. Closing the exercise or leaving the guide also clears your predictions. This unscored exercise works in the browser.
 
 Both excerpts come from the [local lifecycle fixture](../labs/terraform-local/lifecycle/main.tf). The [repository fixture check](../scripts/check-terraform-labs.py) ran Terraform CLI 1.12.2 in a fresh disposable directory. Plan A comes from `terraform show -json update.tfplan` after changing `var.label` from blue to green. The check applied that saved update. Plan B comes from `terraform show -json replace.tfplan` with the label still green and `var.generation` changed from 1 to 2. Its proposed delete/create sequence was inspected only. The check later applied a separate destroy plan and observed an empty state list. The browser uses [selected teaching fields](../apps/web/lib/terraform-lifecycle-plans.json) from the two resource changes.
+
+## Which plan actually ran?
+
+In the enrolled revision 1 **Study path**, open **Apply deliberately and verify cleanup**, then **Which plan actually ran?** Read the commands above each prediction. Choose the label from the applied update, identify the command that inspected the replacement, and select the file and observation that establish cleanup. Choose **Show evidence** to compare your predictions with the actual run. **Reset predictions** clears your choices and returns focus to the first one.
+
+To reproduce the observations, run the [fixture checker](../scripts/check-terraform-labs.py) from the worktree root with a supported CLI and an unused private output directory.
+
+```sh
+python3 scripts/check-terraform-labs.py --terraform "$(command -v terraform)" \
+  --output work/apply-cleanup/my-capture
+```
+
+The supplied run used Terraform CLI **1.6.6** on macOS arm64. In the private `commands.json`, select the entries whose working directory starts with `lifecycle-` under the capture directory. After creating the blue `terraform_data.release`, the checker recorded these steps in order.
+
+| Saved file | Commands to inspect in the capture | Observation |
+| --- | --- | --- |
+| `update.tfplan` | `terraform plan -no-color -var=label=green -out=update.tfplan`, `terraform show -json update.tfplan`, `terraform apply -no-color update.tfplan` | Apply changed one instance and printed `label = "green"`. |
+| `replace.tfplan` | `terraform plan -no-color -var=label=green -var=generation=2 -out=replace.tfplan`, `terraform show -json replace.tfplan` | The saved plan proposed delete then create. The run moved directly from inspecting it to planning cleanup. |
+| `cleanup.tfplan` | `terraform plan -destroy -no-color -out=cleanup.tfplan`, `terraform show -json cleanup.tfplan`, `terraform apply -no-color cleanup.tfplan`, `terraform state list` | Apply destroyed one instance. The final listing exited with code 0 and empty stdout. Saved plans, backups and logs can still exist on disk. |
+
+The browser uses [selected commands and excerpts](../apps/web/lib/terraform-apply-cleanup.json) from this repository run. Learners can try the exercise without installing Terraform.
 
 ## Trace a Terraform module
 

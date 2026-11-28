@@ -5,6 +5,7 @@ import { request } from "../lib/api";
 import { useSavedMutation, useSavedRecord } from "../lib/use-saved-record";
 import { CriterionEvidence } from "./criterion-evidence";
 import { isTerraformPracticeRelease } from "../lib/certification-library";
+import { TerraformApplyCleanup } from "./terraform-apply-cleanup";
 import { TerraformPlanPractice } from "./terraform-plan-practice";
 import { TerraformModulePractice } from "./terraform-module-practice";
 import { TerraformSensitiveDisplay } from "./terraform-sensitive-display";
@@ -240,6 +241,7 @@ function CourseRecord({ progress, root }: { progress: EnrollmentProgress; root: 
 
 function terraformExercise(lessonId: string) {
   switch (lessonId) {
+    case "apply-cleanup": return <TerraformApplyCleanup />;
     case "review-workflow": return <TerraformPlanPractice />;
     case "module-interfaces": return <TerraformModulePractice />;
     case "sensitive-data": return <TerraformSensitiveDisplay />;
