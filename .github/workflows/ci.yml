@@ -13,7 +13,7 @@ env:
 jobs:
   post-merge:
     if: github.event_name == 'push'
-    runs-on: cloudforge-ci
+    runs-on: cloudforge-linux
     timeout-minutes: 2
     permissions:
       contents: read
@@ -35,7 +35,7 @@ jobs:
   verify:
     needs: post-merge
     if: ${{ !cancelled() && (needs.post-merge.result != 'success' || needs.post-merge.outputs.mode != 'smoke') }}
-    runs-on: ${{ (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository) && 'cloudforge-ci' || 'ubuntu-latest' }}
+    runs-on: ${{ github.event_name == 'push' && 'cloudforge-linux' || 'ubuntu-24.04' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
@@ -46,14 +46,11 @@ jobs:
           node-version: '24'
           package-manager-cache: false
       - uses: actions/setup-python@v7
-        if: runner.os != 'macOS'
         with:
           python-version: '3.12'
-      - name: Prepare native Python and the offline kubectl client
-        if: runner.os == 'macOS'
-        run: bash scripts/setup-ci-macos-tools.sh
       - run: ./scripts/setup.sh
       - run: python3 -m unittest discover -s tests/ci
+      - run: node --test tests/ci/e2e-isolation.test.mjs
       - run: npm run content:validate
       - run: npm run test:packages
       - name: Check the runner's offline Kustomize client
@@ -77,7 +74,7 @@ jobs:
       fail-fast: false
       matrix:
         shard: ${{ fromJSON(needs.post-merge.outputs.shards || '[1,2,3,4]') }}
-    runs-on: ${{ (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository) && 'cloudforge-ci' || 'ubuntu-latest' }}
+    runs-on: ${{ github.event_name == 'push' && 'cloudforge-linux' || 'ubuntu-24.04' }}
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
@@ -88,16 +85,9 @@ jobs:
           node-version: '24'
           package-manager-cache: false
       - uses: actions/setup-python@v7
-        if: runner.os != 'macOS'
         with:
           python-version: '3.12'
-      - name: Prepare native Python and the offline kubectl client
-        if: runner.os == 'macOS'
-        run: bash scripts/setup-ci-macos-tools.sh
       - run: ./scripts/setup.sh
-      - run: npm run build
-        env:
-          CLOUDFORGE_API_URL: http://127.0.0.1:8001
       - name: Install Chromium
         shell: bash
         run: |
@@ -117,29 +107,23 @@ jobs:
         name: >-
           Full browser shard ${{ matrix.shard }}/4 at ${{ github.sha }}
         if: needs.post-merge.result != 'success' || needs.post-merge.outputs.mode != 'smoke'
-        run: npm run test:e2e -- --shard=${{ matrix.shard }}/4
-        env:
-          CLOUDFORGE_TEST_BUILT_WEB_DIR: apps/web
+        run: npm run test:e2e -- --build --shard=${{ matrix.shard }}/4
       - id: smoke
         name: Start the merged app and sign in
         if: needs.post-merge.result == 'success' && needs.post-merge.outputs.mode == 'smoke'
-        run: npm run test:e2e -- --smoke
-        env:
-          CLOUDFORGE_TEST_BUILT_WEB_DIR: apps/web
+        run: npm run test:e2e -- --build --smoke
       - name: Upload browser failure diagnostics
-        if: ${{ !success() && (steps.e2e.outcome == 'failure' || steps.e2e.outcome == 'cancelled' || steps.smoke.outcome == 'failure' || steps.smoke.outcome == 'cancelled') }}
+        if: ${{ !success() && (steps.e2e.outputs.diagnostics || steps.smoke.outputs.diagnostics) && (steps.e2e.outcome == 'failure' || steps.e2e.outcome == 'cancelled' || steps.smoke.outcome == 'failure' || steps.smoke.outcome == 'cancelled') }}
         uses: actions/upload-artifact@v7
         with:
           name: browser-failures-${{ matrix.shard }}-${{ github.run_attempt }}
-          path: |
-            test-results/
-            work/e2e-server.log
+          path: ${{ steps.e2e.outputs.diagnostics || steps.smoke.outputs.diagnostics }}
           retention-days: 7
 
   browser:
     needs: [post-merge, browser-tests]
     if: ${{ always() }}
-    runs-on: ${{ (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository) && 'cloudforge-ci' || 'ubuntu-latest' }}
+    runs-on: ${{ github.event_name == 'push' && 'cloudforge-linux' || 'ubuntu-24.04' }}
     timeout-minutes: 2
     permissions:
       contents: read

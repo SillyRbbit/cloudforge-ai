@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-2",
+  "explanation": "The for expression transforms each element using upper while retaining this list’s iteration order. It neither creates a map nor sorts the names."
+}

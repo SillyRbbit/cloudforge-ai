@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-1",
+  "explanation": "Module upgrades can alter addresses and behavior. Review migration implications and current state; dependency-lock deletion and output names do not preserve those bindings."
+}

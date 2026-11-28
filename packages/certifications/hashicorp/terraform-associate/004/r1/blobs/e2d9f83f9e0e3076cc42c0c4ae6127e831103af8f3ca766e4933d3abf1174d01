@@ -1,0 +1,6 @@
+{
+  "title": "Cumulative practice · Review a Terraform change",
+  "body": "Eight original decisions sample all eight domains. This is local knowledge practice with a ten-minute server deadline, not an official exam simulation or readiness prediction. Read each supplied situation, choose one answer and submit deliberately. Repeating the same form uses familiar material.",
+  "learning_outcome": "Connect configuration, workflow, ownership and collaboration decisions without overstating the evidence.",
+  "worked_example": "A hypothetical reviewer sees a configuration diff but no apply result. The reviewer first distinguishes intended behavior from observations, then asks which additional evidence would justify a release claim. Use that method on each criterion; feedback and correct answers are withheld until the form closes."
+}

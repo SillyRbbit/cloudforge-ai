@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-3",
+  "explanation": "A completed destroy followed by a scoped state inspection demonstrates local cleanup. Deleting files or formatting provides no execution evidence. Remote labs would also require checks appropriate to their actual assets."
+}

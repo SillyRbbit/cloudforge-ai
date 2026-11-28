@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-3",
+  "explanation": "Recovery must not allow two active writers. Confirm the lock identity and absence of an active process under the approved ownership boundary before using a recovery command."
+}

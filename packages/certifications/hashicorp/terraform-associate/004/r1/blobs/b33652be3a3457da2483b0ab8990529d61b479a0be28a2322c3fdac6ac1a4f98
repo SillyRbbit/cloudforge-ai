@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-2",
+  "explanation": "Logs may contain sensitive operational values. Stop unnecessary collection and retain or remove the private artifact deliberately; it is neither public learning evidence nor a dependency lock."
+}

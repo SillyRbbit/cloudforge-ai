@@ -1,0 +1,21 @@
+{
+  "prompt": "A local resource exposes the computed attribute output.name. Which output expression preserves its value and dependency relationship?",
+  "options": [
+    {
+      "id": "choice-1",
+      "text": "value = terraform_data.release.output.name"
+    },
+    {
+      "id": "choice-2",
+      "text": "value = \"terraform_data.release.output.name\""
+    },
+    {
+      "id": "choice-3",
+      "text": "value = \"release.output.name\""
+    },
+    {
+      "id": "choice-4",
+      "text": "value = var.terraform_data.release.output.name"
+    }
+  ]
+}

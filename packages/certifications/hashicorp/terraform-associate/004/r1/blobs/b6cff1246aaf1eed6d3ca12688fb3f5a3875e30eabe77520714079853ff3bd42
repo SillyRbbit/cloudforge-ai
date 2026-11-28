@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-3",
+  "explanation": "Input validation can reject the invalid value with actionable feedback. A warning-only check, presentation flag or formatting rule does not enforce this pre-operation input requirement."
+}

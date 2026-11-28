@@ -1,0 +1,15 @@
+{
+  "manifest_sha256": "7b8ed497d35585814a1ddfd93b7ee632d3795df0f2850ab1d967abe59e774266",
+  "recorded_utc": "2026-11-27T14:01:46Z",
+  "review_kind": "Independent Codex agent content reviews; not human or vendor certification",
+  "technical": {
+    "reviewer": "Codex independent Terraform technical reviewer /root/course_arch",
+    "status": "approved",
+    "evidence": "Reviewed all 14 teaching modules, 24 lesson hosts, 37 objective mappings and 78 questions/explanations across three review rounds. Independently solved the original 69 questions and nine additions before opening their respective private keys; all matched. Recomputed the final RFC 8785 manifest digest, verified every blob hash and correspondence among all 38 source records, captures and package assets. Requested and verified concrete multiple-provider, backend, import/logging, values/conditions and HCP examples; corrected tuple semantics, pinned core documentation to 1.12 and bounded Sentinel enforcement to its actual policy-check/override configuration. Read the course/lab guides, fixed fixtures and retained actual Terraform 1.6.6 and 1.12.2 command logs, including rejected input and empty-state cleanup. No blocking technical findings remain. Read-only review: did not execute labs, access learner data or perform API/browser verification. Does not establish live external-provider, backend, import, drift, Vault, HCP proficiency or exam readiness. Any manifest-referenced change requires renewed review."
+  },
+  "editorial": {
+    "reviewer": "Codex independent Terraform editorial reviewer /root/course_pm",
+    "status": "approved",
+    "evidence": "Read the full 24-host study sequence, original 69 questions and explanations, then all 78 question/feedback pairs after the nine applied additions. Independently recomputed the final RFC 8785 manifest digest and verified every referenced public/private/source blob hash. Requested and verified deeper inspect-only configuration examples, stronger nearby distractors, complete fresh-copy lab/cleanup guidance, a final unscored capstone reflection and accurate CLI-version wording. Confirmed H1 distinguishes missing credentials from its proposed repair and criterion 01 scopes no-deployment evidence to R17 rather than D17. Reviewed the Sentinel qualification against the two added official captures. No editorial blockers remain. Covers instructional coherence, wording, feedback, guidance and evidence claims only; did not execute labs, change state, or establish API/browser correctness, cloud operation or exam readiness."
+  }
+}

@@ -1,0 +1,141 @@
+# Terraform Associate 004 local course
+
+The course adds an original 24-step study path to CloudForge's existing portable course engine: **14 teaching modules**, eight domain checks, cumulative practice and the Cedar C17 review capstone. It covers all **37 official objectives** through instruction, worked examples and direct scored lesson questions. Nine additional configuration decisions bring the bank to **78 questions**. [Objective and form coverage](TERRAFORM_COVERAGE.md)
+
+HashiCorp's [Associate 004 outline](https://docs.hashicorp.com/certifications/terraform-associate) names Terraform 1.12 as its exam baseline. Language, CLI, introductory and debugging sources use explicit 1.12 documentation paths. HCP sources are dated snapshots, and illustrative provider references identify their historical tags. This is independent local study material, not official exam content or a credential. No exam score or pass prediction is made.
+
+## Learn and resume
+
+After an operator installs and explicitly activates the reviewed package in the selected registry, sign in and open **Certification catalog**. Choose **Terraform Associate (004) · Local course → Enroll → Start course**. The existing planned `hashicorp/terraform-associate` entry is replaced by the server-provided active course automatically. The first module is **Describe the system before changing it**.
+
+Read a module's outcome, instruction, worked example, practice, expected result and cleanup. **Mark as studied** records your own reading claim. **Start practice** explicitly starts a separate server-scored form with the existing ten-minute deadline. **Save answers** persists a partial answer; switching courses does not restart its timer. A second tab can work in another enrollment.
+
+After submission, the result releases the original selected answers, score and explanations. Missed criteria link to their teaching modules. **Saved practice** reopens an exact prior result after restart. A retry creates another result; repeating this bank is familiar-material practice. The eight two-question domain checks are samples, while the 46 lesson questions supply objective-level decisions. Cumulative practice and the eight-point capstone each sample all eight domains. They do not prove mastery of every operational task.
+
+The Cedar C17 capstone is an explicitly fictional review packet. Its planned release R17 and separate legacy-label drift finding D17 have distinct facts. Some findings intentionally block release. After the graded questions, the guide offers an unscored go/no-go reflection; that reflection is neither saved nor graded by CloudForge.
+
+### Try an exercise inside a lesson
+
+In the enrolled revision 1 **Course overview**, find the lesson in **Study path** and choose **Open lesson**. Below the source references, open the matching exercise.
+
+| Lesson | Exercise |
+| --- | --- |
+| Initialize, validate and review a plan | Compare Terraform plans |
+| Compose modules through explicit interfaces | Trace a Terraform module |
+| Protect secrets beyond terminal redaction | Where does the sensitive value go? |
+
+Make a prediction, reveal the supplied CLI observations, then reset to try again or close the exercise to continue reading. Returning to the lesson starts with the exercise collapsed and its choices empty. Only the local app is required. **Mark as studied** and **Start practice** remain separate actions below the exercise. The same three exercises are available through the catalog’s **View setup guide** before and after enrollment.
+
+## What each result means
+
+| Activity | Evidence | Limit |
+| --- | --- | --- |
+| Mark as studied | Learner-reported reading | No comprehension or execution claim |
+| Lesson, domain and cumulative questions | Server-scored decisions from original supplied situations | Fixed bank; no official readiness estimate |
+| Cedar capstone | Eight separately scored decisions about the fictional packet | No actual deployment, import or HCP action |
+| Optional built-in CLI exercises | Actual commands, local plan/state observations and cleanup when run | No external provider, remote object or cloud evidence; not ingested by the app |
+| Inspect-only AWS, backend, import and HCP examples | Configuration interpretation and proposed workflow reasoning | No installation, authentication, migration or live run performed |
+
+The [local lab guide](../labs/terraform-local/README.md) provides three reproducible exercises: lifecycle/update/replacement planning, typed module values with invalid-input rejection, and sensitive display versus JSON/state. The retained checks used Terraform **1.6.6** and **1.12.2** on macOS arm64. Those tested versions are separate from the course's 1.12 exam baseline. The fixtures deliberately stay within common syntax. Ephemeral/write-only values, provider installation, import, remote drift/locking, Vault and HCP remain conceptual or inspect-only here.
+
+In the Certification Library, open **View setup guide** on the Terraform Associate (004) release 1 card before or after enrollment. You can start lessons and scored assessments with just the local app. If you choose terminal practice, the guide links to the three CLI exercises and their cleanup instructions. Preparation checkboxes are temporary self-reports. An imported doctor report shows observations from the time recorded in the file.
+
+## Compare two supplied lifecycle plans
+
+In **Certification catalog → HashiCorp → View setup guide**, choose **Compare Terraform plans** on the 004 release 1 card. You can use it before or after enrollment. Read the current and proposed attribute values, predict what happens to the existing instance in each plan, then choose **Show plan details**. Compare the resource address, the ordered actions and the input that changed. **Reset comparison** clears both choices and hides the details. Closing the exercise or leaving the guide also clears your predictions. This unscored exercise works in the browser.
+
+Both excerpts come from the [local lifecycle fixture](../labs/terraform-local/lifecycle/main.tf). The [repository fixture check](../scripts/check-terraform-labs.py) ran Terraform CLI 1.12.2 in a fresh disposable directory. Plan A comes from `terraform show -json update.tfplan` after changing `var.label` from blue to green. The check applied that saved update. Plan B comes from `terraform show -json replace.tfplan` with the label still green and `var.generation` changed from 1 to 2. Its proposed delete/create sequence was inspected only. The check later applied a separate destroy plan and observed an empty state list. The browser uses [selected teaching fields](../apps/web/lib/terraform-lifecycle-plans.json) from the two resource changes.
+
+## Trace a Terraform module
+
+Open **Certification catalog → HashiCorp → View setup guide → Trace a Terraform module** on the 004 release 1 card. You can try it before enrollment or from the catalog after enrollment. Read the root and child HCL excerpts. For the default `cedar` release, predict the resource address and both root outputs. Then change only the replica count to zero in your reasoning and predict where the plan will stop. Choose **Show module trace** to compare your predictions with the supplied CLI evidence. **Reset predictions** clears all four fields and returns focus to the address. Closing the exercise or the guide also clears the fields.
+
+The root passes two attributes to the child module. The valid plan proposes creating one `module.label.terraform_data.label` with the input `{ name = "CEDAR", replicas = 2 }`. The replica count is data on that instance. Its `id` and `output` are unknown at plan time. Both root outputs depend on that resource output and are also unknown until apply. The observed root outputs after apply were `display_name = "CEDAR"` and `replicas = 2`. The separate zero-replica plan exited with code 1 during root variable validation. Both cases use the [local module fixture](../labs/terraform-local/modules-and-values/main.tf) and its [child module](../labs/terraform-local/modules-and-values/modules/label/main.tf).
+
+To reproduce the capture with a supported Terraform CLI, run the repository checker from the worktree root. Supply a new output directory each time.
+
+```sh
+python3 scripts/check-terraform-labs.py --terraform "$(command -v terraform)" \
+  --output work/module-practice/my-capture
+```
+
+The checker runs all three local fixtures. For this exercise, inspect the `modules-and-values` entries in its private `commands.json`. Terraform CLI 1.12.2 on macOS arm64 ran the following commands after formatting, initialization and validation.
+
+| Stage | Terraform command | Observed result |
+| --- | --- | --- |
+| Reject the override | `plan -no-color '-var=release={name="cedar",replicas=0}'` | The diagnostic identifies the root release variable and its integer range rule. |
+| Plan with defaults | `plan -no-color -out=review.tfplan`, then `show -json review.tfplan` | One create, known input values and the unknown values described above. |
+| Apply and inspect | `apply -no-color review.tfplan`, then `output -json` and `state list` | The two root output values and one module resource address. |
+| Clean up | `plan -destroy -no-color -out=cleanup.tfplan`, `show -json cleanup.tfplan`, `apply -no-color cleanup.tfplan`, then `state list` | The saved destroy plan deleted one instance. The final state list was empty. |
+
+The browser reads [selected teaching fields](../apps/web/lib/terraform-module-trace.json). Learners can explore both cases using only the local app. Terminal reproduction and cleanup are documented in the [lab runbook](../labs/terraform-local/README.md#cleanup-for-every-fixture).
+
+## Where does the sensitive value go?
+
+Open **Certification catalog → HashiCorp → View setup guide → Where does the sensitive value go?** on the Terraform Associate 004 release 1 card. Before or after enrollment, read the HCL and predict what you could see in the terminal summary, JSON output and local state after an apply. Choose **Show observations**. Compare the redaction marker with the JSON value, then read the pre-destroy state finding. **Reset predictions** clears all three choices and returns focus to the first. Closing the exercise or its guide clears them too. The browser exercise needs only the local app.
+
+To reproduce the supplied observations, run the repository fixture check from the worktree root using a supported CLI and a new private output directory. It copies the three built-in labs to disposable directories. This exercise uses only the [sensitive-display fixture](../labs/terraform-local/sensitive-display/main.tf) with its fixed fictional value.
+
+```sh
+python3 scripts/check-terraform-labs.py --terraform "$(command -v terraform)" \
+  --output work/sensitive-display/my-capture
+```
+
+Terraform CLI 1.12.2 on macOS arm64 ran `plan -no-color -out=review.tfplan` and `apply -no-color review.tfplan`. The following observations belong to that applied local instance.
+
+| View | How it was checked | What was visible |
+| --- | --- | --- |
+| Terminal summary | `terraform output -no-color` | `demo_token = <sensitive>` |
+| Machine-readable output | `terraform output -json` | The `demo_token` object included both `"sensitive": true` and `"value": "demo-only-cedar"`. |
+| Local state before destroy | The checker read `terraform.tfstate` after apply and before planning cleanup. | The file contained `demo-only-cedar`. Sharing it or the JSON output would disclose the value. |
+
+For cleanup the checker ran `terraform plan -destroy -no-color -out=cleanup.tfplan`, inspected the saved plan with `terraform show -json cleanup.tfplan`, and applied it with `terraform apply -no-color cleanup.tfplan`. The final `terraform state list` returned no resource addresses. That observation describes the managed instances only. The retained local backup from this run still contained the fictional value. The checker keeps its plans, state and command log in the private output directory for review. [Local lab and cleanup instructions](../labs/terraform-local/README.md#cleanup-for-every-fixture)
+
+## Audit and explicit installation
+
+Use the project's existing Python environment. These audit commands read the course and verify deterministic generation, the captured objective inventory, activity grouping, public/private separation and actual review records:
+
+```sh
+.venv/bin/python scripts/build-terraform-course.py --check
+.venv/bin/python scripts/check-terraform-course.py --require-reviews
+```
+
+The source authoring module and grading blobs are operator/repository material. They are never copied into browser public assets. The installer accepts only the checked-in release with matching technical and editorial approvals. Changing any manifest-referenced bytes invalidates those approvals. The review identities describe actual independent agent reviews, not human or vendor certification.
+
+For an isolated review, select a fresh private directory and registry. The installer requires an explicit registry path; it never silently selects your existing learner registry. Publishing and activation are separate unless `--activate` is deliberately supplied:
+
+```sh
+TF_DEMO="$(mktemp -d /private/tmp/cloudforge-terraform-demo.XXXXXX)"
+chmod 700 "$TF_DEMO"
+.venv/bin/python scripts/install-terraform-course.py --registry "$TF_DEMO/packages.sqlite3"
+.venv/bin/python scripts/install-terraform-course.py --registry "$TF_DEMO/packages.sqlite3" --activate
+```
+
+The first command publishes metadata; the second activates release 1 if this edition has no active default. Repeat installation is safe and retains the same default generation. An existing later default is not rolled back. Installation does not enroll an account, upgrade it or change a learner deadline. Missing, stale or incomplete approvals fail before the registry is created or changed.
+
+## Run a separate local review app
+
+Use this worktree's own installed dependencies and build output. Choose two unused loopback ports; the following numbers are examples, not permission to replace listeners. Preserve `TF_DEMO` from the preceding shell commands. The web build's API target must match the chosen API port:
+
+```sh
+export CLOUDFORGE_API_PORT=8127
+export CLOUDFORGE_WEB_PORT=3127
+export CLOUDFORGE_DATABASE_URL="sqlite:///$TF_DEMO/learner.sqlite3"
+export CLOUDFORGE_PACKAGE_REGISTRY="$TF_DEMO/packages.sqlite3"
+CLOUDFORGE_API_URL="http://127.0.0.1:$CLOUDFORGE_API_PORT" npm run build
+npm run demo
+```
+
+Open the printed loopback URL and create a disposable owner account. In **Certification catalog**, filter by **HashiCorp** and open **View setup guide** on the release 1 card. Choose **Compare Terraform plans** and try the [prediction and reveal steps](#compare-two-supplied-lifecycle-plans). To see the enrolled view, close the guide, choose **Enroll**, then return through **Switch course** and reopen the guide. These paths keep the original learner database and registry separate. Stop only this demo with Ctrl+C. Keep its private directory to resume the same work; remove it only when the disposable records are no longer needed. Do not use the terminal lab approval or credentials from a CKA environment.
+
+## Rollback and historical records
+
+This is the first release, so there is no earlier Terraform revision to activate. Do not invent release 0, delete historical attempts or remove a registry that existing enrollments still need. For the disposable demo, stop it and return to your original app/database/registry to undo the introduction without touching your original learning history.
+
+For a future revision 2 rollback, retain both immutable packages and their compatible application reader. Inspect the exact registry's current generation, then use the standard operator activation workflow to select `hashicorp terraform-associate 004 1` with that expected generation and the trusted HashiCorp source-host policy. This changes the default for new selections; existing revision-2 enrollments retain their bound records. Review the current registry guide before executing it. [Activation and generation checks](CERTIFICATION_REGISTRY.md#review-publish-and-change-the-default)
+
+## Maintenance and verification
+
+Original authoring lives in `scripts/terraform_course_content.py`; the deterministic builder emits `packages/certifications/hashicorp/terraform-associate/004/r1`. Source provenance is in `r1-sources.json`, with exact text captures in `sources/` and mirrored digest-named bundle assets. HTML captures omit scripts/styles and can flatten code spacing; they are review references, not executable fixtures. Capture hashes and retrieval dates are not an upstream commit. Provider Markdown captures retain their original bytes after the provenance header.
+
+The builder refuses to overwrite a changed reviewed r1. Future published content changes need a new release and corresponding review. The coverage audit checks source correspondence and mapping mechanically; independent content review supplies the semantic judgment that a count cannot establish. Installer/API tests and desktop/emulated-mobile browser journeys use disposable registries and accounts. Actual outcomes, source digest, limitations and concurrent integration boundaries are recorded in [IMPLEMENTATION_STATUS.md](../IMPLEMENTATION_STATUS.md).

@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-3",
+  "explanation": "The pessimistic constraint ~> 5.20.0 permits 5.20.x versions, and normal init respects a compatible locked selection. A deliberate upgrade still operates within the constraint."
+}

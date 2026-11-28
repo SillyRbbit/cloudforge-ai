@@ -1,0 +1,21 @@
+{
+  "prompt": "Cedar needs separate state and permissions for networking and applications, grouped for team organization. Which HCP design expresses that?",
+  "options": [
+    {
+      "id": "choice-1",
+      "text": "Two workspaces grouped in a project, with deliberate access and output-sharing rules."
+    },
+    {
+      "id": "choice-2",
+      "text": "Two CLI workspace names alone, treated as independent account security boundaries."
+    },
+    {
+      "id": "choice-3",
+      "text": "One project label that automatically creates a single combined state for all teams."
+    },
+    {
+      "id": "choice-4",
+      "text": "One shared state with every team given apply access because project membership requires it."
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "prompt": "An inspect-only CLI integration has a cloud block naming organization cedar-example and workspace training-dev. Which addition conflicts with that configuration?",
+  "options": [
+    {
+      "id": "choice-1",
+      "text": "A backend block in the same terraform configuration."
+    },
+    {
+      "id": "choice-2",
+      "text": "A required_version constraint for the CLI."
+    },
+    {
+      "id": "choice-3",
+      "text": "A required_providers declaration for the managed resources."
+    },
+    {
+      "id": "choice-4",
+      "text": "A root output exposing a nonsensitive module result."
+    }
+  ]
+}

@@ -1,5 +1,4 @@
 import { devices, expect, test, type APIResponse, type Page } from '@playwright/test';
-import { mkdir } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 
 // These credentials are test fixtures only. Run against a disposable database.
@@ -8,8 +7,8 @@ const owner = {
   password: process.env.TEST_OWNER_PASSWORD ?? 'CloudForge-test-only-2026!',
   display_name: 'CloudForge Test Owner',
 };
-const base = process.env.TEST_BASE_URL ?? 'http://127.0.0.1:3001';
-const origin = new URL(base).origin;
+const base = process.env.TEST_BASE_URL;
+const origin = base ? new URL(base).origin : '';
 
 type Session = {
   user: null | { id: string; email: string; display_name: string };
@@ -137,8 +136,7 @@ async function openLesson(page: Page, lessonId: string) {
 }
 
 async function capture(page: Page, name: string, fullPage = true) {
-  await mkdir('work', { recursive: true });
-  await page.screenshot({ path: `work/${name}.png`, fullPage, animations: 'disabled' });
+  await page.screenshot({ path: test.info().outputPath(`${name}.png`), fullPage, animations: 'disabled' });
 }
 
 async function jumpToScheduledReview(page: Page, attemptId: string, screenshotName: string) {

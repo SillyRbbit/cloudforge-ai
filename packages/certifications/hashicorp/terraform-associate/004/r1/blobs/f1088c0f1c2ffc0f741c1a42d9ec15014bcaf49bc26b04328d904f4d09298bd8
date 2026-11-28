@@ -1,0 +1,21 @@
+{
+  "prompt": "Resource B directly references resource A’s ID. There is no hidden dependency. What is the clearest dependency declaration?",
+  "options": [
+    {
+      "id": "choice-1",
+      "text": "Use sensitive = true on the ID to require A to finish first."
+    },
+    {
+      "id": "choice-2",
+      "text": "Keep the direct reference; Terraform can infer this dependency from it."
+    },
+    {
+      "id": "choice-3",
+      "text": "Replace the reference with a copied literal and depend on command execution order."
+    },
+    {
+      "id": "choice-4",
+      "text": "Add depends_on to every resource so the graph becomes a complete chain."
+    }
+  ]
+}

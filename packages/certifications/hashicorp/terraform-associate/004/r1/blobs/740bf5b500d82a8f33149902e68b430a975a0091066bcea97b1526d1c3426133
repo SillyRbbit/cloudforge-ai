@@ -1,0 +1,21 @@
+{
+  "prompt": "Run B reports a lock held by Run A, which may still be applying. What is the best next step?",
+  "options": [
+    {
+      "id": "choice-1",
+      "text": "Disable locking and retry B while A may still be writing."
+    },
+    {
+      "id": "choice-2",
+      "text": "Force-unlock immediately because a second run has priority."
+    },
+    {
+      "id": "choice-3",
+      "text": "Delete the state file so both runs start with empty bindings."
+    },
+    {
+      "id": "choice-4",
+      "text": "Inspect the lock holder and coordinate or wait before attempting another write."
+    }
+  ]
+}

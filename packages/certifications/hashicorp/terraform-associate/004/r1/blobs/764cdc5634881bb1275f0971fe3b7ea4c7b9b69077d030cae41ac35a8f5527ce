@@ -1,0 +1,21 @@
+{
+  "prompt": "A remote HCP run has permission to start but cannot authenticate to the target provider. Which missing boundary is most relevant?",
+  "options": [
+    {
+      "id": "choice-1",
+      "text": "Renaming the HCP workspace without changing its credential configuration."
+    },
+    {
+      "id": "choice-2",
+      "text": "The workspace’s approved provider credential configuration."
+    },
+    {
+      "id": "choice-3",
+      "text": "The operator’s HCP user token copied into an AWS access-key field."
+    },
+    {
+      "id": "choice-4",
+      "text": "Changing only the execution mode while leaving provider credentials absent."
+    }
+  ]
+}

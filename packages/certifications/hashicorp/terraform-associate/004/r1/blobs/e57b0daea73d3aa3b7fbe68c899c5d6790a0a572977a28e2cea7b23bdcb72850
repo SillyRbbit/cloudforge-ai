@@ -1,0 +1,21 @@
+{
+  "prompt": "C17 marks its fictional token output sensitive and includes a saved plan. The team wants to share the plan publicly. What is the correct review decision?",
+  "options": [
+    {
+      "id": "choice-1",
+      "text": "Assume using Vault would make every existing plan safe to publish."
+    },
+    {
+      "id": "choice-2",
+      "text": "Keep the plan private; redacted terminal display does not prove the artifact omits sensitive data."
+    },
+    {
+      "id": "choice-3",
+      "text": "Share it because sensitive encrypts all saved plans."
+    },
+    {
+      "id": "choice-4",
+      "text": "Share it after renaming the output, which removes all stored values."
+    }
+  ]
+}

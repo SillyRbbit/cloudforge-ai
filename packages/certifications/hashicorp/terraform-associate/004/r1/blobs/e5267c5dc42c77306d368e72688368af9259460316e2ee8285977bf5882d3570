@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-3",
+  "explanation": "Validate checks configuration consistency against available schemas. It does not reserve remote capacity, perform the apply or turn apply-time values into observations."
+}

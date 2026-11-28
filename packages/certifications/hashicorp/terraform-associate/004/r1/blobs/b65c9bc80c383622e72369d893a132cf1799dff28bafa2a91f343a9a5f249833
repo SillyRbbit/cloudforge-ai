@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-4",
+  "explanation": "The provider meta-argument selects the aliased configuration. An alias is neither a registry source path nor a version; source/version belong to dependency declarations, not this resource selection."
+}

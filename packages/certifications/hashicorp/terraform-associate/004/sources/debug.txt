@@ -1,0 +1,42 @@
+HashiCorp documentation text capture
+Requested URL: https://developer.hashicorp.com/terraform/internals/v1.12.x/debugging
+Resolved URL: https://developer.hashicorp.com/terraform/internals/v1.12.x/debugging
+Retrieved UTC: 2026-11-27T13:51:57.397257+00:00
+Extraction: visible text inside HTML main; scripts/styles omitted. Code spacing may be flattened.
+Upstream immutable revision: not exposed; this is a dated snapshot, not an upstream commit.
+Raw response SHA-256: ced1282b6fab018c496cfc8e82608a9d99c1bdb527a1842cb910fa1640471e48
+
+v1.12.x
+Terraform
+v1.17.x (latest)
+v1.16.x
+v1.15.x
+v1.14.x
+v1.13.x
+v1.12.x
+v1.11.x
+v1.10.x
+v1.9.x
+v1.8.x
+v1.7.x
+v1.6.x
+v1.5.x
+v1.4.x
+v1.3.x
+v1.2.x
+v1.1.x
+Enable Terraform logs
+This topic describes how to enable Terraform logs so that you can debug unexpected behaviors.
+Hands-on: Try the Create Dynamic Expressions tutorial.
+Set the TF_LOG variable
+Terraform has detailed logs that you can enable by setting the TF_LOG environment variable to any value. Enabling this setting causes detailed logs to appear on stderr.
+You can set TF_LOG to one of the log levels (in order of decreasing verbosity) TRACE, DEBUG, INFO, WARN or ERROR to change the verbosity of the logs.
+Setting TF_LOG to JSON outputs logs at the TRACE level or higher, and uses a parseable JSON encoding as the formatting.
+Warning: The JSON encoding of log files is not considered a stable interface. It may change at any time, without warning. It is meant to support tooling that will be forthcoming, and that tooling is the only supported way to interact with JSON formatted logs.
+Set the TF_LOG_CORE variable
+Logging can be enabled separately for Terraform itself and the provider plugins
+using the TF_LOG_CORE or TF_LOG_PROVIDER environment variables. These take
+the same level arguments as TF_LOG, but only activate a subset of the logs.
+To persist logged output you can set TF_LOG_PATH in order to force the log to always be appended to a specific file when logging is enabled. Note that even when TF_LOG_PATH is set, TF_LOG must be set in order for any logging to be enabled.
+If you find a bug with Terraform, please include the detailed log by using a service such as gist.
+Edit this page on GitHub

@@ -1,0 +1,21 @@
+{
+  "prompt": "Two regions use aliases of the same provider source in one root configuration. Which dependency statement is accurate?",
+  "options": [
+    {
+      "id": "choice-1",
+      "text": "They use one compatible selected plugin version with separate configurations."
+    },
+    {
+      "id": "choice-2",
+      "text": "Every alias requires a different provider plugin version."
+    },
+    {
+      "id": "choice-3",
+      "text": "Aliases remove the need to declare a provider source."
+    },
+    {
+      "id": "choice-4",
+      "text": "The backend chooses a region for each alias from the state filename."
+    }
+  ]
+}

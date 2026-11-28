@@ -1,0 +1,72 @@
+HashiCorp documentation text capture
+Requested URL: https://developer.hashicorp.com/terraform/cli/v1.12.x/commands/fmt
+Resolved URL: https://developer.hashicorp.com/terraform/cli/v1.12.x/commands/fmt
+Retrieved UTC: 2026-11-27T13:51:56.224241+00:00
+Extraction: visible text inside HTML main; scripts/styles omitted. Code spacing may be flattened.
+Upstream immutable revision: not exposed; this is a dated snapshot, not an upstream commit.
+Raw response SHA-256: d5896c86f4f5c2883bfbde5fe38288907f892ab0f42ec50f8d81f82797b7b993
+
+v1.12.x
+Terraform
+v1.17.x (latest)
+v1.16.x
+v1.15.x
+v1.14.x
+v1.13.x
+v1.12.x
+v1.11.x
+v1.10.x
+v1.9.x
+v1.8.x
+v1.7.x
+v1.6.x
+v1.5.x
+v1.4.x
+v1.3.x
+v1.2.x
+v1.1.x
+terraform fmt command
+The terraform fmt command formats Terraform configuration file contents so that it matches the canonical format and style. This command applies a subset of
+the Terraform language style conventions,
+along with other minor adjustments for readability.
+Introduction
+Terraform commands that generate Terraform configuration produce
+configuration files that conform to the style imposed by terraform fmt. Follow this style in your files to ensure consistency.
+The canonical format may change in minor ways between Terraform versions, so
+after upgrading Terraform we recommend to proactively run terraform fmt
+on your modules along with any other changes you are making to adopt the new
+version.
+We do not consider new formatting rules in terraform fmt to be a breaking
+change in new versions of Terraform, but we minimize changes for
+configurations that already follow the style examples shown in the
+Terraform documentation. New formatting rules programmed into the terraform fmt
+command are usually expansions to include existing rules from the documentation.
+We recommend following the documented style even for decisions that terraform fmt
+does not yet apply automatically.
+Formatting decisions are always subjective and so you might disagree with the
+decisions that terraform fmt makes. This command is intentionally opinionated
+and has no customization options because its primary goal is to encourage
+consistency of style between different Terraform codebases, even though the
+chosen style can never be everyone's favorite.
+We recommend that you follow the style conventions applied by terraform fmt
+when writing Terraform modules, but if you find the results particularly
+objectionable then you may choose not to use this command, and possibly choose
+to use a third-party formatting tool instead. If you choose to use a
+third-party tool then you should also run it on files that are generated
+automatically by Terraform, to get consistency between your hand-written files
+and the generated files.
+Usage
+Usage: terraform fmt [options] [target...]
+By default, the terraform fmt command scans your current directory for configuration files. You can also provide a target argument to tell terraform fmt to scan:
+A directory
+A specific file
+Standard input by supplying a single dash (-).
+The terraform fmt command accepts the following arguments.
+FlagDescriptionRequired
+-list=falsePrevents the command from listing the files containing formatting inconsistencies.Optional
+-diffDisplays the diffs of formatting changes.Optional
+-write=falsePrevents the command from overwriting files. This behavior is implied by the -check flag or if the input is from STDIN.Optional
+-checkChecks if the input is formatted. The exit status is 0 if the command's input is properly formatted. Otherwise, the exit status is non-zero, and the command outputs a list of improperly formatted file names.Optional
+-no-colorIf specified, output won't contain any color.Optional
+-recursiveProcesses files in subdirectories in addition to the current directory. By default, the command only processes the specified, or current, directory.Optional
+Edit this page on GitHub

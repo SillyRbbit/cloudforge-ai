@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-1",
+  "explanation": "The to field names the managed resource address and id supplies the provider-specific existing object identity. A data query or reversed pairing does not express this resource adoption."
+}

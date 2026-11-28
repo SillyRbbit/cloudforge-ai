@@ -1,0 +1,382 @@
+{
+  "apply": {
+    "path": "sources/apply.txt",
+    "raw_response_sha256": "cecc090c2942cd5ce2604481bd742e732b25652a249be7f359389f4cbf999f39",
+    "resolved_url": "https://developer.hashicorp.com/terraform/cli/v1.12.x/commands/apply",
+    "retrieved_utc": "2026-11-27T13:51:55.857030+00:00",
+    "revision": "capture-2026-11-27",
+    "sha256": "3f0d1b1bc01d6220b72d9b14be6544cfb282e1be2c668d1ec62fe18c77aae81e",
+    "upstream_revision": null,
+    "url": "https://developer.hashicorp.com/terraform/cli/v1.12.x/commands/apply"
+  },
+  "aws-bucket": {
+    "path": "sources/aws-bucket.txt",
+    "raw_response_sha256": "58997025ae466a2f8ad51ba04ea6e5624160bf5fff23f5b8025b707e5bf1e858",
+    "resolved_url": "https://raw.githubusercontent.com/hashicorp/terraform-provider-aws/v5.20.0/website/docs/r/s3_bucket.html.markdown",
+    "retrieved_utc": "2026-11-27T13:51:54.762348+00:00",
+    "revision": "capture-2026-11-27",
+    "sha256": "4003f7e139599ac9b062f8929ba5887c63d6a1f29278f194c68cda043abac2bb",
+    "upstream_revision": null,
+    "url": "https://raw.githubusercontent.com/hashicorp/terraform-provider-aws/v5.20.0/website/docs/r/s3_bucket.html.markdown"
+  },
+  "aws-bucket-data": {
+    "path": "sources/aws-bucket-data.txt",
+    "raw_response_sha256": "c915ab3cc6f6d09f26dc672cc13be680cc8c1a535042d4e2490522e532c70611",
+    "resolved_url": "https://raw.githubusercontent.com/hashicorp/terraform-provider-aws/v5.20.0/website/docs/d/s3_bucket.html.markdown",
+    "retrieved_utc": "2026-11-27T13:51:54.738669+00:00",
+    "revision": "capture-2026-11-27",
+    "sha256": "fe2ab034d89e6b34e3ef8257999fb9e1c26a4339e03251878667df7b8668c7d6",
+    "upstream_revision": null,
+    "url": "https://raw.githubusercontent.com/hashicorp/terraform-provider-aws/v5.20.0/website/docs/d/s3_bucket.html.markdown"
+  },
+  "backend-s3": {
+    "path": "sources/backend-s3.txt",
+    "raw_response_sha256": "84e93d98527b0e444d1f2d9782be716c59887b1635b70abe4a59bc91882eef6b",
+    "resolved_url": "https://developer.hashicorp.com/terraform/language/v1.12.x/backend/s3",
+    "retrieved_utc": "2026-11-27T13:51:57.809237+00:00",
+    "revision": "capture-2026-11-27",
+    "sha256": "0ad591d44bba104fdf242820cdee56c7a677ec8a0254e72f2cddc12a1c015d4c",
+    "upstream_revision": null,
+    "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/backend/s3"
+  },
+  "backends": {
+    "path": "sources/backends.txt",
+    "raw_response_sha256": "8d1e56e4d0f83e5759c4751cc73889684ed109f274bf0a0b0d8b645038df92ff",
+    "resolved_url": "https://developer.hashicorp.com/terraform/language/v1.12.x/backend",
+    "retrieved_utc": "2026-11-27T13:51:56.931512+00:00",
+    "revision": "capture-2026-11-27",
+    "sha256": "fae606fdc7a0e6e6bfdaff65180c301fbbe80f66b46dad3301a8126f8dcae6a8",
+    "upstream_revision": null,
+    "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/backend"
+  },
+  "cloud": {
+    "path": "sources/cloud.txt",
+    "raw_response_sha256": "51691d2e9fc63a3e7a6e542366d14d1bc4c2a88051a9573110c3346440ece9e7",
+    "resolved_url": "https://developer.hashicorp.com/terraform/language/v1.12.x/block/terraform#cloud",
+    "retrieved_utc": "2026-11-27T13:51:58.367192+00:00",
+    "revision": "capture-2026-11-27",
+    "sha256": "6df80be0bb9cc100838f5f7a6ab3f24e527a0025562b735af3b2184521e37e23",
+    "upstream_revision": null,
+    "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/terraform"
+  },
+  "conditions": {
+    "path": "sources/conditions.txt",
+    "raw_response_sha256": "04716d83c020259e28e34ff6476278a0ac5fdcb94349b5d9d6ffc768aaa369f0",
+    "resolved_url": "https://developer.hashicorp.com/terraform/language/v1.12.x/validate",
+    "retrieved_utc": "2026-11-27T13:51:56.543140+00:00",
+    "revision": "capture-2026-11-27",
+    "sha256": "2005789c6f46ef97e8f1faf4e4d53e2a89520e0864b1e05143999cd71204fb52",
+    "upstream_revision": null,
+    "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/expressions/custom-conditions"
+  },
+  "data": {
+    "path": "sources/data.txt",
+    "raw_response_sha256": "4a622849d70a741322b685f1cf02c8a141c2b569a073c69372a6da5a37a3f2ef",
+    "resolved_url": "https://developer.hashicorp.com/terraform/language/v1.12.x/data-sources",
+    "retrieved_utc": "2026-11-27T13:51:55.930121+00:00",
+    "revision": "capture-2026-11-27",
+    "sha256": "72c96872c6cbf7ae7a52c27304916cc7e66a6b43a1d432cb70e9545b5af27973",
+    "upstream_revision": null,
+    "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/data-sources"
+  },
+  "debug": {
+    "path": "sources/debug.txt",
+    "raw_response_sha256": "ced1282b6fab018c496cfc8e82608a9d99c1bdb527a1842cb910fa1640471e48",
+    "resolved_url": "https://developer.hashicorp.com/terraform/internals/v1.12.x/debugging",
+    "retrieved_utc": "2026-11-27T13:51:57.397257+00:00",
+    "revision": "capture-2026-11-27",
+    "sha256": "62ab92730135f9e3bf47f1a71fd52eba4cbe512a51c1d00392e9d4db41fd92ab",
+    "upstream_revision": null,
+    "url": "https://developer.hashicorp.com/terraform/internals/v1.12.x/debugging"
+  },
+  "dependencies": {
+    "path": "sources/dependencies.txt",
+    "raw_response_sha256": "0493488cb57d5a41e4b8641536413ece567f4ab9831a5fa34cbeb5dc7df03bb2",
+    "resolved_url": "https://developer.hashicorp.com/terraform/language/v1.12.x/meta-arguments/depends_on",
+    "retrieved_utc": "2026-11-27T13:51:56.317565+00:00",
+    "revision": "capture-2026-11-27",
+    "sha256": "619f5748f28d4545c14d701ec070aeb595e3d39f4c96803491f5be2a41107333",
+    "upstream_revision": null,
+    "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/meta-arguments/depends_on"
+  },
+  "dynamic": {
+    "path": "sources/dynamic.txt",
+    "raw_response_sha256": "002348dc352e88932e7636924c8418871e555cc87c51b65cf01efb99ca8ff336",
+    "resolved_url": "https://developer.hashicorp.com/terraform/language/v1.12.x/expressions/dynamic-blocks",
+    "retrieved_utc": "2026-11-27T13:51:58.008458+00:00",
+    "revision": "capture-2026-11-27",
+    "sha256": "c5302b18caeb2b5a3f19694de74713472fb3669811dd9e89835a054305a8947b",
+    "upstream_revision": null,
+    "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/expressions/dynamic-blocks"
+  },
+  "expressions": {
+    "path": "sources/expressions.txt",
+    "raw_response_sha256": "d5825c9b6ce7b13410d420e0d7ea9675731ce0a2b089e7be24425594f5ddefe2",
+    "resolved_url": "https://developer.hashicorp.com/terraform/language/v1.12.x/expressions/for",
+    "retrieved_utc": "2026-11-27T13:51:56.270693+00:00",
+    "revision": "capture-2026-11-27",
+    "sha256": "306b4818745284d56ca4e320a15ed9d4df4dca0b9c45d42baf21e5d7f8368272",
+    "upstream_revision": null,
+    "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/expressions/for"
+  },
+  "fmt": {
+    "path": "sources/fmt.txt",
+    "raw_response_sha256": "d5896c86f4f5c2883bfbde5fe38288907f892ab0f42ec50f8d81f82797b7b993",
+    "resolved_url": "https://developer.hashicorp.com/terraform/cli/v1.12.x/commands/fmt",
+    "retrieved_utc": "2026-11-27T13:51:56.224241+00:00",
+    "revision": "capture-2026-11-27",
+    "sha256": "20b16cd3087e42b74005e6cede15916b15a08ace3d5e920e9d192b5dddc6155d",
+    "upstream_revision": null,
+    "url": "https://developer.hashicorp.com/terraform/cli/v1.12.x/commands/fmt"
+  },
+  "hcp-policy": {
+    "path": "sources/hcp-policy.txt",
+    "raw_response_sha256": "d8220300f1d75e7acba28543d5a4b50c7bf24e08665c69f3cdd3900b03ce5ade",
+    "resolved_url": "https://developer.hashicorp.com/terraform/cloud-docs/policy-enforcement",
+    "retrieved_utc": "2026-11-27T13:51:58.202272+00:00",
+    "revision": "capture-2026-11-27",
+    "sha256": "d0385d053d8bf33830e50d256827d3f5c804e5ab4503c95387d6d9de28536359",
+    "upstream_revision": null,
+    "url": "https://developer.hashicorp.com/terraform/cloud-docs/policy-enforcement"
+  },
+  "hcp-projects": {
+    "path": "sources/hcp-projects.txt",
+    "raw_response_sha256": "1b9cba34be8e5e9818ae8a02db6e208bb40da4b63a8497a983ab32ee19e4b150",
+    "resolved_url": "https://developer.hashicorp.com/terraform/cloud-docs/projects",
+    "retrieved_utc": "2026-11-27T13:51:57.791195+00:00",
+    "revision": "capture-2026-11-27",
+    "sha256": "47fc2d9b2fb33a91ddf69609c03e2a7bca687e505b299a1935b682a1d5eaa6fa",
+    "upstream_revision": null,
+    "url": "https://developer.hashicorp.com/terraform/cloud-docs/projects"
+  },
+  "hcp-vcs": {
+    "path": "sources/hcp-vcs.txt",
+    "raw_response_sha256": "a8a645432c2318b45a1940d9d088dc220a87064487c6db623910d167c93471bc",
+    "resolved_url": "https://developer.hashicorp.com/terraform/cloud-docs/workspaces/run/ui",
+    "retrieved_utc": "2026-11-27T13:51:57.609905+00:00",
+    "revision": "capture-2026-11-27",
+    "sha256": "0cd0710838d758fef78882c4930744942875ffe044b18c1a145dff5c3a7c1710",
+    "upstream_revision": null,
+    "url": "https://developer.hashicorp.com/terraform/cloud-docs/run/ui"
+  },
+  "hcp-workflows": {
+    "path": "sources/hcp-workflows.txt",
+    "raw_response_sha256": "f3bccbf656043fa8fcb59f05bd02f41ca91f4bef040d37252f3c2140bf327a66",
+    "resolved_url": "https://developer.hashicorp.com/terraform/cloud-docs/workspaces/run/manage",
+    "retrieved_utc": "2026-11-27T13:51:57.970949+00:00",
+    "revision": "capture-2026-11-27",
+    "sha256": "1ce61c02b8830127971e3a86fd5266d24dc5bda845abb300263d1027afaa289a",
+    "upstream_revision": null,
+    "url": "https://developer.hashicorp.com/terraform/cloud-docs/run"
+  },
+  "hcp-workspaces": {
+    "path": "sources/hcp-workspaces.txt",
+    "raw_response_sha256": "b860ebcc5661958bd39694191e4e5ee623f970bb8e3abbd219862a8ea1ffe779",
+    "resolved_url": "https://developer.hashicorp.com/terraform/cloud-docs/workspaces",
+    "retrieved_utc": "2026-11-27T13:51:57.579584+00:00",
+    "revision": "capture-2026-11-27",
+    "sha256": "ad9f9b6004ae0a4ab28c28b17cbfbe0fed9c9d3b85532f97753a3a694c0cd127",
+    "upstream_revision": null,
+    "url": "https://developer.hashicorp.com/terraform/cloud-docs/workspaces"
+  },
+  "import": {
+    "path": "sources/import.txt",
+    "raw_response_sha256": "ff8a6bde729d05cd57c4f8d209487603b64a4fbc009b0d62affee33b8e996d2e",
+    "resolved_url": "https://developer.hashicorp.com/terraform/language/v1.12.x/import",
+    "retrieved_utc": "2026-11-27T13:51:57.159961+00:00",
+    "revision": "capture-2026-11-27",
+    "sha256": "8e125f035e430d03bdba178d59a11397942f609b0511f496bc59881ceb7d5a10",
+    "upstream_revision": null,
+    "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/import"
+  },
+  "intro": {
+    "path": "sources/intro.txt",
+    "raw_response_sha256": "acc40568211fc3790a85d65eaf67f436da9efb7aedfc5858028e1a42dd359130",
+    "resolved_url": "https://developer.hashicorp.com/terraform/intro/v1.12.x",
+    "retrieved_utc": "2026-11-27T13:51:55.189803+00:00",
+    "revision": "capture-2026-11-27",
+    "sha256": "3861bb8d7c5419e893d292f972d0aebe1453c7b8b8d4d0c42e789174bb4b1fcb",
+    "upstream_revision": null,
+    "url": "https://developer.hashicorp.com/terraform/intro/v1.12.x"
+  },
+  "locking": {
+    "path": "sources/locking.txt",
+    "raw_response_sha256": "389e812e0f584558ab51b6880d166ddd08dc076cd5af06bcc42dda8777a15b3b",
+    "resolved_url": "https://developer.hashicorp.com/terraform/language/v1.12.x/state/locking",
+    "retrieved_utc": "2026-11-27T13:51:56.936538+00:00",
+    "revision": "capture-2026-11-27",
+    "sha256": "701658d9f5547505b79eec0dc8c184b214cda60a038d2105bc3651f23dc0e105",
+    "upstream_revision": null,
+    "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/state/locking"
+  },
+  "module-sources": {
+    "path": "sources/module-sources.txt",
+    "raw_response_sha256": "78ee41577e7c8be0c4debacd7b904bc1c2f3ff5f3a07df41a8cd7630ae811979",
+    "resolved_url": "https://developer.hashicorp.com/terraform/language/v1.12.x/modules/configuration",
+    "retrieved_utc": "2026-11-27T13:51:56.990266+00:00",
+    "revision": "capture-2026-11-27",
+    "sha256": "3a0eff55cea6faf470c0a4ad86ea5eca51bfa996d659332c34d146491251d005",
+    "upstream_revision": null,
+    "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/modules/sources"
+  },
+  "modules": {
+    "path": "sources/modules.txt",
+    "raw_response_sha256": "2be2ea589f5afc1cb4320efd42e226d719539d7df62d6e8ab3d43d09815d9e0c",
+    "resolved_url": "https://developer.hashicorp.com/terraform/language/v1.12.x/block/module",
+    "retrieved_utc": "2026-11-27T13:51:56.870128+00:00",
+    "revision": "capture-2026-11-27",
+    "sha256": "ef1bc64469a4eec370cc511629fead1373f102a8b73bdfddf60b72d4978527f2",
+    "upstream_revision": null,
+    "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/modules/syntax"
+  },
+  "outline": {
+    "path": "sources/outline.txt",
+    "raw_response_sha256": "09a5a359c2eb5e3724d28017f4731d09a3bde46bfc6aa6ab1a27d84e895fe8d8",
+    "resolved_url": "https://docs.hashicorp.com/certifications/terraform-associate",
+    "retrieved_utc": "2026-11-27T13:51:55.133310+00:00",
+    "revision": "capture-2026-11-27",
+    "sha256": "5d7b2fb7520514821d91ffab848777064fbe51ee602b624044a6aca0b382a3c6",
+    "upstream_revision": null,
+    "url": "https://docs.hashicorp.com/certifications/terraform-associate"
+  },
+  "plan": {
+    "path": "sources/plan.txt",
+    "raw_response_sha256": "c9cebfbbb63fb2a11affdfa2d35812f0f5fbda3eaeebd652ccf8e6b3351a18ea",
+    "resolved_url": "https://developer.hashicorp.com/terraform/cli/v1.12.x/commands/plan",
+    "retrieved_utc": "2026-11-27T13:51:55.540991+00:00",
+    "revision": "capture-2026-11-27",
+    "sha256": "93debefeb61f84ee7635bef8e1584eca18a4c96e4265092760a00cd1f7bed95d",
+    "upstream_revision": null,
+    "url": "https://developer.hashicorp.com/terraform/cli/v1.12.x/commands/plan"
+  },
+  "provider-config": {
+    "path": "sources/provider-config.txt",
+    "raw_response_sha256": "e6673729b9b42670026aedb926fa83e6e8908d9fc9535b3c62954612b7691c55",
+    "resolved_url": "https://developer.hashicorp.com/terraform/language/v1.12.x/block/provider",
+    "retrieved_utc": "2026-11-27T13:51:55.302143+00:00",
+    "revision": "capture-2026-11-27",
+    "sha256": "d5e887adf7b9bdb0e4bbd8c12afda362d09762a75ae641cc916123b47fb17248",
+    "upstream_revision": null,
+    "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/providers/configuration"
+  },
+  "providers": {
+    "path": "sources/providers.txt",
+    "raw_response_sha256": "52ac3d4e66d3834b7db3321d7d86038029e1e847ca5d3d3fe68ffa9dd5c638be",
+    "resolved_url": "https://developer.hashicorp.com/terraform/language/v1.12.x/providers/requirements",
+    "retrieved_utc": "2026-11-27T13:51:55.344655+00:00",
+    "revision": "capture-2026-11-27",
+    "sha256": "f6f975897d2adfc2e9a54699d1b71b31332e56caa9c3b0386a78bd7c327f385c",
+    "upstream_revision": null,
+    "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/providers/requirements"
+  },
+  "random-id": {
+    "path": "sources/random-id.txt",
+    "raw_response_sha256": "6f26ca180f94b94ecfff81c5c4b82fab2d59692d248b56e80f3dcbaae41dff39",
+    "resolved_url": "https://raw.githubusercontent.com/hashicorp/terraform-provider-random/v3.6.0/docs/resources/id.md",
+    "retrieved_utc": "2026-11-27T13:51:54.726257+00:00",
+    "revision": "capture-2026-11-27",
+    "sha256": "099c3a4728bf52f933366bd3bb87e8f5eaca29ff5ec028dcf61ea8aa025389d2",
+    "upstream_revision": null,
+    "url": "https://raw.githubusercontent.com/hashicorp/terraform-provider-random/v3.6.0/docs/resources/id.md"
+  },
+  "sensitive": {
+    "path": "sources/sensitive.txt",
+    "raw_response_sha256": "6dd9368aed37b4f788149b225afd8c0d588a3c5552fd9c08c1cf0309ab4403a4",
+    "resolved_url": "https://developer.hashicorp.com/terraform/language/v1.12.x/manage-sensitive-data",
+    "retrieved_utc": "2026-11-27T13:51:56.535651+00:00",
+    "revision": "capture-2026-11-27",
+    "sha256": "eeea6eda0cf71a7e3f9a4f946bb569636156c3d8d313ee026a49ccd825a9709c",
+    "upstream_revision": null,
+    "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/manage-sensitive-data"
+  },
+  "sentinel": {
+    "path": "sources/sentinel.txt",
+    "raw_response_sha256": "43a305b35bf6c1d2fa9ac1988cc8eafe2dbf393fcbb4b08f46b42d1dd08e827c",
+    "resolved_url": "https://developer.hashicorp.com/terraform/cloud-docs/policy-enforcement/define-policies/custom-sentinel",
+    "retrieved_utc": "2026-11-27T13:51:57.978562+00:00",
+    "revision": "capture-2026-11-27",
+    "sha256": "1a5e3a0fe11edf8fdd54fca075e741ea57fa3984530d433e94964743f5bcc416",
+    "upstream_revision": null,
+    "url": "https://developer.hashicorp.com/terraform/cloud-docs/policy-enforcement/define-policies/custom-sentinel"
+  },
+  "sentinel-overrides": {
+    "path": "sources/sentinel-overrides.txt",
+    "raw_response_sha256": "107b32801fc0d510a7805ec0a9c33aea4406d0eea316d6bc1215b7e0302536d4",
+    "resolved_url": "https://developer.hashicorp.com/terraform/cloud-docs/policy-enforcement/manage-policy-sets",
+    "retrieved_utc": "2026-11-27T13:59:06.766008+00:00",
+    "revision": "capture-2026-11-27",
+    "sha256": "3cde4e027211c6e6bb6695b8539c3e06d466add3034a490f0a84550bed72d535",
+    "upstream_revision": null,
+    "url": "https://developer.hashicorp.com/terraform/cloud-docs/policy-enforcement/manage-policy-sets"
+  },
+  "sentinel-results": {
+    "path": "sources/sentinel-results.txt",
+    "raw_response_sha256": "49566dbf7914bec42c79945fcb208a9e96417a172cf80b8e91563baeb648f34c",
+    "resolved_url": "https://developer.hashicorp.com/terraform/cloud-docs/workspaces/policy-enforcement/view-results",
+    "retrieved_utc": "2026-11-27T13:59:06.018308+00:00",
+    "revision": "capture-2026-11-27",
+    "sha256": "c91e71c74547a53c471594d095152076d3441f1e82639c9d1c655f29bc8a9b65",
+    "upstream_revision": null,
+    "url": "https://developer.hashicorp.com/terraform/cloud-docs/workspaces/policy-enforcement/view-results"
+  },
+  "state": {
+    "path": "sources/state.txt",
+    "raw_response_sha256": "30a9547e058c195dc90b3a6584e1b201c54f7f854abe2d5b7be1030e819f0499",
+    "resolved_url": "https://developer.hashicorp.com/terraform/language/v1.12.x/state/purpose",
+    "retrieved_utc": "2026-11-27T13:51:56.716575+00:00",
+    "revision": "capture-2026-11-27",
+    "sha256": "85d584f493ae2f9d212041e358ff9e34592a0533223a9dc2a558abfdedbd5f17",
+    "upstream_revision": null,
+    "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/state/purpose"
+  },
+  "terraform-data": {
+    "path": "sources/terraform-data.txt",
+    "raw_response_sha256": "f13a9580b3c16cfc15f93e2e001b8da2146ce50f1e8745eb1c6fe230304517c2",
+    "resolved_url": "https://developer.hashicorp.com/terraform/language/v1.12.x/resources/terraform-data",
+    "retrieved_utc": "2026-11-27T13:51:57.331357+00:00",
+    "revision": "capture-2026-11-27",
+    "sha256": "0ddb262f3b5591eeef88bd92dfa13a31c80ddec07eadb48f0a39a05584d4a246",
+    "upstream_revision": null,
+    "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/resources/terraform-data"
+  },
+  "types": {
+    "path": "sources/types.txt",
+    "raw_response_sha256": "6d325da09540b113bf154d9f8b7808c44f411d6bb1c3ff0036e802705ec96221",
+    "resolved_url": "https://developer.hashicorp.com/terraform/language/v1.12.x/expressions/types",
+    "retrieved_utc": "2026-11-27T13:51:55.987265+00:00",
+    "revision": "capture-2026-11-27",
+    "sha256": "f63eca81cd6eb79483c7b8c2f08424d9ca488a679d13b89f3c230fb95055e072",
+    "upstream_revision": null,
+    "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/expressions/types"
+  },
+  "validate": {
+    "path": "sources/validate.txt",
+    "raw_response_sha256": "c57d387f250b09f12350a16aeba8caf37c1db4167351b4cea555ae26bc3a6795",
+    "resolved_url": "https://developer.hashicorp.com/terraform/cli/v1.12.x/commands/validate",
+    "retrieved_utc": "2026-11-27T13:51:55.566045+00:00",
+    "revision": "capture-2026-11-27",
+    "sha256": "1c1dc9444efa77eadad06268e3b7d69e4a72270b5b77791ad46474bb643d35e1",
+    "upstream_revision": null,
+    "url": "https://developer.hashicorp.com/terraform/cli/v1.12.x/commands/validate"
+  },
+  "variables": {
+    "path": "sources/variables.txt",
+    "raw_response_sha256": "e444e85f99dc01945de84bf84dffde962edd04bf3cd87871da4b1eefed063740",
+    "resolved_url": "https://developer.hashicorp.com/terraform/language/v1.12.x/values/variables",
+    "retrieved_utc": "2026-11-27T13:51:56.130568+00:00",
+    "revision": "capture-2026-11-27",
+    "sha256": "5ffe051216aa9bbc11931ead79d7daa5add3fb41823225db6f2f96e3ccbc92af",
+    "upstream_revision": null,
+    "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/values/variables"
+  },
+  "workflow": {
+    "path": "sources/workflow.txt",
+    "raw_response_sha256": "51e21dcb4e41754e6a1c480c960568b046a71f4e8ee817061e7f4848b8a8d82a",
+    "resolved_url": "https://developer.hashicorp.com/terraform/cli/v1.12.x/run",
+    "retrieved_utc": "2026-11-27T13:51:55.170159+00:00",
+    "revision": "capture-2026-11-27",
+    "sha256": "e9ed87f356a6cb6dacc622a7f4bb4540f5c2634d7fb9b3e8e59fcd2eeca092c1",
+    "upstream_revision": null,
+    "url": "https://developer.hashicorp.com/terraform/cli/v1.12.x/run"
+  }
+}

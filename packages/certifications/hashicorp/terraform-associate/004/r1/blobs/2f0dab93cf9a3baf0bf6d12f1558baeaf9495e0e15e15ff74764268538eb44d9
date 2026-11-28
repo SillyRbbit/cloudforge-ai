@@ -1,0 +1,21 @@
+{
+  "prompt": "Configuration says blue; an authorized outside change makes the real value green. A refresh-only apply records green. Configuration still says blue. What can the next normal plan propose?",
+  "options": [
+    {
+      "id": "choice-1",
+      "text": "Deleting the configuration file because its value is now obsolete."
+    },
+    {
+      "id": "choice-2",
+      "text": "Importing every resource again because refresh-only erases their identities."
+    },
+    {
+      "id": "choice-3",
+      "text": "Restoring blue, because refresh-only did not rewrite the desired configuration."
+    },
+    {
+      "id": "choice-4",
+      "text": "Nothing, because refresh-only permanently accepts every later outside change."
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-2",
+  "explanation": "Configuration expresses intent. Migration and readback are separate operations, and backend locking support must be checked for the chosen implementation."
+}

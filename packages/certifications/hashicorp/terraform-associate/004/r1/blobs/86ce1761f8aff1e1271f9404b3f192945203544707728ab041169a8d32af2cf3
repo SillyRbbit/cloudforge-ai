@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-1",
+  "explanation": "The consequence must match the requirement. Warning checks do not supply the same blocking behavior as input validation or an appropriate precondition."
+}

@@ -1,0 +1,21 @@
+{
+  "prompt": "C17 requires ~> 5.20.0 for its illustrative external provider; its lock selects 5.20.2. A reviewer proposes 6.0.0 without changing the requirement. What should happen?",
+  "options": [
+    {
+      "id": "choice-1",
+      "text": "Accept it because major versions always satisfy a patch constraint."
+    },
+    {
+      "id": "choice-2",
+      "text": "Delete the state so the unsupported version becomes compatible."
+    },
+    {
+      "id": "choice-3",
+      "text": "Rename the provider alias to make 6.0.0 a 5.20 patch."
+    },
+    {
+      "id": "choice-4",
+      "text": "Reject that dependency selection as outside the declared constraint and review any intended constraint change separately."
+    }
+  ]
+}

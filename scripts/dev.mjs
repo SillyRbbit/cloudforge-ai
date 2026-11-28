@@ -4,10 +4,16 @@ import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const test = process.argv.includes('--test');
+if (process.argv.includes('--test')) {
+  const { runTests } = await import('./test-e2e.mjs');
+  const build = process.argv.includes('--production') && !process.env.CLOUDFORGE_TEST_BUILT_WEB_DIR;
+  try { process.exitCode = await runTests(build ? ['--build'] : [], true); }
+  catch (error) { console.error(error.message); process.exitCode = 1; }
+  process.exit(process.exitCode);
+}
 const production = process.argv.includes('--production');
-const apiPort = test ? 8001 : Number(process.env.CLOUDFORGE_API_PORT || 8000);
-const webPort = test ? 3001 : Number(process.env.CLOUDFORGE_WEB_PORT || 3000);
+const apiPort = Number(process.env.CLOUDFORGE_API_PORT || 8000);
+const webPort = Number(process.env.CLOUDFORGE_WEB_PORT || 3000);
 if (![apiPort, webPort].every(p => Number.isInteger(p) && p > 1024 && p < 65536)) throw new Error('Use valid unprivileged ports.');
 const python = resolve(root, '.venv/bin/python');
 if (!existsSync(python) || !existsSync(resolve(root, 'node_modules/next/dist/bin/next'))) {
@@ -18,9 +24,7 @@ mkdirSync(resolve(root, '.data'), { recursive: true, mode: 0o700 });
 const env = {
   ...process.env,
   PYTHONPATH: resolve(root, 'services/api'),
-  CLOUDFORGE_DATABASE_URL: test
-    ? process.env.CLOUDFORGE_TEST_DATABASE_URL || `sqlite:///${resolve(root, '.data/e2e.sqlite3')}`
-    : process.env.CLOUDFORGE_DATABASE_URL || `sqlite:///${resolve(root, '.data/cloudforge.sqlite3')}`,
+  CLOUDFORGE_DATABASE_URL: process.env.CLOUDFORGE_DATABASE_URL || `sqlite:///${resolve(root, '.data/cloudforge.sqlite3')}`,
   CLOUDFORGE_ALLOWED_ORIGINS: `http://127.0.0.1:${webPort},http://localhost:${webPort}`,
   CLOUDFORGE_API_URL: `http://127.0.0.1:${apiPort}`,
   NEXT_TELEMETRY_DISABLED: '1',
@@ -68,8 +72,7 @@ for (let i = 0; i < 60 && !stopping; i++) {
 }
 if (!ready) { console.error('The API did not become ready. Check its error above.'); stop(1); }
 else {
-  const builtWeb = test && process.env.CLOUDFORGE_TEST_BUILT_WEB_DIR;
-  start(process.execPath, [resolve(root, 'node_modules/next/dist/bin/next'), builtWeb || production ? 'start' : 'dev',
-    '--hostname', '127.0.0.1', '--port', String(webPort)], resolve(root, builtWeb || 'apps/web'));
-  console.log(`\nCloudForge AI: http://127.0.0.1:${webPort}\n${test ? 'Disposable browser-test database' : 'Create your personal owner account on first visit'}. Press Ctrl+C to stop.\n`);
+  start(process.execPath, [resolve(root, 'node_modules/next/dist/bin/next'), production ? 'start' : 'dev',
+    '--hostname', '127.0.0.1', '--port', String(webPort)], resolve(root, 'apps/web'));
+  console.log(`\nCloudForge AI: http://127.0.0.1:${webPort}\nCreate your personal owner account on first visit. Press Ctrl+C to stop.\n`);
 }

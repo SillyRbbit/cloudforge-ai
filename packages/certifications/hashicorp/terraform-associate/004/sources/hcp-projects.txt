@@ -1,0 +1,48 @@
+HashiCorp documentation text capture
+Requested URL: https://developer.hashicorp.com/terraform/cloud-docs/projects
+Resolved URL: https://developer.hashicorp.com/terraform/cloud-docs/projects
+Retrieved UTC: 2026-11-27T13:51:57.791195+00:00
+Extraction: visible text inside HTML main; scripts/styles omitted. Code spacing may be flattened.
+Upstream immutable revision: not exposed; this is a dated snapshot, not an upstream commit.
+Raw response SHA-256: 1b9cba34be8e5e9818ae8a02db6e208bb40da4b63a8497a983ab32ee19e4b150
+
+Overview
+Note: Projects are available to all users, but managing project permissions requires HCP Terraform Essentials, Standard, or Premium edition. Refer to HCP Terraform pricing for details.
+Projects let you organize your workspaces and Stacks and scope access to those workspace and Stack resources.
+Each project has a separate permissions set that you can use to grant
+teams access to all workspaces and Stacks in the project, defining access control boundaries for teams and their resources. Project-level permissions are more granular than organization-level permissions, but more specific than individual workspace-level grants.
+When deciding how to structure your projects, consider which groups of resources
+need distinct access rules. You may wish to define projects by business units,
+departments, subsidiaries, or technical teams.
+Hands On:  Try our Managing
+Projects
+tutorial.
+Note
+In HashiCorp Cloud Platform (HCP) Europe organizations, you create and manage projects through the HCP platform. HCP Terraform inherits projects and their settings from HCP. To learn how to manage projects in HCP, refer to Projects.
+To learn more about HCP Europe, refer to Use HCP Terraform in Europe.
+Default project
+Every workspace and Stack must belong to exactly one project. By default, all workspaces
+belong to an organization's Default Project. You can rename the default
+project, but you cannot delete it. You can specify a workspace's project at the
+time of creation and move it to a different project later.
+The “Manage Workspaces” team permission lets users create and manage workspaces.
+Users with this permission can read and manage all workspaces, but new
+workspaces are automatically added to the “Default Project” and users cannot
+access the metadata for other projects. To create workspaces under other
+projects, users also need the "Manage Projects & Workspaces" permission or the
+admin role for the project they wish to use.
+Managing projects
+The "Manage all Projects" team permission lets users manage projects. Users with
+this permission can view, edit, delete, and assign team access to all of an
+organization's projects. Refer to Managing
+Projects for more details.
+Default execution mode
+By default, a project uses the organization's default execution mode when choosing the execution platform, but you can choose a custom execution mode for a project.
+Execution mode
+By default, a project uses the organization's execution mode, which is either Remote or Local, but you can override the organization execution mode in your project. Any workspaces created in the project after changing the project execution mode inherit the project default. Refer to Change the execution mode for instructions.
+You can enable the following execution modes:
+Organization Default: Uses the organization's execution mode. This is either Remote or Local.
+Remote: Plan and apply operations run on HCP Terraform's or Terraform Enterprise's infrastructure. You and your team have the ability to review and collaborate on runs within the application.
+Local: Plan and apply operations run on machines that you control. HCP Terraform and Terraform Enterprise only store and synchronize state. Stacks do not support local execution.
+Agent: Plan and apply operations that your agent executes are managed by HCP Terraform or Terraform Enterprise.
+Edit this page on GitHub

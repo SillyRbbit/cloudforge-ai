@@ -1,0 +1,21 @@
+{
+  "prompt": "Cedar packet C17 is fictional. Its planned release R17 contains a Git change to label green and an unexecuted plan. No R17 apply result is supplied. Which release note is accurate?",
+  "options": [
+    {
+      "id": "choice-1",
+      "text": "The desired change and proposal are recorded; deployment is still unverified."
+    },
+    {
+      "id": "choice-2",
+      "text": "The green release has been observed running in the provider account."
+    },
+    {
+      "id": "choice-3",
+      "text": "The plan proves every service health check passed."
+    },
+    {
+      "id": "choice-4",
+      "text": "The Git commit guarantees all remote labels match green."
+    }
+  ]
+}

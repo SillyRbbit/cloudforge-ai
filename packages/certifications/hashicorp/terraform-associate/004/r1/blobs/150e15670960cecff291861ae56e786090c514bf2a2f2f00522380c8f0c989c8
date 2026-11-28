@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-4",
+  "explanation": "Providers expose platform-specific resources and operations to Terraform Core. Sharing a workflow or state does not translate schemas or grant cross-service credentials."
+}

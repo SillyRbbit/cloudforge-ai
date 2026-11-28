@@ -1,0 +1,21 @@
+{
+  "prompt": "names = [\"elm\", \"cedar\", \"elm\"]. The next expression is toset(names). Which property must a consumer account for?",
+  "options": [
+    {
+      "id": "choice-1",
+      "text": "Duplicates are removed and the original list order is not a promised set property."
+    },
+    {
+      "id": "choice-2",
+      "text": "Both elm entries remain because all Terraform collections retain duplicates."
+    },
+    {
+      "id": "choice-3",
+      "text": "The set becomes an object with attributes named zero, one and two."
+    },
+    {
+      "id": "choice-4",
+      "text": "The set retains a count of how many times each name appeared."
+    }
+  ]
+}

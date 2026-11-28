@@ -1,0 +1,21 @@
+{
+  "prompt": "A CI system must submit configurations and manage HCP runs without a VCS event. Which workflow is designed for that integration?",
+  "options": [
+    {
+      "id": "choice-1",
+      "text": "A VCS-driven workflow with no repository event or configuration submission."
+    },
+    {
+      "id": "choice-2",
+      "text": "An authorized API-driven workflow with configuration versions and run controls."
+    },
+    {
+      "id": "choice-3",
+      "text": "A speculative pull-request plan treated as an unconditional apply."
+    },
+    {
+      "id": "choice-4",
+      "text": "A CLI-driven workflow assumed to accept configuration-version API uploads without an API integration."
+    }
+  ]
+}

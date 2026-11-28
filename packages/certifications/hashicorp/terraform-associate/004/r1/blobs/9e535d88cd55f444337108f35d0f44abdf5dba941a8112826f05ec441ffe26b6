@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-4",
+  "explanation": "A configuration expresses desired state. A checked-in declaration alone supplies neither a current service observation nor a completed apply. Review the intent and obtain separate execution evidence."
+}

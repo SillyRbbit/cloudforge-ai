@@ -1,0 +1,21 @@
+{
+  "prompt": "A data source reads an existing network ID and a resource uses it to create a service. Who manages the network lifecycle in this configuration?",
+  "options": [
+    {
+      "id": "choice-1",
+      "text": "The dependent service automatically takes ownership of the queried network."
+    },
+    {
+      "id": "choice-2",
+      "text": "The network becomes managed when its ID is copied into an output."
+    },
+    {
+      "id": "choice-3",
+      "text": "The backend takes ownership because the read result is recorded in state."
+    },
+    {
+      "id": "choice-4",
+      "text": "The data source only reads it; that read does not adopt the network as a managed resource."
+    }
+  ]
+}

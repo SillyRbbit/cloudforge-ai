@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-3",
+  "explanation": "State records the last known attributes and bindings. External edits or service failures can occur later; reading a saved value neither refreshes nor repairs the remote object by itself."
+}

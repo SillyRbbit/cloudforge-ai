@@ -1,0 +1,21 @@
+{
+  "prompt": "A team pins providers in .terraform.lock.hcl but uses a Git module’s moving main branch. What remains unpinned?",
+  "options": [
+    {
+      "id": "choice-1",
+      "text": "Only Terraform state, which should be added to the dependency lock."
+    },
+    {
+      "id": "choice-2",
+      "text": "The module code; use a reviewed immutable ref because the provider lock does not lock modules."
+    },
+    {
+      "id": "choice-3",
+      "text": "Nothing; the dependency lock records the full Git module source tree."
+    },
+    {
+      "id": "choice-4",
+      "text": "Only the module’s output names, which are downloaded separately."
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "prompt": "The inspect-only S3 backend has bucket, key, region and use_lockfile settings. A teammate changes bucket to var.state_bucket. What is the issue?",
+  "options": [
+    {
+      "id": "choice-1",
+      "text": "The key setting makes the bucket argument optional for this backend."
+    },
+    {
+      "id": "choice-2",
+      "text": "Normal input variables are unavailable in backend initialization settings."
+    },
+    {
+      "id": "choice-3",
+      "text": "A variable reference automatically creates the bucket before initialization."
+    },
+    {
+      "id": "choice-4",
+      "text": "use_lockfile permits variable references in all other backend arguments."
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "prompt": "An existing object is imported successfully into the intended address. The next normal plan proposes replacement. What should the operator do?",
+  "options": [
+    {
+      "id": "choice-1",
+      "text": "Delete state because imported objects must never appear in a plan."
+    },
+    {
+      "id": "choice-2",
+      "text": "Assume the import created a second object and destroy both without inspection."
+    },
+    {
+      "id": "choice-3",
+      "text": "Inspect and reconcile configuration differences before approving any replacement."
+    },
+    {
+      "id": "choice-4",
+      "text": "Apply immediately because import guarantees the replacement is harmless."
+    }
+  ]
+}

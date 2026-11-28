@@ -1,0 +1,21 @@
+{
+  "prompt": "The object proposed for import is already managed by another team’s Terraform state. What is the first necessary step?",
+  "options": [
+    {
+      "id": "choice-1",
+      "text": "Delete the other team’s state to avoid duplicate addresses."
+    },
+    {
+      "id": "choice-2",
+      "text": "Use a new local resource name and assume ownership duplication is solved."
+    },
+    {
+      "id": "choice-3",
+      "text": "Coordinate ownership and migration before attempting to bind the same object again."
+    },
+    {
+      "id": "choice-4",
+      "text": "Import it immediately because two states automatically share a lock."
+    }
+  ]
+}

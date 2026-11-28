@@ -1,5 +1,4 @@
 import { devices, type Page } from '@playwright/test';
-import { mkdir } from 'node:fs/promises';
 import { expect, test } from './coach-fixture';
 
 const exerciseId = 'cka-service-selector-repair';
@@ -67,8 +66,7 @@ async function inspect(page: Page, id: string) {
 
 async function capture(page: Page, name: string) {
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await mkdir('work', { recursive: true });
-  await page.screenshot({ path: 'work/service-case-' + name + '.png', animations: 'disabled' });
+  await page.screenshot({ path: test.info().outputPath('service-case-' + name + '.png'), animations: 'disabled' });
 }
 
 for (const device of ['desktop', 'mobile'] as const) {

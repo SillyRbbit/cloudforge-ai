@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-1",
+  "explanation": "Module inputs are explicit interfaces. Shared names do not create inheritance; the caller must pass the required argument or the child must define an appropriate default."
+}

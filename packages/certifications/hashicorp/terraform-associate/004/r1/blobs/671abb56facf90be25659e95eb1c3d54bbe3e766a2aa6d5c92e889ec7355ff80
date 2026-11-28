@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-1",
+  "explanation": "Versioned shared code plus explicit inputs explains both common intent and controlled differences. A screenshot or history is incomplete, and copying state risks wrong object bindings."
+}

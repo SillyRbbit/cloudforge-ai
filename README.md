@@ -195,23 +195,56 @@ Install the test browser once if it is not already installed:
 npx playwright install chromium
 ```
 
-Run browser integration checks (stop an existing development server first, because Next.js uses one development build directory):
+### Isolated browser tests
+
+Run a development-mode selection or build a production frontend and run every browser test. Both commands can run alongside the development server or another test invocation. The full suite includes production-only restart and client-bundle checks.
 
 ```sh
-npm run test:e2e
+npm run test:e2e -- first-slice.spec.ts --grep 'owner creates an account'
+npm run test:e2e -- --build
 ```
 
-The browser-test launcher creates a fresh disposable database under `work/`, starts loopback test ports 3001/8001, runs the tests, stops those services and removes only its generated database directory. It never resets `.data/cloudforge.sqlite3`. Test reports/traces are ignored by Git; the fixtures use synthetic accounts. Read `IMPLEMENTATION_STATUS.md` for actual verified results and limitations.
+The launcher binds two loopback ports and prints their URLs. To request specific ports, set `CLOUDFORGE_TEST_WEB_PORT` and/or `CLOUDFORGE_TEST_API_PORT` to distinct integers from 1025 through 65535. An occupied override fails at bind time. A per-run challenge must pass through the frontend rewrite to the disposable API before Playwright starts. The default startup deadline is 180 seconds, including a fresh build. Set `CLOUDFORGE_TEST_STARTUP_TIMEOUT_MS` to 1–300000 to change it.
 
-Pull requests run full verification. The `verify` job checks CI selection rules, content, the API, upgrades, generated contracts and TypeScript. Four `browser shard N/4` jobs each build the production frontend for the disposable API and run one partition of the browser suite with two Playwright workers. All scenarios remain covered, including desktop, emulated mobile and real process restarts. Each shard uses disposable data. A newer commit cancels superseded runs for the same PR; pushes to `main` do not cancel an active run.
+Every invocation uses a private SQLite database, writable certification registry, frontend tree and temporary home. The launcher supplies its own child environment. Personal database URLs, registry paths, dotenv files, lab approvals and browser output settings do not carry over. Restart fixtures use the invocation’s frontend and their own disposable accounts and registries.
 
-Same-repository PRs and pushes to `main` use repository runners with the `cloudforge-ci` label. The Linux VPS and Apple Silicon Mac can each take one job at a time. If the Mac is asleep or offline, the VPS can pick up the same jobs. Fork PRs use `ubuntu-latest`. Only add this label to machines intended to execute trusted CloudForge workflow code.
+The launcher prints the path to `work/e2e/run-*/diagnostics`. It contains the server log, bound URLs after readiness, Playwright results and HTML report when produced, and `timings.json`. The timings separate startup (including any build), build time and test execution, excluding teardown. On completion, startup failure, timeout, Ctrl-C or SIGTERM the launcher stops its process groups and removes its runtime data. Diagnostics remain available for inspection. A hard kill or machine shutdown can interrupt cleanup.
 
-The Mac runner uses a dedicated standard account and checkout. Its service needs native Python 3.12 at `/Library/Frameworks/Python.framework/Versions/3.12/bin`, `gh` for the CI gates, and availability of test ports 3001/8001 when a browser job starts. Node and Chromium are managed by the workflow. The Mac downloads a checksum-pinned `kubectl` client into the job's temporary directory for offline rendering with `KUBECONFIG=/dev/null`. To pause the Mac without changing the workflow, remove only its `cloudforge-ci` label in the repository's Actions runner settings. Leave the VPS labelled so jobs can continue there.
+Pull requests run full verification on GitHub-hosted Ubuntu 24.04. The repository's self-hosted Linux runner handles pushes to `main`. The `verify` job checks CI selection rules, content, the API, upgrades, generated contracts and TypeScript. Four `browser shard N/4` jobs each build the production frontend for the disposable API and run one partition of the browser suite with two Playwright workers. All scenarios remain covered, including desktop, emulated mobile and real process restarts. Each shard runs as a separate job with disposable data. The number of online, eligible runners determines how many jobs GitHub can execute at once. A newer commit cancels superseded runs for the same PR; pushes to `main` do not cancel an active run.
 
 The stable `browser` check reads the current run attempt's jobs and requires every expected shard and its actual test step to have explicitly succeeded on the same checked-out commit. Missing, duplicate, skipped, cancelled and failed shards are rejected. Shards run to completion independently, so one failing shard does not cancel the others.
 
 On a push to `main`, GitHub checks the latest PR run for the exact head of the merged same-repository pull request. Verification, the browser gate and all four shards must have passed in the same attempt. Each successful shard step records the synthetic merge commit checked out for the PR. If that commit's Git tree matches the pushed tree, only one browser smoke job builds the merged app and checks real owner setup, saved progress, sign-out and sign-in. Direct pushes, changed trees and unavailable verification evidence run full verification and all four shards. The post-merge job summary reports the reason.
+
+To see what a PR is waiting for, use an authenticated GitHub CLI with read access to CloudForge. Substitute the PR number, or select a run and attempt for a reproducible report.
+
+```sh
+python3 -m scripts.ci_timing --pr 64
+```
+
+```sh
+python3 -m scripts.ci_timing --run 46046524200 --attempt 1 --json
+```
+
+The report uses UTC. **Elapsed** is wall time from workflow creation (attempt 1) or the recorded rerun start to observation or the completed attempt’s last update. Job executions can overlap. **Wait** is inferred from the later of job creation and the last recorded prerequisite completion until dispatch or observation. It includes scheduler delay. GitHub does not identify the cause of each second. The browser gate depends on the selector and the shard matrix or smoke job. Verification is a separate dependency of overall workflow completion.
+
+Missing timings appear as `unknown` (JSON `null`). Partial reruns can omit jobs completed in earlier attempts. Without `--attempt`, a run ID selects the latest attempt. A successful command means the report was retrieved, including for failed runs. Merge authorization still uses the guard below.
+
+To see merge choices across open PRs targeting `main`, run:
+
+```sh
+python3 -m scripts.merge_plan
+```
+
+For a hypothetical merge, supply an **open** PR number. Add `--json` to either command for full commit SHAs, run IDs, attempts and effects.
+
+```sh
+python3 -m scripts.merge_plan --if-merged 66 --json
+```
+
+The planner reads the latest CI run for each PR head. An executing or executed full browser shard step identifies a tested revision. Its two commit parents establish the tested base and PR head. A single shard can establish the base while the rest of CI is pending. Conflicting, missing or inaccessible evidence leaves the base unknown. A queued workflow can already have executed shards.
+
+The default view lists every non-draft choice that passes the existing guard in the snapshot. Each scenario lists other runs whose current-base evidence would become stale and those with an unknown base. An already older base stays older. The report rechecks open PRs and main at the end of collection. Its predictions assume the selected PR lands next.
 
 Before an authorized merge, use the read-only guard with the PR number and its full expected head SHA:
 
@@ -221,16 +254,23 @@ python3 -m scripts.check_pr_ci <PR> --repo SillyRbbit/cloudforge-ai --head <full
 
 Require exit 0, then use that same SHA with `gh pr merge --match-head-commit`. The guard verifies the latest full workflow, every required job and shard step, and that the tested merge contains the PR's current base and expected head. A watcher exiting does not prove success. The guard does not merge or change repository settings. GitHub reported branch protection unavailable on this private repository's current plan on November 26, 2026; this procedure cannot prevent a manual bypass.
 
-To reproduce the browser job in a test checkout after installing Chromium:
+Reproduce one CI shard or the post-merge smoke check with either command.
+
+```sh
+npm run test:e2e -- --build --shard=1/4
+npm run test:e2e -- --build --smoke
+```
+
+Use shard numbers 1 through 4. File, grep and shard selectors pass through to Playwright. Smoke mode selects the production owner setup and sign-in test and takes no other selectors. The launcher controls report paths and Playwright configuration. To list matching tests without starting services, use `npx playwright test --list`.
+
+For repeated local runs, build a reusable template **once in a dedicated checkout** and keep it stable while copying. Use the template directory as the value of `CLOUDFORGE_TEST_BUILT_WEB_DIR`. The original API marker below identifies a test build. Each launcher copies the build and rebinds its frozen rewrite manifests to its own API. A personal/demo build or incompatible manifest fails validation.
 
 ```sh
 CLOUDFORGE_API_URL=http://127.0.0.1:8001 npm run build
-CLOUDFORGE_TEST_BUILT_WEB_DIR=apps/web npm run test:e2e
+CLOUDFORGE_TEST_BUILT_WEB_DIR=apps/web npm run test:e2e -- --shard=2/4
 ```
 
-Append `-- --smoke` to the production browser test command to run the startup and sign-in check alone.
-
-To reproduce one shard, append `-- --shard=1/4` (substitute 2, 3 or 4). The launcher forwards Playwright arguments; `--smoke` cannot be combined with other selectors. Local shard commands share test ports, so run them sequentially or in separate machines/containers.
+Run `node --test tests/ci/e2e-isolation.test.mjs` for launcher regressions. With the production template and Chromium installed, `node --test tests/ci/e2e-concurrency.test.mjs` runs two browser invocations, interrupts one and verifies the surviving account, registry and process cleanup.
 
 If a browser step fails or is cancelled, the workflow attempts to retain its Playwright trace, screenshot when available, and server log in separately named shard artifacts for seven days. A hard job timeout can prevent artifact upload. Use **Re-run all jobs** when a fresh complete CI receipt is needed: the gates deliberately do not combine evidence from different attempts.
 

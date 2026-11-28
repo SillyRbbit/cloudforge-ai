@@ -1,0 +1,21 @@
+{
+  "prompt": "For an authorized local lab reproduction, TF_LOG_PATH points to a private file but TF_LOG is unset. Which change enables DEBUG logging for one plan command?",
+  "options": [
+    {
+      "id": "choice-1",
+      "text": "Set TF_LOG=OFF and assume the filename chooses the level."
+    },
+    {
+      "id": "choice-2",
+      "text": "Prefix that command with TF_LOG=DEBUG while retaining the private path."
+    },
+    {
+      "id": "choice-3",
+      "text": "Rename the path to debug.log without setting a level."
+    },
+    {
+      "id": "choice-4",
+      "text": "Export TF_LOG_PATH twice so the second assignment enables tracing."
+    }
+  ]
+}

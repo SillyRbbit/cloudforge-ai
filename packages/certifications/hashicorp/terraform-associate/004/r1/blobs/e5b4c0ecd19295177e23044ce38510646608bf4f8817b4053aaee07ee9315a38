@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-2",
+  "explanation": "The disclosure decision concerns the artifact, not its ordinary terminal rendering. State and saved plans can retain values despite sensitivity flags or secret-manager retrieval."
+}

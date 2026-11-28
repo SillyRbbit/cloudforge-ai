@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-3",
+  "explanation": "Refresh-only reconciles recorded observations, not authored intent. To retain the authorized green value, update configuration appropriately and review a new normal plan."
+}

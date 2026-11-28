@@ -1,0 +1,21 @@
+{
+  "prompt": "A real password is marked sensitive and hidden in ordinary CLI output. What is still required?",
+  "options": [
+    {
+      "id": "choice-1",
+      "text": "Protect state, saved plans and logs because display redaction does not universally omit persisted values."
+    },
+    {
+      "id": "choice-2",
+      "text": "Commit the state freely because sensitive encrypts every occurrence."
+    },
+    {
+      "id": "choice-3",
+      "text": "Fetch it from Vault once so all later state snapshots automatically omit it."
+    },
+    {
+      "id": "choice-4",
+      "text": "Rename the output so JSON consumers can no longer access the value."
+    }
+  ]
+}

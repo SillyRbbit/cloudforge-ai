@@ -1,0 +1,21 @@
+{
+  "prompt": "The local lab still has a managed terraform_data instance. Which sequence produces meaningful cleanup evidence?",
+  "options": [
+    {
+      "id": "choice-1",
+      "text": "Remove the state file and conclude that every managed object was destroyed."
+    },
+    {
+      "id": "choice-2",
+      "text": "Run fmt -check and treat exit zero as confirmation of cleanup."
+    },
+    {
+      "id": "choice-3",
+      "text": "Review a destroy plan, apply it, then check that this lab’s state list is empty."
+    },
+    {
+      "id": "choice-4",
+      "text": "Delete main.tf and describe the absence of configuration as destruction."
+    }
+  ]
+}

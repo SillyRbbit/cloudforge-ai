@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-2",
+  "explanation": "The VCS workspace configuration determines the source and working directory used remotely. A local shell path or display title does not repair an incorrect integration target."
+}

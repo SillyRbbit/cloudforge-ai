@@ -1,0 +1,21 @@
+{
+  "prompt": "A review note says “the desired replicas changed from two to three.” The only attached artifact is a Git diff. Which label fits this evidence?",
+  "options": [
+    {
+      "id": "choice-1",
+      "text": "A proposed change to configured intent."
+    },
+    {
+      "id": "choice-2",
+      "text": "An observed three-replica deployment."
+    },
+    {
+      "id": "choice-3",
+      "text": "A completed state migration."
+    },
+    {
+      "id": "choice-4",
+      "text": "A successful provider authentication check."
+    }
+  ]
+}

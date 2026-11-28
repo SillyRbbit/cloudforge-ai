@@ -1,0 +1,21 @@
+{
+  "prompt": "A new remote backend has been configured, but there is no record of migration or destination readback. What can the team claim?",
+  "options": [
+    {
+      "id": "choice-1",
+      "text": "Remote locking is guaranteed for every backend without checking its capabilities."
+    },
+    {
+      "id": "choice-2",
+      "text": "The desired backend settings were changed; successful state transfer is not established."
+    },
+    {
+      "id": "choice-3",
+      "text": "All historical bindings were copied because the block exists."
+    },
+    {
+      "id": "choice-4",
+      "text": "The local state was destroyed as part of editing HCL."
+    }
+  ]
+}

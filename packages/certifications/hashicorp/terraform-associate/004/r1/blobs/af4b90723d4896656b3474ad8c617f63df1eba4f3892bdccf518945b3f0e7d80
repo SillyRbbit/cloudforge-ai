@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-3",
+  "explanation": "A cross-provider apply is not a distributed transaction. Completed operations can remain after a later failure, so inspect the actual state and review recovery."
+}

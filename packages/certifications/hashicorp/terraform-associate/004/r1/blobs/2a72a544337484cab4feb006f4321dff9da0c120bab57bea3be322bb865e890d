@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-3",
+  "explanation": "A postcondition can validate a resulting resource value and prevent dependent work on failure. Warning checks and defaults have different consequences and cannot be treated as the same boundary."
+}

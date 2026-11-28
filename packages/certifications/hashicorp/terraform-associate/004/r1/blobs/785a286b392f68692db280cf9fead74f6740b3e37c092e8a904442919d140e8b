@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-4",
+  "explanation": "The random and AWS resource types come from separate provider sources. An AWS alias chooses a configuration of that source, and a data dependency does not eliminate either plugin requirement."
+}

@@ -1,0 +1,21 @@
+{
+  "prompt": "A real cloud object is bound in state at example_depot.main. Someone deletes the local state file without running a destroy. What follows?",
+  "options": [
+    {
+      "id": "choice-1",
+      "text": "The binding is lost, while the remote object may still exist."
+    },
+    {
+      "id": "choice-2",
+      "text": "The provider automatically deletes the remote object on the next shell command."
+    },
+    {
+      "id": "choice-3",
+      "text": "The configuration contains enough identity information to guarantee automatic adoption."
+    },
+    {
+      "id": "choice-4",
+      "text": "The deleted file becomes a permanent lock that prevents every future plan."
+    }
+  ]
+}

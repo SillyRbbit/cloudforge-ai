@@ -1,0 +1,2588 @@
+{
+  "descriptor_version": 1,
+  "manifest": {
+    "purpose": "release-candidate",
+    "vendor_id": "hashicorp",
+    "certification_id": "terraform-associate",
+    "exam_version": "004",
+    "package_revision": 1,
+    "title": "Terraform Associate (004) · Local course",
+    "attribution": "Original CloudForge teaching, fictional scenarios and assessments. HashiCorp official sources are retained as dated, digest-bound review captures. Independent study aid; no affiliation, official exam questions, vendor credential or cloud execution claim. Exam baseline: Terraform 1.12. Local CLI verification is reported separately.",
+    "sources": {
+      "apply": {
+        "url": "https://developer.hashicorp.com/terraform/cli/v1.12.x/commands/apply",
+        "revision": "capture-2026-11-27",
+        "sha256": "3f0d1b1bc01d6220b72d9b14be6544cfb282e1be2c668d1ec62fe18c77aae81e"
+      },
+      "aws-bucket": {
+        "url": "https://raw.githubusercontent.com/hashicorp/terraform-provider-aws/v5.20.0/website/docs/r/s3_bucket.html.markdown",
+        "revision": "capture-2026-11-27",
+        "sha256": "4003f7e139599ac9b062f8929ba5887c63d6a1f29278f194c68cda043abac2bb"
+      },
+      "aws-bucket-data": {
+        "url": "https://raw.githubusercontent.com/hashicorp/terraform-provider-aws/v5.20.0/website/docs/d/s3_bucket.html.markdown",
+        "revision": "capture-2026-11-27",
+        "sha256": "fe2ab034d89e6b34e3ef8257999fb9e1c26a4339e03251878667df7b8668c7d6"
+      },
+      "backend-s3": {
+        "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/backend/s3",
+        "revision": "capture-2026-11-27",
+        "sha256": "0ad591d44bba104fdf242820cdee56c7a677ec8a0254e72f2cddc12a1c015d4c"
+      },
+      "backends": {
+        "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/backend",
+        "revision": "capture-2026-11-27",
+        "sha256": "fae606fdc7a0e6e6bfdaff65180c301fbbe80f66b46dad3301a8126f8dcae6a8"
+      },
+      "cloud": {
+        "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/terraform",
+        "revision": "capture-2026-11-27",
+        "sha256": "6df80be0bb9cc100838f5f7a6ab3f24e527a0025562b735af3b2184521e37e23"
+      },
+      "conditions": {
+        "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/expressions/custom-conditions",
+        "revision": "capture-2026-11-27",
+        "sha256": "2005789c6f46ef97e8f1faf4e4d53e2a89520e0864b1e05143999cd71204fb52"
+      },
+      "data": {
+        "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/data-sources",
+        "revision": "capture-2026-11-27",
+        "sha256": "72c96872c6cbf7ae7a52c27304916cc7e66a6b43a1d432cb70e9545b5af27973"
+      },
+      "debug": {
+        "url": "https://developer.hashicorp.com/terraform/internals/v1.12.x/debugging",
+        "revision": "capture-2026-11-27",
+        "sha256": "62ab92730135f9e3bf47f1a71fd52eba4cbe512a51c1d00392e9d4db41fd92ab"
+      },
+      "dependencies": {
+        "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/meta-arguments/depends_on",
+        "revision": "capture-2026-11-27",
+        "sha256": "619f5748f28d4545c14d701ec070aeb595e3d39f4c96803491f5be2a41107333"
+      },
+      "dynamic": {
+        "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/expressions/dynamic-blocks",
+        "revision": "capture-2026-11-27",
+        "sha256": "c5302b18caeb2b5a3f19694de74713472fb3669811dd9e89835a054305a8947b"
+      },
+      "expressions": {
+        "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/expressions/for",
+        "revision": "capture-2026-11-27",
+        "sha256": "306b4818745284d56ca4e320a15ed9d4df4dca0b9c45d42baf21e5d7f8368272"
+      },
+      "fmt": {
+        "url": "https://developer.hashicorp.com/terraform/cli/v1.12.x/commands/fmt",
+        "revision": "capture-2026-11-27",
+        "sha256": "20b16cd3087e42b74005e6cede15916b15a08ace3d5e920e9d192b5dddc6155d"
+      },
+      "hcp-policy": {
+        "url": "https://developer.hashicorp.com/terraform/cloud-docs/policy-enforcement",
+        "revision": "capture-2026-11-27",
+        "sha256": "d0385d053d8bf33830e50d256827d3f5c804e5ab4503c95387d6d9de28536359"
+      },
+      "hcp-projects": {
+        "url": "https://developer.hashicorp.com/terraform/cloud-docs/projects",
+        "revision": "capture-2026-11-27",
+        "sha256": "47fc2d9b2fb33a91ddf69609c03e2a7bca687e505b299a1935b682a1d5eaa6fa"
+      },
+      "hcp-vcs": {
+        "url": "https://developer.hashicorp.com/terraform/cloud-docs/run/ui",
+        "revision": "capture-2026-11-27",
+        "sha256": "0cd0710838d758fef78882c4930744942875ffe044b18c1a145dff5c3a7c1710"
+      },
+      "hcp-workflows": {
+        "url": "https://developer.hashicorp.com/terraform/cloud-docs/run",
+        "revision": "capture-2026-11-27",
+        "sha256": "1ce61c02b8830127971e3a86fd5266d24dc5bda845abb300263d1027afaa289a"
+      },
+      "hcp-workspaces": {
+        "url": "https://developer.hashicorp.com/terraform/cloud-docs/workspaces",
+        "revision": "capture-2026-11-27",
+        "sha256": "ad9f9b6004ae0a4ab28c28b17cbfbe0fed9c9d3b85532f97753a3a694c0cd127"
+      },
+      "import": {
+        "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/import",
+        "revision": "capture-2026-11-27",
+        "sha256": "8e125f035e430d03bdba178d59a11397942f609b0511f496bc59881ceb7d5a10"
+      },
+      "intro": {
+        "url": "https://developer.hashicorp.com/terraform/intro/v1.12.x",
+        "revision": "capture-2026-11-27",
+        "sha256": "3861bb8d7c5419e893d292f972d0aebe1453c7b8b8d4d0c42e789174bb4b1fcb"
+      },
+      "locking": {
+        "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/state/locking",
+        "revision": "capture-2026-11-27",
+        "sha256": "701658d9f5547505b79eec0dc8c184b214cda60a038d2105bc3651f23dc0e105"
+      },
+      "module-sources": {
+        "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/modules/sources",
+        "revision": "capture-2026-11-27",
+        "sha256": "3a0eff55cea6faf470c0a4ad86ea5eca51bfa996d659332c34d146491251d005"
+      },
+      "modules": {
+        "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/modules/syntax",
+        "revision": "capture-2026-11-27",
+        "sha256": "ef1bc64469a4eec370cc511629fead1373f102a8b73bdfddf60b72d4978527f2"
+      },
+      "outline": {
+        "url": "https://docs.hashicorp.com/certifications/terraform-associate",
+        "revision": "capture-2026-11-27",
+        "sha256": "5d7b2fb7520514821d91ffab848777064fbe51ee602b624044a6aca0b382a3c6"
+      },
+      "plan": {
+        "url": "https://developer.hashicorp.com/terraform/cli/v1.12.x/commands/plan",
+        "revision": "capture-2026-11-27",
+        "sha256": "93debefeb61f84ee7635bef8e1584eca18a4c96e4265092760a00cd1f7bed95d"
+      },
+      "provider-config": {
+        "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/providers/configuration",
+        "revision": "capture-2026-11-27",
+        "sha256": "d5e887adf7b9bdb0e4bbd8c12afda362d09762a75ae641cc916123b47fb17248"
+      },
+      "providers": {
+        "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/providers/requirements",
+        "revision": "capture-2026-11-27",
+        "sha256": "f6f975897d2adfc2e9a54699d1b71b31332e56caa9c3b0386a78bd7c327f385c"
+      },
+      "random-id": {
+        "url": "https://raw.githubusercontent.com/hashicorp/terraform-provider-random/v3.6.0/docs/resources/id.md",
+        "revision": "capture-2026-11-27",
+        "sha256": "099c3a4728bf52f933366bd3bb87e8f5eaca29ff5ec028dcf61ea8aa025389d2"
+      },
+      "sensitive": {
+        "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/manage-sensitive-data",
+        "revision": "capture-2026-11-27",
+        "sha256": "eeea6eda0cf71a7e3f9a4f946bb569636156c3d8d313ee026a49ccd825a9709c"
+      },
+      "sentinel": {
+        "url": "https://developer.hashicorp.com/terraform/cloud-docs/policy-enforcement/define-policies/custom-sentinel",
+        "revision": "capture-2026-11-27",
+        "sha256": "1a5e3a0fe11edf8fdd54fca075e741ea57fa3984530d433e94964743f5bcc416"
+      },
+      "sentinel-overrides": {
+        "url": "https://developer.hashicorp.com/terraform/cloud-docs/policy-enforcement/manage-policy-sets",
+        "revision": "capture-2026-11-27",
+        "sha256": "3cde4e027211c6e6bb6695b8539c3e06d466add3034a490f0a84550bed72d535"
+      },
+      "sentinel-results": {
+        "url": "https://developer.hashicorp.com/terraform/cloud-docs/workspaces/policy-enforcement/view-results",
+        "revision": "capture-2026-11-27",
+        "sha256": "c91e71c74547a53c471594d095152076d3441f1e82639c9d1c655f29bc8a9b65"
+      },
+      "state": {
+        "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/state/purpose",
+        "revision": "capture-2026-11-27",
+        "sha256": "85d584f493ae2f9d212041e358ff9e34592a0533223a9dc2a558abfdedbd5f17"
+      },
+      "terraform-data": {
+        "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/resources/terraform-data",
+        "revision": "capture-2026-11-27",
+        "sha256": "0ddb262f3b5591eeef88bd92dfa13a31c80ddec07eadb48f0a39a05584d4a246"
+      },
+      "types": {
+        "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/expressions/types",
+        "revision": "capture-2026-11-27",
+        "sha256": "f63eca81cd6eb79483c7b8c2f08424d9ca488a679d13b89f3c230fb95055e072"
+      },
+      "validate": {
+        "url": "https://developer.hashicorp.com/terraform/cli/v1.12.x/commands/validate",
+        "revision": "capture-2026-11-27",
+        "sha256": "1c1dc9444efa77eadad06268e3b7d69e4a72270b5b77791ad46474bb643d35e1"
+      },
+      "variables": {
+        "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/values/variables",
+        "revision": "capture-2026-11-27",
+        "sha256": "5ffe051216aa9bbc11931ead79d7daa5add3fb41823225db6f2f96e3ccbc92af"
+      },
+      "workflow": {
+        "url": "https://developer.hashicorp.com/terraform/cli/v1.12.x/run",
+        "revision": "capture-2026-11-27",
+        "sha256": "e9ed87f356a6cb6dacc622a7f4bb4540f5c2634d7fb9b3e8e59fcd2eeca092c1"
+      }
+    },
+    "curriculum": {
+      "revision": "004-r1",
+      "source_ids": [
+        "outline"
+      ],
+      "domains": {
+        "iac": {
+          "title": "Infrastructure as code",
+          "objectives": {
+            "o1a": "Express desired infrastructure as versioned configuration",
+            "o1b": "Evaluate repeatability and review in an IaC workflow",
+            "o1c": "Explain provider-based workflows across different platforms"
+          }
+        },
+        "fundamentals": {
+          "title": "Terraform fundamentals",
+          "objectives": {
+            "o2a": "Select, install and lock compatible provider versions",
+            "o2b": "Explain the boundary between Terraform Core and providers",
+            "o2c": "Configure several providers and select aliases",
+            "o2d": "Explain the relationship between configuration, state and real objects"
+          }
+        },
+        "workflow": {
+          "title": "Core workflow",
+          "objectives": {
+            "o3a": "Order the write, plan and apply workflow",
+            "o3b": "Initialize backend, modules and provider dependencies",
+            "o3c": "Validate configuration and identify validation limits",
+            "o3d": "Interpret and review a proposed execution plan",
+            "o3e": "Apply an explicitly reviewed change and inspect its outcome",
+            "o3f": "Review and execute scoped destruction",
+            "o3g": "Format configuration consistently"
+          }
+        },
+        "configuration": {
+          "title": "Configuration and data",
+          "objectives": {
+            "o4a": "Distinguish managed resources from queried data",
+            "o4b": "Reference another resource through its attributes",
+            "o4c": "Pass inputs and expose useful module outputs",
+            "o4d": "Choose and access collection and structural types",
+            "o4e": "Transform values with expressions and functions",
+            "o4f": "Model implicit and explicit dependencies",
+            "o4g": "Enforce appropriate input and resource conditions",
+            "o4h": "Protect secrets across configuration, plans, state and logs"
+          }
+        },
+        "modules": {
+          "title": "Reusable modules",
+          "objectives": {
+            "o5a": "Resolve local, registry and version-control module sources",
+            "o5b": "Respect input and local variable scope across modules",
+            "o5c": "Call a module through its declared interface",
+            "o5d": "Constrain and review module version changes"
+          }
+        },
+        "state": {
+          "title": "State management",
+          "objectives": {
+            "o6a": "Describe local backend storage and its limits",
+            "o6b": "Explain state locking and safe lock recovery",
+            "o6c": "Configure and migrate a supported remote backend",
+            "o6d": "Choose how to reconcile drift without losing ownership"
+          }
+        },
+        "maintenance": {
+          "title": "Maintenance and diagnosis",
+          "objectives": {
+            "o7a": "Adopt an existing object with import and matching configuration",
+            "o7b": "Inspect state through supported CLI commands",
+            "o7c": "Use bounded diagnostic logging without exposing secrets"
+          }
+        },
+        "hcp": {
+          "title": "HCP Terraform",
+          "objectives": {
+            "o8a": "Trace an authorized HCP Terraform plan and apply run",
+            "o8b": "Select collaboration and governance controls",
+            "o8c": "Distinguish HCP workspaces and projects from CLI workspaces",
+            "o8d": "Choose and configure an HCP workflow integration"
+          }
+        }
+      }
+    },
+    "activities": {
+      "iac-foundations": {
+        "kind": "lesson",
+        "revision": 1,
+        "content_sha256": "7885eaeb72ff5647c2f8e62029d5acf56124699986a69f07065583a9cf75af3b",
+        "source_ids": [
+          "intro"
+        ],
+        "direct_objective_ids": [
+          "o1a",
+          "o1b",
+          "o1c"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [],
+        "mapping_note": "Original instruction and worked example for the directly listed official objectives; reading completion is self-reported."
+      },
+      "apply-o1a": {
+        "kind": "question",
+        "revision": 1,
+        "content_sha256": "a144140511bac869ee251e88b79cee4d46780d66ace5c705e74f4989e29d88c8",
+        "source_ids": [
+          "intro"
+        ],
+        "direct_objective_ids": [
+          "o1a"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "iac-foundations"
+        ],
+        "mapping_note": "Directly assesses 1a through one original scenario decision; server-scored reasoning, not live execution.",
+        "private_grading_sha256": "9e535d88cd55f444337108f35d0f44abdf5dba941a8112826f05ec441ffe26b6",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "apply-o1b": {
+        "kind": "question",
+        "revision": 1,
+        "content_sha256": "32025606adca59c70b59d6df1204a62d4acd2d44bf7704e3a95a1abfef31b895",
+        "source_ids": [
+          "intro"
+        ],
+        "direct_objective_ids": [
+          "o1b"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "iac-foundations"
+        ],
+        "mapping_note": "Directly assesses 1b through one original scenario decision; server-scored reasoning, not live execution.",
+        "private_grading_sha256": "ac5f5817747f96f16481301b0eddd9df3793ca6fbbd1c668e2123cdb7bcc721c",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "apply-o1c": {
+        "kind": "question",
+        "revision": 1,
+        "content_sha256": "d8c558f9e474f5ebf07f8dd0084c3853e3523e389fcf93c3581c32adc6d44a4a",
+        "source_ids": [
+          "intro"
+        ],
+        "direct_objective_ids": [
+          "o1c"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "iac-foundations"
+        ],
+        "mapping_note": "Directly assesses 1c through one original scenario decision; server-scored reasoning, not live execution.",
+        "private_grading_sha256": "150e15670960cecff291861ae56e786090c514bf2a2f2f00522380c8f0c989c8",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "check-iac": {
+        "kind": "lesson",
+        "revision": 1,
+        "content_sha256": "61a5a4a2e6bf636e3a1bff51962ee8ebe499a5747d8f35a9262658e008049e9d",
+        "source_ids": [
+          "intro"
+        ],
+        "direct_objective_ids": [],
+        "supporting_objective_ids": [
+          "o1a",
+          "o1b",
+          "o1c"
+        ],
+        "prerequisite_ids": [
+          "iac-foundations"
+        ],
+        "mapping_note": "Hosts sampled domain decisions; the linked teaching lessons carry direct instructional coverage."
+      },
+      "check-iac-01": {
+        "kind": "question",
+        "revision": 1,
+        "content_sha256": "83e6deff64b09b43d73299718496f011a699c1684e4bb7d6e2965aa6534fd41a",
+        "source_ids": [
+          "intro"
+        ],
+        "direct_objective_ids": [
+          "o1a"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "check-iac",
+          "iac-foundations"
+        ],
+        "mapping_note": "Directly assesses 1a through one original scenario decision; server-scored reasoning, not live execution.",
+        "private_grading_sha256": "789c1f5e6ceb8f2fd2813f63e6dd41a951d6fad0427e1fab4842ac0621565ef8",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "check-iac-02": {
+        "kind": "question",
+        "revision": 1,
+        "content_sha256": "f2b706b04ea7406ae76e3b888f0bf4e04da03f93bf80fe393a70479f86841fea",
+        "source_ids": [
+          "intro"
+        ],
+        "direct_objective_ids": [
+          "o1c"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "check-iac",
+          "iac-foundations"
+        ],
+        "mapping_note": "Directly assesses 1c through one original scenario decision; server-scored reasoning, not live execution.",
+        "private_grading_sha256": "af4b90723d4896656b3474ad8c617f63df1eba4f3892bdccf518945b3f0e7d80",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "provider-boundaries": {
+        "kind": "lesson",
+        "revision": 1,
+        "content_sha256": "a8325fad1a55f6dcae7a67a153092207f427ab9397d64ca6be4b48405c4a53e2",
+        "source_ids": [
+          "providers",
+          "provider-config",
+          "random-id",
+          "aws-bucket"
+        ],
+        "direct_objective_ids": [
+          "o2a",
+          "o2b",
+          "o2c"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "check-iac"
+        ],
+        "mapping_note": "Original instruction and worked example for the directly listed official objectives; reading completion is self-reported."
+      },
+      "apply-o2a": {
+        "kind": "question",
+        "revision": 1,
+        "content_sha256": "78ac8fcb271cc59d7ed6a66f41f97c736d093c26183572149e4aab84f9f5e338",
+        "source_ids": [
+          "providers",
+          "provider-config",
+          "random-id",
+          "aws-bucket"
+        ],
+        "direct_objective_ids": [
+          "o2a"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "provider-boundaries"
+        ],
+        "mapping_note": "Directly assesses 2a through one original scenario decision; server-scored reasoning, not live execution.",
+        "private_grading_sha256": "bccb5c312a2fba7e26690c861e12f879062bcbc82889442db6a851bc143dddd4",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "apply-o2b": {
+        "kind": "question",
+        "revision": 1,
+        "content_sha256": "05f05deb30926450579c31ee52d6ff69757e78cd972d1347031d4bd15acfa1f8",
+        "source_ids": [
+          "providers",
+          "provider-config",
+          "random-id",
+          "aws-bucket"
+        ],
+        "direct_objective_ids": [
+          "o2b"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "provider-boundaries"
+        ],
+        "mapping_note": "Directly assesses 2b through one original scenario decision; server-scored reasoning, not live execution.",
+        "private_grading_sha256": "71bcd6f9b17829dddbe1a82a310f70ca304a53dbceb0a6b9642997f8a3dd89af",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "apply-o2c": {
+        "kind": "question",
+        "revision": 1,
+        "content_sha256": "ea2147c01e7d09fffc6c4fcfc61a5f2e9e3384fb362b96f74b638e42e6be5669",
+        "source_ids": [
+          "providers",
+          "provider-config",
+          "random-id",
+          "aws-bucket"
+        ],
+        "direct_objective_ids": [
+          "o2c"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "provider-boundaries"
+        ],
+        "mapping_note": "Directly assesses 2c through one original scenario decision; server-scored reasoning, not live execution.",
+        "private_grading_sha256": "b65c9bc80c383622e72369d893a132cf1799dff28bafa2a91f343a9a5f249833",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "practice-provider-sources": {
+        "kind": "question",
+        "revision": 1,
+        "content_sha256": "9e6d67560591ffa76733e39e740548d73585cf06bb342e7ec7a51b66b9af43e2",
+        "source_ids": [
+          "providers",
+          "provider-config",
+          "random-id",
+          "aws-bucket"
+        ],
+        "direct_objective_ids": [
+          "o2c"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "provider-boundaries"
+        ],
+        "mapping_note": "Directly assesses 2c through one original scenario decision; server-scored reasoning, not live execution.",
+        "private_grading_sha256": "785a286b392f68692db280cf9fead74f6740b3e37c092e8a904442919d140e8b",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "state-model": {
+        "kind": "lesson",
+        "revision": 1,
+        "content_sha256": "9e94aa4c1698ef7657100aededb66678934439e0453a0e3d6f45a1f5141f7449",
+        "source_ids": [
+          "state",
+          "terraform-data"
+        ],
+        "direct_objective_ids": [
+          "o2d"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "provider-boundaries"
+        ],
+        "mapping_note": "Original instruction and worked example for the directly listed official objectives; reading completion is self-reported."
+      },
+      "apply-o2d": {
+        "kind": "question",
+        "revision": 1,
+        "content_sha256": "f89ae9987e9f33851d2af8202645c98ea009a41e84b7fd150a5785d0efd1e447",
+        "source_ids": [
+          "state",
+          "terraform-data"
+        ],
+        "direct_objective_ids": [
+          "o2d"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "state-model"
+        ],
+        "mapping_note": "Directly assesses 2d through one original scenario decision; server-scored reasoning, not live execution.",
+        "private_grading_sha256": "2beb9399fb779ab5c6d1ad4d947bbb60829b25b666f3c36841c056eb4f04f591",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "check-fundamentals": {
+        "kind": "lesson",
+        "revision": 1,
+        "content_sha256": "c85f6b92c345d2dcca78e5099cd3d2849223e7d5c6fead999e4a25b6f044d073",
+        "source_ids": [
+          "providers",
+          "provider-config",
+          "random-id",
+          "aws-bucket",
+          "state",
+          "terraform-data"
+        ],
+        "direct_objective_ids": [],
+        "supporting_objective_ids": [
+          "o2a",
+          "o2b",
+          "o2c",
+          "o2d"
+        ],
+        "prerequisite_ids": [
+          "state-model"
+        ],
+        "mapping_note": "Hosts sampled domain decisions; the linked teaching lessons carry direct instructional coverage."
+      },
+      "check-fundamentals-01": {
+        "kind": "question",
+        "revision": 1,
+        "content_sha256": "6a1a5ea7c9660f1f2a5861b974f56e26b2a9e3ff83aaea96a0f8900602355eb2",
+        "source_ids": [
+          "providers",
+          "provider-config",
+          "random-id",
+          "aws-bucket"
+        ],
+        "direct_objective_ids": [
+          "o2a"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "check-fundamentals",
+          "provider-boundaries"
+        ],
+        "mapping_note": "Directly assesses 2a through one original scenario decision; server-scored reasoning, not live execution.",
+        "private_grading_sha256": "3b94b8631fcc15919c9ef1fea9e7f8a44c2ef7edf9d40589a552b478956c87a8",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "check-fundamentals-02": {
+        "kind": "question",
+        "revision": 1,
+        "content_sha256": "9a60357035f78b8e2e092cf4cf8310a188ef84740e243b43232caf506c49f945",
+        "source_ids": [
+          "state",
+          "terraform-data"
+        ],
+        "direct_objective_ids": [
+          "o2d"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "check-fundamentals",
+          "state-model"
+        ],
+        "mapping_note": "Directly assesses 2d through one original scenario decision; server-scored reasoning, not live execution.",
+        "private_grading_sha256": "8c58db9d29ecf6c4338c81773cacb025268ebd68f55f26f93646c04c94fec2f6",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "review-workflow": {
+        "kind": "lesson",
+        "revision": 1,
+        "content_sha256": "e7590b614d7e17169b761adbbf6bd605bb91aad10467863238d21dd7a1ef81c7",
+        "source_ids": [
+          "workflow",
+          "validate",
+          "plan"
+        ],
+        "direct_objective_ids": [
+          "o3a",
+          "o3b",
+          "o3c",
+          "o3d"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "check-fundamentals"
+        ],
+        "mapping_note": "Original instruction and worked example for the directly listed official objectives; reading completion is self-reported."
+      },
+      "apply-o3a": {
+        "kind": "question",
+        "revision": 1,
+        "content_sha256": "45c5cc97d0de9f05f6f8f003c9c8eeb0fa83489b87bc8a5b56a5af2b6faeacd5",
+        "source_ids": [
+          "workflow",
+          "validate",
+          "plan"
+        ],
+        "direct_objective_ids": [
+          "o3a"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "review-workflow"
+        ],
+        "mapping_note": "Directly assesses 3a through one original scenario decision; server-scored reasoning, not live execution.",
+        "private_grading_sha256": "a1db87e210ed296f4460d6342ec360052975c8dc6b1b8defcebe5505d58c6ef2",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "apply-o3b": {
+        "kind": "question",
+        "revision": 1,
+        "content_sha256": "8f8d4e0fc0d9e77acdb5b4da406549a7d28541c3ca929a5d57685aa9b6651ba8",
+        "source_ids": [
+          "workflow",
+          "validate",
+          "plan"
+        ],
+        "direct_objective_ids": [
+          "o3b"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "review-workflow"
+        ],
+        "mapping_note": "Directly assesses 3b through one original scenario decision; server-scored reasoning, not live execution.",
+        "private_grading_sha256": "bcadc6b56aa57635fd1e9ec0a79d067c618f47714ea3217dfb9a7f254a6f3d58",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "apply-o3c": {
+        "kind": "question",
+        "revision": 1,
+        "content_sha256": "a6099deb4721d34e16f6e7da0c4e3af1987c47583ecab6ef2e1ef62cc6764ad4",
+        "source_ids": [
+          "workflow",
+          "validate",
+          "plan"
+        ],
+        "direct_objective_ids": [
+          "o3c"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "review-workflow"
+        ],
+        "mapping_note": "Directly assesses 3c through one original scenario decision; server-scored reasoning, not live execution.",
+        "private_grading_sha256": "e5267c5dc42c77306d368e72688368af9259460316e2ee8285977bf5882d3570",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "apply-o3d": {
+        "kind": "question",
+        "revision": 1,
+        "content_sha256": "947af1434e6a09435d031923bc0e23f8d0bf2de89732779ff55c854a5a403404",
+        "source_ids": [
+          "workflow",
+          "validate",
+          "plan"
+        ],
+        "direct_objective_ids": [
+          "o3d"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "review-workflow"
+        ],
+        "mapping_note": "Directly assesses 3d through one original scenario decision; server-scored reasoning, not live execution.",
+        "private_grading_sha256": "a285c1e0d7967fee3c2788efd58c8e0cb1a724ecf6ffbe667ff2e02900400f7c",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "apply-cleanup": {
+        "kind": "lesson",
+        "revision": 1,
+        "content_sha256": "95fbd2d26ddf2336145b839b4a887249e0b1f698d5c6083e5d75bf0bb7c5e85b",
+        "source_ids": [
+          "apply",
+          "plan",
+          "fmt",
+          "workflow"
+        ],
+        "direct_objective_ids": [
+          "o3e",
+          "o3f",
+          "o3g"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "review-workflow"
+        ],
+        "mapping_note": "Original instruction and worked example for the directly listed official objectives; reading completion is self-reported."
+      },
+      "apply-o3e": {
+        "kind": "question",
+        "revision": 1,
+        "content_sha256": "0ff7a2be7218190cf64e4fe80e4e500e90536b604ece672578b64760695e1cc2",
+        "source_ids": [
+          "apply",
+          "plan",
+          "fmt",
+          "workflow"
+        ],
+        "direct_objective_ids": [
+          "o3e"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "apply-cleanup"
+        ],
+        "mapping_note": "Directly assesses 3e through one original scenario decision; server-scored reasoning, not live execution.",
+        "private_grading_sha256": "fd35f190fecfd15d1a3ca1aa2def04efb1db2ce9549bf4f3254d254cc68ab4ca",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "apply-o3f": {
+        "kind": "question",
+        "revision": 1,
+        "content_sha256": "eae43b101e637fe0f1ac4f5ae206f07c8978137e73729dbe566a15689751a9cd",
+        "source_ids": [
+          "apply",
+          "plan",
+          "fmt",
+          "workflow"
+        ],
+        "direct_objective_ids": [
+          "o3f"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "apply-cleanup"
+        ],
+        "mapping_note": "Directly assesses 3f through one original scenario decision; server-scored reasoning, not live execution.",
+        "private_grading_sha256": "6fe057bd638a23b032a9b8bb6a168098a6c558e80049435bf7ef8d4fc077f1af",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "apply-o3g": {
+        "kind": "question",
+        "revision": 1,
+        "content_sha256": "a98b0e2f11eb653d99fa4603eb6268f4e116fcc4ffe6813e7e838f76c84ca1cc",
+        "source_ids": [
+          "apply",
+          "plan",
+          "fmt",
+          "workflow"
+        ],
+        "direct_objective_ids": [
+          "o3g"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "apply-cleanup"
+        ],
+        "mapping_note": "Directly assesses 3g through one original scenario decision; server-scored reasoning, not live execution.",
+        "private_grading_sha256": "d8843b56c531890f3889bf9a6787ff645763278571f47167c24f3297a4b305eb",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "check-workflow": {
+        "kind": "lesson",
+        "revision": 1,
+        "content_sha256": "d8d47f9b09bda5ae9885a217545b97217d645f974af0975988e57457b8702b93",
+        "source_ids": [
+          "workflow",
+          "validate",
+          "plan",
+          "apply",
+          "fmt"
+        ],
+        "direct_objective_ids": [],
+        "supporting_objective_ids": [
+          "o3a",
+          "o3b",
+          "o3c",
+          "o3d",
+          "o3e",
+          "o3f",
+          "o3g"
+        ],
+        "prerequisite_ids": [
+          "apply-cleanup"
+        ],
+        "mapping_note": "Hosts sampled domain decisions; the linked teaching lessons carry direct instructional coverage."
+      },
+      "check-workflow-01": {
+        "kind": "question",
+        "revision": 1,
+        "content_sha256": "0efceb9e5f0f204f30565237144414eeed8d99c5e362a9c23590d2ea891d8a48",
+        "source_ids": [
+          "workflow",
+          "validate",
+          "plan"
+        ],
+        "direct_objective_ids": [
+          "o3c"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "check-workflow",
+          "review-workflow"
+        ],
+        "mapping_note": "Directly assesses 3c through one original scenario decision; server-scored reasoning, not live execution.",
+        "private_grading_sha256": "304223e79e2d941dc407209f7290f44af2a764c098a48a6de9c38bc7626b7ffa",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "check-workflow-02": {
+        "kind": "question",
+        "revision": 1,
+        "content_sha256": "42a402191dd053214ff9a6baa6250de6af9b3eccc51811af5641d07350500a56",
+        "source_ids": [
+          "apply",
+          "plan",
+          "fmt",
+          "workflow"
+        ],
+        "direct_objective_ids": [
+          "o3e"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "check-workflow",
+          "apply-cleanup"
+        ],
+        "mapping_note": "Directly assesses 3e through one original scenario decision; server-scored reasoning, not live execution.",
+        "private_grading_sha256": "79d9c73879eac6487211b4538c984bd8f91bc201b995ba40a6986296a7375675",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "values-references": {
+        "kind": "lesson",
+        "revision": 1,
+        "content_sha256": "b782ea70f3c61a0338a687eefbbde18975e938058a46b6265233b94e8facd8cc",
+        "source_ids": [
+          "data",
+          "variables",
+          "types",
+          "terraform-data",
+          "aws-bucket",
+          "aws-bucket-data"
+        ],
+        "direct_objective_ids": [
+          "o4a",
+          "o4b",
+          "o4c",
+          "o4d"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "check-workflow"
+        ],
+        "mapping_note": "Original instruction and worked example for the directly listed official objectives; reading completion is self-reported."
+      },
+      "apply-o4a": {
+        "kind": "question",
+        "revision": 1,
+        "content_sha256": "0373b78515029e08301067b4465d3eedc1b6baef9bcc72994bb9819a4422b457",
+        "source_ids": [
+          "data",
+          "variables",
+          "types",
+          "terraform-data",
+          "aws-bucket",
+          "aws-bucket-data"
+        ],
+        "direct_objective_ids": [
+          "o4a"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "values-references"
+        ],
+        "mapping_note": "Directly assesses 4a through one original scenario decision; server-scored reasoning, not live execution.",
+        "private_grading_sha256": "ca9cf8f64f589aa78ae09dabaca7cb4ad0a3908f61fc1210ac4506ef4483a53f",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "apply-o4b": {
+        "kind": "question",
+        "revision": 1,
+        "content_sha256": "db4b31c642c153e6de0f4d30b968f7f654f169556be6a0dc815b2bda3c5d395c",
+        "source_ids": [
+          "data",
+          "variables",
+          "types",
+          "terraform-data",
+          "aws-bucket",
+          "aws-bucket-data"
+        ],
+        "direct_objective_ids": [
+          "o4b"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "values-references"
+        ],
+        "mapping_note": "Directly assesses 4b through one original scenario decision; server-scored reasoning, not live execution.",
+        "private_grading_sha256": "96cded96f962a03abd2f4865006d3698a01b07cc5395d31fcf8092fa69c159ce",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "apply-o4c": {
+        "kind": "question",
+        "revision": 1,
+        "content_sha256": "4f50280f48de886fd1ce8786504155753298c96d095188ecbcd0b1b1fef1496d",
+        "source_ids": [
+          "data",
+          "variables",
+          "types",
+          "terraform-data",
+          "aws-bucket",
+          "aws-bucket-data"
+        ],
+        "direct_objective_ids": [
+          "o4c"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "values-references"
+        ],
+        "mapping_note": "Directly assesses 4c through one original scenario decision; server-scored reasoning, not live execution.",
+        "private_grading_sha256": "71651f2a63ae66b6abc09980abf58ac592484228c3e79e6c488c0b365c40ba55",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "apply-o4d": {
+        "kind": "question",
+        "revision": 1,
+        "content_sha256": "78eb6072350b4291177f0aac2805cdfaa63d06993756ced93a5bbed055e2be71",
+        "source_ids": [
+          "data",
+          "variables",
+          "types",
+          "terraform-data",
+          "aws-bucket",
+          "aws-bucket-data"
+        ],
+        "direct_objective_ids": [
+          "o4d"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "values-references"
+        ],
+        "mapping_note": "Directly assesses 4d through one original scenario decision; server-scored reasoning, not live execution.",
+        "private_grading_sha256": "4c87f9977d261b6d96807c0ed6863c228dfa6fac09b3f485bc732d6063582b40",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "practice-input-precedence": {
+        "kind": "question",
+        "revision": 1,
+        "content_sha256": "458e1326c90137c2339dd7193dcae4a488e61fa17f7982d0f3c172166dc4824e",
+        "source_ids": [
+          "data",
+          "variables",
+          "types",
+          "terraform-data",
+          "aws-bucket",
+          "aws-bucket-data"
+        ],
+        "direct_objective_ids": [
+          "o4c"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "values-references"
+        ],
+        "mapping_note": "Directly assesses 4c through one original scenario decision; server-scored reasoning, not live execution.",
+        "private_grading_sha256": "8315b80085eaf12ba935573f098a171faa9a85c957f8a0d31ce7d18cad34bdc1",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "practice-object-access": {
+        "kind": "question",
+        "revision": 1,
+        "content_sha256": "2b28d10f250ec4a32ec2cebb12335e3b4892540dedd2dbf808801e99b7b35734",
+        "source_ids": [
+          "data",
+          "variables",
+          "types",
+          "terraform-data",
+          "aws-bucket",
+          "aws-bucket-data"
+        ],
+        "direct_objective_ids": [
+          "o4d"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "values-references"
+        ],
+        "mapping_note": "Directly assesses 4d through one original scenario decision; server-scored reasoning, not live execution.",
+        "private_grading_sha256": "f634be00d4e8a5743dc74e7af25f01a9e225a6fb7238d8aa9386296585455cb7",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "expressions-conditions": {
+        "kind": "lesson",
+        "revision": 1,
+        "content_sha256": "f35ac51b6747338a774b9bdd46aac34e6ba494991535f1926ba00eca061f254a",
+        "source_ids": [
+          "expressions",
+          "dependencies",
+          "conditions",
+          "dynamic"
+        ],
+        "direct_objective_ids": [
+          "o4e",
+          "o4f",
+          "o4g"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "values-references"
+        ],
+        "mapping_note": "Original instruction and worked example for the directly listed official objectives; reading completion is self-reported."
+      },
+      "apply-o4e": {
+        "kind": "question",
+        "revision": 1,
+        "content_sha256": "08ba898fad121c8663b9ee925dd8aa3895530a809d4c7090848951274c8221e8",
+        "source_ids": [
+          "expressions",
+          "dependencies",
+          "conditions",
+          "dynamic"
+        ],
+        "direct_objective_ids": [
+          "o4e"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "expressions-conditions"
+        ],
+        "mapping_note": "Directly assesses 4e through one original scenario decision; server-scored reasoning, not live execution.",
+        "private_grading_sha256": "5075158508e8e76c91a4be09f29f5690aa2fd6281a8bc03543cdb9eb7fcfc00a",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "apply-o4f": {
+        "kind": "question",
+        "revision": 1,
+        "content_sha256": "f1088c0f1c2ffc0f741c1a42d9ec15014bcaf49bc26b04328d904f4d09298bd8",
+        "source_ids": [
+          "expressions",
+          "dependencies",
+          "conditions",
+          "dynamic"
+        ],
+        "direct_objective_ids": [
+          "o4f"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "expressions-conditions"
+        ],
+        "mapping_note": "Directly assesses 4f through one original scenario decision; server-scored reasoning, not live execution.",
+        "private_grading_sha256": "89e3b4bd271c57260810c61bf98ec30fab46c4bad7b5291ac9d9f7f6982e011f",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "apply-o4g": {
+        "kind": "question",
+        "revision": 1,
+        "content_sha256": "84726a8ef761c7b7dfbe277bc3206d9b88480d6b3b221d4a9c19fe86bdc5b506",
+        "source_ids": [
+          "expressions",
+          "dependencies",
+          "conditions",
+          "dynamic"
+        ],
+        "direct_objective_ids": [
+          "o4g"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "expressions-conditions"
+        ],
+        "mapping_note": "Directly assesses 4g through one original scenario decision; server-scored reasoning, not live execution.",
+        "private_grading_sha256": "b6cff1246aaf1eed6d3ca12688fb3f5a3875e30eabe77520714079853ff3bd42",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "practice-dynamic-block": {
+        "kind": "question",
+        "revision": 1,
+        "content_sha256": "187858266327f7e28ca27bb0f92c990c5cbdedac8de2820459a78e2a0410e5ce",
+        "source_ids": [
+          "expressions",
+          "dependencies",
+          "conditions",
+          "dynamic"
+        ],
+        "direct_objective_ids": [
+          "o4e"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "expressions-conditions"
+        ],
+        "mapping_note": "Directly assesses 4e through one original scenario decision; server-scored reasoning, not live execution.",
+        "private_grading_sha256": "a2f7d3bfa90552aab124e5d2d740a777c38ebc443adc38b524280fa177ad58d4",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "practice-condition-boundary": {
+        "kind": "question",
+        "revision": 1,
+        "content_sha256": "20c2b1e943b6e564ac5277c9af0a671e23be78b72c7425cda8a7e1837b2c1408",
+        "source_ids": [
+          "expressions",
+          "dependencies",
+          "conditions",
+          "dynamic"
+        ],
+        "direct_objective_ids": [
+          "o4g"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "expressions-conditions"
+        ],
+        "mapping_note": "Directly assesses 4g through one original scenario decision; server-scored reasoning, not live execution.",
+        "private_grading_sha256": "2a72a544337484cab4feb006f4321dff9da0c120bab57bea3be322bb865e890d",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "sensitive-data": {
+        "kind": "lesson",
+        "revision": 1,
+        "content_sha256": "205582560c90a36aaabcb69b59ae78e8001547abe9f4b149e193aa8336f5cf28",
+        "source_ids": [
+          "sensitive"
+        ],
+        "direct_objective_ids": [
+          "o4h"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "expressions-conditions"
+        ],
+        "mapping_note": "Original instruction and worked example for the directly listed official objectives; reading completion is self-reported."
+      },
+      "apply-o4h": {
+        "kind": "question",
+        "revision": 1,
+        "content_sha256": "a175372e95f0463150bdb405ce92aac922077413894ef73493978e06b3d7cbe3",
+        "source_ids": [
+          "sensitive"
+        ],
+        "direct_objective_ids": [
+          "o4h"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "sensitive-data"
+        ],
+        "mapping_note": "Directly assesses 4h through one original scenario decision; server-scored reasoning, not live execution.",
+        "private_grading_sha256": "ea1e22fe366f764c866d0ffc36554186804480fd9272c9d22ff8b03f76d0b958",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "check-configuration": {
+        "kind": "lesson",
+        "revision": 1,
+        "content_sha256": "5565023c77b550f9fada3fec92eced040fb17e03cbf2102e9b14336dfdd2c5e6",
+        "source_ids": [
+          "data",
+          "variables",
+          "types",
+          "terraform-data",
+          "aws-bucket",
+          "aws-bucket-data",
+          "expressions",
+          "dependencies",
+          "conditions",
+          "dynamic",
+          "sensitive"
+        ],
+        "direct_objective_ids": [],
+        "supporting_objective_ids": [
+          "o4a",
+          "o4b",
+          "o4c",
+          "o4d",
+          "o4e",
+          "o4f",
+          "o4g",
+          "o4h"
+        ],
+        "prerequisite_ids": [
+          "sensitive-data"
+        ],
+        "mapping_note": "Hosts sampled domain decisions; the linked teaching lessons carry direct instructional coverage."
+      },
+      "check-configuration-01": {
+        "kind": "question",
+        "revision": 1,
+        "content_sha256": "a26ed0cda4e36ced5c1369ec49551749355c693b358e103cc379a6e5234cc43d",
+        "source_ids": [
+          "expressions",
+          "dependencies",
+          "conditions",
+          "dynamic"
+        ],
+        "direct_objective_ids": [
+          "o4f"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "check-configuration",
+          "expressions-conditions"
+        ],
+        "mapping_note": "Directly assesses 4f through one original scenario decision; server-scored reasoning, not live execution.",
+        "private_grading_sha256": "093817a7f1c733d0baf20eaeb7c65807dd54e73f7386ca12da99151b6195b5af",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "check-configuration-02": {
+        "kind": "question",
+        "revision": 1,
+        "content_sha256": "5408a6dd99554449f20746e67e58eeaabb8aae013b700aad6da63c338a59be11",
+        "source_ids": [
+          "sensitive"
+        ],
+        "direct_objective_ids": [
+          "o4h"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "check-configuration",
+          "sensitive-data"
+        ],
+        "mapping_note": "Directly assesses 4h through one original scenario decision; server-scored reasoning, not live execution.",
+        "private_grading_sha256": "f83e7777c59536fcd3677d2a313d966c9d95d8751312a6d87dc6a65acdb2ca7c",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "module-interfaces": {
+        "kind": "lesson",
+        "revision": 1,
+        "content_sha256": "6a8e7837bf77eefeaf7d1df8f0ceaabdfc1584c7f276073781f445ce4f3aeac9",
+        "source_ids": [
+          "modules",
+          "module-sources"
+        ],
+        "direct_objective_ids": [
+          "o5a",
+          "o5b",
+          "o5c",
+          "o5d"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "check-configuration"
+        ],
+        "mapping_note": "Original instruction and worked example for the directly listed official objectives; reading completion is self-reported."
+      },
+      "apply-o5a": {
+        "kind": "question",
+        "revision": 1,
+        "content_sha256": "8bde4f8a3fb98a0060d5abc051bb8bee9ed953a377c167fddeca975f87e64c17",
+        "source_ids": [
+          "modules",
+          "module-sources"
+        ],
+        "direct_objective_ids": [
+          "o5a"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "module-interfaces"
+        ],
+        "mapping_note": "Directly assesses 5a through one original scenario decision; server-scored reasoning, not live execution.",
+        "private_grading_sha256": "6b4179c9c120e74b1af92de6be475c8baa9862553376cb14a0aa408c8439dbcb",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "apply-o5b": {
+        "kind": "question",
+        "revision": 1,
+        "content_sha256": "944648b944ab8608379349ee2d6b8ec4d249ce295d187d8b38482fcecb3210e0",
+        "source_ids": [
+          "modules",
+          "module-sources"
+        ],
+        "direct_objective_ids": [
+          "o5b"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "module-interfaces"
+        ],
+        "mapping_note": "Directly assesses 5b through one original scenario decision; server-scored reasoning, not live execution.",
+        "private_grading_sha256": "255922692c56aacf674f90655814c02ba612f46b28cc587506fa164940719a9b",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "apply-o5c": {
+        "kind": "question",
+        "revision": 1,
+        "content_sha256": "bb48dbdcdc16ed0f24998dba8909f529b50f81c09fcbc929cf53f8c04d8e196a",
+        "source_ids": [
+          "modules",
+          "module-sources"
+        ],
+        "direct_objective_ids": [
+          "o5c"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "module-interfaces"
+        ],
+        "mapping_note": "Directly assesses 5c through one original scenario decision; server-scored reasoning, not live execution.",
+        "private_grading_sha256": "3e3090fe82898ebec298dc9f20d1ea7a549c2aad5ccf86168f40d1c1f49c5577",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "apply-o5d": {
+        "kind": "question",
+        "revision": 1,
+        "content_sha256": "539b41390cee181a1032243911246ac3e8006f16fb169ce03b68494ad2159501",
+        "source_ids": [
+          "modules",
+          "module-sources"
+        ],
+        "direct_objective_ids": [
+          "o5d"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "module-interfaces"
+        ],
+        "mapping_note": "Directly assesses 5d through one original scenario decision; server-scored reasoning, not live execution.",
+        "private_grading_sha256": "cdd54d2fe6c4c51240e003b36f8f89d64c90d739cee63a73e9f778c7cde7b88e",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "check-modules": {
+        "kind": "lesson",
+        "revision": 1,
+        "content_sha256": "fd1b70258408e3fa4878aa77dc2632b73e0d6c4b61675b02652b6dfb874b266e",
+        "source_ids": [
+          "modules",
+          "module-sources"
+        ],
+        "direct_objective_ids": [],
+        "supporting_objective_ids": [
+          "o5a",
+          "o5b",
+          "o5c",
+          "o5d"
+        ],
+        "prerequisite_ids": [
+          "module-interfaces"
+        ],
+        "mapping_note": "Hosts sampled domain decisions; the linked teaching lessons carry direct instructional coverage."
+      },
+      "check-modules-01": {
+        "kind": "question",
+        "revision": 1,
+        "content_sha256": "939694f6776bc8122d4016b1fc8e491469f733691879b154cafae365411f1f74",
+        "source_ids": [
+          "modules",
+          "module-sources"
+        ],
+        "direct_objective_ids": [
+          "o5b"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "check-modules",
+          "module-interfaces"
+        ],
+        "mapping_note": "Directly assesses 5b through one original scenario decision; server-scored reasoning, not live execution.",
+        "private_grading_sha256": "55bc216011732f645a868d10760a07d1d2e2f715e5b98e3c92c2cb1d20e9b4c3",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "check-modules-02": {
+        "kind": "question",
+        "revision": 1,
+        "content_sha256": "704fccc24096a9f551e5e69a9b3fdc45809080cc79ba1d1f9188cfd70ae7c688",
+        "source_ids": [
+          "modules",
+          "module-sources"
+        ],
+        "direct_objective_ids": [
+          "o5d"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "check-modules",
+          "module-interfaces"
+        ],
+        "mapping_note": "Directly assesses 5d through one original scenario decision; server-scored reasoning, not live execution.",
+        "private_grading_sha256": "5dc6a02a2fe2538763a08800274eee9b97ddb141e2dd83631200fd48b46c05bf",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "backend-locking": {
+        "kind": "lesson",
+        "revision": 1,
+        "content_sha256": "51318ecbcce8703c6d9ddb10f027bdb1953fac50593fe11400f47aac4f24c8c1",
+        "source_ids": [
+          "backends",
+          "locking",
+          "backend-s3"
+        ],
+        "direct_objective_ids": [
+          "o6a",
+          "o6b",
+          "o6c"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "check-modules"
+        ],
+        "mapping_note": "Original instruction and worked example for the directly listed official objectives; reading completion is self-reported."
+      },
+      "apply-o6a": {
+        "kind": "question",
+        "revision": 1,
+        "content_sha256": "af0f9ce9c2ea7a17c9b8bed76aa1e181d64d8267896ce027f0c92bd29817e4d2",
+        "source_ids": [
+          "backends",
+          "locking",
+          "backend-s3"
+        ],
+        "direct_objective_ids": [
+          "o6a"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "backend-locking"
+        ],
+        "mapping_note": "Directly assesses 6a through one original scenario decision; server-scored reasoning, not live execution.",
+        "private_grading_sha256": "e052f955f682c2e6a3ca383437442655ce4e1d8370b94811cd0bee4028701f6d",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "apply-o6b": {
+        "kind": "question",
+        "revision": 1,
+        "content_sha256": "740bf5b500d82a8f33149902e68b430a975a0091066bcea97b1526d1c3426133",
+        "source_ids": [
+          "backends",
+          "locking",
+          "backend-s3"
+        ],
+        "direct_objective_ids": [
+          "o6b"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "backend-locking"
+        ],
+        "mapping_note": "Directly assesses 6b through one original scenario decision; server-scored reasoning, not live execution.",
+        "private_grading_sha256": "538a77a8d5ac79dabff111a8cb11439d017e9d155b74c894dc314d5b6445d0a5",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "apply-o6c": {
+        "kind": "question",
+        "revision": 1,
+        "content_sha256": "cccab7d432823a36a5b486f903a903a293fa5875d97d608fa870a9f2f6ae075c",
+        "source_ids": [
+          "backends",
+          "locking",
+          "backend-s3"
+        ],
+        "direct_objective_ids": [
+          "o6c"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "backend-locking"
+        ],
+        "mapping_note": "Directly assesses 6c through one original scenario decision; server-scored reasoning, not live execution.",
+        "private_grading_sha256": "45f429c02d27da5bb4a756709348c49e06584e52fb2dd1924c2e609efc4bf708",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "practice-backend-config": {
+        "kind": "question",
+        "revision": 1,
+        "content_sha256": "feed5b87b8ed60eb1ab763421f1b4843c8223d0ccc7bc7a70a17d7407b5efe0b",
+        "source_ids": [
+          "backends",
+          "locking",
+          "backend-s3"
+        ],
+        "direct_objective_ids": [
+          "o6c"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "backend-locking"
+        ],
+        "mapping_note": "Directly assesses 6c through one original scenario decision; server-scored reasoning, not live execution.",
+        "private_grading_sha256": "52668e405e358ad6eea85737ac168a071c960ff76c934adbe43065b2139c727d",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "drift-decisions": {
+        "kind": "lesson",
+        "revision": 1,
+        "content_sha256": "4c36b09fea3dd42eaf1b22b2729983cadbef3c8d1642b80979d8f197dcc552ce",
+        "source_ids": [
+          "plan",
+          "state"
+        ],
+        "direct_objective_ids": [
+          "o6d"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "backend-locking"
+        ],
+        "mapping_note": "Original instruction and worked example for the directly listed official objectives; reading completion is self-reported."
+      },
+      "apply-o6d": {
+        "kind": "question",
+        "revision": 1,
+        "content_sha256": "2f0dab93cf9a3baf0bf6d12f1558baeaf9495e0e15e15ff74764268538eb44d9",
+        "source_ids": [
+          "plan",
+          "state"
+        ],
+        "direct_objective_ids": [
+          "o6d"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "drift-decisions"
+        ],
+        "mapping_note": "Directly assesses 6d through one original scenario decision; server-scored reasoning, not live execution.",
+        "private_grading_sha256": "0b6e3f007f731912c76cadf329f6ce3ff26eabb800ddadd626e6b7ee5d80a5f8",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "check-state": {
+        "kind": "lesson",
+        "revision": 1,
+        "content_sha256": "c10ca9581197615823dd0693080f8288a25595bf7e142d1956027322cb8e4e9e",
+        "source_ids": [
+          "backends",
+          "locking",
+          "backend-s3",
+          "plan",
+          "state"
+        ],
+        "direct_objective_ids": [],
+        "supporting_objective_ids": [
+          "o6a",
+          "o6b",
+          "o6c",
+          "o6d"
+        ],
+        "prerequisite_ids": [
+          "drift-decisions"
+        ],
+        "mapping_note": "Hosts sampled domain decisions; the linked teaching lessons carry direct instructional coverage."
+      },
+      "check-state-01": {
+        "kind": "question",
+        "revision": 1,
+        "content_sha256": "2f09ce8f391285fb03f851e20c8cbc45a6451e141f4cd978dfaeb66a5acdff30",
+        "source_ids": [
+          "backends",
+          "locking",
+          "backend-s3"
+        ],
+        "direct_objective_ids": [
+          "o6b"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "check-state",
+          "backend-locking"
+        ],
+        "mapping_note": "Directly assesses 6b through one original scenario decision; server-scored reasoning, not live execution.",
+        "private_grading_sha256": "e7935f2464f94e598340a0a07bdb443260d73a6037c65e35f9353ccdc417b356",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "check-state-02": {
+        "kind": "question",
+        "revision": 1,
+        "content_sha256": "e45f707b200e8673894f6b84124523de17df24bb28ba5bd3dd376a43670afccc",
+        "source_ids": [
+          "plan",
+          "state"
+        ],
+        "direct_objective_ids": [
+          "o6d"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "check-state",
+          "drift-decisions"
+        ],
+        "mapping_note": "Directly assesses 6d through one original scenario decision; server-scored reasoning, not live execution.",
+        "private_grading_sha256": "242d62d75909c59853aa34bf0cfae557055c6b2348eface2ca494d9645066218",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "import-diagnose": {
+        "kind": "lesson",
+        "revision": 1,
+        "content_sha256": "cb0c7518a2644e4e47d9456406b2457aac0108d494b184a43bb85ee9d58ec94c",
+        "source_ids": [
+          "import",
+          "debug",
+          "state",
+          "aws-bucket"
+        ],
+        "direct_objective_ids": [
+          "o7a",
+          "o7b",
+          "o7c"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "check-state"
+        ],
+        "mapping_note": "Original instruction and worked example for the directly listed official objectives; reading completion is self-reported."
+      },
+      "apply-o7a": {
+        "kind": "question",
+        "revision": 1,
+        "content_sha256": "e522123fbb81cba23e1ea6e800745cce41b412e36435990b21a4d34519f55ee2",
+        "source_ids": [
+          "import",
+          "debug",
+          "state",
+          "aws-bucket"
+        ],
+        "direct_objective_ids": [
+          "o7a"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "import-diagnose"
+        ],
+        "mapping_note": "Directly assesses 7a through one original scenario decision; server-scored reasoning, not live execution.",
+        "private_grading_sha256": "c706b168f6b79601cbe79af9ea9288baa547ec8c175467c4bf3e34454a24fe58",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "apply-o7b": {
+        "kind": "question",
+        "revision": 1,
+        "content_sha256": "49afc4bbae9ad1ca7e56108304e41d860d08eea094c832c6dc86e6d80ce9e3c1",
+        "source_ids": [
+          "import",
+          "debug",
+          "state",
+          "aws-bucket"
+        ],
+        "direct_objective_ids": [
+          "o7b"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "import-diagnose"
+        ],
+        "mapping_note": "Directly assesses 7b through one original scenario decision; server-scored reasoning, not live execution.",
+        "private_grading_sha256": "cbc5a9b2ff768136f485b19507f2bf41ae4f0edcc26af28b5e4be726ceb66426",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "apply-o7c": {
+        "kind": "question",
+        "revision": 1,
+        "content_sha256": "49717fb5f6326e8708a50e634bff4388723663a60c911a6f1b74f06c18a211c7",
+        "source_ids": [
+          "import",
+          "debug",
+          "state",
+          "aws-bucket"
+        ],
+        "direct_objective_ids": [
+          "o7c"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "import-diagnose"
+        ],
+        "mapping_note": "Directly assesses 7c through one original scenario decision; server-scored reasoning, not live execution.",
+        "private_grading_sha256": "5f23313cd93410e734272ae3e3a5317dc4a3fefbad0077cd92bf3fc8790a6563",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "practice-import-binding": {
+        "kind": "question",
+        "revision": 1,
+        "content_sha256": "f929b6bbc078384c3a066afd413c72bd3eecdeacdc171e4231cea7837f38e635",
+        "source_ids": [
+          "import",
+          "debug",
+          "state",
+          "aws-bucket"
+        ],
+        "direct_objective_ids": [
+          "o7a"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "import-diagnose"
+        ],
+        "mapping_note": "Directly assesses 7a through one original scenario decision; server-scored reasoning, not live execution.",
+        "private_grading_sha256": "cd1ae766ea54a92c9ca775ff1d1171035502fd8c960f41d3a97f2005add21105",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "practice-log-enablement": {
+        "kind": "question",
+        "revision": 1,
+        "content_sha256": "a65b4e64b5bf73e91c365c1a15c12b019a30a903d1f3049eaa80951cab77097e",
+        "source_ids": [
+          "import",
+          "debug",
+          "state",
+          "aws-bucket"
+        ],
+        "direct_objective_ids": [
+          "o7c"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "import-diagnose"
+        ],
+        "mapping_note": "Directly assesses 7c through one original scenario decision; server-scored reasoning, not live execution.",
+        "private_grading_sha256": "ad0e49c5bb4eac99d8492198af3b07b6ecef4340ab73dda3c99b805b1825d086",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "check-maintenance": {
+        "kind": "lesson",
+        "revision": 1,
+        "content_sha256": "742460896a8264554f09a77b5a9912969a97fda29b0a44175934a59bbffcb7c0",
+        "source_ids": [
+          "import",
+          "debug",
+          "state",
+          "aws-bucket"
+        ],
+        "direct_objective_ids": [],
+        "supporting_objective_ids": [
+          "o7a",
+          "o7b",
+          "o7c"
+        ],
+        "prerequisite_ids": [
+          "import-diagnose"
+        ],
+        "mapping_note": "Hosts sampled domain decisions; the linked teaching lessons carry direct instructional coverage."
+      },
+      "check-maintenance-01": {
+        "kind": "question",
+        "revision": 1,
+        "content_sha256": "8b63bfc86c79fce0b5114f828975412c97aea943f0ec2cbb44dde246fdbeaeef",
+        "source_ids": [
+          "import",
+          "debug",
+          "state",
+          "aws-bucket"
+        ],
+        "direct_objective_ids": [
+          "o7a"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "check-maintenance",
+          "import-diagnose"
+        ],
+        "mapping_note": "Directly assesses 7a through one original scenario decision; server-scored reasoning, not live execution.",
+        "private_grading_sha256": "1a4c1cfbd2db089f2c7a843ce2a151e378e4412fcdfcc7a8fb32136d3c28e3f1",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "check-maintenance-02": {
+        "kind": "question",
+        "revision": 1,
+        "content_sha256": "6d63385b50d3519fa75da90a8a167f7102de1ad9680e2295952ca2d80efe67f4",
+        "source_ids": [
+          "import",
+          "debug",
+          "state",
+          "aws-bucket"
+        ],
+        "direct_objective_ids": [
+          "o7c"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "check-maintenance",
+          "import-diagnose"
+        ],
+        "mapping_note": "Directly assesses 7c through one original scenario decision; server-scored reasoning, not live execution.",
+        "private_grading_sha256": "b33652be3a3457da2483b0ab8990529d61b479a0be28a2322c3fdac6ac1a4f98",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "hcp-runs": {
+        "kind": "lesson",
+        "revision": 1,
+        "content_sha256": "2a473665aa4c0ca360836c93afe86dbcc10e6b3750e35980606beb3953b81739",
+        "source_ids": [
+          "hcp-workflows",
+          "hcp-vcs",
+          "hcp-workspaces",
+          "cloud"
+        ],
+        "direct_objective_ids": [
+          "o8a",
+          "o8d"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "check-maintenance"
+        ],
+        "mapping_note": "Original instruction and worked example for the directly listed official objectives; reading completion is self-reported."
+      },
+      "apply-o8a": {
+        "kind": "question",
+        "revision": 1,
+        "content_sha256": "c1a5ddc5d1f6c141f9e3319b375e0c59cb23e84afbe07cd4b82d40aef1c6676a",
+        "source_ids": [
+          "hcp-workflows",
+          "hcp-vcs",
+          "hcp-workspaces",
+          "cloud"
+        ],
+        "direct_objective_ids": [
+          "o8a"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "hcp-runs"
+        ],
+        "mapping_note": "Directly assesses 8a through one original scenario decision; server-scored reasoning, not live execution.",
+        "private_grading_sha256": "d57cce3d9283077b73cb704e36f2cfe54cb8c479c6a2b705e2a16fcc33130a77",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "apply-o8d": {
+        "kind": "question",
+        "revision": 1,
+        "content_sha256": "c043f7d222056adc7706a89080a09e10dec1388074af6d22501bf9212c4875e6",
+        "source_ids": [
+          "hcp-workflows",
+          "hcp-vcs",
+          "hcp-workspaces",
+          "cloud"
+        ],
+        "direct_objective_ids": [
+          "o8d"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "hcp-runs"
+        ],
+        "mapping_note": "Directly assesses 8d through one original scenario decision; server-scored reasoning, not live execution.",
+        "private_grading_sha256": "4c09d62abe2246e877204b1e5a6376c9e032e26ef733608b5a32f1af399bbeca",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "practice-cloud-config": {
+        "kind": "question",
+        "revision": 1,
+        "content_sha256": "628d884a2e13392b9a645bea9058d9cd9baf56b5d3682f26c713b18f30b1c276",
+        "source_ids": [
+          "hcp-workflows",
+          "hcp-vcs",
+          "hcp-workspaces",
+          "cloud"
+        ],
+        "direct_objective_ids": [
+          "o8d"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "hcp-runs"
+        ],
+        "mapping_note": "Directly assesses 8d through one original scenario decision; server-scored reasoning, not live execution.",
+        "private_grading_sha256": "6139aa4f39006ca8e22cba6d994964f4962e76f7abc03fe8e4bcdfc1236b55f0",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "hcp-governance": {
+        "kind": "lesson",
+        "revision": 1,
+        "content_sha256": "2d15f0b89c8994e66442fa57d7dfb0f856709dffc5385744a19c5c2110cba731",
+        "source_ids": [
+          "hcp-workspaces",
+          "hcp-projects",
+          "hcp-policy",
+          "sentinel",
+          "sentinel-results",
+          "sentinel-overrides"
+        ],
+        "direct_objective_ids": [
+          "o8b",
+          "o8c"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "hcp-runs"
+        ],
+        "mapping_note": "Original instruction and worked example for the directly listed official objectives; reading completion is self-reported."
+      },
+      "apply-o8b": {
+        "kind": "question",
+        "revision": 1,
+        "content_sha256": "267c0d180f7466279ffc60fb911bfb096ba067bb6d9e14b0833fc1c202f584b5",
+        "source_ids": [
+          "hcp-workspaces",
+          "hcp-projects",
+          "hcp-policy",
+          "sentinel",
+          "sentinel-results",
+          "sentinel-overrides"
+        ],
+        "direct_objective_ids": [
+          "o8b"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "hcp-governance"
+        ],
+        "mapping_note": "Directly assesses 8b through one original scenario decision; server-scored reasoning, not live execution.",
+        "private_grading_sha256": "b4f369b967e8047653faea7190696ec5e5acac5e158141080799c6e9e11dae54",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "apply-o8c": {
+        "kind": "question",
+        "revision": 1,
+        "content_sha256": "85ed9cb7f62f39fa3001fd9b877101372969e78e56a1d334f7c3f3f363e77858",
+        "source_ids": [
+          "hcp-workspaces",
+          "hcp-projects",
+          "hcp-policy",
+          "sentinel",
+          "sentinel-results",
+          "sentinel-overrides"
+        ],
+        "direct_objective_ids": [
+          "o8c"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "hcp-governance"
+        ],
+        "mapping_note": "Directly assesses 8c through one original scenario decision; server-scored reasoning, not live execution.",
+        "private_grading_sha256": "dda842b9f5aaeecbca19853472e21ec8a6dd52c3d49ba6a4d0a6e673341054fe",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "check-hcp": {
+        "kind": "lesson",
+        "revision": 1,
+        "content_sha256": "5d5d3dea21836b913bdc4c821bb4e6b582d2a1f9af540ba2f12828950fbbe2a8",
+        "source_ids": [
+          "hcp-workflows",
+          "hcp-vcs",
+          "hcp-workspaces",
+          "cloud",
+          "hcp-projects",
+          "hcp-policy",
+          "sentinel",
+          "sentinel-results",
+          "sentinel-overrides"
+        ],
+        "direct_objective_ids": [],
+        "supporting_objective_ids": [
+          "o8a",
+          "o8b",
+          "o8c",
+          "o8d"
+        ],
+        "prerequisite_ids": [
+          "hcp-governance"
+        ],
+        "mapping_note": "Hosts sampled domain decisions; the linked teaching lessons carry direct instructional coverage."
+      },
+      "check-hcp-01": {
+        "kind": "question",
+        "revision": 1,
+        "content_sha256": "764cdc5634881bb1275f0971fe3b7ea4c7b9b69077d030cae41ac35a8f5527ce",
+        "source_ids": [
+          "hcp-workflows",
+          "hcp-vcs",
+          "hcp-workspaces",
+          "cloud"
+        ],
+        "direct_objective_ids": [
+          "o8a"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "check-hcp",
+          "hcp-runs"
+        ],
+        "mapping_note": "Directly assesses 8a through one original scenario decision; server-scored reasoning, not live execution.",
+        "private_grading_sha256": "20b436ea291cf1164bebf5eabac7d0b467ccedfc242345f15700dd8f7827086e",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "check-hcp-02": {
+        "kind": "question",
+        "revision": 1,
+        "content_sha256": "7170537b5346c77f038533a781e97c59699165fe0ca4074326f25ed2e914d73a",
+        "source_ids": [
+          "hcp-workspaces",
+          "hcp-projects",
+          "hcp-policy",
+          "sentinel",
+          "sentinel-results",
+          "sentinel-overrides"
+        ],
+        "direct_objective_ids": [
+          "o8c"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "check-hcp",
+          "hcp-governance"
+        ],
+        "mapping_note": "Directly assesses 8c through one original scenario decision; server-scored reasoning, not live execution.",
+        "private_grading_sha256": "bd226faddb2b33dbc94cefe0cff1d712095bf0d2c2dbc2e5ae875e8d2e3e1af9",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "cumulative-check": {
+        "kind": "lesson",
+        "revision": 1,
+        "content_sha256": "e2d9f83f9e0e3076cc42c0c4ae6127e831103af8f3ca766e4933d3abf1174d01",
+        "source_ids": [
+          "outline"
+        ],
+        "direct_objective_ids": [],
+        "supporting_objective_ids": [
+          "o1a",
+          "o1b",
+          "o1c",
+          "o2a",
+          "o2b",
+          "o2c",
+          "o2d",
+          "o3a",
+          "o3b",
+          "o3c",
+          "o3d",
+          "o3e",
+          "o3f",
+          "o3g",
+          "o4a",
+          "o4b",
+          "o4c",
+          "o4d",
+          "o4e",
+          "o4f",
+          "o4g",
+          "o4h",
+          "o5a",
+          "o5b",
+          "o5c",
+          "o5d",
+          "o6a",
+          "o6b",
+          "o6c",
+          "o6d",
+          "o7a",
+          "o7b",
+          "o7c",
+          "o8a",
+          "o8d",
+          "o8b",
+          "o8c"
+        ],
+        "prerequisite_ids": [
+          "check-hcp"
+        ],
+        "mapping_note": "Hosts eight separately scored reasoning criteria, one from each domain."
+      },
+      "cumulative-check-01": {
+        "kind": "question",
+        "revision": 1,
+        "content_sha256": "3470154a7c5b70134a3985c0799e6c9f8bb9b61c956f756bb945d1d14a577152",
+        "source_ids": [
+          "intro"
+        ],
+        "direct_objective_ids": [
+          "o1b"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "cumulative-check",
+          "iac-foundations"
+        ],
+        "mapping_note": "Directly assesses 1b through one original scenario decision; server-scored reasoning, not live execution.",
+        "private_grading_sha256": "671abb56facf90be25659e95eb1c3d54bbe3e766a2aa6d5c92e889ec7355ff80",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "cumulative-check-02": {
+        "kind": "question",
+        "revision": 1,
+        "content_sha256": "e2b7572f106a515f8fac6f88269bdc843efa0b8d0790b27bb241aa47ea19bc82",
+        "source_ids": [
+          "providers",
+          "provider-config",
+          "random-id",
+          "aws-bucket"
+        ],
+        "direct_objective_ids": [
+          "o2c"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "cumulative-check",
+          "provider-boundaries"
+        ],
+        "mapping_note": "Directly assesses 2c through one original scenario decision; server-scored reasoning, not live execution.",
+        "private_grading_sha256": "e33b52b879509508b4f683d9ad88c984ba061d7de5b46399ba6177c2613b9b1b",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "cumulative-check-03": {
+        "kind": "question",
+        "revision": 1,
+        "content_sha256": "82be41d7b2581f726ff7855b0bb5e489bb96bc79d5bfe59b3ab0fc329e5feac3",
+        "source_ids": [
+          "workflow",
+          "validate",
+          "plan"
+        ],
+        "direct_objective_ids": [
+          "o3d"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "cumulative-check",
+          "review-workflow"
+        ],
+        "mapping_note": "Directly assesses 3d through one original scenario decision; server-scored reasoning, not live execution.",
+        "private_grading_sha256": "92087b86131dd527a0fb2275b99c6aff907592b7045c241ac31b4436055f9de5",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "cumulative-check-04": {
+        "kind": "question",
+        "revision": 1,
+        "content_sha256": "ca9c0751859df7029d8394a82615eabf85cc3412de0c9b8b6f51c6b27e198b31",
+        "source_ids": [
+          "expressions",
+          "dependencies",
+          "conditions",
+          "dynamic"
+        ],
+        "direct_objective_ids": [
+          "o4g"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "cumulative-check",
+          "expressions-conditions"
+        ],
+        "mapping_note": "Directly assesses 4g through one original scenario decision; server-scored reasoning, not live execution.",
+        "private_grading_sha256": "86ce1761f8aff1e1271f9404b3f192945203544707728ab041169a8d32af2cf3",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "cumulative-check-05": {
+        "kind": "question",
+        "revision": 1,
+        "content_sha256": "ff8d4c8bb2c2a3993e82db9a6ee26f3c01c21bb38a5b3148a14450a66037a559",
+        "source_ids": [
+          "modules",
+          "module-sources"
+        ],
+        "direct_objective_ids": [
+          "o5d"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "cumulative-check",
+          "module-interfaces"
+        ],
+        "mapping_note": "Directly assesses 5d through one original scenario decision; server-scored reasoning, not live execution.",
+        "private_grading_sha256": "e52d74cbc82314e3c31754147d6060e4a07a7c901cacb0d013683d7c4a1d7b1c",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "cumulative-check-06": {
+        "kind": "question",
+        "revision": 1,
+        "content_sha256": "0451f44e497315fc7c5273f50c57d3168bc70c6cfa3780f0a8b38341631fd72d",
+        "source_ids": [
+          "backends",
+          "locking",
+          "backend-s3"
+        ],
+        "direct_objective_ids": [
+          "o6c"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "cumulative-check",
+          "backend-locking"
+        ],
+        "mapping_note": "Directly assesses 6c through one original scenario decision; server-scored reasoning, not live execution.",
+        "private_grading_sha256": "39b00f02f5f96a09d58db4fc11dee3ce985d5406cf1a8f2b759f4bab037ee1ea",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "cumulative-check-07": {
+        "kind": "question",
+        "revision": 1,
+        "content_sha256": "ceec5384f7a573160a1578a7ea7a7d00440a319a433159a8417aa7456f6dc4a6",
+        "source_ids": [
+          "import",
+          "debug",
+          "state",
+          "aws-bucket"
+        ],
+        "direct_objective_ids": [
+          "o7b"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "cumulative-check",
+          "import-diagnose"
+        ],
+        "mapping_note": "Directly assesses 7b through one original scenario decision; server-scored reasoning, not live execution.",
+        "private_grading_sha256": "35afc001e38ec249e05153e4eb260c5582e99b7ce23b64ff74ac277dabe78924",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "cumulative-check-08": {
+        "kind": "question",
+        "revision": 1,
+        "content_sha256": "fd6409b575611966524925750ebffbe345ce521c25fa14cbbf17ea32fc1ed128",
+        "source_ids": [
+          "hcp-workflows",
+          "hcp-vcs",
+          "hcp-workspaces",
+          "cloud"
+        ],
+        "direct_objective_ids": [
+          "o8d"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "cumulative-check",
+          "hcp-runs"
+        ],
+        "mapping_note": "Directly assesses 8d through one original scenario decision; server-scored reasoning, not live execution.",
+        "private_grading_sha256": "adddefa0bc55ace36f5d178db9aa1d096a7c3b8c8ae9c3e38aff9cdf08e86640",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "integrated-capstone": {
+        "kind": "lesson",
+        "revision": 1,
+        "content_sha256": "58b65811958dfc4aff5c968fff57cdf44be2467fa9d5d317cc3da1e358f5ebfc",
+        "source_ids": [
+          "outline"
+        ],
+        "direct_objective_ids": [],
+        "supporting_objective_ids": [
+          "o1a",
+          "o1b",
+          "o1c",
+          "o2a",
+          "o2b",
+          "o2c",
+          "o2d",
+          "o3a",
+          "o3b",
+          "o3c",
+          "o3d",
+          "o3e",
+          "o3f",
+          "o3g",
+          "o4a",
+          "o4b",
+          "o4c",
+          "o4d",
+          "o4e",
+          "o4f",
+          "o4g",
+          "o4h",
+          "o5a",
+          "o5b",
+          "o5c",
+          "o5d",
+          "o6a",
+          "o6b",
+          "o6c",
+          "o6d",
+          "o7a",
+          "o7b",
+          "o7c",
+          "o8a",
+          "o8d",
+          "o8b",
+          "o8c"
+        ],
+        "prerequisite_ids": [
+          "cumulative-check"
+        ],
+        "mapping_note": "Hosts eight separately scored reasoning criteria, one from each domain."
+      },
+      "integrated-capstone-01": {
+        "kind": "question",
+        "revision": 1,
+        "content_sha256": "9117300949f5219fe443d7c3fe49b6dbb535ba3d6829ed097377fe36d3c8dc9e",
+        "source_ids": [
+          "intro"
+        ],
+        "direct_objective_ids": [
+          "o1a"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "integrated-capstone",
+          "iac-foundations"
+        ],
+        "mapping_note": "Directly assesses 1a through one original scenario decision; server-scored reasoning, not live execution.",
+        "private_grading_sha256": "d7197e2985f6265e2d900251e4f530817045185bb2b8dbdc2b0f98b37f285ec4",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "integrated-capstone-02": {
+        "kind": "question",
+        "revision": 1,
+        "content_sha256": "e1fd640a44550c13abf08092c752ddf9ca575b1e6c691d7f79a0acf4aa04b7c4",
+        "source_ids": [
+          "providers",
+          "provider-config",
+          "random-id",
+          "aws-bucket"
+        ],
+        "direct_objective_ids": [
+          "o2a"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "integrated-capstone",
+          "provider-boundaries"
+        ],
+        "mapping_note": "Directly assesses 2a through one original scenario decision; server-scored reasoning, not live execution.",
+        "private_grading_sha256": "7a490689a3180e8ac59131d38be4a53bac0653d0a25efa00ee9b6b22f2ba0ac2",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "integrated-capstone-03": {
+        "kind": "question",
+        "revision": 1,
+        "content_sha256": "ae28e6029deb09f8f2b19d6fd1f58b2215b2ba8219e573c699fa93f0bae24ffe",
+        "source_ids": [
+          "workflow",
+          "validate",
+          "plan"
+        ],
+        "direct_objective_ids": [
+          "o3d"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "integrated-capstone",
+          "review-workflow"
+        ],
+        "mapping_note": "Directly assesses 3d through one original scenario decision; server-scored reasoning, not live execution.",
+        "private_grading_sha256": "256c56570a631880b43066865e9349f8d77dff15dbba72f9814af39b36ceb28e",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "integrated-capstone-04": {
+        "kind": "question",
+        "revision": 1,
+        "content_sha256": "e57b0daea73d3aa3b7fbe68c899c5d6790a0a572977a28e2cea7b23bdcb72850",
+        "source_ids": [
+          "sensitive"
+        ],
+        "direct_objective_ids": [
+          "o4h"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "integrated-capstone",
+          "sensitive-data"
+        ],
+        "mapping_note": "Directly assesses 4h through one original scenario decision; server-scored reasoning, not live execution.",
+        "private_grading_sha256": "e5b4c0ecd19295177e23044ce38510646608bf4f8817b4053aaee07ee9315a38",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "integrated-capstone-05": {
+        "kind": "question",
+        "revision": 1,
+        "content_sha256": "365874740ad6400f9a91fa915bff01186a8978f67414fdc5f327b7f2998f9235",
+        "source_ids": [
+          "modules",
+          "module-sources"
+        ],
+        "direct_objective_ids": [
+          "o5c"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "integrated-capstone",
+          "module-interfaces"
+        ],
+        "mapping_note": "Directly assesses 5c through one original scenario decision; server-scored reasoning, not live execution.",
+        "private_grading_sha256": "adebea34e724b36b02d7bb1364a32e0291d3bc4cad2dd2c9038afe581005a9dd",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "integrated-capstone-06": {
+        "kind": "question",
+        "revision": 1,
+        "content_sha256": "16eee16b5055e1e8e326ad2d0117c58c0a502aeec9f633d0ac7c18a7dfdba4d0",
+        "source_ids": [
+          "plan",
+          "state"
+        ],
+        "direct_objective_ids": [
+          "o6d"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "integrated-capstone",
+          "drift-decisions"
+        ],
+        "mapping_note": "Directly assesses 6d through one original scenario decision; server-scored reasoning, not live execution.",
+        "private_grading_sha256": "081f8a696ac04404c77814b6e214dd34e6af3322cec24fb4cf494c030abf05a9",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "integrated-capstone-07": {
+        "kind": "question",
+        "revision": 1,
+        "content_sha256": "f84b8e79f8f92f24e024cc0b552c6f9a1c2b88820ddeba86db4dbc3b429e3e26",
+        "source_ids": [
+          "import",
+          "debug",
+          "state",
+          "aws-bucket"
+        ],
+        "direct_objective_ids": [
+          "o7a"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "integrated-capstone",
+          "import-diagnose"
+        ],
+        "mapping_note": "Directly assesses 7a through one original scenario decision; server-scored reasoning, not live execution.",
+        "private_grading_sha256": "21fa1fb7cccc6a2c8f194ea7b74edc6832d625b95e132665d155aaa925eedc3e",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      },
+      "integrated-capstone-08": {
+        "kind": "question",
+        "revision": 1,
+        "content_sha256": "89cb77e0fbbcf69c0312fd5992b1fc5818ca78b6af63ce09f2dbad37d0489c86",
+        "source_ids": [
+          "hcp-workflows",
+          "hcp-vcs",
+          "hcp-workspaces",
+          "cloud"
+        ],
+        "direct_objective_ids": [
+          "o8a"
+        ],
+        "supporting_objective_ids": [],
+        "prerequisite_ids": [
+          "integrated-capstone",
+          "hcp-runs"
+        ],
+        "mapping_note": "Directly assesses 8a through one original scenario decision; server-scored reasoning, not live execution.",
+        "private_grading_sha256": "a6aef72227324ebc28c238b62ae0afabe08b2aa71cf5a4c90fa02a467d447b2e",
+        "strategy_id": "single-select-v1",
+        "validator_id": "answer-key-v1"
+      }
+    },
+    "study_path": [
+      "iac-foundations",
+      "check-iac",
+      "provider-boundaries",
+      "state-model",
+      "check-fundamentals",
+      "review-workflow",
+      "apply-cleanup",
+      "check-workflow",
+      "values-references",
+      "expressions-conditions",
+      "sensitive-data",
+      "check-configuration",
+      "module-interfaces",
+      "check-modules",
+      "backend-locking",
+      "drift-decisions",
+      "check-state",
+      "import-diagnose",
+      "check-maintenance",
+      "hcp-runs",
+      "hcp-governance",
+      "check-hcp",
+      "cumulative-check",
+      "integrated-capstone"
+    ]
+  },
+  "review_refs": {}
+}

@@ -1,0 +1,4 @@
+{
+  "correct_option_id": "choice-4",
+  "explanation": "The lock protects concurrent state writers. Determine whether the holder is active before recovery; force-unlock is for a verified abandoned lock under an approved scope."
+}

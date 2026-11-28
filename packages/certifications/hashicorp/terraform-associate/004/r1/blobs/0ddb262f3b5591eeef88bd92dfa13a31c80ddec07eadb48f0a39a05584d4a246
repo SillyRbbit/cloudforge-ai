@@ -1,0 +1,73 @@
+HashiCorp documentation text capture
+Requested URL: https://developer.hashicorp.com/terraform/language/v1.12.x/resources/terraform-data
+Resolved URL: https://developer.hashicorp.com/terraform/language/v1.12.x/resources/terraform-data
+Retrieved UTC: 2026-11-27T13:51:57.331357+00:00
+Extraction: visible text inside HTML main; scripts/styles omitted. Code spacing may be flattened.
+Upstream immutable revision: not exposed; this is a dated snapshot, not an upstream commit.
+Raw response SHA-256: f13a9580b3c16cfc15f93e2e001b8da2146ce50f1e8745eb1c6fe230304517c2
+
+v1.12.x
+Terraform
+v1.17.x (latest)
+v1.16.x
+v1.15.x
+v1.14.x
+v1.13.x
+v1.12.x
+v1.11.x
+v1.10.x
+v1.9.x
+v1.8.x
+v1.7.x
+v1.6.x
+v1.5.x
+v1.4.x
+v1.3.x
+v1.2.x
+v1.1.x
+terraform_data resource reference
+The terraform_data resource type implements the standard resource lifecycle, but does not directly take any other actions.
+You can use the terraform_data resource without requiring or configuring a provider. It is always available through a built-in provider with the source address terraform.io/builtin/terraform.
+The terraform_data resource is useful for storing values which need to follow a manage resource lifecycle, and for triggering provisioners when there is no other logical managed resource in which to place them.
+Arguments
+You can use the following arguments in the terraform_data resource type:
+input: (Optional) Specifies a value to store in the instance state. Terraform prints the values in the output attribute after running terraform apply.
+triggers_replace: (Optional) Specifies a value to store in the instance state. Terraform replaces the resource when the value changes.
+Attributes
+The terraform_data resource exports the following attributes:
+id: A string value unique to the resource instance.
+output: The computed value derived from the input argument. In plans where output is unknown, Terraform returns the same type of value used in the input argument.
+Examples
+The following examples implement common patterns for using the terraform_data resource type:
+Provide data for the replace_triggered_by argument
+The replace_triggered_by argument directive is one of the arguments you can add to the lifecycle meta-argument. You must specify resource addresses to use this argument because forcing replacement is based on the planned operations for all of the mentioned resources.
+Plain data values, such as local values and input variables, aren't valid in replace_triggered_by. Because terraform_data resources plan an action each time the input value changes, you can use this resource type to indirectly specify a plain value to trigger replacement.
+variable "revision" {
+default = 1
+}
+resource "terraform_data" "replacement" {
+input = var.revision
+}
+resource "example_database" "test" {
+lifecycle {
+replace_triggered_by = [terraform_data.replacement]
+}
+}
+Enable arbitrary operations
+In the following example, the terraform_data resource serves as a container for arbitrary operations taken by the provisioner "local-exec" block.
+resource "aws_instance" "web" {
+# ...
+}
+resource "aws_instance" "database" {
+# ...
+}
+resource "terraform_data" "bootstrap" {
+triggers_replace = [
+aws_instance.web.id,
+aws_instance.database.id
+]
+provisioner "local-exec" {
+command = "bootstrap-hosts.sh"
+}
+}
+Edit this page on GitHub

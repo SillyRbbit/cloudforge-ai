@@ -1,0 +1,21 @@
+{
+  "prompt": "The module must reject replicas = 0 before an operation. Which mechanism directly expresses an input bound of one through three?",
+  "options": [
+    {
+      "id": "choice-1",
+      "text": "A sensitive flag on replicas to hide the invalid value."
+    },
+    {
+      "id": "choice-2",
+      "text": "A formatting rule that aligns the replicas assignment."
+    },
+    {
+      "id": "choice-3",
+      "text": "A variable validation condition with a useful error message."
+    },
+    {
+      "id": "choice-4",
+      "text": "A check block whose failed assertion is only a warning."
+    }
+  ]
+}
