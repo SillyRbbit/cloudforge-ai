@@ -1,3 +1,23 @@
+## Offline citation evaluation lab
+
+The [walkthrough](labs/ai_local/citation_eval/README.md) compares two prewritten answers for each of six synthetic reel-booth questions against explicit claim–passage labels. Local execution with Python 3.12.1 produced these pooled counts.
+
+| Candidate | Supported citation pairs | Grounded required claims | Correct answer-or-abstain decisions |
+| --- | --- | --- | --- |
+| A | 3/6 | 3/7 | 5/6 |
+| B | 6/7 | 6/7 | 5/6 |
+
+```sh
+python3 -m labs.ai_local.citation_eval --compare
+python3 -m labs.ai_local.citation_eval --case handoff
+python3 -m labs.ai_local.citation_eval --case expiry
+python3 -m labs.ai_local.citation_eval --case lamp
+python3 -m labs.ai_local.citation_eval --case lamp --responses "$edit_dir/lamp.json"
+python3 -S -m unittest discover -s labs/ai_local/citation_eval -v
+```
+
+Executed the walkthrough’s temporary-copy exercise verbatim. Replacing the lamp answer B’s unrelated R2 citation with a repeated R4 changed precision from 1/2 to 1/1. Grounded coverage and abstention accuracy both stayed at 1/1. On handoff, A grounded the reel instruction but omitted the ticket instruction, giving 1/1 precision and 1/2 coverage. All six focused tests passed, including deduplication, pooled counts, abstention, uncited and partially supported answers, and invalid fixture references. The evidence covers the supplied synthetic labels. Independent human review and scoring arbitrary prose are outside the recorded verification.
+
 # GitHub-hosted pull request CI · November 27, 2026
 
 Pull-request verification, all four browser shards and the browser gate use standard GitHub-hosted Ubuntu 24.04. Pushes to main use the repository-scoped CloudForge Linux runner for full verification or the matching-tree smoke path. Required check names, shard selection and exact-head merge evidence are preserved.

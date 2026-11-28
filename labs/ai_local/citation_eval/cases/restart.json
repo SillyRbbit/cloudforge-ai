@@ -1,0 +1,23 @@
+{
+  "id": "restart",
+  "A": {
+    "claims": {
+      "stop": [
+        "R6"
+      ],
+      "guide": [
+        "R4"
+      ]
+    }
+  },
+  "B": {
+    "claims": {
+      "stop": [
+        "R6"
+      ],
+      "guide": [
+        "R6"
+      ]
+    }
+  }
+}

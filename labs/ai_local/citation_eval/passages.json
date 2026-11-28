@@ -1,0 +1,26 @@
+{
+  "R1": {
+    "title": "Packing the reel",
+    "text": "At handoff, seal the reel in a blue sleeve before passing it across the booth counter."
+  },
+  "R2": {
+    "title": "Completed tickets",
+    "text": "At handoff, file the completed reel ticket in the amber drawer. Keep the front slot clear for the next shift."
+  },
+  "R3": {
+    "title": "Disputed entries",
+    "text": "Place a disputed ticket in the white tray until the shift lead checks its ledger entry."
+  },
+  "R4": {
+    "title": "Booth lamp outage",
+    "text": "If the booth lamp fails, hang the striped flag on the booth door so the relief crew can find it."
+  },
+  "R5": {
+    "title": "Closing bell",
+    "text": "Count the reel ledger at the closing bell and enter the total on the shift card."
+  },
+  "R6": {
+    "title": "Restart checks",
+    "text": "Before restarting a jammed reel, check that the spindle has stopped and the guide sits in its groove."
+  }
+}
