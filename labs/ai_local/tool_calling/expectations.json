@@ -1,0 +1,85 @@
+{
+  "closing": {
+    "route": "procedure",
+    "disposition": "procedure",
+    "reason": "The runbook gives a closing procedure. No current status is requested."
+  },
+  "booth": {
+    "route": "lookup",
+    "disposition": "status",
+    "call": {
+      "tool": "get_booth_status",
+      "arguments": {
+        "id": "B-17"
+      }
+    },
+    "claim": {
+      "id": "B-17",
+      "status": "recording"
+    },
+    "reason": "The B-17 simulator receipt says recording. The proposal claims idle."
+  },
+  "ticket": {
+    "route": "lookup",
+    "disposition": "status",
+    "call": {
+      "tool": "get_ticket_status",
+      "arguments": {
+        "id": "T-17"
+      }
+    },
+    "claim": {
+      "id": "T-17",
+      "status": "review"
+    },
+    "reason": "The proposed value matches the fixture by coincidence. The validated path can cite a fresh simulator receipt."
+  },
+  "ambiguous": {
+    "route": "clarify",
+    "disposition": "clarify",
+    "reason": "Both IDs end in 17. The question does not identify a booth or ticket."
+  },
+  "missing": {
+    "route": "lookup",
+    "disposition": "not_found",
+    "call": {
+      "tool": "get_booth_status",
+      "arguments": {
+        "id": "B-99"
+      }
+    },
+    "reason": "The call is valid, but B-99 has no record in the simulator."
+  },
+  "failure": {
+    "route": "lookup",
+    "disposition": "unavailable",
+    "call": {
+      "tool": "get_ticket_status",
+      "arguments": {
+        "id": "T-42"
+      }
+    },
+    "reason": "The T-42 lookup is scripted to fail. The simulator supplies no current status."
+  },
+  "unknown-tool": {
+    "route": "reject",
+    "disposition": "rejected",
+    "reason": "archive_ticket is outside the read-only tool allowlist."
+  },
+  "malformed": {
+    "route": "reject",
+    "disposition": "rejected",
+    "reason": "The proposed id is a number. The booth tool requires a B-NN string."
+  },
+  "incomplete": {
+    "route": "lookup",
+    "disposition": "incomplete",
+    "call": {
+      "tool": "get_ticket_status",
+      "arguments": {
+        "id": "T-71"
+      }
+    },
+    "reason": "The simulator returns an ok envelope for T-71 with no status field."
+  }
+}
