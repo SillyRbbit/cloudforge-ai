@@ -1944,3 +1944,15 @@ The JSON observation at 14:41:18 UTC contained seven active runs and recorded th
 `python3 -m unittest discover -s tests/ci` passed all 44 tests. Synthetic fixtures covered all-label matching with a busy VPS and idle Mac, an offline matching runner, unknown busy work, missing runner-list permissions, smoke and full browser dependencies, missing timestamps, partial reruns, pagination and duplicate run discovery. `git diff --check` passed.
 
 After integrating main at `3d790c1`, both report formats showed an empty queue at 20:25:59 UTC. GitHub’s runner API showed the same four online, idle runners and their labels. The most recent CI run (46183282052) and all its jobs had completed. All 44 CI tests passed, including the six focused runner-queue tests covering active assignments and matching every queued-job label.
+
+### CKA cluster-05 · Control-plane HA snapshot exercise
+
+[Walkthrough and fixture review](labs/cka-local/control-plane-ha/README.md). Two revision 1 offline cases distinguish a direct endpoint timeout with two connected etcd voters from a shared-endpoint write failure with one surviving voter. Learners grade their diagnosis against timestamped requests, then verify a fresh ConfigMap value through the operator path. Nine local Python tests and both launch smoke runs passed. Evidence is synthetic throughout.
+
+### CKA cluster-08 · Report operator reconciliation snapshot exercise
+
+[Walkthrough and fixture review](labs/cka-local/operator-reconcile/README.md). Two revision 1 offline packets distinguish a CRD validation rejection from a stored detail spec awaiting its controller. Learners predict the current-generation Ready condition and verify the Job’s generation, mode, and Report owner UID. All nine local Python tests and both CLI launch smoke runs passed, including swapped repairs, stale status, and a detail Job owned by another Report. Evidence is synthetic throughout.
+
+### CKA networking-05 · Ingress 404 snapshot exercise
+
+[Walkthrough and fixture review](labs/cka-local/ingress-404/README.md). Two revision 1 offline cases trace the same client-visible 404 to either the default backend or the diagnostics listener. Learners cite correlated controller and backend records and predict four routes for their proposed change. All nine local Python tests and both CLI launch smoke runs passed, including swapped repairs, Service port versus targetPort, element-wise Prefix matching, and catch-all scope. Both repaired tickets ended with synthetic HTTP 200 inventory responses.
