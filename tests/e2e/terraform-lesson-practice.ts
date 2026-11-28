@@ -4,8 +4,11 @@ import { exercisePlanComparison, openFreshComparison } from './terraform-plan-co
 import { exerciseModuleTrace, openFreshTrace } from './terraform-module-trace';
 import { exerciseSensitiveDisplay, openFreshDisplay } from './terraform-sensitive-display';
 import { exerciseCleanup, openFreshCleanup } from './terraform-apply-cleanup';
+import { exerciseDrift, openFreshDrift } from './terraform-drift-decisions';
 
 const cases = [
+  { id: 'drift-decisions', lesson: 'Reconcile drift without discarding ownership', action: 'What will the next plan propose?',
+    exercise: exerciseDrift, reopen: openFreshDrift },
   { id: 'review-workflow', lesson: 'Initialize, validate and review a plan', action: 'Compare Terraform plans',
     exercise: exercisePlanComparison, reopen: openFreshComparison },
   { id: 'apply-cleanup', lesson: 'Apply deliberately and verify cleanup', action: 'Which plan actually ran?',
@@ -15,7 +18,7 @@ const cases = [
   { id: 'sensitive-data', lesson: 'Protect secrets beyond terminal redaction', action: 'Where does the sensitive value go?',
     exercise: exerciseSensitiveDisplay, reopen: openFreshDisplay },
 ];
-const actions = /^(Compare Terraform plans|Trace a Terraform module|Where does the sensitive value go\?|Which plan actually ran\?)$/;
+const actions = /^(Compare Terraform plans|Trace a Terraform module|Where does the sensitive value go\?|Which plan actually ran\?|What will the next plan propose\?)$/;
 
 export async function exerciseSyllabus(page: Page, database: string, mobile: boolean, info: TestInfo, writes: readonly string[]) {
   const reader = page.getByRole('main');

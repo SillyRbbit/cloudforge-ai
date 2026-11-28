@@ -87,7 +87,7 @@ async function exerciseGuide(page: Page, title: string, testInfo: TestInfo, name
   await expect(notes(panel).getByRole('status')).toHaveText('1 of 2 items reported by you · not verified');
   await expect(panel.getByText('Environment not checked by this guide', { exact: true })).toBeVisible();
   await capture(page, testInfo, name);
-  await expect(panel.getByRole('button', { name: 'Which plan actually ran?', exact: true })).toHaveCount(0);
+  await expect(panel.getByRole('button', { name: /^(Which plan actually ran|What will the next plan propose)\?$/ })).toHaveCount(0);
   await exercisePlanComparison(page, panel, mobile, testInfo, name);
   await expect(notes(panel).getByRole('status')).toHaveText('1 of 2 items reported by you · not verified');
   await exerciseModuleTrace(page, panel, mobile, testInfo, name);
@@ -283,7 +283,8 @@ test('lesson exercise follows the enrolled identity when the offered release cha
     const progress = await read(base + '/progress');
     let selected = { ...progress.course, package_revision: 99 };
     await page.route('**/api/v1' + base + '/progress', route => route.fulfill({ json: { ...progress, course: selected } }));
-    for (const [lesson, action] of [['review-workflow', 'Compare Terraform plans'], ['apply-cleanup', 'Which plan actually ran?']]) {
+    for (const [lesson, action] of [['review-workflow', 'Compare Terraform plans'], ['apply-cleanup', 'Which plan actually ran?'],
+      ['drift-decisions', 'What will the next plan propose?']]) {
       selected = { ...progress.course, package_revision: 99 };
       await page.goto(url + '/#' + base.slice(1) + '/lessons/' + lesson);
       const trigger = page.getByRole('button', { name: action, exact: true });

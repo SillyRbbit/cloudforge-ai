@@ -24,8 +24,23 @@ In the enrolled revision 1 **Course overview**, find the lesson in **Study path*
 | Apply deliberately and verify cleanup | Which plan actually ran? |
 | Compose modules through explicit interfaces | Trace a Terraform module |
 | Protect secrets beyond terminal redaction | Where does the sensitive value go? |
+| Reconcile drift without discarding ownership | What will the next plan propose? |
 
-Make a prediction, reveal the supplied CLI observations, then reset to try again or close the exercise to continue reading. Returning to the lesson starts with the exercise collapsed and its choices empty. Only the local app is required. **Mark as studied** and **Start practice** remain separate actions below the exercise. The catalog’s **View setup guide** also offers the plan comparison, module trace, and sensitive-value exercise before and after enrollment.
+Make a prediction and reveal the evidence or reasoning. Reset to try again, or close the exercise to continue reading. Returning to the lesson starts with the exercise collapsed and its choices empty. Only the local app is required. **Mark as studied** and **Start practice** remain separate actions below the exercise. The catalog’s **View setup guide** also offers the plan comparison, module trace, and sensitive-value exercise before and after enrollment.
+
+### What will the next plan propose?
+
+Open **Study path → Reconcile drift without discarding ownership → Open lesson**. Below the sources, choose **What will the next plan propose?** The exercise uses [fictional packet D1 from the reviewed lesson](../packages/certifications/hashicorp/terraform-associate/004/r1/blobs/4c36b09fea3dd42eaf1b22b2729983cadbef3c8d1642b80979d8f197dcc552ce). Configuration and last saved state say blue. The fresh service observation says green, and the owner wants to keep green.
+
+Choose a prediction for each independent path, then open **Show reasoning** under that prediction. You can keep several explanations open to compare them. These fictional outcomes assume the label is the only difference and the service stays green during review.
+
+| Starting from D1 | Configured color | Last saved color going into the normal plan | Fresh service color | Proposed label change |
+| --- | --- | --- | --- | --- |
+| Review a normal plan immediately | blue | blue | green | Restore blue |
+| Apply a refresh-only plan first | blue | green | green | Restore blue |
+| Edit the configuration to green first | green | blue | green | None |
+
+The refresh-only apply records the observation. Editing the configuration preserves the owner’s decision as the desired color. **Reset predictions** clears all choices, closes the reasoning and returns focus to the first choice. This exercise runs entirely in the local app. The built-in `terraform_data` lab manages local lifecycle data and cannot demonstrate remote drift.
 
 ## What each result means
 
