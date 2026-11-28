@@ -1,0 +1,28 @@
+{
+  "terraformVersion": "1.6.6",
+  "validation": {
+    "hcl": "variable \"replicas\" {\n  type = number\n  validation {\n    condition     = var.replicas >= 1 && var.replicas <= 3\n    error_message = \"Use one through three replicas.\"\n  }\n}",
+    "diagnostic": "Error: Invalid value for variable",
+    "message": "Use one through three replicas.",
+    "exitStatus": 1
+  },
+  "precondition": {
+    "hcl": "resource \"terraform_data\" \"release\" {\n  input = var.replicas\n  lifecycle {\n    precondition {\n      condition     = var.replicas >= 1 && var.replicas <= 3\n      error_message = \"This release requires one through three replicas.\"\n    }\n  }\n}",
+    "diagnostic": "Error: Resource precondition failed",
+    "message": "This release requires one through three replicas.",
+    "exitStatus": 1
+  },
+  "check": {
+    "hcl": "check \"replica_advice\" {\n  assert {\n    condition     = var.replicas >= 1 && var.replicas <= 3\n    error_message = \"Review the replica budget.\"\n  }\n}",
+    "diagnostic": "Warning: Check block assertion failed",
+    "message": "Review the replica budget.",
+    "exitStatus": 0,
+    "planned": {
+      "address": "terraform_data.release",
+      "actions": [
+        "create"
+      ],
+      "input": 4
+    }
+  }
+}
