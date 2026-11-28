@@ -5,6 +5,7 @@ import { request } from "../lib/api";
 import { useSavedMutation, useSavedRecord } from "../lib/use-saved-record";
 import { CriterionEvidence } from "./criterion-evidence";
 import { isTerraformPracticeRelease } from "../lib/certification-library";
+import { TerraformImportDecisions } from "./terraform-import-decisions";
 import { TerraformProviderSelection } from "./terraform-provider-selection";
 import { TerraformDriftDecisions } from "./terraform-drift-decisions";
 import { TerraformApplyCleanup } from "./terraform-apply-cleanup";
@@ -243,6 +244,7 @@ function CourseRecord({ progress, root }: { progress: EnrollmentProgress; root: 
 
 function terraformExercise(lessonId: string) {
   switch (lessonId) {
+    case "import-diagnose": return <TerraformImportDecisions />;
     case "provider-boundaries": return <TerraformProviderSelection />;
     case "drift-decisions": return <TerraformDriftDecisions />;
     case "apply-cleanup": return <TerraformApplyCleanup />;

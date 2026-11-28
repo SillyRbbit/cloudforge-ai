@@ -26,8 +26,19 @@ In the enrolled revision 1 **Course overview**, find the lesson in **Study path*
 | Compose modules through explicit interfaces | Trace a Terraform module |
 | Protect secrets beyond terminal redaction | Where does the sensitive value go? |
 | Reconcile drift without discarding ownership | What will the next plan propose? |
+| Adopt existing objects and inspect a failure | What did the import change? |
 
 Make a prediction and reveal the evidence or reasoning. Reset to try again, or close the exercise to continue reading. Returning to the lesson starts with the exercise collapsed and its choices empty. Only the local app is required. **Mark as studied** and **Start practice** remain separate actions below the exercise. The catalog’s **View setup guide** also offers the plan comparison, module trace, and sensitive-value exercise before and after enrollment.
+
+### What did the import change?
+
+In the enrolled revision 1 **Study path**, open **Adopt existing objects and inspect a failure**. Below the lesson sources, choose **What did the import change?** The owner wants to keep the existing depot. Read each excerpt, choose an answer, and open **Show reasoning** beside the question. The packet, plan summaries, and outcomes are fictional. [Reviewed lesson and packet I1](../packages/certifications/hashicorp/terraform-associate/004/r1/blobs/cb0c7518a2644e4e47d9456406b2457aac0108d494b184a43bb85ee9d58ec94c)
+
+1. In the import block, follow `id` to the existing object, `depot-47`, and `to` to its intended address, `example_depot.main`. Check ownership and existing bindings before adoption.
+2. Review the import-only plan. Applying that exact plan saves the proposed binding while preserving the depot’s identity. An address in `terraform state list` confirms tracking in the selected state. Configuration arguments still need review.
+3. Inspect the subsequent normal plan. The location mismatch proposes replacing the depot. Leave that plan unapplied, reconcile the configured location with the existing depot, and review a fresh plan. Its result is unknown.
+
+**Reset predictions** clears every choice, closes the reasoning, and returns focus to the first choice. Closing the exercise or leaving the lesson also clears it. The exercise runs entirely in the local browser app.
 
 ### Which provider will Terraform use?
 
