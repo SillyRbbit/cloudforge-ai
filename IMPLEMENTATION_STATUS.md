@@ -1840,3 +1840,11 @@ npm exec --yes --package=node@24.22.3 -- node --test tests/ci/e2e-isolation.test
 CLOUDFORGE_TEST_BUILT_WEB_DIR=apps/web npm exec --yes --package=node@24.22.3 -- node --test tests/ci/e2e-concurrency.test.mjs
 python3 -m unittest discover -s tests/ci
 ```
+
+## Self-hosted runner queue report · 2026-11-28
+
+`python3 -m scripts.runner_queue` and `python3 -m scripts.runner_queue --json` both ran against the live repository. At 14:39:42 UTC the report showed six active CI runs. PR #86's browser shard 3/4 was running on the VPS, and shard 4/4 was queued with the single requested label `cloudforge-linux`. The Mac was online and idle and lacked that label. Separate reads of the repository runners and attempt 1's job records confirmed the runner states, the named shard 3 assignment (job 141004106597) and the unassigned shard 4 receipt (job 141004106691). [PR #86 run](https://github.com/SillyRbbit/cloudforge-ai/actions/runs/46153203756)
+
+The JSON observation at 14:41:18 UTC contained seven active runs and recorded the VPS running verification for PR #90. Runner and job endpoints are read separately. A receipt identifies an observed assignment, and an online label match says nothing about access to a runner group or the next dispatch. No jobs were dispatched, cancelled or rerun for verification.
+
+`python3 -m unittest discover -s tests/ci` passed all 44 tests. Synthetic fixtures covered all-label matching with a busy VPS and idle Mac, an offline matching runner, unknown busy work, missing runner-list permissions, smoke and full browser dependencies, missing timestamps, partial reruns, pagination and duplicate run discovery. `git diff --check` passed.

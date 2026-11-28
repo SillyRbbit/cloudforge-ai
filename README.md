@@ -230,6 +230,17 @@ The report uses UTC. **Elapsed** is wall time from workflow creation (attempt 1)
 
 Missing timings appear as `unknown` (JSON `null`). Partial reruns can omit jobs completed in earlier attempts. Without `--attempt`, a run ID selects the latest attempt. A successful command means the report was retrieved, including for failed runs. Merge authorization still uses the guard below.
 
+To see the repository-visible self-hosted runners and active CI runs together:
+
+```sh
+python3 -m scripts.runner_queue
+python3 -m scripts.runner_queue --json
+```
+
+The report uses read-only GitHub CLI access. It joins running jobs to named runners using receipts from each run's observed attempt. The UTC timestamp marks the end of collection. GitHub can assign or finish work between the run, job and runner reads. A busy runner can have work outside the visible CI runs.
+
+For queued jobs, online label matches include busy runners and require every requested label. Runner-group access and dispatch eligibility remain unknown. In JSON, a null runner inventory means availability is unknown. For a queued job, an empty `online_label_matches` array means no observed online self-hosted runner matched; null means the comparison lacked evidence. The browser gate uses the same dependency and inferred wait rules as the timing report. Partial reruns can leave prerequisites unreported. The report supplies neither a queue position nor a predicted start time.
+
 To see merge choices across open PRs targeting `main`, run:
 
 ```sh
