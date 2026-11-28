@@ -2,6 +2,20 @@
 
 `scripts/backup_recovery.py` captures learner history, the separate certification registry and the exact committed application source. It works locally as an explicit operator command. It never starts services, migrates a database, overwrites an existing destination or changes the selected course. No backup of the personal demo is made by installing this feature.
 
+## Run a synthetic SQLite recovery rehearsal
+
+Run this from the repository root with the project’s Python dependencies installed and the committed runtime files clean.
+
+```sh
+.venv/bin/python -m scripts.rehearse_recovery
+```
+
+The command creates a private temporary learner database and registry. Through a loopback API it creates an owner, enrolls in reviewed AI-103 revision 1, submits a graded attempt and saves an answer in a second attempt. It stops its writers before creating and verifying the bundle. After restoring into a new directory it removes the source databases, starts the archived API on its own loopback socket and signs in with a fresh session.
+
+A pass means the original owner reopened the same enrollment and pinned lesson, and both original assessment links returned the saved IDs, questions, answers, revisions and deadlines. The submitted score, total and review must match, and the draft must still be in progress. Each required stage prints its outcome. A failure exits nonzero. The temporary databases, bundle and restored files are removed when the command exits or handles an interrupt.
+
+This command accepts no input paths and uses synthetic data throughout. It exercises the SQLite API using installed dependencies. Browser recovery, PostgreSQL recovery and validation of a personal backup require separate rehearsals.
+
 ## What the bundle preserves
 
 The learner snapshot includes all tables: account credentials and sessions, enrollment pins, saved drafts, frozen private assessment forms, grades, assistance and exposure records, deadlines, study dates, coach sessions and exact result IDs. The registry snapshot includes staged content, private grading blobs, reviews, released versions and activation defaults. The Git archive contains the committed application, built-in CKA releases and their source assets, dependency locks and runbooks. Historical assessment release pins are checked as well as current enrollments.
