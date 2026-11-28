@@ -5,8 +5,11 @@ import { exerciseModuleTrace, openFreshTrace } from './terraform-module-trace';
 import { exerciseSensitiveDisplay, openFreshDisplay } from './terraform-sensitive-display';
 import { exerciseCleanup, openFreshCleanup } from './terraform-apply-cleanup';
 import { exerciseDrift, openFreshDrift } from './terraform-drift-decisions';
+import { exerciseProviderSelection, openFreshProviderSelection } from './terraform-provider-selection';
 
 const cases = [
+  { id: 'provider-boundaries', lesson: 'Select providers and their configurations', action: 'Which provider will Terraform use?',
+    exercise: exerciseProviderSelection, reopen: openFreshProviderSelection },
   { id: 'drift-decisions', lesson: 'Reconcile drift without discarding ownership', action: 'What will the next plan propose?',
     exercise: exerciseDrift, reopen: openFreshDrift },
   { id: 'review-workflow', lesson: 'Initialize, validate and review a plan', action: 'Compare Terraform plans',
@@ -18,7 +21,7 @@ const cases = [
   { id: 'sensitive-data', lesson: 'Protect secrets beyond terminal redaction', action: 'Where does the sensitive value go?',
     exercise: exerciseSensitiveDisplay, reopen: openFreshDisplay },
 ];
-const actions = /^(Compare Terraform plans|Trace a Terraform module|Where does the sensitive value go\?|Which plan actually ran\?|What will the next plan propose\?)$/;
+const actions = /^(Compare Terraform plans|Trace a Terraform module|Where does the sensitive value go\?|Which plan actually ran\?|What will the next plan propose\?|Which provider will Terraform use\?)$/;
 
 export async function exerciseSyllabus(page: Page, database: string, mobile: boolean, info: TestInfo, writes: readonly string[]) {
   const reader = page.getByRole('main');
