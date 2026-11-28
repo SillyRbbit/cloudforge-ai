@@ -1,9 +1,4 @@
-"use client";
-
-import { useId, useRef, useState } from "react";
-import practice from "./terraform-plan-practice.module.css";
-import layout from "./terraform-module-practice.module.css";
-import comparison from "./terraform-drift-decisions.module.css";
+import { TerraformDecisionExercise } from "./terraform-decision-exercise";
 
 const versions = ["5.20.2", "5.20.3", "5.21.0"];
 const predictions = [
@@ -49,36 +44,8 @@ const predictions = [
 ];
 
 export function TerraformProviderSelection() {
-  const id = useId();
-  const [open, setOpen] = useState(false);
-  const firstChoice = useRef<HTMLInputElement>(null);
-  return <div className={practice.practice}>
-    <button id={id} type="button" className="button secondary" aria-expanded={open} aria-controls={id + "-panel"}
-      onClick={() => setOpen(!open)}>Which provider will Terraform use?</button>
-    <section id={id + "-panel"} aria-labelledby={id} hidden={!open}>
-      {open && <form className={layout.exercise} onSubmit={event => event.preventDefault()} onReset={event => {
-        for (const details of event.currentTarget.querySelectorAll("details")) details.open = false;
-        firstChoice.current?.focus();
-      }}>
-        <p>Unexecuted teaching scenario. Both initialization cases start independently with the supplied lock file and the same
-          {" "}<code>~&gt; 5.20.0</code> requirement. Read the excerpts and make three unscored predictions.</p>
-        <div className={comparison.paths}>
-          {predictions.map((item, index) => <article key={item.title} className={practice.card} aria-labelledby={id + "-case-" + index}>
-            <h3 id={id + "-case-" + index}>{item.title}</h3>
-            {item.excerpts.map(excerpt => <figure key={excerpt.label} className={layout.source}>
-              <figcaption>{excerpt.label}</figcaption><pre><code>{excerpt.code}</code></pre>
-            </figure>)}
-            {item.context && <p>{item.context}</p>}
-            <fieldset className={practice.choices}>
-              <legend>{item.question}</legend>
-              {item.choices.map((choice, option) => <label key={choice}><input type="radio" name={id + "-prediction-" + index}
-                value={choice} ref={index === 0 && option === 0 ? firstChoice : undefined} />{choice}</label>)}
-            </fieldset>
-            <details className={comparison.reasoning}><summary>Show reasoning</summary><p>{item.reason}</p></details>
-          </article>)}
-        </div>
-        <div className={practice.controls}><button type="reset" className="text-button">Reset predictions</button></div>
-      </form>}
-    </section>
-  </div>;
+  return <TerraformDecisionExercise title="Which provider will Terraform use?" predictions={predictions}>
+    Unexecuted teaching scenario. Both initialization cases start independently with the supplied lock file and the same
+    {" "}<code>~&gt; 5.20.0</code> requirement. Read the excerpts and make three unscored predictions.
+  </TerraformDecisionExercise>;
 }

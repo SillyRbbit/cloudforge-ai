@@ -483,7 +483,7 @@ test('a second signed-in owner cannot read or mutate Terraform enrollment eviden
       ];
       for (const response of mutations) expect(response.status()).toBe(404);
       await other.goto(route(url, formPath(base, original)));
-      await expect(other.getByRole('alert')).toBeVisible();
+      await expect(other.getByRole('alert').filter({ hasText: 'Course enrollment not found' })).toBeVisible();
       expect(await other.locator('body').textContent()).not.toContain(original.questions[0].prompt);
       await other.goto(url + '/#certifications');
       const ownBase = await enroll(other, course.title);
