@@ -230,6 +230,22 @@ The report uses UTC. **Elapsed** is wall time from workflow creation (attempt 1)
 
 Missing timings appear as `unknown` (JSON `null`). Partial reruns can omit jobs completed in earlier attempts. Without `--attempt`, a run ID selects the latest attempt. A successful command means the report was retrieved, including for failed runs. Merge authorization still uses the guard below.
 
+To see merge choices across open PRs targeting `main`, run:
+
+```sh
+python3 -m scripts.merge_plan
+```
+
+For a hypothetical merge, supply an **open** PR number. Add `--json` to either command for full commit SHAs, run IDs, attempts and effects.
+
+```sh
+python3 -m scripts.merge_plan --if-merged 66 --json
+```
+
+The planner reads the latest CI run for each PR head. An executing or executed full browser shard step identifies a tested revision. Its two commit parents establish the tested base and PR head. A single shard can establish the base while the rest of CI is pending. Conflicting, missing or inaccessible evidence leaves the base unknown. A queued workflow can already have executed shards.
+
+The default view lists every non-draft choice that passes the existing guard in the snapshot. Each scenario lists other runs whose current-base evidence would become stale and those with an unknown base. An already older base stays older. The report rechecks open PRs and main at the end of collection. Its predictions assume the selected PR lands next.
+
 Before an authorized merge, use the read-only guard with the PR number and its full expected head SHA:
 
 ```sh
