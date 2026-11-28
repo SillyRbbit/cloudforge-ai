@@ -1,0 +1,10 @@
+{
+  "terraformVersion": "1.12.2",
+  "terminal": "demo_token = <sensitive>",
+  "jsonOutput": {
+    "demo_token": {
+      "sensitive": true,
+      "value": "demo-only-cedar"
+    }
+  }
+}
