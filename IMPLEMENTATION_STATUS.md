@@ -1840,3 +1840,19 @@ npm exec --yes --package=node@24.22.3 -- node --test tests/ci/e2e-isolation.test
 CLOUDFORGE_TEST_BUILT_WEB_DIR=apps/web npm exec --yes --package=node@24.22.3 -- node --test tests/ci/e2e-concurrency.test.mjs
 python3 -m unittest discover -s tests/ci
 ```
+
+## Offline lexical retrieval lab
+
+The [retrieval walkthrough](labs/ai_local/retrieval_eval/README.md) compares body-only retrieval with a configurable title weight on 11 fictional runbook passages and six human-judged queries. These measurements apply to the synthetic corpus.
+
+```sh
+python3 -m labs.ai_local.retrieval_eval --compare --k 1
+python3 -m labs.ai_local.retrieval_eval --compare --k 3
+python3 -S -m labs.ai_local.retrieval_eval --query resume --k 1 --title-weight 1
+python3 -S -m labs.ai_local.retrieval_eval --query resume --k 1 --title-weight 0
+python3 -S -m unittest discover -s labs/ai_local/retrieval_eval -v
+```
+
+At title weight 2, mean Recall@1 increased from 0.583 to 0.750 and MRR@1 from 0.667 to 0.833. Mean Recall@3 was 1.000 for both rankings. MRR@3 increased from 0.833 to 0.917. The relevant procedures for `label` and `color` each moved from second to first. For `resume`, the restart procedure fell to second. Reading the passages by hand confirmed that the shift report matched one body term and two title terms, scoring 5 at weight 2. The restart procedure matched all three body terms and no title terms, scoring 3. Weight 1 tied the scores, which favored P01 by ID. Weight 0 restored P02 to first place.
+
+All six focused tests passed with Python site packages disabled. They covered hand-calculated metrics, multiple relevant passages, results below the cutoff, ties, empty results, invalid arguments, duplicate IDs, missing judgment targets and the real query trace.
