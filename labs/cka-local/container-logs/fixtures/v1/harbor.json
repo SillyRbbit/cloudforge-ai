@@ -1,0 +1,18 @@
+{
+  "case": "Harbor",
+  "revision": 1,
+  "namespace": "study",
+  "pod": "harbor-api-7sj2m",
+  "captured": "10:04:00Z",
+  "containers": {
+    "api": {"restarts": 1, "ready": true, "last_exit": 1, "finished": "10:02:04Z"},
+    "collector": {"restarts": 0, "ready": true, "last_exit": null}
+  },
+  "logs": {
+    "api/current": ["10:02:12Z INFO listening on :8080", "10:03:55Z INFO GET /inventory 200"],
+    "api/previous": ["10:02:01Z INFO refreshing inventory index", "10:02:04Z FATAL index header invalid; exiting with code 1"],
+    "collector/current": ["10:01:50Z WARN metrics batch delayed", "10:03:50Z INFO batch delivered"],
+    "collector/previous": null
+  },
+  "answer": {"line": 2, "conclusion": "index"}
+}
