@@ -1818,3 +1818,25 @@ On a Mac production build based on `00d3601`, a browser regression opened the Po
 After the fix, three repetitions of the Pod incident and Deployment rollout specs passed all 15 tests in 58.5 seconds. Coverage included desktop Chromium, emulated Pixel 7, the immediate bookmark transition and browser Back. The regression used disposable local learner data. The web TypeScript check and all 38 Python CI tests also passed.
 
 On the self-hosted Mac, all 62 Playwright tests in browser shard 4 passed, including the three previously failing journeys. The process launcher then reported `kill EPERM` during cleanup and the shard exited 1. [Run 46135339267](https://github.com/SillyRbbit/cloudforge-ai/actions/runs/46135339267/job/140949274269)
+
+## Recovery of an active coach session and accepted study block · 2026-11-28
+
+The synthetic owner used one AI-103 revision 3 enrollment for the existing graded attempt and unfinished draft, the planning coach session, and one accepted study block. Revision 3 supports the coach API and the original assessment lesson. Both restored APIs reopened the original enrollment-scoped links after the source stores became unavailable. Two successive reads of each view agreed on the active activity, session revision, 30-minute weekly budget, plan revision, and exactly one identical block with the original ID, activity and calendar date. A separate read-only learner-store query matched the active session ID, enrollment ID and saved scope.
+
+All four local commands passed with disposable resources:
+
+```sh
+.venv/bin/python -m scripts.rehearse_recovery
+.venv/bin/python -m scripts.rehearse_recovery --postgres
+.venv/bin/python -m scripts.rehearse_recovery --browser
+.venv/bin/python -m scripts.rehearse_recovery --postgres --browser
+```
+
+Both Chromium runs signed in through the restored website, reopened and reloaded the original result and draft bookmarks, and observed the saved score, total, draft selection, unfinished state and deadline. Coach and study-plan observations came from authenticated API reads. The exercise covers invocation-owned synthetic work.
+
+```sh
+PYTHONPATH=services/api .venv/bin/python -m pytest -q -o addopts= --tb=short services/api/tests/test_backup_recovery.py services/api/tests/test_recovery_rehearsal.py services/api/tests/test_ai103_coach.py
+PYTHONPATH=services/api .venv/bin/python -m pytest -q -o addopts= --tb=short tests/recovery
+```
+
+The first suite passed 46 tests with one skip for the opt-in PostgreSQL roundtrip and a Starlette test-client deprecation warning. The second suite passed 15 tests, including that roundtrip against disposable PostgreSQL databases. Faults injected into restored SQLite copies made the command exit 1 at the expected check after the grade and draft had passed. A replacement active session or changed activity failed the coach API check, a moved or deleted block failed the study-plan API check, and a changed stored scope failed the session identity check. Two synthetic response fixtures confirmed a session or plan revision change on the second GET also fails its respective check.

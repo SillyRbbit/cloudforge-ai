@@ -110,6 +110,34 @@ def test_rejects_broken_restored_copy(private_tmp, monkeypatch, capsys, fault, s
     assert list(private_tmp.iterdir()) == []
 
 
+@pytest.mark.parametrize(("changed_path", "field", "failed_stage"), [
+    ("coach", "session_revision", "API coach continuity"),
+    ("study-plan", "revision", "API study-plan continuity"),
+])
+def test_repeat_read_detects_a_revision_change(monkeypatch, changed_path, field, failed_stage):
+    activity = {"href": "#synthetic-lesson"}
+    block = {"id": "synthetic", "scheduled_date": "2027-01-08", "activity": activity}
+    saved = rehearsal.Coaching("coach", "study-plan", activity, 3, 30, block, 1)
+    views = {
+        saved.coach_link: dict(active=activity, session_revision=3, weekly_minutes=30, blocks=[block]),
+        saved.plan_link: dict(revision=1, coach_blocks=[block]),
+    }
+    reads = []
+
+    def changed_projection(client, path):
+        reads.append(path)
+        view = views[path]
+        if path == changed_path and reads.count(path) == 2:
+            return {**view, field: view[field] + 1}
+        return view
+
+    monkeypatch.setattr(rehearsal, "get", changed_projection)
+    with pytest.raises(rehearsal.RehearsalError, match=failed_stage):
+        rehearsal.verify_coaching(None, saved)
+    assert reads[:2] == [saved.coach_link, saved.plan_link]
+    assert reads.count(changed_path) == 2
+
+
 def test_interruption_reaps_api_and_removes_workspace(private_tmp, tmp_path):
     # Pause the synthetic seed with an authenticated API still listening. Signal
     # the parent alone so listener shutdown must come from rehearsal cleanup.
