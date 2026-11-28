@@ -38,7 +38,7 @@ class Server:
         self.token = uuid4().hex
         self.name = "cloudforge-rehearsal-" + self.token
         self.source = "cloudforge_test_backup_" + self.token
-        self.target = self.source + "_restored"
+        self.target = self.source + "_copy"  # Keep the full identifier within PostgreSQL’s 63 bytes.
         self.password = secrets.token_urlsafe(32)
         self.docker_env = {"HOME": str(workspace), "PATH": os.defpath, "DOCKER_HOST": "unix://" + str(socket)}
 

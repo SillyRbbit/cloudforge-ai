@@ -80,6 +80,7 @@ def command(args, cwd, env):
 # Isolated mode excludes the calling checkout from the import path. Check the
 # resolved module too, since installed dependencies may include editable packages.
 SERVE = """
+import os
 from pathlib import Path
 import sys
 import uvicorn
@@ -88,6 +89,10 @@ sys.path.insert(0, str(api))
 from cloudforge.main import app
 if Path(sys.modules['cloudforge.main'].__file__).resolve() != api / 'cloudforge/main.py':
     raise RuntimeError('Unexpected application source')
+if expected := os.environ.get("PGDATABASE"):
+    with app.state.engine.connect() as db:
+        if db.exec_driver_sql("SELECT current_database()").scalar_one() != expected:
+            raise RuntimeError("Unexpected PostgreSQL database")
 uvicorn.run(app, fd=int(sys.argv[1]), access_log=False, log_level='critical')
 """
 
@@ -278,9 +283,8 @@ def interrupt(_signum, _frame):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    modes = parser.add_mutually_exclusive_group()
-    modes.add_argument("--postgres", action="store_true", help="Rehearse API recovery with disposable PostgreSQL 16")
-    modes.add_argument("--browser", action="store_true", help="Also reopen both bookmarks in installed Chromium")
+    parser.add_argument("--postgres", action="store_true", help="Use disposable PostgreSQL 16 instead of SQLite")
+    parser.add_argument("--browser", action="store_true", help="Also reopen both bookmarks in installed Chromium")
     args = parser.parse_args(argv)
     engine = "PostgreSQL" if args.postgres else "SQLite"
     previous = signal.signal(signal.SIGTERM, interrupt)
