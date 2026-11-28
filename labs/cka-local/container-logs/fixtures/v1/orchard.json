@@ -1,0 +1,18 @@
+{
+  "case": "Orchard",
+  "revision": 1,
+  "namespace": "study",
+  "pod": "orchard-api-b4x8q",
+  "captured": "14:07:00Z",
+  "containers": {
+    "api": {"restarts": 1, "ready": true, "last_exit": 1, "finished": "14:05:17Z"},
+    "collector": {"restarts": 0, "ready": true, "last_exit": null}
+  },
+  "logs": {
+    "api/current": ["14:05:26Z INFO listening on :8080", "14:06:57Z INFO GET /inventory 200"],
+    "api/previous": null,
+    "collector/current": ["14:05:10Z WARN metrics batch delayed", "14:06:50Z INFO batch delivered"],
+    "collector/previous": null
+  },
+  "answer": {"line": null, "conclusion": "unknown"}
+}
