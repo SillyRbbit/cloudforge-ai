@@ -230,6 +230,19 @@ The report uses UTC. **Elapsed** is wall time from workflow creation (attempt 1)
 
 Missing timings appear as `unknown` (JSON `null`). Partial reruns can omit jobs completed in earlier attempts. Without `--attempt`, a run ID selects the latest attempt. A successful command means the report was retrieved, including for failed runs. Merge authorization still uses the guard below.
 
+To see the other CloudForge jobs that overlapped a PR's wait for a runner, use the contention report.
+
+```sh
+python3 -m scripts.ci_contention --pr 94 --compare-pr 86
+python3 -m scripts.ci_contention --run 46163136332 --attempt 1 --json
+```
+
+`--pr` and `--compare-pr` select the latest CI for each current PR head. Select a historical comparison with `--compare-run ID --compare-attempt N`. A run ID without an attempt selects its latest attempt. The report uses UTC and shows the observation time for active runs.
+
+**Before first job** starts at the workflow's creation or recorded attempt start. **Gaps after first job** count periods with no recorded execution through the last completion or the active observation. **Observed runnable gaps** include the initial gap and count only periods with no job running on the selected attempt and at least one known job past creation and its prerequisites. Those inferred gaps can be shorter than the time before the first job. The gate's dependency phase runs from attempt start until the recorded selector and shard or smoke prerequisites finish. Gate dispatch wait begins when the gate exists and all those prerequisites have finished.
+
+The report reads paginated repository Actions history, including earlier attempts whose recorded times could intersect a gap. It clips competing jobs to the gap and keeps their run and attempt identities. Overlapping job seconds can share the same wall-clock seconds. Uncovered time is unknown. The job records show runner activity, while availability, routing eligibility and queue order may depend on information GitHub does not expose here. Partial reruns can lack prerequisite receipts. A comparison describes two observed workloads and queue conditions.
+
 To see merge choices across open PRs targeting `main`, run:
 
 ```sh

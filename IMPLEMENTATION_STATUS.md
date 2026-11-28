@@ -1,3 +1,19 @@
+## CI contention report
+
+The report uses GitHub's recorded runner assignments across CloudForge workflows. It separates the selected attempt's running jobs, inferred runnable gaps and browser-gate prerequisite phase. The recorded overlaps describe activity on the two named VPS runners.
+
+```sh
+python3 -m unittest discover -s tests/ci
+python3 -m scripts.ci_contention --pr 94 --compare-pr 86
+python3 -m scripts.ci_contention --run 46163136332 --attempt 1 --compare-run 46153203756 --compare-attempt 1
+python3 -m scripts.ci_contention --run 46163136332 --attempt 1 --json
+python3 -m scripts.ci_contention --run 46153578307 --attempt 2 --json
+```
+
+All 46 CI unit tests passed, including eight contention fixtures for clipped overlaps, partial evidence, dependency and dispatch waits, active observations, pagination and reruns. The current-head comparison picked up a newer active PR #94 run during verification. The pinned comparison and historical JSON reproduced the requested run 46163136332, attempt 1. It took 1h 38m 28s overall, with 43m 54s before the first job, 6m 20s when both VPS runners worked on the PR and 8m 05s from the final shard to gate dispatch. PR #86 attempt 1 took 1h 54m 12s, with no two-VPS overlap and a 38m 55s gate dispatch wait. The second attempt of run 46153578307 reported 22m 25s using its own start and completion timestamps. [PR #94 run](https://github.com/SillyRbbit/cloudforge-ai/actions/runs/46163136332) · [PR #86 run](https://github.com/SillyRbbit/cloudforge-ai/actions/runs/46153203756)
+
+While the gate for PR #94 waited from 17:34:13 to 17:42:18 UTC, the report found other CloudForge work on at least one VPS for all 485 seconds. A direct GitHub job lookup confirmed the Hostinger verification job started at 17:34:24 and completed at 17:41:27 UTC. All 423 seconds fall inside the gate's wait. The receipts show activity on named runners. Time with no matching receipt remains unknown, and the comparison reflects different workload and queue conditions. [PR #94 browser gate](https://github.com/SillyRbbit/cloudforge-ai/actions/runs/46163136332/job/141059723549) · [Hostinger verification job](https://github.com/SillyRbbit/cloudforge-ai/actions/runs/46169774346/job/141055352033)
+
 # GitHub-hosted pull request CI · November 27, 2026
 
 Pull-request verification, all four browser shards and the browser gate use standard GitHub-hosted Ubuntu 24.04. Pushes to main use the repository-scoped CloudForge Linux runner for full verification or the matching-tree smoke path. Required check names, shard selection and exact-head merge evidence are preserved.
