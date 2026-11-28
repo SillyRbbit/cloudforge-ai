@@ -885,6 +885,10 @@ The standalone [Service DNS snapshot exercise](labs/cka-local/service-dns/README
 
 The standalone [Pending PVC snapshot exercise](labs/cka-local/pending-pvc/README.md) includes two author-reviewed synthetic v1 cases. Nine offline tests passed on SSD base `d20a6a0`, covering 120 diagnosis, evidence and action combinations. Both effective paths verified the original PVC-to-PV binding. Waiting with an explicitly pinned consumer withheld the follow-up, and choosing a released PV for an older same-name claim failed the separate UID check. All verification used local fixtures.
 
+## Why isn’t this HTTPRoute serving traffic? · CKA networking-04
+
+The standalone [HTTPRoute status snapshot exercise](labs/cka-local/httproute-status/README.md) includes two author-reviewed synthetic v1 cases. Nine offline tests passed on SSD base `654d7ed`, including all 96 diagnosis, condition and repair combinations. Both narrow repairs scored 3/3. Tests distinguished a working but overly broad listener change from an ineffective grant in the route namespace, rejected stale status, and checked that both fresh parent conditions still require a separate HTTP request to establish application access.
+
 ## Previous release — Does my draft fix this connection?
 
 Implemented locally for the original networking-02 exercise. Open a saved connection comparison, select **Open current NetworkPolicy draft**, and choose **Does my draft fix this connection?** A preview reads the current saved YAML and displays the expected decision, the original submitted decision and the draft decision, with one sentence explaining the outcome. The learner can then select **Check full manifest** to grade every requirement and save a new **manifest checked** result.
