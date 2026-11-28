@@ -8,6 +8,7 @@ import { learnerDigest, syntheticDoctorReport } from './doctor-report-fixture';
 import { exercisePlanComparison, openFreshComparison } from './terraform-plan-comparison';
 import { exerciseModuleTrace, openFreshTrace } from './terraform-module-trace';
 import { exerciseSensitiveDisplay, openFreshDisplay } from './terraform-sensitive-display';
+import { exerciseSyllabus } from './terraform-lesson-practice';
 import type { CertificationCard } from '../../apps/web/lib/types';
 
 const plannedTitle = 'HashiCorp Certified: Terraform Associate (004)';
@@ -87,6 +88,7 @@ async function exerciseGuide(page: Page, title: string, testInfo: TestInfo, name
   await expect(panel.getByText('Environment not checked by this guide', { exact: true })).toBeVisible();
   await capture(page, testInfo, name);
   await exercisePlanComparison(page, panel, mobile, testInfo, name);
+  await expect(notes(panel).getByRole('status')).toHaveText('1 of 2 items reported by you · not verified');
   await exerciseModuleTrace(page, panel, mobile, testInfo, name);
   await exerciseSensitiveDisplay(page, panel, mobile, testInfo, name);
   await expect(reader(panel).getByRole('status')).toContainText('2 imported observations loaded');
@@ -178,6 +180,9 @@ for (const mobile of [false, true]) {
         const plan = await read(base + '/study-plan');
         const savedPlan = await save('put', base + '/study-plan', { revision: plan.revision, lesson_id: 'iac-foundations',
           scheduled_date: new Date().toISOString().slice(0, 10) });
+        mutations.length = 0;
+        await exerciseSyllabus(page, databasePath, mobile, testInfo, mutations);
+        expect(mutations.every(request => request === 'PUT /api/v1' + base + '/position')).toBe(true);
         await page.getByRole('link', { name: 'Switch course', exact: true }).click();
         await expect(row(page, course.title).getByText('Enrolled', { exact: true })).toBeVisible();
         await expect(row(page, course.title).getByRole('link', { name: 'Resume course', exact: true })).toHaveAttribute('href', '#' + base.slice(1) + '/resume');
@@ -260,4 +265,31 @@ test('Terraform setup follows the selected reviewed revision and never invents f
     await expect(guide(page, projected.title).getByRole('button', { name: /Compare Terraform plans|Trace a Terraform module|Where does the sensitive value go/ })).toHaveCount(0);
     expect(mutations).toEqual([]);
     expect(learnerDigest(databasePath)).toEqual(before);
+  });
+
+// Synthetic progress projections test the lesson selector while the installed
+// package, learner and lesson content come from the real disposable release.
+test('lesson exercise follows the enrolled identity when the offered release changes',
+  { tag: '@restart-web' }, async ({ page, coachApp }) => {
+    const { url, packageRegistryPath } = coachApp;
+    install(packageRegistryPath);
+    await setupOwner(page, url);
+    const { read, save } = account(page, url);
+    const course: CertificationCard = (await read('/certifications')).courses.find((c: CertificationCard) => c.vendor_id === 'hashicorp');
+    const enrolled = await save('post', '/enrollments', { vendor_id: course.vendor_id, certification_id: course.certification_id,
+      exam_version: course.exam_version, package_revision: course.package_revision, generation: course.generation });
+    const base = '/enrollments/' + enrolled.enrollment_id;
+    const progress = await read(base + '/progress');
+    let selected = { ...progress.course, package_revision: 99 };
+    await page.route('**/api/v1' + base + '/progress', route => route.fulfill({ json: { ...progress, course: selected } }));
+    await page.goto(url + '/#' + base.slice(1) + '/lessons/review-workflow');
+    const trigger = page.getByRole('button', { name: 'Compare Terraform plans', exact: true });
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    for (const override of [{ enrolled_revision: 99 }, { enrolled_revision: null }, { exam_version: '999' },
+      { certification_id: 'other' }, { vendor_id: 'other' }]) {
+      selected = { ...progress.course, package_revision: 1, ...override };
+      await page.reload();
+      await expect(page.getByRole('button', { name: 'Start practice', exact: true })).toBeVisible();
+      await expect(trigger).toHaveCount(0);
+    }
   });
