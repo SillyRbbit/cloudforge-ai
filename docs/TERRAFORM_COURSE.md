@@ -14,6 +14,18 @@ After submission, the result releases the original selected answers, score and e
 
 The Cedar C17 capstone is an explicitly fictional review packet. Its planned release R17 and separate legacy-label drift finding D17 have distinct facts. Some findings intentionally block release. After the graded questions, the guide offers an unscored go/no-go reflection; that reflection is neither saved nor graded by CloudForge.
 
+### Try an exercise inside a lesson
+
+In the enrolled revision 1 **Course overview**, find the lesson in **Study path** and choose **Open lesson**. Below the source references, open the matching exercise.
+
+| Lesson | Exercise |
+| --- | --- |
+| Initialize, validate and review a plan | Compare Terraform plans |
+| Compose modules through explicit interfaces | Trace a Terraform module |
+| Protect secrets beyond terminal redaction | Where does the sensitive value go? |
+
+Make a prediction, reveal the supplied CLI observations, then reset to try again or close the exercise to continue reading. Returning to the lesson starts with the exercise collapsed and its choices empty. Only the local app is required. **Mark as studied** and **Start practice** remain separate actions below the exercise. The same three exercises are available through the catalog’s **View setup guide** before and after enrollment.
+
 ## What each result means
 
 | Activity | Evidence | Limit |

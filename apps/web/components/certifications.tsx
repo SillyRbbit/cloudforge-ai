@@ -4,6 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import { request } from "../lib/api";
 import { useSavedMutation, useSavedRecord } from "../lib/use-saved-record";
 import { CriterionEvidence } from "./criterion-evidence";
+import { isTerraformPracticeRelease } from "../lib/certification-library";
+import { TerraformPlanPractice } from "./terraform-plan-practice";
+import { TerraformModulePractice } from "./terraform-module-practice";
+import { TerraformSensitiveDisplay } from "./terraform-sensitive-display";
 import { CourseCatalog } from "./certification-library";
 import { ArchivedCheckpoint } from "./checkpoint";
 import { CompetencyConnections } from "./competency-connections";
@@ -174,7 +178,7 @@ function EnrollmentWorkspace({ route, csrf, onSessionError, onDirty }: Controls 
           sourceAttempt={route.sourceAttempt} selectedQuestion={route.selectedQuestion} csrf={csrf} onSessionError={onSessionError} />
       </>
       : route.page === "completion" ? <CourseRecord progress={state.data} root={root} />
-      : route.page === "lessons" ? <PortableLesson id={route.target} nextLesson={nextLesson} openLesson={openLesson} api={api} root={root} courseTitle={course.title} csrf={csrf} onSessionError={onSessionError} />
+      : route.page === "lessons" ? <PortableLesson terraformPractice={isTerraformPracticeRelease(course, course.enrolled_revision)} id={route.target} nextLesson={nextLesson} openLesson={openLesson} api={api} root={root} courseTitle={course.title} csrf={csrf} onSessionError={onSessionError} />
       : route.page === "attempts" ? <EnrollmentPractice root={root} path={api + "/attempts/" + encode(route.target)} finding={route.finding} selectedQuestion={route.selectedQuestion}
         criterionPhase={route.criterionPhase} checkNumber={route.checkNumber} courseTitle={course.title} csrf={csrf} onDirty={onDirty} onSessionError={onSessionError} />
       : <>
@@ -234,8 +238,17 @@ function CourseRecord({ progress, root }: { progress: EnrollmentProgress; root: 
   </>;
 }
 
-function PortableLesson({ id, api, root, courseTitle, csrf, onSessionError, nextLesson, openLesson }: Controls & {
-  id: string; api: string; root: string; courseTitle: string;
+function terraformExercise(lessonId: string) {
+  switch (lessonId) {
+    case "review-workflow": return <TerraformPlanPractice />;
+    case "module-interfaces": return <TerraformModulePractice />;
+    case "sensitive-data": return <TerraformSensitiveDisplay />;
+    default: return null;
+  }
+}
+
+function PortableLesson({ terraformPractice, id, api, root, courseTitle, csrf, onSessionError, nextLesson, openLesson }: Controls & {
+  terraformPractice: boolean; id: string; api: string; root: string; courseTitle: string;
   nextLesson?: EnrollmentProgress["lessons"][number]; openLesson: (id: string) => void;
 }) {
   const path = api + "/lessons/" + encode(id);
@@ -261,6 +274,7 @@ function PortableLesson({ id, api, root, courseTitle, csrf, onSessionError, next
       {!!lesson.sources?.length && <details><summary>Sources and revisions</summary><ul>{lesson.sources.map(source =>
         <li key={source.id}><a href={source.url} target="_blank" rel="noreferrer">{source.id.replaceAll("-", " ")}</a>{" · "}<code>{source.revision}</code></li>
       )}</ul></details>}</article>}
+    {terraformPractice && !lesson.practice_only && terraformExercise(lesson.id)}
     <div className="button-row">{!lesson.practice_only && <button className="button secondary" disabled={mutation.pending}
       onClick={()=>void mutation.run(async signal=>{await request(path + "/completion",{method:"PUT",csrf,signal,body:{completed:!lesson.completed}}); if (!signal.aborted) record.retry();})}>
       {lesson.completed ? "Mark as unread" : "Mark as studied"}</button>}
