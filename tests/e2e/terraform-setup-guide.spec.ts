@@ -8,7 +8,7 @@ import { learnerDigest, syntheticDoctorReport } from './doctor-report-fixture';
 import { exercisePlanComparison, openFreshComparison } from './terraform-plan-comparison';
 import { exerciseModuleTrace, openFreshTrace } from './terraform-module-trace';
 import { exerciseSensitiveDisplay, openFreshDisplay } from './terraform-sensitive-display';
-import { exerciseSyllabus } from './terraform-lesson-practice';
+import { exerciseSyllabus, lessonExercises } from './terraform-lesson-practice';
 import type { CertificationCard } from '../../apps/web/lib/types';
 
 const plannedTitle = 'HashiCorp Certified: Terraform Associate (004)';
@@ -283,9 +283,7 @@ test('lesson exercise follows the enrolled identity when the offered release cha
     const progress = await read(base + '/progress');
     let selected = { ...progress.course, package_revision: 99 };
     await page.route('**/api/v1' + base + '/progress', route => route.fulfill({ json: { ...progress, course: selected } }));
-    for (const [lesson, action] of [['review-workflow', 'Compare Terraform plans'], ['apply-cleanup', 'Which plan actually ran?'],
-      ['drift-decisions', 'What will the next plan propose?'], ['provider-boundaries', 'Which provider will Terraform use?'],
-      ['import-diagnose', 'What did the import change?']]) {
+    for (const { id: lesson, action } of lessonExercises) {
       selected = { ...progress.course, package_revision: 99 };
       await page.goto(url + '/#' + base.slice(1) + '/lessons/' + lesson);
       const trigger = page.getByRole('button', { name: action, exact: true });

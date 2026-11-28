@@ -11,6 +11,7 @@ type Decision = {
   context?: string;
   question: string;
   choices: string[];
+  observation?: string;
   reason: string;
 };
 
@@ -43,7 +44,10 @@ export function TerraformDecisionExercise({ title, children, predictions }: {
               {item.choices.map((choice, option) => <label key={choice}><input type="radio" name={id + "-prediction-" + index}
                 value={choice} ref={index === 0 && option === 0 ? firstChoice : undefined} />{choice}</label>)}
             </fieldset>
-            <details className={comparison.reasoning}><summary>Show reasoning</summary><p>{item.reason}</p></details>
+            <details className={comparison.reasoning}><summary>Show reasoning</summary>
+              {item.observation && <pre><code>{item.observation}</code></pre>}
+              <p>{item.reason}</p>
+            </details>
           </article>)}
         </div>
         <div className={practice.controls}><button type="reset" className="text-button">Reset predictions</button></div>

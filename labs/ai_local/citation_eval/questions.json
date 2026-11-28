@@ -1,0 +1,40 @@
+{
+  "handoff": {
+    "question": "What must the booth operator do with the reel and its ticket at handoff?",
+    "claims": {
+      "seal": "Seal the reel in a blue sleeve.",
+      "file": "File the ticket in the amber drawer."
+    }
+  },
+  "appeal": {
+    "question": "Where should a disputed ticket go?",
+    "claims": {
+      "route": "Place the disputed ticket in the white tray."
+    }
+  },
+  "lamp": {
+    "question": "How does the operator mark a booth with a failed lamp?",
+    "claims": {
+      "flag": "Hang the striped flag on the booth door."
+    }
+  },
+  "expiry": {
+    "question": "How many days should the booth retain used tickets?",
+    "claims": {
+      "days": "Retain used tickets for seven days."
+    }
+  },
+  "count": {
+    "question": "When should the reel ledger be counted?",
+    "claims": {
+      "time": "Count the reel ledger at the closing bell."
+    }
+  },
+  "restart": {
+    "question": "What two checks come before restarting a jammed reel?",
+    "claims": {
+      "stop": "Check that the spindle has stopped.",
+      "guide": "Check that the guide sits in its groove."
+    }
+  }
+}

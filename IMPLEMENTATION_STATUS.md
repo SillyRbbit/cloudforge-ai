@@ -1,3 +1,23 @@
+## Offline citation evaluation lab
+
+The [walkthrough](labs/ai_local/citation_eval/README.md) compares two prewritten answers for each of six synthetic reel-booth questions against explicit claim–passage labels. Local execution with Python 3.12.1 produced these pooled counts.
+
+| Candidate | Supported citation pairs | Grounded required claims | Correct answer-or-abstain decisions |
+| --- | --- | --- | --- |
+| A | 3/6 | 3/7 | 5/6 |
+| B | 6/7 | 6/7 | 5/6 |
+
+```sh
+python3 -m labs.ai_local.citation_eval --compare
+python3 -m labs.ai_local.citation_eval --case handoff
+python3 -m labs.ai_local.citation_eval --case expiry
+python3 -m labs.ai_local.citation_eval --case lamp
+python3 -m labs.ai_local.citation_eval --case lamp --responses "$edit_dir/lamp.json"
+python3 -S -m unittest discover -s labs/ai_local/citation_eval -v
+```
+
+Executed the walkthrough’s temporary-copy exercise verbatim. Replacing the lamp answer B’s unrelated R2 citation with a repeated R4 changed precision from 1/2 to 1/1. Grounded coverage and abstention accuracy both stayed at 1/1. On handoff, A grounded the reel instruction but omitted the ticket instruction, giving 1/1 precision and 1/2 coverage. All six focused tests passed, including deduplication, pooled counts, abstention, uncited and partially supported answers, and invalid fixture references. The evidence covers the supplied synthetic labels. Independent human review and scoring arbitrary prose are outside the recorded verification.
+
 # GitHub-hosted pull request CI · November 27, 2026
 
 Pull-request verification, all four browser shards and the browser gate use standard GitHub-hosted Ubuntu 24.04. Pushes to main use the repository-scoped CloudForge Linux runner for full verification or the matching-tree smoke path. Required check names, shard selection and exact-head merge evidence are preserved.
@@ -884,6 +904,10 @@ The standalone [Service DNS snapshot exercise](labs/cka-local/service-dns/README
 ## Why is this volume claim still Pending? · CKA storage-01
 
 The standalone [Pending PVC snapshot exercise](labs/cka-local/pending-pvc/README.md) includes two author-reviewed synthetic v1 cases. Nine offline tests passed on SSD base `d20a6a0`, covering 120 diagnosis, evidence and action combinations. Both effective paths verified the original PVC-to-PV binding. Waiting with an explicitly pinned consumer withheld the follow-up, and choosing a released PV for an older same-name claim failed the separate UID check. All verification used local fixtures.
+
+## Why isn’t this HTTPRoute serving traffic? · CKA networking-04
+
+The standalone [HTTPRoute status snapshot exercise](labs/cka-local/httproute-status/README.md) includes two author-reviewed synthetic v1 cases. Nine offline tests passed on SSD base `654d7ed`, including all 96 diagnosis, condition and repair combinations. Both narrow repairs scored 3/3. Tests distinguished a working but overly broad listener change from an ineffective grant in the route namespace, rejected stale status, and checked that both fresh parent conditions still require a separate HTTP request to establish application access.
 
 ## Previous release — Does my draft fix this connection?
 
@@ -1841,6 +1865,76 @@ CLOUDFORGE_TEST_BUILT_WEB_DIR=apps/web npm exec --yes --package=node@24.22.3 -- 
 python3 -m unittest discover -s tests/ci
 ```
 
+### Terraform backend locking and state migration · November 28, 2026
+
+The enrolled 004 revision 1 lesson `backend-locking` now offers **Who holds the lock, and where is the state?** Its two fictional packets cover a live lock holder and the evidence needed to accept a migration. The second packet withholds the destination readback until the learner reveals the third decision. The browser only displays supplied records. No Terraform command ran, and no S3 backend or lock was accessed. [Demo and public lesson sources](docs/TERRAFORM_COURSE.md#who-holds-the-lock-and-where-is-the-state)
+
+The production build, application and focused browser TypeScript checks passed. Deterministic package verification and the required-review audit returned the original manifest SHA-256 `7b8ed497d35585814a1ddfd93b7ee632d3795df0f2850ab1d967abe59e774266`. Both Terraform browser specs passed, 10 tests in 59.0 seconds. Desktop Chromium and an emulated Pixel 7 opened the lesson through the real revision 1 syllabus with disposable accounts, registries and loopback ports. The tests checked the three interpretations, keyboard focus, mobile reading order, reset, close, and a fresh exercise after same-document navigation. Exercise controls sent zero writes and preserved the learner-table digest. API readbacks confirmed the saved answer, original deadline, grade, scheduled study date and active work. Explicitly synthetic progress projections tested a revision 1 enrollment offered revision 99 and exclusion for a future enrollment. The production harness retained diagnostics in `work/e2e/run-yQBTMG/diagnostics/` in this worktree.
+
+## Offline lexical retrieval lab
+
+The [retrieval walkthrough](labs/ai_local/retrieval_eval/README.md) compares body-only retrieval with a configurable title weight on 11 fictional runbook passages and six human-judged queries. These measurements apply to the synthetic corpus.
+
+```sh
+python3 -m labs.ai_local.retrieval_eval --compare --k 1
+python3 -m labs.ai_local.retrieval_eval --compare --k 3
+python3 -S -m labs.ai_local.retrieval_eval --query resume --k 1 --title-weight 1
+python3 -S -m labs.ai_local.retrieval_eval --query resume --k 1 --title-weight 0
+python3 -S -m unittest discover -s labs/ai_local/retrieval_eval -v
+```
+
+At title weight 2, mean Recall@1 increased from 0.583 to 0.750 and MRR@1 from 0.667 to 0.833. Mean Recall@3 was 1.000 for both rankings. MRR@3 increased from 0.833 to 0.917. The relevant procedures for `label` and `color` each moved from second to first. For `resume`, the restart procedure fell to second. Reading the passages by hand confirmed that the shift report matched one body term and two title terms, scoring 5 at weight 2. The restart procedure matched all three body terms and no title terms, scoring 3. Weight 1 tied the scores, which favored P01 by ID. Weight 0 restored P02 to first place.
+
+All six focused tests passed with Python site packages disabled. They covered hand-calculated metrics, multiple relevant passages, results below the cutoff, ties, empty results, invalid arguments, duplicate IDs, missing judgment targets and the real query trace.
+
+### CKA workloads-03 · HPA decision snapshot exercise
+
+[Walkthrough and launch command](labs/cka-local/hpa-decision/README.md). Two reviewed revision 1 synthetic packets distinguish a raw recommendation of five capped at three from an unavailable CPU utilization metric with a retained target of three. After the effective repair, each follow-up shows five desired and three observed ready. All 10 local Python tests passed, including both CLI paths, a failed repair and retry, swapped repairs, missing requests despite fresh samples, and rounding. Verification used offline fixtures only.
+
+### CKA cluster-04 · Drain budget snapshot exercise
+
+[Walkthrough and fixture review](labs/cka-local/drain-budget/README.md). Two revision 1 offline packets cover an integer minimum of two and a 100% availability requirement. The first separates Pod recovery from the later positive eviction allowance. The second shows the required healthy count rising to four after an approved scale-up, leaving zero allowed disruptions. All 10 local Python tests passed across fixture consistency, independent grading and terminal flows, including early retry and direct deletion. Both packets retain a synthetic 429 response. Neither records a completed drain.
+
+### CKA cluster-01 · ServiceAccount Pod access snapshot exercise
+
+[Walkthrough and fixture review](labs/cka-local/rbac-access/README.md). Two revision 1 offline packets reproduce a synthetic collection GET denial from either a wrong subject namespace or a missing list verb. Learners predict six access decisions before reviewing their proposed repair. Nine local Python tests passed, including both narrow repairs, swapped repairs, a retained unintended subject, cluster-wide overgrant, and retry from the original packet. Verification used local fixtures and terminal input.
+
+### Terraform HCP run practice · November 28, 2026
+
+The enrolled Terraform Associate 004 revision 1 lesson `hcp-runs` now offers **Can this HCP run apply?** Learners inspect packet H1’s speculative preview, review the separate branch run’s inputs and approval requirements, and diagnose a provider authentication failure in the remote execution environment. All records and outcomes are fictional. The credential repair and fresh run are proposed follow-up work. The browser exercise used no live HCP or VCS connection, CLI execution, provider credentials or uploads. [Demo and public lesson source](docs/TERRAFORM_COURSE.md#can-this-hcp-run-apply)
+
+The production build, application and focused browser TypeScript checks, deterministic package check, and required-review integrity audit passed. The release manifest retained SHA-256 `7b8ed497d35585814a1ddfd93b7ee632d3795df0f2850ab1d967abe59e774266`. Both Terraform production browser specs passed (10 tests in 51.0 seconds). Desktop Chromium and emulated Pixel 7 used the real reviewed package, disposable registries and learners, and dynamically allocated loopback ports. The syllabus journeys checked all three decisions, keyboard selection and disclosure, reset focus, mobile reading order, and cleared choices on close and same-document return. Exercise controls issued zero browser writes and learner-table digests matched before and after interaction. API readbacks confirmed the saved answer, original deadline, prior grade and review, scheduled study date, and active work. Explicitly synthetic progress projections verified inclusion for revision 1 enrollment offered revision 99 and exclusion for a future enrollment. Diagnostics are under `work/e2e/run-2Cyj1b/diagnostics/` in the isolated worktree.
+
+### Terraform HCP project governance practice · November 28, 2026
+
+The enrolled Terraform Associate 004 revision 1 lesson `hcp-governance` now offers **What does the project actually share?** Learners locate kiosk state and run history, identify the access needed for one reviewed network output, and interpret a mandatory policy failure. All records and outcomes are fictional. The packet ends at the failed check. A correction, exception, passing rerun, and apply remain unobserved. Learners use only the local browser app. [Demo and reviewed public lesson](docs/TERRAFORM_COURSE.md#what-does-the-project-actually-share)
+
+The production build, application and browser-spec TypeScript checks, deterministic package check, and required-review integrity audit passed. The reviewed manifest retained SHA-256 `7b8ed497d35585814a1ddfd93b7ee632d3795df0f2850ab1d967abe59e774266`. All 10 focused Terraform browser tests passed in 57.1 seconds. Desktop Chromium and an emulated Pixel 7 opened the lesson from the real reviewed syllabus with disposable accounts, registries and dynamically assigned loopback ports. The tests checked each decision and disclosure, keyboard focus, mobile reading order, reset, close, and a fresh exercise after same-document navigation. The controls issued zero browser writes and the learner-table digests matched. API readbacks confirmed the saved answer, original deadline, prior grade and review, scheduled study date, and active work. Synthetic progress projections retained the exercise for revision 1 enrollment with revision 99 offered and excluded it for a future enrollment. The journeys observed no external browser requests. Diagnostics are in `work/e2e/run-PswIxS/diagnostics/` in this worktree.
+
+### Terraform local CLI input precedence · November 28, 2026
+
+The enrolled 004 revision 1 lesson `values-references` now offers **Which label reaches the resource?** Terraform CLI 1.6.6 on macOS arm64 planned four fresh copies of the built-in lifecycle fixture. Each saved plan proposed creating `terraform_data.release`. Inspecting `change.after.input` with `terraform show -json` yielded green, gold, blue, and gold in command order. The resource changes establish the planned values. Their winning sources follow from the supplied root-module assignments and flag order. No apply or destroy ran. A second four-plan capture matched the checked-in excerpts byte for byte, and its task-owned temporary parent directory was empty afterward. The production static assets contained no saved plan, state, or command-log files. [Demo, capture commands and cleanup](docs/TERRAFORM_COURSE.md#which-label-reaches-the-resource)
+
+The production build, application and browser-spec TypeScript checks, deterministic course check, and required-review integrity audit passed. The manifest retained SHA-256 `7b8ed497d35585814a1ddfd93b7ee632d3795df0f2850ab1d967abe59e774266`. Both Terraform browser specs passed (10 tests in 54.5 seconds). Desktop Chromium and an emulated Pixel 7 opened the lesson via the real reviewed syllabus with disposable learners, registries and dynamic loopback ports. The tests checked the four commands, values and source interpretations, keyboard controls and focus, mobile reading order, reset, close, and cleared choices on same-document return. Exercise use issued zero browser writes and preserved learner-table digests. API readbacks confirmed the saved answer, original deadline, prior grade and review, scheduled study date and active work. Synthetic revision projections checked revision 1 enrollment with a newer offer and exclusion for a future enrollment. Browser diagnostics are under `work/e2e/run-kzRtPZ/diagnostics/` in the isolated worktree.
+
+### Terraform condition outcomes · November 28, 2026
+
+**Which condition stops the plan?** is available in the enrolled Terraform Associate 004 revision 1 lesson **Build dependencies and useful validation**. The browser displays HCL and selected CLI evidence for three independent configurations. [Demo and reproduction instructions](docs/TERRAFORM_COURSE.md#which-condition-stops-the-plan)
+
+Terraform CLI 1.6.6 on macOS arm64 ran six ordinary local plans per capture. With `replicas=4`, variable validation and the known-input resource precondition each exited 1 with their distinct errors. The top-level assertion warned and exited 0. Its saved plan proposed one create at `terraform_data.release` with input `4`. With `replicas=2`, all three controls exited 0 without warnings. JSON inspection confirmed a single create with input `2` in each control. The capture ended at planning. Reproduction matched the supplied excerpts byte for byte, and the task-owned temporary parent was empty after cleanup.
+
+The production build, application and focused browser TypeScript checks, deterministic package check and required-review audit passed. The reviewed manifest SHA-256 was `7b8ed497d35585814a1ddfd93b7ee632d3795df0f2850ab1d967abe59e774266`. Both focused Terraform production browser specs passed, 10 tests in 65 seconds. Desktop Chromium and an emulated Pixel 7 opened the real reviewed lesson through the syllabus using disposable accounts, registries and loopback ports. The checks covered all three disclosures, keyboard selection and focus, mobile reading order, reset, close and same-document navigation away and back. The exercise controls sent zero writes and preserved the learner-table digest, including study status. API readback confirmed the saved answer and original deadline, prior grade, scheduled study date and active work. Explicitly synthetic progress projections verified retention for revision 1 with a newer offer and exclusion for a future enrollment. Browser diagnostics are in this worktree under `work/e2e/run-ao9obZ/diagnostics/`.
+
+### Terraform Associate 004 revision 1 combined exercise candidate · November 28, 2026
+
+Based on fetched main `4c7e17e`, the candidate integrates HCP runs (`e4b310a`), HCP governance (`c7efb24`), input precedence (`6b529ba`) and condition outcomes (`d66d1f4`). Each feature's dedicated files and original verification entry matched its source commit byte for byte. The combined lesson selector, syllabus coverage and course guide contain 12 unique lesson mappings, including all eight from main. The syllabus journey and synthetic release checks now share the same list of expected lessons and exact button titles. [Course guide and demo paths](docs/TERRAFORM_COURSE.md#try-an-exercise-inside-a-lesson)
+
+Terraform CLI 1.6.6 on macOS arm64 reproduced both teaching fixtures byte for byte. Four independent local plans produced inputs green, gold, blue and gold. In the conditions capture, all three controls with input 2 passed. With input 4, validation and the resource precondition exited 1. The advisory assertion warned and exited 0 with one proposed create. Both capture scripts removed their temporary directories. These are planning observations. The HCP records are fictional and were exercised offline.
+
+The Next.js production build, application TypeScript check, strict compilation of both browser specs, deterministic package check and required-review audit passed. The reviewed manifest SHA-256 was `7b8ed497d35585814a1ddfd93b7ee632d3795df0f2850ab1d967abe59e774266` (24 lessons, 78 questions and 37 objectives).
+
+All 10 tests in `terraform-course.spec.ts` and `terraform-setup-guide.spec.ts` passed in 58.9 seconds using the production build, disposable SQLite databases, registries and loopback ports. Desktop Chromium and an emulated Pixel 7 each visited all 12 mapped lessons in one real revision 1 enrollment and exercised the catalog before and after enrollment. The checks covered keyboard selection and disclosure, reset and focus, mobile reading order, close and same-document navigation away and back. Exercise controls sent zero writes. Learner-table digests and API readbacks preserved study status, a saved answer and original deadline, a prior grade, the scheduled study date and active work. Opening a syllabus lesson explicitly saved position. Synthetic release projections checked retention for enrolled revision 1 with offered revision 99 and exclusion for future enrollment. Browser diagnostics are in `work/e2e/run-z77cvT/diagnostics/` in the integration worktree.
+
 ## Self-hosted runner queue report · 2026-11-28
 
 `python3 -m scripts.runner_queue` and `python3 -m scripts.runner_queue --json` both ran against the live repository. At 14:39:42 UTC the report showed six active CI runs. PR #86's browser shard 3/4 was running on the VPS, and shard 4/4 was queued with the single requested label `cloudforge-linux`. The Mac was online and idle and lacked that label. Separate reads of the repository runners and attempt 1's job records confirmed the runner states, the named shard 3 assignment (job 141004106597) and the unassigned shard 4 receipt (job 141004106691). [PR #86 run](https://github.com/SillyRbbit/cloudforge-ai/actions/runs/46153203756)
@@ -1848,3 +1942,5 @@ python3 -m unittest discover -s tests/ci
 The JSON observation at 14:41:18 UTC contained seven active runs and recorded the VPS running verification for PR #90. Runner and job endpoints are read separately. A receipt identifies an observed assignment, and an online label match says nothing about access to a runner group or the next dispatch. No jobs were dispatched, cancelled or rerun for verification.
 
 `python3 -m unittest discover -s tests/ci` passed all 44 tests. Synthetic fixtures covered all-label matching with a busy VPS and idle Mac, an offline matching runner, unknown busy work, missing runner-list permissions, smoke and full browser dependencies, missing timestamps, partial reruns, pagination and duplicate run discovery. `git diff --check` passed.
+
+After integrating main at `3d790c1`, both report formats showed an empty queue at 20:25:59 UTC. GitHub’s runner API showed the same four online, idle runners and their labels. The most recent CI run (46183282052) and all its jobs had completed. All 44 CI tests passed, including the six focused runner-queue tests covering active assignments and matching every queued-job label.

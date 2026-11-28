@@ -1,0 +1,169 @@
+{
+  "id": "cedar",
+  "revision": 1,
+  "assignment": {
+    "gateway": "edge/internal",
+    "listener": "web",
+    "controller": "training.example.test/gateway-controller",
+    "policy": "The edge owner approves training.example.test/edge-access=internal on reports. Preserve existing tenant access and keep sandbox excluded. Backend access is approved only for HTTPRoutes from reports to warehouse/inventory-api."
+  },
+  "listener": {
+    "name": "web",
+    "protocol": "HTTP",
+    "port": 80,
+    "hostname": "inventory.example.test",
+    "allowedRoutes": {
+      "namespaces": {
+        "from": "Selector",
+        "selector": {
+          "matchLabels": {
+            "training.example.test/edge-access": "internal"
+          }
+        }
+      }
+    }
+  },
+  "route": {
+    "metadata": {
+      "name": "inventory",
+      "namespace": "reports",
+      "generation": 8
+    },
+    "spec": {
+      "parentRefs": [
+        {
+          "group": "gateway.networking.k8s.io",
+          "kind": "Gateway",
+          "name": "internal",
+          "namespace": "edge",
+          "sectionName": "web"
+        }
+      ],
+      "hostnames": [
+        "inventory.example.test"
+      ],
+      "rules": [
+        {
+          "matches": [
+            {
+              "path": {
+                "type": "Exact",
+                "value": "/inventory"
+              }
+            }
+          ],
+          "backendRefs": [
+            {
+              "group": "",
+              "kind": "Service",
+              "namespace": "warehouse",
+              "name": "inventory-api",
+              "port": 8080
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "namespaces": {
+    "reports": {
+      "training.example.test/edge-access": "internal"
+    },
+    "ledger": {
+      "training.example.test/edge-access": "internal"
+    },
+    "sandbox": {}
+  },
+  "service": {
+    "metadata": {
+      "name": "inventory-api",
+      "namespace": "warehouse"
+    },
+    "spec": {
+      "ports": [
+        {
+          "name": "http",
+          "port": 8080,
+          "protocol": "TCP",
+          "targetPort": 8080
+        }
+      ]
+    }
+  },
+  "grants": [],
+  "status": {
+    "archive": {
+      "parentRef": {
+        "group": "gateway.networking.k8s.io",
+        "kind": "Gateway",
+        "name": "internal",
+        "namespace": "edge",
+        "sectionName": "web"
+      },
+      "controllerName": "training.example.test/gateway-controller",
+      "conditions": [
+        {
+          "type": "Accepted",
+          "status": "True",
+          "reason": "Accepted",
+          "observedGeneration": 7
+        },
+        {
+          "type": "ResolvedRefs",
+          "status": "True",
+          "reason": "ResolvedRefs",
+          "observedGeneration": 7
+        }
+      ]
+    },
+    "ticket": {
+      "parentRef": {
+        "group": "gateway.networking.k8s.io",
+        "kind": "Gateway",
+        "name": "internal",
+        "namespace": "edge",
+        "sectionName": "web"
+      },
+      "controllerName": "training.example.test/gateway-controller",
+      "conditions": [
+        {
+          "type": "Accepted",
+          "status": "True",
+          "reason": "Accepted",
+          "observedGeneration": 8
+        },
+        {
+          "type": "ResolvedRefs",
+          "status": "False",
+          "reason": "RefNotPermitted",
+          "observedGeneration": 8
+        }
+      ]
+    },
+    "followup": {
+      "parentRef": {
+        "group": "gateway.networking.k8s.io",
+        "kind": "Gateway",
+        "name": "internal",
+        "namespace": "edge",
+        "sectionName": "web"
+      },
+      "controllerName": "training.example.test/gateway-controller",
+      "conditions": [
+        {
+          "type": "Accepted",
+          "status": "True",
+          "reason": "Accepted",
+          "observedGeneration": 8
+        },
+        {
+          "type": "ResolvedRefs",
+          "status": "True",
+          "reason": "ResolvedRefs",
+          "observedGeneration": 8
+        }
+      ]
+    }
+  },
+  "archiveNote": "Before the backendRef changed from a local Service to warehouse/inventory-api."
+}
