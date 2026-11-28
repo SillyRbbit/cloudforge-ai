@@ -9,12 +9,15 @@ import { exerciseCleanup, openFreshCleanup } from './terraform-apply-cleanup';
 import { exerciseConditionOutcomes, openFreshConditions } from './terraform-condition-outcomes';
 import { exerciseDrift, openFreshDrift } from './terraform-drift-decisions';
 import { exerciseProviderSelection, openFreshProviderSelection } from './terraform-provider-selection';
+import { exerciseStateModel, openFreshStateModel } from './terraform-state-model';
 import { exerciseIacEvidence, openFreshIacEvidence } from './terraform-iac-evidence';
 import { exerciseHcpRun, openFreshHcpRun } from './terraform-hcp-run-practice';
 import { exerciseBackendLocking, openFreshBackendLocking } from './terraform-backend-locking';
 import { exerciseImport, openFreshImport } from './terraform-import-decisions';
 
 export const lessonExercises = [
+  { id: 'state-model', lesson: 'Keep intent, bindings and observations separate', action: 'What does Terraform know about this instance?',
+    exercise: exerciseStateModel, reopen: openFreshStateModel },
   { id: 'iac-foundations', lesson: 'Describe the system before changing it', action: 'What actually changed at Cedar?',
     exercise: exerciseIacEvidence, reopen: openFreshIacEvidence },
   { id: 'hcp-runs', lesson: 'Trace a controlled HCP Terraform run', action: 'Can this HCP run apply?',
@@ -84,12 +87,11 @@ export async function exerciseSyllabus(page: Page, database: string, mobile: boo
     expect(await page.evaluate(() => performance.timeOrigin)).toBe(documentStart);
     await navigation.click();
   }
-  await reader.getByRole('article', { name: 'Keep intent, bindings and observations separate', exact: true }).getByRole('button', { name: 'Open lesson' }).click();
-  await expect(reader.getByRole('button', { name: 'Mark as studied' })).toBeVisible();
-  await expect(exerciseButtons).toHaveCount(0);
-  await navigation.click();
-  const capstone = reader.getByRole('article', { name: 'Integrated capstone · Review Cedar release C17', exact: true });
-  await capstone.getByRole('button', { name: /^Open / }).click();
-  await expect(reader.getByRole('button', { name: 'Start practice', exact: true })).toBeVisible();
-  await expect(exerciseButtons).toHaveCount(0);
+  for (const title of ['State management · Domain check', 'Integrated capstone · Review Cedar release C17']) {
+    await reader.getByRole('article', { name: title, exact: true }).getByRole('button', { name: /^Open / }).click();
+    await expect(reader.getByRole('heading', { name: title, exact: true })).toBeVisible();
+    await expect(reader.getByRole('button', { name: 'Start practice', exact: true })).toBeVisible();
+    await expect(exerciseButtons).toHaveCount(0);
+    await navigation.click();
+  }
 }
