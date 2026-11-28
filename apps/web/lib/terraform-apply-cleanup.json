@@ -1,0 +1,34 @@
+{
+  "terraformVersion": "1.6.6",
+  "address": "terraform_data.release",
+  "commands": {
+    "update": [
+      "terraform plan -no-color -var=label=green -out=update.tfplan",
+      "terraform show -json update.tfplan",
+      "terraform apply -no-color update.tfplan"
+    ],
+    "replacement": [
+      "terraform plan -no-color -var=label=green -var=generation=2 -out=replace.tfplan",
+      "terraform show -json replace.tfplan"
+    ],
+    "cleanup": [
+      "terraform plan -destroy -no-color -out=cleanup.tfplan",
+      "terraform show -json cleanup.tfplan",
+      "terraform apply -no-color cleanup.tfplan",
+      "terraform state list"
+    ]
+  },
+  "updateOutput": [
+    "Apply complete! Resources: 0 added, 1 changed, 0 destroyed.",
+    "label = \"green\""
+  ],
+  "replacementActions": [
+    "delete",
+    "create"
+  ],
+  "cleanupOutput": "Apply complete! Resources: 0 added, 0 changed, 1 destroyed.",
+  "finalStateList": {
+    "exitCode": 0,
+    "stdout": ""
+  }
+}
