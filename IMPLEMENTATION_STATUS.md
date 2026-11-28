@@ -1818,3 +1818,25 @@ On a Mac production build based on `00d3601`, a browser regression opened the Po
 After the fix, three repetitions of the Pod incident and Deployment rollout specs passed all 15 tests in 58.5 seconds. Coverage included desktop Chromium, emulated Pixel 7, the immediate bookmark transition and browser Back. The regression used disposable local learner data. The web TypeScript check and all 38 Python CI tests also passed.
 
 On the self-hosted Mac, all 62 Playwright tests in browser shard 4 passed, including the three previously failing journeys. The process launcher then reported `kill EPERM` during cleanup and the shard exited 1. [Run 46135339267](https://github.com/SillyRbbit/cloudforge-ai/actions/runs/46135339267/job/140949274269)
+
+### Mac browser launcher waits for process groups to disappear · November 28, 2026
+
+PR #83’s Mac job reported 62 passing browser tests followed by `kill EPERM` and launcher exit 1. Its log omitted the signal and target. In a separate worktree based on `654d7ed`, the second production smoke run reproduced the error on Darwin 27.2.0 arm64 with Node 26.3.0. A temporary local trace recorded the actual spawn and signal arguments and sampled group membership with `ps` on error. Both the Python API and Next.js groups received `SIGTERM`. The failing call was the subsequent existence check, `process.kill(-78782, 0)`, for the API group. Its only member was the launcher's own exited, unreaped Python child in state `Z`. The historical job's exact process group remains unknown. [Original Mac job](https://github.com/SillyRbbit/cloudforge-ai/actions/runs/46135339267/job/140949274269)
+
+The launcher keeps checking a group after a denied probe and confirms its disappearance with `ESRCH`, including after forced termination. Cleanup proceeds independently for each group. A persistent permission failure or surviving group produces a failing exit and a diagnostic. Two synthetic regressions cover the observed probe sequence and a group that remains inaccessible.
+
+Mac verification used a local developer account and disposable loopback services. With Node 26.3.0, ten production smoke runs exited 0, all ten runtime directories were removed and all 20 listener checks returned connection refused. The trace captured a real transient `EPERM` for a zombie API child during a successful patched run. With the repository's pinned offline kubectl client on PATH, shard 4 passed all 62 tests in 3.4 minutes and the launcher exited 0. Both listeners closed and the runtime was removed. Diagnostics are in the worktree’s `work/e2e/run-KWXcUr/diagnostics/`.
+
+The nine isolation tests and the concurrent production-browser test passed with Node 26.3.0 and again with the original runner’s Node 24.22.3. Interrupting one launcher produced exit 143 and closed its two listeners while the surviving run retained its account, completed four browser tests, exited 0 and released its ports. An additional real process-group check verified that cleanup removed a TERM-resistant descendant after its leader had exited. All 38 Python CI tests passed. Verification covered the local Mac account. The GitHub Actions service account and Linux remain untested.
+
+```sh
+./scripts/setup.sh
+CLOUDFORGE_API_URL=http://127.0.0.1:8001 npm run build
+CLOUDFORGE_TEST_BUILT_WEB_DIR=apps/web node scripts/test-e2e.mjs --smoke
+node scripts/test-e2e.mjs --build --shard=4/4
+node --test tests/ci/e2e-isolation.test.mjs
+CLOUDFORGE_TEST_BUILT_WEB_DIR=apps/web node --test tests/ci/e2e-concurrency.test.mjs
+npm exec --yes --package=node@24.22.3 -- node --test tests/ci/e2e-isolation.test.mjs
+CLOUDFORGE_TEST_BUILT_WEB_DIR=apps/web npm exec --yes --package=node@24.22.3 -- node --test tests/ci/e2e-concurrency.test.mjs
+python3 -m unittest discover -s tests/ci
+```
