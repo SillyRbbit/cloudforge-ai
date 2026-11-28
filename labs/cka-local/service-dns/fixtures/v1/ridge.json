@@ -1,0 +1,56 @@
+{
+  "id": "ridge",
+  "revision": 1,
+  "client": {
+    "name": "reporting",
+    "namespace": "reports",
+    "dnsPolicy": "Default",
+    "hostNetwork": false,
+    "application_lookup": "qualified"
+  },
+  "resolv_conf": [
+    "nameserver 192.0.2.53",
+    "search node.example.test",
+    "options ndots:1"
+  ],
+  "service": {
+    "name": "inventory",
+    "namespace": "stock",
+    "clusterIP": "10.96.42.17",
+    "port": 8080
+  },
+  "cluster_domain": "cluster.local",
+  "cluster_dns": "10.96.0.10",
+  "lookups": {
+    "short": {
+      "input": "inventory",
+      "resolver": "192.0.2.53",
+      "qnames": [
+        "inventory.node.example.test.",
+        "inventory."
+      ],
+      "rcode": "NXDOMAIN",
+      "answers": []
+    },
+    "qualified": {
+      "input": "inventory.stock.svc.cluster.local.",
+      "resolver": "192.0.2.53",
+      "qnames": [
+        "inventory.stock.svc.cluster.local."
+      ],
+      "rcode": "NXDOMAIN",
+      "answers": []
+    },
+    "direct": {
+      "input": "inventory.stock.svc.cluster.local.",
+      "resolver": "10.96.0.10",
+      "qnames": [
+        "inventory.stock.svc.cluster.local."
+      ],
+      "rcode": "NOERROR",
+      "answers": [
+        "10.96.42.17"
+      ]
+    }
+  }
+}
