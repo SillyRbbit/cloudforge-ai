@@ -30,7 +30,7 @@ Before backup, the command signs in to a private production build of the source 
 
 The browser checks the submitted result heading, score, total and submitted status. For the unfinished draft it checks that the original answer is visible and selected, the deadline matches and the submit control is available. It never presses that control. A separate API comparison after browsing checks the original enrollment, pinned release and both saved attempts, including their revisions, questions, answers, scores and absolute deadlines.
 
-The command cleans up its temporary profiles, builds, bundle, databases and servers. It prints stage outcomes and exits nonzero on failure. It uses no saved login, screenshots, traces or retained browser report. The PostgreSQL API rehearsal below and verification of a personal backup are separate procedures.
+The command cleans up its temporary profiles, builds, bundle, databases and servers. It prints stage outcomes and exits nonzero on failure. It uses no saved login, screenshots, traces or retained browser report. These rehearsals use synthetic data. A personal backup requires its own recovery check.
 
 Run the opt-in browser fault and cleanup tests with `.venv/bin/python -m pytest -q tests/recovery/test_browser_rehearsal.py`.
 
@@ -48,7 +48,17 @@ The source API creates the same synthetic owner, AI-103 revision 1 enrollment, g
 
 A pass requires a fresh sign-in as the same owner, the original enrollment and pinned lesson, and both original attempt links. The submitted grade, saved draft answer, revisions and absolute deadlines must match. Stage output identifies where a failure occurred. Normal completion, failure and handled interruption clean up the run-owned container and temporary workspace. After a hard kill or an unavailable Docker daemon, an interrupted container can remain; cleanup errors identify the rehearsal container by name.
 
-This mode verifies the PostgreSQL API. Use `--browser` separately for SQLite browser recovery. The opt-in PostgreSQL tests use the same local prerequisites.
+### Reopen PostgreSQL-backed bookmarks in Chromium
+
+With the same Docker prerequisites and the installed browser dependencies described above, run both flags together.
+
+```sh
+.venv/bin/python -m scripts.rehearse_recovery --postgres --browser
+```
+
+Chromium captures **Open result** and **Resume practice** from the source enrollment before backup. After the source database and registry are removed, the archived API checks its active PostgreSQL database name. The rehearsal checks the archived frontend’s compiled API rewrite, then signs in through the visible form in a fresh browser context. Each original bookmark must show the expected work on open and reload. The API then compares the pinned enrollment and both attempts with the evidence saved before backup.
+
+Run the PostgreSQL regression suite with the command below. To run its database-only cases on a machine without Chromium, append `-k 'not postgres_browser'`.
 
 ```sh
 .venv/bin/python -m pytest -q tests/recovery/test_postgres_rehearsal.py
