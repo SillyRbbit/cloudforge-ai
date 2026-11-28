@@ -20,6 +20,7 @@ In the enrolled revision 1 **Course overview**, find the lesson in **Study path*
 
 | Lesson | Exercise |
 | --- | --- |
+| Select providers and their configurations | Which provider will Terraform use? |
 | Initialize, validate and review a plan | Compare Terraform plans |
 | Apply deliberately and verify cleanup | Which plan actually ran? |
 | Compose modules through explicit interfaces | Trace a Terraform module |
@@ -27,6 +28,18 @@ In the enrolled revision 1 **Course overview**, find the lesson in **Study path*
 | Reconcile drift without discarding ownership | What will the next plan propose? |
 
 Make a prediction and reveal the evidence or reasoning. Reset to try again, or close the exercise to continue reading. Returning to the lesson starts with the exercise collapsed and its choices empty. Only the local app is required. **Mark as studied** and **Start practice** remain separate actions below the exercise. The catalog’s **View setup guide** also offers the plan comparison, module trace, and sensitive-value exercise before and after enrollment.
+
+### Which provider will Terraform use?
+
+From the enrolled revision 1 **Study path**, open **Select providers and their configurations**. Below the sources, choose **Which provider will Terraform use?** Read the supplied excerpts, make a prediction in each case, and open **Show reasoning** beneath that question. Both initialization cases start with the original lock file. The available versions in the upgrade case are hypothetical.
+
+| Prediction | Excerpt to inspect | Reasoning |
+| --- | --- | --- |
+| Which version does ordinary `terraform init` retain? | The supplied `.terraform.lock.hcl` entry | The locked `5.20.2` satisfies `~> 5.20.0`. |
+| Which version does `terraform init -upgrade` choose? | The provider requirement and hypothetical candidates `5.20.2`, `5.20.3`, `5.21.0` | The newest allowed candidate is `5.20.3`. The upper bound excludes `5.21.0`. |
+| Which provider and region does the archive bucket use? | The resource’s `provider = aws.secondary` and AWS block with `alias = "secondary"` | That configuration selects `us-west-2`. The default and aliased configurations share the selected `hashicorp/aws` provider version. |
+
+**Reset predictions** clears all three choices, closes the reasoning, and returns focus to the first choice. The exercise uses unexecuted teaching excerpts from the [reviewed provider lesson](../packages/certifications/hashicorp/terraform-associate/004/r1/blobs/a8325fad1a55f6dcae7a67a153092207f427ab9397d64ca6be4b48405c4a53e2). Learners need only the local app.
 
 ### What will the next plan propose?
 
