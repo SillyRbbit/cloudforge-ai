@@ -1,3 +1,9 @@
+# GitHub-hosted pull request CI · November 27, 2026
+
+Pull-request verification, all four browser shards and the browser gate use standard GitHub-hosted Ubuntu 24.04. Pushes to main use the repository-scoped CloudForge Linux runner for full verification or the matching-tree smoke path. Required check names, shard selection and exact-head merge evidence are preserved.
+
+All 35 Python CI evidence tests, actionlint 1.7.12 with the registered self-hosted label and the whitespace check passed locally. The earlier hosted run for PR #44 completed in 7m45s. It is a baseline for comparison. The pull request's GitHub Actions run records verification of the new routing.
+
 # Did my container restart, or was my Pod replaced?
 
 **CKA workloads-04 · verified on the dedicated cluster, 2026-11-27.** Open the saved run and choose **Inspect readiness evidence** to compare both Pods before and after the first incident. The Deployments lesson and workloads-04 objective map also offer **Open Pod incident lab**. [Saved live run](http://127.0.0.1:3076/#pod-lab/e28a4a6e-f391-4419-bb56-256d5183b9b8) · [Learner and terminal guide](labs/cka-local/pod-incidents/README.md)
