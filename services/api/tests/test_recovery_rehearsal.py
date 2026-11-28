@@ -49,7 +49,8 @@ def test_roundtrip_offline_source_and_personal_configuration(private_tmp, tmp_pa
     assert capsys.readouterr().out.splitlines() == [
         "PASS Synthetic owner, enrollment, result and draft", "PASS Bundle integrity",
         "PASS Restore", "PASS Archived API and fresh sign-in", "PASS Enrollment and pinned registry lesson",
-        "PASS Historical result", "PASS Draft continuity",
+        "PASS Historical result", "PASS Draft continuity", "PASS API coach continuity",
+        "PASS API study-plan continuity", "PASS Stored active coach session ID, enrollment and scope",
     ]
     assert list(private_tmp.iterdir()) == []
     assert sentinel.read_bytes() == b"personal fixture"
@@ -60,6 +61,10 @@ def test_roundtrip_offline_source_and_personal_configuration(private_tmp, tmp_pa
     ("unavailable API", "Archived API and fresh sign-in"),
     ("changed score", "Historical result"),
     ("lost answer", "Draft continuity"),
+    ("wrong active activity", "API coach continuity"),
+    ("moved block", "API study-plan continuity"),
+    ("missing block", "API study-plan continuity"),
+    ("wrong saved scope", "Stored active coach session ID, enrollment and scope"),
 ])
 def test_rejects_broken_restored_copy(private_tmp, monkeypatch, capsys, fault, stage):
     original = rehearsal.backup
@@ -76,11 +81,17 @@ def test_rejects_broken_restored_copy(private_tmp, monkeypatch, capsys, fault, s
             (app / "services/api/cloudforge/main.py").unlink()
         else:
             with closing(sqlite3.connect(data / rehearsal.LEARNER)) as db:
-                if fault == "changed score":
-                    count = db.execute("UPDATE attempts SET score = (score = 0) WHERE status = 'submitted'").rowcount
-                else:
-                    count = db.execute("UPDATE attempts SET responses = '{}' WHERE status = 'in_progress'").rowcount
-                assert count == 1
+                mutations = {
+                    "changed score": "UPDATE attempts SET score = (score = 0) WHERE status = 'submitted'",
+                    "lost answer": "UPDATE attempts SET responses = '{}' WHERE status = 'in_progress'",
+                    "wrong active activity": """UPDATE coach_sessions SET state =
+                        json_set(state, '$.activity.href', '#other-synthetic-lesson') WHERE status = 'active'""",
+                    "moved block": "UPDATE coach_blocks SET scheduled_date = date(scheduled_date, '+1 day')",
+                    "missing block": "DELETE FROM coach_blocks",
+                    "wrong saved scope": """UPDATE coach_sessions SET state =
+                        json_set(state, '$.scope', 'vision') WHERE status = 'active'""",
+                }
+                assert db.execute(mutations[fault]).rowcount == 1
                 db.commit()
 
     monkeypatch.setattr(rehearsal, "backup", damage_after_restore)
@@ -88,6 +99,8 @@ def test_rejects_broken_restored_copy(private_tmp, monkeypatch, capsys, fault, s
     output = capsys.readouterr()
     assert output.err == f"FAIL {stage}\n"
     assert f"PASS {stage}\n" not in output.out
+    if stage.startswith(("API ", "Stored ")):
+        assert "PASS Draft continuity\n" in output.out
     assert list(private_tmp.iterdir()) == []
 
 
