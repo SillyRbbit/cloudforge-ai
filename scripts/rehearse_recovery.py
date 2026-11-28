@@ -1,4 +1,4 @@
-"""Reopen synthetic learner work through an API restored from a fresh SQLite backup."""
+"""Reopen synthetic learner work through an API restored from a fresh backup."""
 import argparse
 from contextlib import ExitStack, contextmanager
 import os
@@ -15,9 +15,10 @@ import time
 import httpx
 
 if __package__:
-    from . import recovery_browser
+    from . import recovery_browser, recovery_postgres
 else:  # Also support direct invocation of this script.
     import recovery_browser
+    import recovery_postgres
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -197,12 +198,15 @@ def backup(env, *args):
     command([str(ROOT / "scripts/backup_recovery.py"), *args], ROOT, env)
 
 
-def rehearse(browser=False):
-    with tempfile.TemporaryDirectory(prefix="cloudforge-rehearsal-") as temporary:
+def rehearse(browser=False, postgres=False):
+    with tempfile.TemporaryDirectory(prefix="cloudforge-rehearsal-") as temporary, ExitStack() as lifetime:
         workspace = Path(temporary).resolve()
         data = workspace / "source"
         data.mkdir(mode=0o700)
         env = environment(workspace, data)
+        pg = lifetime.enter_context(recovery_postgres.disposable_server(workspace)) if postgres else None
+        if pg:
+            env.update(pg.environment(pg.source))
         credentials = {"email": "owner@example.test", "password": secrets.token_urlsafe(32)}
         with ExitStack() as source:
             if browser:
@@ -222,7 +226,8 @@ def rehearse(browser=False):
         # The source API has exited and both one-shot writers have completed.
         bundle = workspace / "bundle"
         with stage("Bundle integrity"):
-            backup(env, "create", bundle, "--sqlite", data / LEARNER, "--registry", data / REGISTRY,
+            engine_args = ["--postgres"] if pg else ["--sqlite", data / LEARNER]
+            backup(env, "create", bundle, *engine_args, "--registry", data / REGISTRY,
                    "--app-root", ROOT, "--writers-stopped")
             backup(env, "verify", bundle)
         destination = workspace / "restored"
@@ -231,10 +236,19 @@ def rehearse(browser=False):
         with stage("Restore"):
             backup(env, "restore", bundle, destination)
             shutil.rmtree(data)
-            require((restored / LEARNER).is_file() and (restored / REGISTRY).is_file())
+            learner_file = "learner.dump" if pg else LEARNER
+            require((restored / learner_file).is_file() and (restored / REGISTRY).is_file())
+        if pg:
+            with stage("PostgreSQL dump restored into a new empty database"):
+                pg.restore(restored / "learner.dump")
+            with stage("Source PostgreSQL database and registry unavailable"):
+                pg.retire_source()
+                require(not data.exists())
 
         with ExitStack() as resources:
             restored_env = environment(workspace, restored)
+            if pg:
+                restored_env.update(pg.environment(pg.target))
             if browser:
                 web = resources.enter_context(recovery_browser.listener())
                 restored_env["CLOUDFORGE_ALLOWED_ORIGINS"] = recovery_browser.origin(web)
@@ -264,21 +278,24 @@ def interrupt(_signum, _frame):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--browser", action="store_true", help="Also reopen both bookmarks in installed Chromium")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--postgres", action="store_true", help="Rehearse API recovery with disposable PostgreSQL 16")
+    modes.add_argument("--browser", action="store_true", help="Also reopen both bookmarks in installed Chromium")
     args = parser.parse_args(argv)
+    engine = "PostgreSQL" if args.postgres else "SQLite"
     previous = signal.signal(signal.SIGTERM, interrupt)
     try:
-        rehearse(args.browser)
-    except (RehearsalError, recovery_browser.BrowserError) as error:
+        rehearse(browser=args.browser, postgres=args.postgres)
+    except (RehearsalError, recovery_browser.BrowserError, recovery_postgres.PostgresError) as error:
         print(f"FAIL {error}", file=sys.stderr)
         return 1
     except KeyboardInterrupt:
-        print("Interrupted SQLite rehearsal", file=sys.stderr)
+        print(f"Interrupted {engine} rehearsal", file=sys.stderr)
         return 130
     finally:
         signal.signal(signal.SIGTERM, previous)
     scope = "API and browser" if args.browser else "API"
-    print(f"SQLite {scope} recovery passed using synthetic data.")
+    print(f"{engine} {scope} recovery passed using synthetic data.")
     return 0
 
 
