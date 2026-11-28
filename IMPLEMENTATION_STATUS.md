@@ -1,3 +1,22 @@
+## Offline runbook assistant capstone
+
+The [capstone walkthrough](labs/ai_local/runbook_assistant/README.md) uses nine fictional runbook passages, seven questions, and independent reference judgments. The deterministic extractive pipeline reuses the existing lexical ranker and citation scorer. It quotes qualifying sentences from one passage. Both configurations use the same cutoff and two-term sentence threshold.
+
+```sh
+python3 -m labs.ai_local.runbook_assistant --compare --k 3
+python3 -m labs.ai_local.runbook_assistant --config body-only --case resume --k 3
+python3 -m labs.ai_local.runbook_assistant --case resume --k 3 --title-weight 1
+PYTHONHASHSEED=1 python3 -S -m labs.ai_local.runbook_assistant --compare --k 3 --json
+PYTHONHASHSEED=2 python3 -S -m labs.ai_local.runbook_assistant --compare --k 3 --json
+python3 -S -m unittest discover -s labs/ai_local/runbook_assistant -v
+python3 -S -m unittest discover -s labs/ai_local/retrieval_eval
+python3 -S -m unittest discover -s labs/ai_local/citation_eval
+```
+
+At `k=3`, raising the title weight from 0 to 2 increased pooled citation precision and grounded coverage from 3/6 to 4/6. Recall stayed at 6/6 and correct answer decisions at 6/7. For `resume`, both rankings retrieved the relevant checkpoint, but title weighting changed the answer from the checkpoint's resume instruction to the shift tally's counting instruction. Citation precision and grounded coverage both fell from 1/1 to 0/1 for that question. An independent count from the source sentences and titles confirmed that the tally matched two terms in both fields, giving scores 2 and 6 at weights 0 and 2. The checkpoint matched three body terms and no title terms, giving score 3 at both weights. Weight 1 put the tally first as well, at 4 to 3.
+
+All six capstone tests and all 12 tests for the reused labs passed with site packages disabled. The comparison JSON was byte-identical under the two hash seeds. The synthetic `alarm` case shows the limitation of quoting one passage, with both relevant passages retrieved and only one of two required claims covered. The `retention` case shows the limitation of lexical abstention, since a qualifying sentence can fail to answer the question.
+
 ## Offline citation evaluation lab
 
 The [walkthrough](labs/ai_local/citation_eval/README.md) compares two prewritten answers for each of six synthetic reel-booth questions against explicit claim–passage labels. Local execution with Python 3.12.1 produced these pooled counts.
