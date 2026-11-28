@@ -20,6 +20,7 @@ In the enrolled revision 1 **Course overview**, find the lesson in **Study path*
 
 | Lesson | Exercise |
 | --- | --- |
+| Describe the system before changing it | What actually changed at Cedar? |
 | Select providers and their configurations | Which provider will Terraform use? |
 | Initialize, validate and review a plan | Compare Terraform plans |
 | Apply deliberately and verify cleanup | Which plan actually ran? |
@@ -34,6 +35,12 @@ In the enrolled revision 1 **Course overview**, find the lesson in **Study path*
 | Organize workspaces and govern changes | What does the project actually share? |
 
 Make a prediction and reveal the evidence or reasoning. Reset to try again, or close the exercise to continue reading. Returning to the lesson starts with the exercise collapsed and its choices empty. Only the local app is required. **Mark as studied** and **Start practice** remain separate actions below the exercise. The catalog’s **View setup guide** also offers the plan comparison, module trace, and sensitive-value exercise before and after enrollment.
+
+### What actually changed at Cedar?
+
+In the enrolled revision 1 **Study path**, open **Describe the system before changing it → Open lesson → What actually changed at Cedar?** Read the reviewed commit and choose what you could report about the two kiosks. Open **Show reasoning** to see the explanation and the next record. Repeat for the plan and the partial apply. Compare the last observed shop label at each step and decide what still needs a DNS readback.
+
+All three records and their outcomes are fictional. Learners need only the local app. **Reset predictions** takes you back to the commit and focuses the first choice. Closing the exercise or leaving the lesson also clears your choices. [Reviewed Cedar worked example](../packages/certifications/hashicorp/terraform-associate/004/r1/blobs/7885eaeb72ff5647c2f8e62029d5acf56124699986a69f07065583a9cf75af3b)
 
 ### Can this HCP run apply?
 

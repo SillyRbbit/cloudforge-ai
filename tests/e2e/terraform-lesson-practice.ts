@@ -9,11 +9,14 @@ import { exerciseCleanup, openFreshCleanup } from './terraform-apply-cleanup';
 import { exerciseConditionOutcomes, openFreshConditions } from './terraform-condition-outcomes';
 import { exerciseDrift, openFreshDrift } from './terraform-drift-decisions';
 import { exerciseProviderSelection, openFreshProviderSelection } from './terraform-provider-selection';
+import { exerciseIacEvidence, openFreshIacEvidence } from './terraform-iac-evidence';
 import { exerciseHcpRun, openFreshHcpRun } from './terraform-hcp-run-practice';
 import { exerciseBackendLocking, openFreshBackendLocking } from './terraform-backend-locking';
 import { exerciseImport, openFreshImport } from './terraform-import-decisions';
 
 export const lessonExercises = [
+  { id: 'iac-foundations', lesson: 'Describe the system before changing it', action: 'What actually changed at Cedar?',
+    exercise: exerciseIacEvidence, reopen: openFreshIacEvidence },
   { id: 'hcp-runs', lesson: 'Trace a controlled HCP Terraform run', action: 'Can this HCP run apply?',
     exercise: exerciseHcpRun, reopen: openFreshHcpRun },
   { id: 'backend-locking', lesson: 'Choose state storage and protect concurrent work', action: 'Who holds the lock, and where is the state?',
@@ -81,7 +84,7 @@ export async function exerciseSyllabus(page: Page, database: string, mobile: boo
     expect(await page.evaluate(() => performance.timeOrigin)).toBe(documentStart);
     await navigation.click();
   }
-  await reader.getByRole('article', { name: 'Describe the system before changing it' }).getByRole('button', { name: 'Open lesson' }).click();
+  await reader.getByRole('article', { name: 'Keep intent, bindings and observations separate', exact: true }).getByRole('button', { name: 'Open lesson' }).click();
   await expect(reader.getByRole('button', { name: 'Mark as studied' })).toBeVisible();
   await expect(exerciseButtons).toHaveCount(0);
   await navigation.click();
