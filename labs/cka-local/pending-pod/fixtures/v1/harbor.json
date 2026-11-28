@@ -1,0 +1,16 @@
+{
+  "id": "harbor",
+  "revision": 1,
+  "pod": {"name": "study/inventory-api", "request_m": 750, "required_key": "disk", "allowed_values": ["ssd"]},
+  "nodes": [
+    {"name": "quay", "labels": {"disk": "ssd"}, "allocatable_m": 2000, "assigned_m": {"ledger": 1250, "index-job": 250}, "usage_m": 180},
+    {"name": "jetty", "labels": {"disk": "hdd"}, "allocatable_m": 2000, "assigned_m": {"reports": 600}, "usage_m": 220}
+  ],
+  "note": "The API needs its full request and an SSD. Both batch workloads listed in the change options can finish independently.",
+  "event": "Warning  FailedScheduling  default-scheduler  0/2 nodes are available: 1 Insufficient cpu, 1 node(s) didn't match Pod's node affinity/selector.",
+  "changes": [
+    {"kind": "sample", "node": "quay", "usage_m": 80},
+    {"kind": "finish", "node": "quay", "workload": "index-job"},
+    {"kind": "finish", "node": "jetty", "workload": "reports"}
+  ]
+}
