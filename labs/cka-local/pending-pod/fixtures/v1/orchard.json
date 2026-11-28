@@ -1,0 +1,16 @@
+{
+  "id": "orchard",
+  "revision": 1,
+  "pod": {"name": "study/inventory-api", "request_m": 600, "required_key": "pool", "allowed_values": ["legacy-api"]},
+  "nodes": [
+    {"name": "grove", "labels": {"pool": "east-api"}, "allocatable_m": 1800, "assigned_m": {"search": 1200}, "usage_m": 290},
+    {"name": "ridge", "labels": {"pool": "west-api"}, "allocatable_m": 2400, "assigned_m": {"cache": 1000, "batch-job": 400}, "usage_m": 370}
+  ],
+  "note": "This API is approved to run in either east-api or west-api. Its deployment still requests the retired legacy-api pool.",
+  "event": "Warning  FailedScheduling  default-scheduler  0/2 nodes are available: 2 node(s) didn't match Pod's node affinity/selector.",
+  "changes": [
+    {"kind": "finish", "node": "ridge", "workload": "batch-job"},
+    {"kind": "placement", "allowed_values": ["east-api", "west-api"]},
+    {"kind": "placement", "allowed_values": ["west-api"]}
+  ]
+}
