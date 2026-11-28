@@ -25,10 +25,21 @@ In the enrolled revision 1 **Course overview**, find the lesson in **Study path*
 | Apply deliberately and verify cleanup | Which plan actually ran? |
 | Compose modules through explicit interfaces | Trace a Terraform module |
 | Protect secrets beyond terminal redaction | Where does the sensitive value go? |
+| Choose state storage and protect concurrent work | Who holds the lock, and where is the state? |
 | Reconcile drift without discarding ownership | What will the next plan propose? |
 | Adopt existing objects and inspect a failure | What did the import change? |
 
 Make a prediction and reveal the evidence or reasoning. Reset to try again, or close the exercise to continue reading. Returning to the lesson starts with the exercise collapsed and its choices empty. Only the local app is required. **Mark as studied** and **Start practice** remain separate actions below the exercise. The catalog’s **View setup guide** also offers the plan comparison, module trace, and sensitive-value exercise before and after enrollment.
+
+### Who holds the lock, and where is the state?
+
+In the enrolled revision 1 **Study path**, open **Choose state storage and protect concurrent work**, then choose **Who holds the lock, and where is the state?** Read the evidence above each question, select a prediction, and open its **Show reasoning** disclosure. All records are fictional. The local app supplies the command excerpts and readback. The example binding, `example_depot.main → depot-47`, comes from the course’s public import example. [Reviewed import example](../packages/certifications/hashicorp/terraform-associate/004/r1/blobs/cb0c7518a2644e4e47d9456406b2457aac0108d494b184a43bb85ee9d58ec94c) · [Reviewed backend lesson](../packages/certifications/hashicorp/terraform-associate/004/r1/blobs/51318ecbcce8703c6d9ddb10f027bdb1953fac50593fe11400f47aac4f24c8c1)
+
+- In the shared-lock packet, identify the holder from Run B’s report. The packet ends with Run A still applying.
+- In the independent migration packet, compare the local binding with the intended S3 destination. Decide what a successful `terraform init -reconfigure` establishes.
+- For the owner’s acceptance decision, choose the evidence you would require. Reveal the fictional destination readback and compare both the resource address and the object ID with the verified backup.
+
+Use **Reset predictions** to clear all three choices, close the disclosures, and focus the first choice. Closing the exercise or leaving the lesson also clears it.
 
 ### What did the import change?
 

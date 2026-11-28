@@ -1,3 +1,23 @@
+## Offline citation evaluation lab
+
+The [walkthrough](labs/ai_local/citation_eval/README.md) compares two prewritten answers for each of six synthetic reel-booth questions against explicit claim–passage labels. Local execution with Python 3.12.1 produced these pooled counts.
+
+| Candidate | Supported citation pairs | Grounded required claims | Correct answer-or-abstain decisions |
+| --- | --- | --- | --- |
+| A | 3/6 | 3/7 | 5/6 |
+| B | 6/7 | 6/7 | 5/6 |
+
+```sh
+python3 -m labs.ai_local.citation_eval --compare
+python3 -m labs.ai_local.citation_eval --case handoff
+python3 -m labs.ai_local.citation_eval --case expiry
+python3 -m labs.ai_local.citation_eval --case lamp
+python3 -m labs.ai_local.citation_eval --case lamp --responses "$edit_dir/lamp.json"
+python3 -S -m unittest discover -s labs/ai_local/citation_eval -v
+```
+
+Executed the walkthrough’s temporary-copy exercise verbatim. Replacing the lamp answer B’s unrelated R2 citation with a repeated R4 changed precision from 1/2 to 1/1. Grounded coverage and abstention accuracy both stayed at 1/1. On handoff, A grounded the reel instruction but omitted the ticket instruction, giving 1/1 precision and 1/2 coverage. All six focused tests passed, including deduplication, pooled counts, abstention, uncited and partially supported answers, and invalid fixture references. The evidence covers the supplied synthetic labels. Independent human review and scoring arbitrary prose are outside the recorded verification.
+
 # GitHub-hosted pull request CI · November 27, 2026
 
 Pull-request verification, all four browser shards and the browser gate use standard GitHub-hosted Ubuntu 24.04. Pushes to main use the repository-scoped CloudForge Linux runner for full verification or the matching-tree smoke path. Required check names, shard selection and exact-head merge evidence are preserved.
@@ -884,6 +904,10 @@ The standalone [Service DNS snapshot exercise](labs/cka-local/service-dns/README
 ## Why is this volume claim still Pending? · CKA storage-01
 
 The standalone [Pending PVC snapshot exercise](labs/cka-local/pending-pvc/README.md) includes two author-reviewed synthetic v1 cases. Nine offline tests passed on SSD base `d20a6a0`, covering 120 diagnosis, evidence and action combinations. Both effective paths verified the original PVC-to-PV binding. Waiting with an explicitly pinned consumer withheld the follow-up, and choosing a released PV for an older same-name claim failed the separate UID check. All verification used local fixtures.
+
+## Why isn’t this HTTPRoute serving traffic? · CKA networking-04
+
+The standalone [HTTPRoute status snapshot exercise](labs/cka-local/httproute-status/README.md) includes two author-reviewed synthetic v1 cases. Nine offline tests passed on SSD base `654d7ed`, including all 96 diagnosis, condition and repair combinations. Both narrow repairs scored 3/3. Tests distinguished a working but overly broad listener change from an ineffective grant in the route namespace, rejected stale status, and checked that both fresh parent conditions still require a separate HTTP request to establish application access.
 
 ## Previous release — Does my draft fix this connection?
 
@@ -1840,6 +1864,12 @@ npm exec --yes --package=node@24.22.3 -- node --test tests/ci/e2e-isolation.test
 CLOUDFORGE_TEST_BUILT_WEB_DIR=apps/web npm exec --yes --package=node@24.22.3 -- node --test tests/ci/e2e-concurrency.test.mjs
 python3 -m unittest discover -s tests/ci
 ```
+
+### Terraform backend locking and state migration · November 28, 2026
+
+The enrolled 004 revision 1 lesson `backend-locking` now offers **Who holds the lock, and where is the state?** Its two fictional packets cover a live lock holder and the evidence needed to accept a migration. The second packet withholds the destination readback until the learner reveals the third decision. The browser only displays supplied records. No Terraform command ran, and no S3 backend or lock was accessed. [Demo and public lesson sources](docs/TERRAFORM_COURSE.md#who-holds-the-lock-and-where-is-the-state)
+
+The production build, application and focused browser TypeScript checks passed. Deterministic package verification and the required-review audit returned the original manifest SHA-256 `7b8ed497d35585814a1ddfd93b7ee632d3795df0f2850ab1d967abe59e774266`. Both Terraform browser specs passed, 10 tests in 59.0 seconds. Desktop Chromium and an emulated Pixel 7 opened the lesson through the real revision 1 syllabus with disposable accounts, registries and loopback ports. The tests checked the three interpretations, keyboard focus, mobile reading order, reset, close, and a fresh exercise after same-document navigation. Exercise controls sent zero writes and preserved the learner-table digest. API readbacks confirmed the saved answer, original deadline, grade, scheduled study date and active work. Explicitly synthetic progress projections tested a revision 1 enrollment offered revision 99 and exclusion for a future enrollment. The production harness retained diagnostics in `work/e2e/run-yQBTMG/diagnostics/` in this worktree.
 
 ## Offline lexical retrieval lab
 
