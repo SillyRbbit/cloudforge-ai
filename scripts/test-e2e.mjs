@@ -10,20 +10,39 @@ import { options, prepareWeb, configureBuild, testEnvironment } from './e2e/work
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
-function signalGroup(child, signal) {
-  if (!child.pid) return false;
-  try { process.kill(-child.pid, signal); return true; }
-  catch (error) { if (error.code === 'ESRCH') return false; throw error; }
+function groupExists(pid) {
+  try {
+    process.kill(-pid, 0);
+    return true;
+  } catch (error) {
+    if (error.code === 'ESRCH') return false;
+    // Darwin can report EPERM while the last child is waiting to be reaped.
+    // Keep tracking the group until the kernel reports that it is gone.
+    if (error.code === 'EPERM') return true;
+    throw error;
+  }
 }
 
-async function stop(children) {
-  let groups = [...children].filter(child => signalGroup(child, 'SIGTERM'));
-  const deadline = performance.now() + 4000;
-  while (groups.length && performance.now() < deadline) {
-    await delay(50);
-    groups = groups.filter(child => signalGroup(child, 0));
+export async function stopGroup(pid) {
+  for (const signal of ['SIGTERM', 'SIGKILL']) {
+    let denied;
+    try {
+      process.kill(-pid, signal);
+    } catch (error) {
+      if (error.code === 'ESRCH') return;
+      if (error.code !== 'EPERM') throw error;
+      denied = error;
+    }
+
+    const deadline = performance.now() + 4000;
+    for (;;) {
+      if (!groupExists(pid)) return;
+      if (performance.now() >= deadline) break;
+      await delay(50);
+    }
+    if (denied) throw new Error(`${signal} to process group ${pid}: ${denied.message}`, { cause: denied });
   }
-  for (const child of groups) signalGroup(child, 'SIGKILL');
+  throw new Error(`Process group ${pid} still exists after SIGKILL`);
 }
 
 export async function runTests(args, serveOnly = false) {
@@ -50,9 +69,9 @@ export async function runTests(args, serveOnly = false) {
   const startupTimer = setTimeout(() => controller.abort(new Error('Browser-test startup timed out.')), config.timeout);
   function launch(command, argv, env, cwd, service, stdio) {
     const child = spawn(command, argv, { cwd, env, detached: true, stdio: stdio ?? (service ? ['pipe', 'pipe', log] : 'inherit') });
-    children.add(child);
+    if (child.pid) children.add(child);
     child.once('exit', () => {
-      if (!signalGroup(child, 0)) children.delete(child);
+      if (!groupExists(child.pid)) children.delete(child);
     });
     child.on('error', err => controller.abort(err));
     if (service) {
@@ -131,9 +150,18 @@ export async function runTests(args, serveOnly = false) {
     testsEnd = performance.now();
     closing = true;
     clearTimeout(startupTimer);
-    await stop(children);
-    rmSync(temp, { recursive: true, force: true });
-    rmSync(join(run, 'runtime'), { recursive: true, force: true });
+    const stopped = await Promise.allSettled([...children].map(child => stopGroup(child.pid)));
+    const failures = stopped.filter(result => result.status === 'rejected');
+    if (failures.length) {
+      exitCode = 1;
+      for (const { reason } of failures) {
+        console.error(reason.message);
+        writeSync(log, reason.message + '\n');
+      }
+    } else {
+      rmSync(temp, { recursive: true, force: true });
+      rmSync(join(run, 'runtime'), { recursive: true, force: true });
+    }
     closeSync(log);
     const timings = { buildMs: buildMs ?? null, startupMs: Math.round((readyAt ?? testsEnd) - started),
       testMs: testsAt === undefined ? null : Math.round(testsEnd - testsAt), exitCode };
