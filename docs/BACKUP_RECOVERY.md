@@ -30,9 +30,29 @@ Before backup, the command signs in to a private production build of the source 
 
 The browser checks the submitted result heading, score, total and submitted status. For the unfinished draft it checks that the original answer is visible and selected, the deadline matches and the submit control is available. It never presses that control. A separate API comparison after browsing checks the original enrollment, pinned release and both saved attempts, including their revisions, questions, answers, scores and absolute deadlines.
 
-The command cleans up its temporary profiles, builds, bundle, databases and servers. It prints stage outcomes and exits nonzero on failure. It uses no saved login, screenshots, traces or retained browser report. PostgreSQL and recovery of a personal backup require separate rehearsals.
+The command cleans up its temporary profiles, builds, bundle, databases and servers. It prints stage outcomes and exits nonzero on failure. It uses no saved login, screenshots, traces or retained browser report. The PostgreSQL API rehearsal below and verification of a personal backup are separate procedures.
 
 Run the opt-in browser fault and cleanup tests with `.venv/bin/python -m pytest -q tests/recovery/test_browser_rehearsal.py`.
+
+## Run a synthetic PostgreSQL recovery rehearsal
+
+Run this from the repository root with the project’s Python dependencies (including psycopg), a local Docker Unix socket and a cached `postgres:16` image.
+
+```sh
+.venv/bin/python -m scripts.rehearse_recovery --postgres
+```
+
+The command creates a uniquely named container with a temporary data filesystem and a dynamically assigned loopback port. It uses the cached image’s own `pg_dump` and `pg_restore`. It generates a database password for this run and uses a private libpq password file for the host API. No database URL, credentials, existing database or input bundle is required. A missing prerequisite exits nonzero. The command does not pull an image.
+
+The source API creates the same synthetic owner, AI-103 revision 1 enrollment, graded result and unfinished draft as the SQLite rehearsal. Once its writers stop, the backup CLI takes a PostgreSQL snapshot and includes the SQLite certification registry. The rehearsal verifies and extracts the bundle and imports the dump in a single transaction into a separately named database freshly created from `template0`. Database creation refuses an existing target. It drops the source database and removes its registry before starting the archived API with the restored stores.
+
+A pass requires a fresh sign-in as the same owner, the original enrollment and pinned lesson, and both original attempt links. The submitted grade, saved draft answer, revisions and absolute deadlines must match. Stage output identifies where a failure occurred. Normal completion, failure and handled interruption clean up the run-owned container and temporary workspace. After a hard kill or an unavailable Docker daemon, an interrupted container can remain; cleanup errors identify the rehearsal container by name.
+
+This mode verifies the PostgreSQL API. Use `--browser` separately for SQLite browser recovery. The opt-in PostgreSQL tests use the same local prerequisites.
+
+```sh
+.venv/bin/python -m pytest -q tests/recovery/test_postgres_rehearsal.py
+```
 
 ## What the bundle preserves
 
