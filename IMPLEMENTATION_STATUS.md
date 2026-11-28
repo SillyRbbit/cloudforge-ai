@@ -1886,3 +1886,15 @@ python3 -S -m unittest discover -s labs/ai_local/retrieval_eval -v
 At title weight 2, mean Recall@1 increased from 0.583 to 0.750 and MRR@1 from 0.667 to 0.833. Mean Recall@3 was 1.000 for both rankings. MRR@3 increased from 0.833 to 0.917. The relevant procedures for `label` and `color` each moved from second to first. For `resume`, the restart procedure fell to second. Reading the passages by hand confirmed that the shift report matched one body term and two title terms, scoring 5 at weight 2. The restart procedure matched all three body terms and no title terms, scoring 3. Weight 1 tied the scores, which favored P01 by ID. Weight 0 restored P02 to first place.
 
 All six focused tests passed with Python site packages disabled. They covered hand-calculated metrics, multiple relevant passages, results below the cutoff, ties, empty results, invalid arguments, duplicate IDs, missing judgment targets and the real query trace.
+
+### CKA workloads-03 · HPA decision snapshot exercise
+
+[Walkthrough and launch command](labs/cka-local/hpa-decision/README.md). Two reviewed revision 1 synthetic packets distinguish a raw recommendation of five capped at three from an unavailable CPU utilization metric with a retained target of three. After the effective repair, each follow-up shows five desired and three observed ready. All 10 local Python tests passed, including both CLI paths, a failed repair and retry, swapped repairs, missing requests despite fresh samples, and rounding. Verification used offline fixtures only.
+
+### CKA cluster-04 · Drain budget snapshot exercise
+
+[Walkthrough and fixture review](labs/cka-local/drain-budget/README.md). Two revision 1 offline packets cover an integer minimum of two and a 100% availability requirement. The first separates Pod recovery from the later positive eviction allowance. The second shows the required healthy count rising to four after an approved scale-up, leaving zero allowed disruptions. All 10 local Python tests passed across fixture consistency, independent grading and terminal flows, including early retry and direct deletion. Both packets retain a synthetic 429 response. Neither records a completed drain.
+
+### CKA cluster-01 · ServiceAccount Pod access snapshot exercise
+
+[Walkthrough and fixture review](labs/cka-local/rbac-access/README.md). Two revision 1 offline packets reproduce a synthetic collection GET denial from either a wrong subject namespace or a missing list verb. Learners predict six access decisions before reviewing their proposed repair. Nine local Python tests passed, including both narrow repairs, swapped repairs, a retained unintended subject, cluster-wide overgrant, and retry from the original packet. Verification used local fixtures and terminal input.
