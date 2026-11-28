@@ -153,3 +153,18 @@ for (const mobile of [false, true]) {
       });
   });
 }
+
+test('a native objective bookmark wins over a pending lab navigation', async ({ page, coachApp }) => {
+  await setupOwner(page, coachApp.url);
+  await page.goto(coachApp.url + '/#lesson/cka-deployments');
+  await button(page, 'Open Pod incident lab').evaluate(element => {
+    // Follow the bookmark before React commits the preceding history update.
+    (element as HTMLButtonElement).click();
+    window.location.hash = 'objectives';
+  });
+  await expect(page).toHaveURL(coachApp.url + '/#objectives');
+  await expect(page.getByRole('heading', { name: 'Pinned CKA curriculum', exact: true })).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(coachApp.url + '/#pod-lab');
+  await expect(page.getByRole('heading', { name: title })).toBeVisible();
+});

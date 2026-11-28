@@ -1802,3 +1802,9 @@ The production build, application and browser-spec TypeScript checks, determinis
 In an isolated worktree based on `d20a6a0`, the synthetic two-PR regression reproduced the original false pass. After the guard change, both PRs passed on their shared base, then the second was blocked when the first merged and its PR metadata still showed the old base. The diagnostic included the tested and live SHAs. Unavailable and malformed live refs also blocked a green PR. All 38 Python CI tests passed with `python3 -m unittest discover -s tests/ci -p 'test_*.py'`.
 
 A read-only GitHub lookup returned `refs/heads/main` as commit `d20a6a00b4a1ccb18c107ac80d07c9e3a74c75a0`. A separate guard invocation for PR #81 at `e7bf7387cea7c1d2686a36a1bce3216dcdd764fb` exited 1 at the workflow check because the latest run had yet to show success. The successful guard path and base-advance scenario were verified with synthetic GitHub responses.
+
+### Objective bookmark after lab navigation · November 28, 2026
+
+On a Mac production build based on `00d3601`, a browser regression opened the Pod incident lab and followed the native objective-map bookmark in the same JavaScript turn. Before the fix, all three repetitions ended at `/#pod-lab` instead of `/#objectives`. The workspace now registers a native fragment entry with the Next.js router before a pending update can overwrite it. Returning to the lab with Back also restores its heading and URL.
+
+After the fix, three repetitions of the Pod incident and Deployment rollout specs passed all 15 tests in 58.5 seconds. Coverage included desktop Chromium, emulated Pixel 7, the immediate bookmark transition and browser Back. The regression used disposable local learner data. The web TypeScript check and all 38 Python CI tests also passed.
