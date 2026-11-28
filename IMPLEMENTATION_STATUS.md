@@ -881,6 +881,10 @@ The standalone [Why is this Pod still Pending? snapshot exercise](labs/cka-local
 
 The standalone [Service DNS snapshot exercise](labs/cka-local/service-dns/README.md) has two author-reviewed synthetic v1 cases. Eight offline tests passed from SSD base `e6669ee`, including all 162 choice combinations. Both learner paths scored 4/4. Applying either repair to the other case, or blaming CoreDNS despite the successful direct query, scored 3/4. The CLI grades the lookup, diagnosis, cited observation and client change independently. Its evidence covers DNS resolution only.
 
+## Why is this volume claim still Pending? · CKA storage-01
+
+The standalone [Pending PVC snapshot exercise](labs/cka-local/pending-pvc/README.md) includes two author-reviewed synthetic v1 cases. Nine offline tests passed on SSD base `d20a6a0`, covering 120 diagnosis, evidence and action combinations. Both effective paths verified the original PVC-to-PV binding. Waiting with an explicitly pinned consumer withheld the follow-up, and choosing a released PV for an older same-name claim failed the separate UID check. All verification used local fixtures.
+
 ## Previous release — Does my draft fix this connection?
 
 Implemented locally for the original networking-02 exercise. Open a saved connection comparison, select **Open current NetworkPolicy draft**, and choose **Does my draft fix this connection?** A preview reads the current saved YAML and displays the expected decision, the original submitted decision and the draft decision, with one sentence explaining the outcome. The learner can then select **Check full manifest** to grade every requirement and save a new **manifest checked** result.
@@ -1714,6 +1718,16 @@ Future revisions, editions and vendors were tested with synthetic catalog projec
 **Hypothetical effect.** If #66 had landed next, #68’s observed run would have become stale. #61 already used an older base. The snapshot had no non-draft guard-passing choices.
 
 **Verification.** All 35 offline CI tests passed with `python3 -B -m unittest discover -s tests/ci`, including nine new synthetic merge-plan tests. Fixtures covered two guard-passing choices, an older base, partial and queued shard evidence, drafts, superseded successes, invalid receipts, pagination, read reuse, and main or head changes during collection. The live checks read existing runs. A snapshot can become stale after its final read, and the normal exact-head guard remains required at merge time.
+
+### PostgreSQL browser recovery rehearsal · November 28, 2026
+
+On macOS, `.venv/bin/python -m scripts.rehearse_recovery --postgres --browser` passed with the locally cached PostgreSQL 16 image and installed headless Chromium. The source website supplied the synthetic enrollment’s **Open result** and **Resume practice** links. After the bundle was verified and restored, the rehearsal dropped the source database and removed the source registry. The archived API checked `current_database()` on its own connection before serving. That check initially exposed a generated 64-byte target name that PostgreSQL shortened to 63 bytes. The shorter target name now matches exactly. The archived frontend’s compiled rewrite pointed to the restored API.
+
+A fresh Chromium session signed in through the visible form. Opening and reloading the original paths and fragments displayed the submitted state, original score and total, and the unfinished draft with its selected answer, original deadline and enabled submit control. Subsequent API reads matched the original enrollment, pinned AI-103 revision 1 release, attempt IDs, revisions, scores, reviews, questions, selections and deadlines.
+
+The combined fault test let the direct PostgreSQL checks pass, then supplied a wrong expected score to Chromium. It exited 1 at the visible grade check. The run-owned container and workspace were removed, all four source/restored web and API listeners closed, and an independent database retained its marker. A separate contradictory database-name test failed at archived API startup.
+
+All three existing invocations passed (default SQLite API, `--browser` for SQLite and `--postgres` for PostgreSQL API). The two opt-in modules under `tests/recovery` passed 10 PostgreSQL tests and 5 SQLite browser tests. The existing API rehearsal and backup/recovery modules passed 36 tests with one conditional PostgreSQL case skipped there; that same all-table roundtrip ran and passed in the opt-in PostgreSQL suite. Coverage is limited to disposable synthetic data, local PostgreSQL 16 and installed desktop Chromium.
 
 ### PostgreSQL API recovery rehearsal · November 27, 2026
 

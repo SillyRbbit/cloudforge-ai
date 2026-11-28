@@ -39,7 +39,8 @@ jobs:
       ${{ github.event_name == 'push' && 'cloudforge-linux' ||
           (github.event.pull_request.head.repo.full_name == github.repository &&
            vars.CLOUDFORGE_SELF_HOSTED_PR == format('{0}', github.event.pull_request.number)) &&
-          'cloudforge-ci' || 'ubuntu-24.04' }}
+          'cloudforge-ci' || github.event.pull_request.head.repo.full_name == github.repository &&
+          'cloudforge-linux' || 'ubuntu-24.04' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
