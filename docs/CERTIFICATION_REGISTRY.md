@@ -10,6 +10,20 @@ npm run packages -- activity cncf cka v1.37 1 cka-contexts-q01
 
 These reads work before a custom registry exists. The private owner API exposes the same published release metadata through `GET /v1/certifications/releases`. The existing CKA learner paths continue to use their original course and graders. Activated generic editions now support learner enrollment and practice. The [AI-103 pilot](AI103_PILOT.md) uses this workflow.
 
+## Compare two checked-in course revisions
+
+From the repository root, compare vendor, certification, exam version, old revision and new revision in that order:
+
+```sh
+.venv/bin/python -m scripts.compare_course_releases microsoft ai-103 2026-04-16 1 3
+```
+
+Add `--json` for the full, sorted activity IDs and change indicators. The terminal previews up to eight IDs per category. Both formats identify each validated manifest by its RFC 8785 digest. Release changes cover metadata, source definitions, curriculum and the ordered study path. Activity changes use stable IDs, including changes to source pins used by a retained activity. A private grading change appears only as `private_grading` on the affected activity.
+
+The semantic comparison ignores JSON object order, source and objective ID set order, and the order of correct options in exact-set grading. It preserves displayed option order, study-path order and meaningful lesson prerequisite order (including question placement). Exact manifest digests can differ even when the semantic activity comparison is empty.
+
+The command reads the Microsoft and HashiCorp generic packages under `packages/certifications` with their local source-host policies. It works offline before creating a registry or learner database. CKA uses its separate archived pack format. Exit 0 means both releases were successfully compared, including when they differ. A missing, invalid or unsupported release produces a nonzero exit and a diagnostic on stderr. Review, publication, activation and learner upgrades are separate operations.
+
 ## What is bound to a release
 
 The release key consists of vendor ID, certification ID, exam version and numeric package revision. The digest of a generic release is SHA-256 over RFC 8785 canonical UTF-8 manifest bytes. Referenced sources, public content and private grading files are hashed as exact bytes. The registry also binds each curriculum revision and each local activity revision to its reviewed definition and named source pins within the edition. A changed definition requires a new corresponding revision. An older release keeps its content and links when the default moves.
