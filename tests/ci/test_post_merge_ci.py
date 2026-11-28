@@ -34,6 +34,8 @@ class CIEvidenceTests(unittest.TestCase):
         self.pulls = [self.pr]
         self.job_response = {'total_count': len(self.jobs), 'jobs': self.jobs}
         self.inputs = {f'commits/{self.main}/pulls': self.pulls, 'pulls/18': self.pr,
+                       'git/ref/heads/main': {'ref': 'refs/heads/main',
+                                              'object': {'type': 'commit', 'sha': self.pr['base']['sha']}},
                        f'actions/workflows/ci.yml/runs?event=pull_request&head_sha={self.head}&per_page=1':
                            {'workflow_runs': [self.run]},
                        'actions/runs/17/attempts/2/jobs?per_page=100': self.job_response,
@@ -44,6 +46,23 @@ class CIEvidenceTests(unittest.TestCase):
 
     def premerge(self):
         return check_pr(self.repo, 18, self.head, self.inputs.__getitem__)[0]
+
+    def test_unavailable_live_main_blocks_green_pr(self):
+        def api(path):
+            if path == 'git/ref/heads/main':
+                raise subprocess.CalledProcessError(1, 'gh api')
+            return self.inputs[path]
+
+        passed, reason = check_pr(self.repo, 18, self.head, api)
+        self.assertFalse(passed)
+        self.assertIn('refs/heads/main', reason)
+
+    def test_invalid_live_main_blocks_green_pr(self):
+        ref = self.inputs['git/ref/heads/main']
+        for field, update in [(ref, {'ref': 'refs/heads/other'}), (ref, {'object': None}),
+                              (ref['object'], {'type': 'tag'}), (ref['object'], {'sha': 'short'})]:
+            with self.subTest(update=update), patch.dict(field, update):
+                self.assertFalse(self.premerge())
 
     def test_distinct_merge_shas_with_identical_trees(self):
         self.assertNotEqual(self.tested, self.main)

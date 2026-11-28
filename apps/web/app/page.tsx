@@ -318,6 +318,11 @@ export default function Home() {
       }
       void bootstrap(controller.signal);
     }
+    function syncNativeFragment(event: PopStateEvent) {
+      // A native fragment entry has no router state. Register its URL with Next
+      // before a pending router commit can restore the previous fragment.
+      if (event.state === null) window.history.replaceState(null, "", window.location.href);
+    }
     function followBookmark(event: HashChangeEvent) {
       const { hash } = window.location;
       if (event.newURL !== window.location.href) return;
@@ -325,13 +330,13 @@ export default function Home() {
       // In-page anchors such as the skip link keep the current workspace.
       if (!["certifications", "enrollments", "", "dashboard", "course", "lessons", "lesson", "practice", "history", "objectives", "plan", "coach", "exercise", "coach-review", "checkpoint", "coach-block", "notes", "note-practice", "overlay", "live-lab", "storage-lab", "rollout-lab", "pod-lab", "live-practical"].includes(route)) return;
       if (unsavedManifest.current && (courseLocation(hash, window.location.search) || courseLocation(new URL(event.oldURL).hash, new URL(event.oldURL).search))) {
-        window.history.replaceState(window.history.state, "", event.oldURL);
+        window.history.replaceState(null, "", event.oldURL);
         setSwitchError("");
         setSwitchTo(event.newURL);
         return;
       }
       if (!allowLeavingDraft()) {
-        window.history.replaceState(window.history.state, "", event.oldURL);
+        window.history.replaceState(null, "", event.oldURL);
         return;
       }
       controller.abort();
@@ -340,8 +345,10 @@ export default function Home() {
       restoreLocation();
     }
     restoreLocation();
+    window.addEventListener("popstate", syncNativeFragment);
     window.addEventListener("hashchange", followBookmark);
     return () => {
+      window.removeEventListener("popstate", syncNativeFragment);
       window.removeEventListener("hashchange", followBookmark);
       controller.abort();
     };
