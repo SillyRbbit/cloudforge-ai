@@ -1,0 +1,60 @@
+{
+  "id": "quay",
+  "revision": 1,
+  "client": {
+    "name": "reporting",
+    "namespace": "reports",
+    "dnsPolicy": "ClusterFirst",
+    "hostNetwork": false,
+    "application_lookup": "short"
+  },
+  "resolv_conf": [
+    "nameserver 10.96.0.10",
+    "search reports.svc.cluster.local svc.cluster.local cluster.local",
+    "options ndots:5"
+  ],
+  "service": {
+    "name": "inventory",
+    "namespace": "stock",
+    "clusterIP": "10.96.42.17",
+    "port": 8080
+  },
+  "cluster_domain": "cluster.local",
+  "cluster_dns": "10.96.0.10",
+  "lookups": {
+    "short": {
+      "input": "inventory",
+      "resolver": "10.96.0.10",
+      "qnames": [
+        "inventory.reports.svc.cluster.local.",
+        "inventory.svc.cluster.local.",
+        "inventory.cluster.local.",
+        "inventory."
+      ],
+      "rcode": "NXDOMAIN",
+      "answers": []
+    },
+    "qualified": {
+      "input": "inventory.stock.svc.cluster.local.",
+      "resolver": "10.96.0.10",
+      "qnames": [
+        "inventory.stock.svc.cluster.local."
+      ],
+      "rcode": "NOERROR",
+      "answers": [
+        "10.96.42.17"
+      ]
+    },
+    "direct": {
+      "input": "inventory.stock.svc.cluster.local.",
+      "resolver": "10.96.0.10",
+      "qnames": [
+        "inventory.stock.svc.cluster.local."
+      ],
+      "rcode": "NOERROR",
+      "answers": [
+        "10.96.42.17"
+      ]
+    }
+  }
+}
