@@ -1705,6 +1705,16 @@ Future revisions, editions and vendors were tested with synthetic catalog projec
 
 **Verification.** All 35 offline CI tests passed with `python3 -B -m unittest discover -s tests/ci`, including nine new synthetic merge-plan tests. Fixtures covered two guard-passing choices, an older base, partial and queued shard evidence, drafts, superseded successes, invalid receipts, pagination, read reuse, and main or head changes during collection. The live checks read existing runs. A snapshot can become stale after its final read, and the normal exact-head guard remains required at merge time.
 
+### One-command SQLite API recovery rehearsal
+
+On November 27, 2026, `.venv/bin/python -m scripts.rehearse_recovery` exited 0 in an isolated macOS worktree based on `46a4d3e`. The source API created a synthetic owner, an enrollment in AI-103 revision 1, a submitted result and a second attempt with a saved answer. The existing backup CLI created and verified the bundle after the source API exited, then restored it to a new directory. With the source databases removed, a fresh sign-in to the archived API returned the original owner. The original enrollment and lesson links returned the same pinned release and lesson. Both original attempt links returned matching IDs, status, revisions, questions, selected answers and deadlines. The historical score, total and submitted review matched. The draft remained in progress.
+
+The focused rehearsal and existing backup/recovery modules passed 36 tests in total. Four faults injected after a genuine restore each produced exit 1 at the expected stage: removing the registry, removing the archived API module, changing the submitted score and erasing the draft answer. A separate SIGTERM sent only to the rehearsal parent during an authenticated API session produced exit 130, closed the listener and removed the workspace. Hostile inherited database, registry and Git settings left a synthetic personal-file sentinel intact. The optional two-database PostgreSQL roundtrip was skipped. Browser recovery and personal backups were outside this SQLite API check.
+
+```sh
+PYTHONPATH=services/api .venv/bin/python -m pytest -q services/api/tests/test_recovery_rehearsal.py services/api/tests/test_backup_recovery.py
+```
+
 ### Terraform Associate 004 revision 1 sensitive display — November 27, 2026
 
 The release 1 setup guide now offers **Where does the sensitive value go?** alongside the plan comparison and module trace. Three fixed-choice predictions and an explicit reveal use only the local app. Reset returns focus to the first choice. Resetting or closing clears the predictions and observations. [Demo and reproduction instructions](docs/TERRAFORM_COURSE.md#where-does-the-sensitive-value-go)
