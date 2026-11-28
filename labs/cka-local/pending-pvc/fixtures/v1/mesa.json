@@ -1,0 +1,171 @@
+{
+  "id": "mesa",
+  "revision": 1,
+  "claim": {
+    "metadata": {
+      "namespace": "mesa-stock",
+      "name": "inventory-data",
+      "uid": "12000001-0000-4000-8000-000000000011"
+    },
+    "spec": {
+      "storageClassName": "stock-zonal",
+      "accessModes": [
+        "ReadWriteOnce"
+      ],
+      "resources": {
+        "requests": {
+          "storage": "4Gi"
+        }
+      }
+    },
+    "status": {
+      "phase": "Pending"
+    }
+  },
+  "storageClass": {
+    "metadata": {
+      "name": "stock-zonal"
+    },
+    "provisioner": "csi.stock.example.test",
+    "volumeBindingMode": "WaitForFirstConsumer",
+    "reclaimPolicy": "Retain"
+  },
+  "pods": [
+    {
+      "name": "reporter",
+      "uid": "12000001-0000-4000-8000-000000000021",
+      "nodeName": "mesa-01",
+      "phase": "Running",
+      "claims": []
+    },
+    {
+      "name": "inventory",
+      "uid": "12000001-0000-4000-8000-000000000022",
+      "nodeName": "mesa-02",
+      "phase": "Pending",
+      "claims": [
+        "inventory-data"
+      ]
+    }
+  ],
+  "template": {
+    "provenance": "Original Pod manifest submitted to the API, before admission and scheduling.",
+    "placement": "Inventory must run on node mesa-02.",
+    "manifest": {
+      "apiVersion": "v1",
+      "kind": "Pod",
+      "metadata": {
+        "namespace": "mesa-stock",
+        "name": "inventory"
+      },
+      "spec": {
+        "nodeName": "mesa-02",
+        "containers": [
+          {
+            "name": "inventory",
+            "image": "inventory.example.test/api:v1",
+            "volumeMounts": [
+              {
+                "name": "data",
+                "mountPath": "/var/lib/inventory"
+              }
+            ]
+          }
+        ],
+        "volumes": [
+          {
+            "name": "data",
+            "persistentVolumeClaim": {
+              "claimName": "inventory-data"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "nodes": [
+    {
+      "name": "mesa-01",
+      "ready": true,
+      "labels": {
+        "kubernetes.io/hostname": "mesa-west"
+      }
+    },
+    {
+      "name": "mesa-02",
+      "ready": true,
+      "labels": {
+        "kubernetes.io/hostname": "mesa-east"
+      }
+    }
+  ],
+  "events": [
+    {
+      "object": "PersistentVolumeClaim/inventory-data",
+      "type": "Normal",
+      "reason": "WaitForFirstConsumer",
+      "message": "Waiting for a consumer to be scheduled before binding."
+    }
+  ],
+  "followup": {
+    "transition": "Recreated the inventory Pod with nodeName omitted and nodeSelector kubernetes.io/hostname=mesa-east.",
+    "pod": {
+      "name": "inventory",
+      "uid": "12000001-0000-4000-8000-000000000023",
+      "nodeName": "mesa-02",
+      "claims": [
+        "inventory-data"
+      ]
+    },
+    "claim": {
+      "metadata": {
+        "namespace": "mesa-stock",
+        "name": "inventory-data",
+        "uid": "12000001-0000-4000-8000-000000000011"
+      },
+      "spec": {
+        "storageClassName": "stock-zonal",
+        "volumeName": "stock-disk-027"
+      },
+      "status": {
+        "phase": "Bound"
+      }
+    },
+    "volumes": [
+      {
+        "metadata": {
+          "name": "stock-disk-027"
+        },
+        "spec": {
+          "storageClassName": "stock-zonal",
+          "persistentVolumeReclaimPolicy": "Retain",
+          "claimRef": {
+            "namespace": "mesa-stock",
+            "name": "inventory-data",
+            "uid": "12000001-0000-4000-8000-000000000011"
+          }
+        },
+        "status": {
+          "phase": "Bound"
+        }
+      },
+      {
+        "metadata": {
+          "name": "stock-disk-012"
+        },
+        "spec": {
+          "storageClassName": "stock-zonal",
+          "persistentVolumeReclaimPolicy": "Retain",
+          "claimRef": {
+            "namespace": "mesa-stock",
+            "name": "inventory-data",
+            "uid": "12000001-0000-4000-8000-000000000094"
+          }
+        },
+        "status": {
+          "phase": "Released"
+        }
+      }
+    ]
+  }
+}

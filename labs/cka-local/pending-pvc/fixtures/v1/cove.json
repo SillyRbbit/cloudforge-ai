@@ -1,0 +1,161 @@
+{
+  "id": "cove",
+  "revision": 1,
+  "claim": {
+    "metadata": {
+      "namespace": "cove-stock",
+      "name": "inventory-data",
+      "uid": "12000000-0000-4000-8000-000000000011"
+    },
+    "spec": {
+      "storageClassName": "stock-zonal",
+      "accessModes": [
+        "ReadWriteOnce"
+      ],
+      "resources": {
+        "requests": {
+          "storage": "4Gi"
+        }
+      }
+    },
+    "status": {
+      "phase": "Pending"
+    }
+  },
+  "storageClass": {
+    "metadata": {
+      "name": "stock-zonal"
+    },
+    "provisioner": "csi.stock.example.test",
+    "volumeBindingMode": "WaitForFirstConsumer",
+    "reclaimPolicy": "Retain"
+  },
+  "pods": [
+    {
+      "name": "reporter",
+      "uid": "12000000-0000-4000-8000-000000000021",
+      "nodeName": "cove-01",
+      "phase": "Running",
+      "claims": []
+    }
+  ],
+  "template": {
+    "provenance": "Original workload manifest submitted for release. Approved and ready to launch. No creation request has been sent to the API.",
+    "placement": "Inventory may run on either ready node.",
+    "manifest": {
+      "apiVersion": "v1",
+      "kind": "Pod",
+      "metadata": {
+        "namespace": "cove-stock",
+        "name": "inventory"
+      },
+      "spec": {
+        "containers": [
+          {
+            "name": "inventory",
+            "image": "inventory.example.test/api:v1",
+            "volumeMounts": [
+              {
+                "name": "data",
+                "mountPath": "/var/lib/inventory"
+              }
+            ]
+          }
+        ],
+        "volumes": [
+          {
+            "name": "data",
+            "persistentVolumeClaim": {
+              "claimName": "inventory-data"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "nodes": [
+    {
+      "name": "cove-01",
+      "ready": true,
+      "labels": {
+        "kubernetes.io/hostname": "cove-west"
+      }
+    },
+    {
+      "name": "cove-02",
+      "ready": true,
+      "labels": {
+        "kubernetes.io/hostname": "cove-east"
+      }
+    }
+  ],
+  "events": [
+    {
+      "object": "PersistentVolumeClaim/inventory-data",
+      "type": "Normal",
+      "reason": "WaitForFirstConsumer",
+      "message": "Waiting for a consumer to be scheduled before binding."
+    }
+  ],
+  "followup": {
+    "transition": "Started the approved inventory Pod with inventory-data mounted at /var/lib/inventory.",
+    "pod": {
+      "name": "inventory",
+      "uid": "12000000-0000-4000-8000-000000000023",
+      "nodeName": "cove-02",
+      "claims": [
+        "inventory-data"
+      ]
+    },
+    "claim": {
+      "metadata": {
+        "namespace": "cove-stock",
+        "name": "inventory-data",
+        "uid": "12000000-0000-4000-8000-000000000011"
+      },
+      "spec": {
+        "storageClassName": "stock-zonal",
+        "volumeName": "stock-disk-046"
+      },
+      "status": {
+        "phase": "Bound"
+      }
+    },
+    "volumes": [
+      {
+        "metadata": {
+          "name": "stock-disk-019"
+        },
+        "spec": {
+          "storageClassName": "stock-zonal",
+          "persistentVolumeReclaimPolicy": "Retain",
+          "claimRef": {
+            "namespace": "cove-stock",
+            "name": "inventory-data",
+            "uid": "12000000-0000-4000-8000-000000000010"
+          }
+        },
+        "status": {
+          "phase": "Released"
+        }
+      },
+      {
+        "metadata": {
+          "name": "stock-disk-046"
+        },
+        "spec": {
+          "storageClassName": "stock-zonal",
+          "persistentVolumeReclaimPolicy": "Retain",
+          "claimRef": {
+            "namespace": "cove-stock",
+            "name": "inventory-data",
+            "uid": "12000000-0000-4000-8000-000000000011"
+          }
+        },
+        "status": {
+          "phase": "Bound"
+        }
+      }
+    ]
+  }
+}
