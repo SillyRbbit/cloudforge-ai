@@ -1,3 +1,9 @@
+## Dedicated browser gate runner · November 28, 2026
+
+Hostinger reported four vCPUs, a 1-minute load average of 1.83, 14,117 MiB available RAM and 189 GiB free disk with its regular runner busy. The repository-scoped runner `cloudforge-hostinger-browser-gate` (ID 24) was registered with the single custom label `cloudforge-browser-gate`. Its enabled systemd service uses the dedicated non-root `cloudforge-browser-gate` account, private home and installation directory `/opt/cloudforge-browser-gate-runner`, and a separate `_work` directory. Its CPU weight gives the regular runner priority under contention. GitHub listed both regular VPS runners online after registration. The regular Hostinger service retained its PID with zero restarts.
+
+All 38 existing CI evidence tests passed with `python3 -m unittest discover -s tests/ci`. Actionlint 1.7.12 passed using the registered runner labels. Comparing the parsed workflow with main showed that only the browser job's runner selector changed. [Runner placement and rollback instructions](README.md#ci)
+
 ## Offline citation evaluation lab
 
 The [walkthrough](labs/ai_local/citation_eval/README.md) compares two prewritten answers for each of six synthetic reel-booth questions against explicit claim–passage labels. Local execution with Python 3.12.1 produced these pooled counts.
