@@ -87,6 +87,7 @@ async function exerciseGuide(page: Page, title: string, testInfo: TestInfo, name
   await expect(notes(panel).getByRole('status')).toHaveText('1 of 2 items reported by you · not verified');
   await expect(panel.getByText('Environment not checked by this guide', { exact: true })).toBeVisible();
   await capture(page, testInfo, name);
+  await expect(panel.getByRole('button', { name: 'Which plan actually ran?', exact: true })).toHaveCount(0);
   await exercisePlanComparison(page, panel, mobile, testInfo, name);
   await expect(notes(panel).getByRole('status')).toHaveText('1 of 2 items reported by you · not verified');
   await exerciseModuleTrace(page, panel, mobile, testInfo, name);
@@ -282,14 +283,17 @@ test('lesson exercise follows the enrolled identity when the offered release cha
     const progress = await read(base + '/progress');
     let selected = { ...progress.course, package_revision: 99 };
     await page.route('**/api/v1' + base + '/progress', route => route.fulfill({ json: { ...progress, course: selected } }));
-    await page.goto(url + '/#' + base.slice(1) + '/lessons/review-workflow');
-    const trigger = page.getByRole('button', { name: 'Compare Terraform plans', exact: true });
-    await expect(trigger).toHaveAttribute('aria-expanded', 'false');
-    for (const override of [{ enrolled_revision: 99 }, { enrolled_revision: null }, { exam_version: '999' },
-      { certification_id: 'other' }, { vendor_id: 'other' }]) {
-      selected = { ...progress.course, package_revision: 1, ...override };
-      await page.reload();
-      await expect(page.getByRole('button', { name: 'Start practice', exact: true })).toBeVisible();
-      await expect(trigger).toHaveCount(0);
+    for (const [lesson, action] of [['review-workflow', 'Compare Terraform plans'], ['apply-cleanup', 'Which plan actually ran?']]) {
+      selected = { ...progress.course, package_revision: 99 };
+      await page.goto(url + '/#' + base.slice(1) + '/lessons/' + lesson);
+      const trigger = page.getByRole('button', { name: action, exact: true });
+      await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+      for (const override of [{ enrolled_revision: 99 }, { enrolled_revision: null }, { exam_version: '999' },
+        { certification_id: 'other' }, { vendor_id: 'other' }]) {
+        selected = { ...progress.course, package_revision: 1, ...override };
+        await page.reload();
+        await expect(page.getByRole('button', { name: 'Start practice', exact: true })).toBeVisible();
+        await expect(trigger).toHaveCount(0);
+      }
     }
   });
