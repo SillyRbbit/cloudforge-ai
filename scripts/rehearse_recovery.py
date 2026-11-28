@@ -1,0 +1,254 @@
+"""Reopen synthetic learner work through an API restored from a fresh SQLite backup."""
+import argparse
+from contextlib import ExitStack, contextmanager
+import os
+from pathlib import Path
+import secrets
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+
+import httpx
+
+
+ROOT = Path(__file__).resolve().parents[1]
+LEARNER = "cloudforge.sqlite3"
+REGISTRY = "certification-packages.sqlite3"
+EDITION = ("microsoft", "ai-103", "2026-04-16")
+EDITION_FIELDS = ("vendor_id", "certification_id", "exam_version")
+LESSON = "evaluate-grounded-answers"
+
+
+class RehearsalError(Exception):
+    """A diagnostic safe to print."""
+
+
+def require(condition):
+    if not condition:
+        raise ValueError("Required recovery evidence was absent or different")
+
+
+@contextmanager
+def stage(label):
+    try:
+        yield
+    except Exception:
+        # HTTP responses, child errors and assessment evidence can be private.
+        raise RehearsalError(label) from None
+    print(f"PASS {label}", flush=True)
+
+
+def environment(workspace, data):
+    return {
+        "PATH": os.defpath,
+        "HOME": str(workspace),
+        "TMPDIR": str(workspace),
+        "CLOUDFORGE_DATABASE_URL": f"sqlite:///{data / LEARNER}",
+        "CLOUDFORGE_PACKAGE_REGISTRY": str(data / REGISTRY),
+        "KUBECONFIG": os.devnull,
+    }
+
+
+def command(args, cwd, env):
+    # The backup CLI may be waiting on git archive. On timeout or interrupt,
+    # stop the entire private process group before removing its workspace.
+    with subprocess.Popen([sys.executable, "-B", *args], cwd=cwd, env=env, start_new_session=True,
+                          stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                          stderr=subprocess.DEVNULL) as child:
+        try:
+            status = child.wait(timeout=150)
+        except BaseException:
+            try:
+                os.killpg(child.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            child.wait(timeout=5)
+            raise
+        require(status == 0)
+
+
+# Isolated mode excludes the calling checkout from the import path. Check the
+# resolved module too, since installed dependencies may include editable packages.
+SERVE = """
+from pathlib import Path
+import sys
+import uvicorn
+api = Path.cwd()
+sys.path.insert(0, str(api))
+from cloudforge.main import app
+if Path(sys.modules['cloudforge.main'].__file__).resolve() != api / 'cloudforge/main.py':
+    raise RuntimeError('Unexpected application source')
+uvicorn.run(app, fd=int(sys.argv[1]), access_log=False, log_level='critical')
+"""
+
+
+@contextmanager
+def api(app_root, env):
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+        listener.listen()
+        origin = f"http://127.0.0.1:{listener.getsockname()[1]}"
+        fd = listener.fileno()
+        proc = subprocess.Popen(
+            [sys.executable, "-I", "-B", "-c", SERVE, str(fd)],
+            cwd=app_root / "services/api", pass_fds=(fd,),
+            env={**env, "CLOUDFORGE_ALLOWED_ORIGINS": origin}, stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+        try:
+            with httpx.Client(base_url=origin, headers={"Origin": origin},
+                              trust_env=False, timeout=3) as client:
+                deadline = time.monotonic() + 20
+                while time.monotonic() < deadline and proc.poll() is None:
+                    try:
+                        if client.get("/health", timeout=0.3).raise_for_status().json() == {"status": "ok"}:
+                            break
+                    except httpx.HTTPError:
+                        pass
+                    time.sleep(0.05)
+                else:
+                    raise ValueError("API startup failed")
+                yield client
+        finally:
+            proc.terminate()
+            try:
+                proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait(timeout=5)
+
+
+def get(client, path):
+    return client.get(path).raise_for_status().json()
+
+
+def authenticate(client, credentials, *, setup=False):
+    session = get(client, "/v1/auth/session")
+    require(session["user"] is None and session["setup_required"] is setup)
+    client.headers["X-CSRF-Token"] = session["csrf_token"]
+    if setup:
+        response = client.post("/v1/auth/setup", json={**credentials, "display_name": "Rehearsal"})
+    else:
+        response = client.post("/v1/auth/login", json=credentials)
+    authenticated = response.raise_for_status().json()
+    client.headers["X-CSRF-Token"] = authenticated["csrf_token"]
+    return authenticated["user"]
+
+
+def release(course):
+    return tuple(course[key] for key in (*EDITION_FIELDS, "enrolled_revision", "enrollment_id"))
+
+
+def evidence(attempt):
+    # Health checks and reads advance the server clock. Only compare saved fields.
+    fields = ("id", "pack_id", "pack_revision", "lesson_id", "lesson_revision", "status",
+              "revision", "started_at", "deadline_at", "submitted_at", "score", "total",
+              "questions", "review")
+    return {key: attempt[key] for key in fields}
+
+
+def seed(client):
+    course = next(c for c in get(client, "/v1/certifications")["courses"]
+                  if tuple(c[k] for k in EDITION_FIELDS) == EDITION)
+    fields = (*EDITION_FIELDS, "package_revision", "generation")
+    enrolled = client.post("/v1/enrollments", json={k: course[k] for k in fields}).raise_for_status().json()
+    enrollment_id = enrolled["enrollment_id"]
+    base = f"/v1/enrollments/{enrollment_id}"
+    lesson_link = f"{base}/lessons/{LESSON}"
+    lesson = get(client, lesson_link)
+    attempts = []
+    for submit in (True, False):
+        attempt = client.post(base + "/attempts", json={"lesson_id": LESSON},
+                              headers={"Idempotency-Key": secrets.token_hex(16)}).raise_for_status().json()
+        link = base + "/attempts/" + attempt["id"]
+        question = attempt["questions"][0]
+        option = question["options"][0]["id"]
+        updated = client.put(link + "/responses/" + question["id"],
+                             json={"option_id": option, "revision": attempt["revision"]}).raise_for_status().json()
+        require(updated["questions"][0]["selected_option_id"] == option)
+        if submit:
+            client.post(link + "/submit", json={"revision": updated["revision"]}).raise_for_status()
+        attempts.append(link)
+
+    result, draft = [(link, evidence(get(client, link))) for link in attempts]
+    progress_link = base + "/progress"
+    pinned = release(get(client, progress_link)["course"])
+    require(pinned == (*EDITION, 1, enrollment_id))
+    require(result[0] != draft[0] and result[1]["status"] == "submitted"
+            and isinstance(result[1]["score"], int) and result[1]["total"] > 0)
+    require(draft[1]["status"] == "in_progress" and draft[1]["questions"][0]["selected_option_id"]
+            and draft[1]["deadline_at"])
+    return progress_link, pinned, lesson_link, lesson, result, draft
+
+
+def backup(env, *args):
+    command([str(ROOT / "scripts/backup_recovery.py"), *args], ROOT, env)
+
+
+def rehearse():
+    with tempfile.TemporaryDirectory(prefix="cloudforge-rehearsal-") as temporary:
+        workspace = Path(temporary).resolve()
+        data = workspace / "source"
+        data.mkdir(mode=0o700)
+        env = environment(workspace, data)
+        credentials = {"email": "owner@example.test", "password": secrets.token_urlsafe(32)}
+        with stage("Synthetic owner, enrollment, result and draft"):
+            command(["-m", "cloudforge", "init-db"], ROOT / "services/api", env)
+            command(["scripts/install-ai103-pilot.py", "--revision", "1", "--registry", data / REGISTRY], ROOT, env)
+            with api(ROOT, env) as client:
+                owner = authenticate(client, credentials, setup=True)
+                progress, pinned, lesson_link, lesson, result, draft = seed(client)
+        # The source API has exited and both one-shot writers have completed.
+        bundle = workspace / "bundle"
+        with stage("Bundle integrity"):
+            backup(env, "create", bundle, "--sqlite", data / LEARNER, "--registry", data / REGISTRY,
+                   "--app-root", ROOT, "--writers-stopped")
+            backup(env, "verify", bundle)
+        destination = workspace / "restored"
+        app = destination / "application"
+        restored = app / ".data"
+        with stage("Restore"):
+            backup(env, "restore", bundle, destination)
+            shutil.rmtree(data)
+            require((restored / LEARNER).is_file() and (restored / REGISTRY).is_file())
+
+        with ExitStack() as resources:
+            with stage("Archived API and fresh sign-in"):
+                client = resources.enter_context(api(app, environment(workspace, restored)))
+                require(authenticate(client, credentials) == owner)
+            with stage("Enrollment and pinned registry lesson"):
+                require(release(get(client, progress)["course"]) == pinned)
+                require(get(client, lesson_link) == lesson)
+            with stage("Historical result"):
+                require(evidence(get(client, result[0])) == result[1])
+            with stage("Draft continuity"):
+                require(evidence(get(client, draft[0])) == draft[1])
+
+
+def interrupt(_signum, _frame):
+    raise KeyboardInterrupt
+
+
+def main(argv=None):
+    argparse.ArgumentParser(description=__doc__).parse_args(argv)
+    previous = signal.signal(signal.SIGTERM, interrupt)
+    try:
+        rehearse()
+    except RehearsalError as error:
+        print(f"FAIL {error}", file=sys.stderr)
+        return 1
+    except KeyboardInterrupt:
+        print("Interrupted SQLite rehearsal", file=sys.stderr)
+        return 130
+    finally:
+        signal.signal(signal.SIGTERM, previous)
+    print("SQLite API recovery passed using synthetic data.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
