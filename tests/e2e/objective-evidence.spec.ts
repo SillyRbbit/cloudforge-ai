@@ -53,6 +53,10 @@ for (const device of ['desktop', 'emulated Pixel 7'] as const) {
       await page.getByTestId('objective-evidence-' + network).focus();
       await page.keyboard.press('Enter');
       await expect(region(page).getByRole('heading', { name: 'Remaining scope' })).toBeVisible();
+      await page.goBack();
+      await expect(page.getByTestId('objective-evidence-' + network)).toBeVisible();
+      await page.goForward();
+      await expect(region(page).getByRole('heading', { name: 'Remaining scope' })).toBeVisible();
       expect((await evidence(page, url, network)).items).toEqual([]);
       await noHorizontalScroll(page);
 
