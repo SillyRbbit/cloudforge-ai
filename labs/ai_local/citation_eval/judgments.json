@@ -1,0 +1,67 @@
+{
+  "handoff": {
+    "required": [
+      "seal",
+      "file"
+    ],
+    "support": {
+      "seal": {
+        "R1": "The packing step specifies a blue sleeve."
+      },
+      "file": {
+        "R2": "The handoff step names the amber drawer."
+      }
+    }
+  },
+  "appeal": {
+    "required": [
+      "route"
+    ],
+    "support": {
+      "route": {
+        "R3": "The dispute procedure gives the destination. The handoff drawer is for completed tickets."
+      }
+    }
+  },
+  "lamp": {
+    "required": [
+      "flag"
+    ],
+    "support": {
+      "flag": {
+        "R4": "The outage procedure links a failed lamp to the striped flag."
+      }
+    }
+  },
+  "expiry": {
+    "required": [],
+    "support": {
+      "days": {}
+    },
+    "rationale": "The drawer procedure describes filing tickets. None of the runbooks gives a retention period."
+  },
+  "count": {
+    "required": [
+      "time"
+    ],
+    "support": {
+      "time": {
+        "R5": "The closing procedure explicitly sets the time of the count."
+      }
+    }
+  },
+  "restart": {
+    "required": [
+      "stop",
+      "guide"
+    ],
+    "support": {
+      "stop": {
+        "R6": "The first restart check concerns spindle motion."
+      },
+      "guide": {
+        "R6": "The second restart check concerns the guide position."
+      }
+    }
+  }
+}

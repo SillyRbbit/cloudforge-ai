@@ -1,0 +1,20 @@
+{
+  "id": "handoff",
+  "A": {
+    "claims": {
+      "seal": [
+        "R1"
+      ]
+    }
+  },
+  "B": {
+    "claims": {
+      "seal": [
+        "R1"
+      ],
+      "file": [
+        "R2"
+      ]
+    }
+  }
+}
