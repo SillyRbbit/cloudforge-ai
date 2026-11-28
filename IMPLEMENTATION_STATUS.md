@@ -1934,3 +1934,15 @@ Terraform CLI 1.6.6 on macOS arm64 reproduced both teaching fixtures byte for by
 The Next.js production build, application TypeScript check, strict compilation of both browser specs, deterministic package check and required-review audit passed. The reviewed manifest SHA-256 was `7b8ed497d35585814a1ddfd93b7ee632d3795df0f2850ab1d967abe59e774266` (24 lessons, 78 questions and 37 objectives).
 
 All 10 tests in `terraform-course.spec.ts` and `terraform-setup-guide.spec.ts` passed in 58.9 seconds using the production build, disposable SQLite databases, registries and loopback ports. Desktop Chromium and an emulated Pixel 7 each visited all 12 mapped lessons in one real revision 1 enrollment and exercised the catalog before and after enrollment. The checks covered keyboard selection and disclosure, reset and focus, mobile reading order, close and same-document navigation away and back. Exercise controls sent zero writes. Learner-table digests and API readbacks preserved study status, a saved answer and original deadline, a prior grade, the scheduled study date and active work. Opening a syllabus lesson explicitly saved position. Synthetic release projections checked retention for enrolled revision 1 with offered revision 99 and exclusion for future enrollment. Browser diagnostics are in `work/e2e/run-z77cvT/diagnostics/` in the integration worktree.
+
+### CKA cluster-05 · Control-plane HA snapshot exercise
+
+[Walkthrough and fixture review](labs/cka-local/control-plane-ha/README.md). Two revision 1 offline cases distinguish a direct endpoint timeout with two connected etcd voters from a shared-endpoint write failure with one surviving voter. Learners grade their diagnosis against timestamped requests, then verify a fresh ConfigMap value through the operator path. Nine local Python tests and both launch smoke runs passed. Evidence is synthetic throughout.
+
+### CKA cluster-08 · Report operator reconciliation snapshot exercise
+
+[Walkthrough and fixture review](labs/cka-local/operator-reconcile/README.md). Two revision 1 offline packets distinguish a CRD validation rejection from a stored detail spec awaiting its controller. Learners predict the current-generation Ready condition and verify the Job’s generation, mode, and Report owner UID. All nine local Python tests and both CLI launch smoke runs passed, including swapped repairs, stale status, and a detail Job owned by another Report. Evidence is synthetic throughout.
+
+### CKA networking-05 · Ingress 404 snapshot exercise
+
+[Walkthrough and fixture review](labs/cka-local/ingress-404/README.md). Two revision 1 offline cases trace the same client-visible 404 to either the default backend or the diagnostics listener. Learners cite correlated controller and backend records and predict four routes for their proposed change. All nine local Python tests and both CLI launch smoke runs passed, including swapped repairs, Service port versus targetPort, element-wise Prefix matching, and catch-all scope. Both repaired tickets ended with synthetic HTTP 200 inventory responses.

@@ -1,0 +1,32 @@
+{
+  "id": "inventory-b",
+  "revision": 1,
+  "ticket": "I changed the inventory Report from summary to detail, but the detail Job never appeared.",
+  "crd": {"name": "reports.reports.training.example", "scope": "Namespaced", "servedVersion": "reports.training.example/v1", "subresources": {"status": {}}, "Established": "True", "schema field": "spec.mode", "type": "string", "enum": ["summary", "detail"]},
+  "discovery": {"groupVersion": "reports.training.example/v1", "name": "reports", "kind": "Report", "namespaced": true},
+  "approvedControllerReplicas": 1,
+  "baseline": {
+    "time": "09:00:00Z",
+    "report": {"apiVersion": "reports.training.example/v1", "kind": "Report", "metadata": {"name": "inventory", "namespace": "warehouse", "uid": "e11e0000-0000-4000-8000-000000000001", "generation": 1}, "spec": {"mode": "summary"}, "status": {"conditions": [{"type": "Ready", "status": "True", "observedGeneration": 1}]}},
+    "deployment": {"name": "report-operator", "namespace": "operators", "spec.replicas": 1, "status.availableReplicas": 1},
+    "jobs": [{"kind": "Job", "apiVersion": "batch/v1", "metadata": {"name": "report-run-k82", "namespace": "warehouse", "annotations": {"reports.training.example/generation": "1", "reports.training.example/mode": "summary"}, "ownerReferences": [{"apiVersion": "reports.training.example/v1", "kind": "Report", "name": "inventory", "uid": "e11e0000-0000-4000-8000-000000000001", "controller": true}]}}, {"kind": "Job", "apiVersion": "batch/v1", "metadata": {"name": "report-run-b16", "namespace": "warehouse", "annotations": {"reports.training.example/generation": "2", "reports.training.example/mode": "detail"}, "ownerReferences": [{"apiVersion": "reports.training.example/v1", "kind": "Report", "name": "dispatch", "uid": "e11e0000-0000-4000-8000-000000000002", "controller": true}]}}]
+  },
+  "update": {
+    "time": "09:10:00Z",
+    "request": {"method": "PATCH", "path": "/apis/reports.training.example/v1/namespaces/warehouse/reports/inventory", "contentType": "application/merge-patch+json", "body": {"spec": {"mode": "detail"}}},
+    "response": {"http": 200, "spec.mode": "detail", "metadata.generation": 2, "metadata.uid": "e11e0000-0000-4000-8000-000000000001"}
+  },
+  "incident": {
+    "time": "09:10:05Z",
+    "report": {"apiVersion": "reports.training.example/v1", "kind": "Report", "metadata": {"name": "inventory", "namespace": "warehouse", "uid": "e11e0000-0000-4000-8000-000000000001", "generation": 2}, "spec": {"mode": "detail"}, "status": {"conditions": [{"type": "Ready", "status": "True", "observedGeneration": 1}]}},
+    "deployment": {"name": "report-operator", "namespace": "operators", "spec.replicas": 0, "status.availableReplicas": 0},
+    "jobs": [{"kind": "Job", "apiVersion": "batch/v1", "metadata": {"name": "report-run-k82", "namespace": "warehouse", "annotations": {"reports.training.example/generation": "1", "reports.training.example/mode": "summary"}, "ownerReferences": [{"apiVersion": "reports.training.example/v1", "kind": "Report", "name": "inventory", "uid": "e11e0000-0000-4000-8000-000000000001", "controller": true}]}}, {"kind": "Job", "apiVersion": "batch/v1", "metadata": {"name": "report-run-b16", "namespace": "warehouse", "annotations": {"reports.training.example/generation": "2", "reports.training.example/mode": "detail"}, "ownerReferences": [{"apiVersion": "reports.training.example/v1", "kind": "Report", "name": "dispatch", "uid": "e11e0000-0000-4000-8000-000000000002", "controller": true}]}}]
+  },
+  "recoveryAction": "The Deployment was restored to one replica. The saved Report spec was untouched.",
+  "followup": {
+    "time": "09:15:00Z",
+    "report": {"apiVersion": "reports.training.example/v1", "kind": "Report", "metadata": {"name": "inventory", "namespace": "warehouse", "uid": "e11e0000-0000-4000-8000-000000000001", "generation": 2}, "spec": {"mode": "detail"}, "status": {"conditions": [{"type": "Ready", "status": "True", "observedGeneration": 2}]}},
+    "deployment": {"name": "report-operator", "namespace": "operators", "spec.replicas": 1, "status.availableReplicas": 1},
+    "jobs": [{"kind": "Job", "apiVersion": "batch/v1", "metadata": {"name": "report-run-k82", "namespace": "warehouse", "annotations": {"reports.training.example/generation": "1", "reports.training.example/mode": "summary"}, "ownerReferences": [{"apiVersion": "reports.training.example/v1", "kind": "Report", "name": "inventory", "uid": "e11e0000-0000-4000-8000-000000000001", "controller": true}]}}, {"kind": "Job", "apiVersion": "batch/v1", "metadata": {"name": "report-run-b16", "namespace": "warehouse", "annotations": {"reports.training.example/generation": "2", "reports.training.example/mode": "detail"}, "ownerReferences": [{"apiVersion": "reports.training.example/v1", "kind": "Report", "name": "dispatch", "uid": "e11e0000-0000-4000-8000-000000000002", "controller": true}]}}, {"kind": "Job", "apiVersion": "batch/v1", "metadata": {"name": "report-run-m43", "namespace": "warehouse", "annotations": {"reports.training.example/generation": "2", "reports.training.example/mode": "detail"}, "ownerReferences": [{"apiVersion": "reports.training.example/v1", "kind": "Report", "name": "inventory", "uid": "e11e0000-0000-4000-8000-000000000001", "controller": true}]}}]
+  }
+}
