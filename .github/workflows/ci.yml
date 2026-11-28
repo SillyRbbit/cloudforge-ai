@@ -35,11 +35,11 @@ jobs:
   verify:
     needs: post-merge
     if: ${{ !cancelled() && (needs.post-merge.result != 'success' || needs.post-merge.outputs.mode != 'smoke') }}
-    runs-on: >-
-      ${{ (github.event_name == 'push' ||
+    runs-on: &ci-runner >-
+      ${{ github.event_name == 'push' && 'cloudforge-linux' ||
           (github.event.pull_request.head.repo.full_name == github.repository &&
-           vars.CLOUDFORGE_VPS_PR == format('{0}', github.event.pull_request.number))) &&
-          'cloudforge-linux' || 'ubuntu-24.04' }}
+           vars.CLOUDFORGE_SELF_HOSTED_PR == format('{0}', github.event.pull_request.number)) &&
+          'cloudforge-ci' || 'ubuntu-24.04' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
@@ -50,8 +50,12 @@ jobs:
           node-version: '24'
           package-manager-cache: false
       - uses: actions/setup-python@v7
+        if: runner.os != 'macOS'
         with:
           python-version: '3.12'
+      - name: Prepare native Python and the offline kubectl client
+        if: runner.os == 'macOS'
+        run: bash scripts/setup-ci-macos-tools.sh
       - run: ./scripts/setup.sh
       - run: python3 -m unittest discover -s tests/ci
       - run: node --test tests/ci/e2e-isolation.test.mjs
@@ -78,11 +82,7 @@ jobs:
       fail-fast: false
       matrix:
         shard: ${{ fromJSON(needs.post-merge.outputs.shards || '[1,2,3,4]') }}
-    runs-on: >-
-      ${{ (github.event_name == 'push' ||
-          (github.event.pull_request.head.repo.full_name == github.repository &&
-           vars.CLOUDFORGE_VPS_PR == format('{0}', github.event.pull_request.number))) &&
-          'cloudforge-linux' || 'ubuntu-24.04' }}
+    runs-on: *ci-runner
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
@@ -93,8 +93,12 @@ jobs:
           node-version: '24'
           package-manager-cache: false
       - uses: actions/setup-python@v7
+        if: runner.os != 'macOS'
         with:
           python-version: '3.12'
+      - name: Prepare native Python and the offline kubectl client
+        if: runner.os == 'macOS'
+        run: bash scripts/setup-ci-macos-tools.sh
       - run: ./scripts/setup.sh
       - name: Install Chromium
         shell: bash
@@ -131,11 +135,7 @@ jobs:
   browser:
     needs: [post-merge, browser-tests]
     if: ${{ always() }}
-    runs-on: >-
-      ${{ (github.event_name == 'push' ||
-          (github.event.pull_request.head.repo.full_name == github.repository &&
-           vars.CLOUDFORGE_VPS_PR == format('{0}', github.event.pull_request.number))) &&
-          'cloudforge-linux' || 'ubuntu-24.04' }}
+    runs-on: *ci-runner
     timeout-minutes: 2
     permissions:
       contents: read
