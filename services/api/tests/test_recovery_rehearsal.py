@@ -61,6 +61,7 @@ def test_roundtrip_offline_source_and_personal_configuration(private_tmp, tmp_pa
     ("unavailable API", "Archived API and fresh sign-in"),
     ("changed score", "Historical result"),
     ("lost answer", "Draft continuity"),
+    ("different active session", "API coach continuity"),
     ("wrong active activity", "API coach continuity"),
     ("moved block", "API study-plan continuity"),
     ("missing block", "API study-plan continuity"),
@@ -84,6 +85,8 @@ def test_rejects_broken_restored_copy(private_tmp, monkeypatch, capsys, fault, s
                 mutations = {
                     "changed score": "UPDATE attempts SET score = (score = 0) WHERE status = 'submitted'",
                     "lost answer": "UPDATE attempts SET responses = '{}' WHERE status = 'in_progress'",
+                    "different active session": """UPDATE coach_sessions SET id = 'replacement-session'
+                        WHERE status = 'active'""",
                     "wrong active activity": """UPDATE coach_sessions SET state =
                         json_set(state, '$.activity.href', '#other-synthetic-lesson') WHERE status = 'active'""",
                     "moved block": "UPDATE coach_blocks SET scheduled_date = date(scheduled_date, '+1 day')",
@@ -92,6 +95,9 @@ def test_rejects_broken_restored_copy(private_tmp, monkeypatch, capsys, fault, s
                         json_set(state, '$.scope', 'vision') WHERE status = 'active'""",
                 }
                 assert db.execute(mutations[fault]).rowcount == 1
+                if fault == "different active session":
+                    assert db.execute("UPDATE coach_blocks SET session_id = 'replacement-session'").rowcount == 1
+                    assert not db.execute("PRAGMA foreign_key_check").fetchall()
                 db.commit()
 
     monkeypatch.setattr(rehearsal, "backup", damage_after_restore)
