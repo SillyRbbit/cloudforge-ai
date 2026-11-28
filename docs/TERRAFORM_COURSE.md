@@ -58,6 +58,27 @@ The checker runs all three local fixtures. For this exercise, inspect the `modul
 
 The browser reads [selected teaching fields](../apps/web/lib/terraform-module-trace.json). Learners can explore both cases using only the local app. Terminal reproduction and cleanup are documented in the [lab runbook](../labs/terraform-local/README.md#cleanup-for-every-fixture).
 
+## Where does the sensitive value go?
+
+Open **Certification catalog → HashiCorp → View setup guide → Where does the sensitive value go?** on the Terraform Associate 004 release 1 card. Before or after enrollment, read the HCL and predict what you could see in the terminal summary, JSON output and local state after an apply. Choose **Show observations**. Compare the redaction marker with the JSON value, then read the pre-destroy state finding. **Reset predictions** clears all three choices and returns focus to the first. Closing the exercise or its guide clears them too. The browser exercise needs only the local app.
+
+To reproduce the supplied observations, run the repository fixture check from the worktree root using a supported CLI and a new private output directory. It copies the three built-in labs to disposable directories. This exercise uses only the [sensitive-display fixture](../labs/terraform-local/sensitive-display/main.tf) with its fixed fictional value.
+
+```sh
+python3 scripts/check-terraform-labs.py --terraform "$(command -v terraform)" \
+  --output work/sensitive-display/my-capture
+```
+
+Terraform CLI 1.12.2 on macOS arm64 ran `plan -no-color -out=review.tfplan` and `apply -no-color review.tfplan`. The following observations belong to that applied local instance.
+
+| View | How it was checked | What was visible |
+| --- | --- | --- |
+| Terminal summary | `terraform output -no-color` | `demo_token = <sensitive>` |
+| Machine-readable output | `terraform output -json` | The `demo_token` object included both `"sensitive": true` and `"value": "demo-only-cedar"`. |
+| Local state before destroy | The checker read `terraform.tfstate` after apply and before planning cleanup. | The file contained `demo-only-cedar`. Sharing it or the JSON output would disclose the value. |
+
+For cleanup the checker ran `terraform plan -destroy -no-color -out=cleanup.tfplan`, inspected the saved plan with `terraform show -json cleanup.tfplan`, and applied it with `terraform apply -no-color cleanup.tfplan`. The final `terraform state list` returned no resource addresses. That observation describes the managed instances only. The retained local backup from this run still contained the fictional value. The checker keeps its plans, state and command log in the private output directory for review. [Local lab and cleanup instructions](../labs/terraform-local/README.md#cleanup-for-every-fixture)
+
 ## Audit and explicit installation
 
 Use the project's existing Python environment. These audit commands read the course and verify deterministic generation, the captured objective inventory, activity grouping, public/private separation and actual review records:
