@@ -1,0 +1,101 @@
+{
+  "id": "shift-b",
+  "revision": 1,
+  "ticket": "After a control-plane outage, the operator cannot save a ConfigMap.",
+  "sharedEndpoint": "https://api.training.invalid:6443",
+  "nodes": [
+    {
+      "node": "cp-1",
+      "failureDomain": "rack-west",
+      "voter": "e1"
+    },
+    {
+      "node": "cp-2",
+      "failureDomain": "rack-west",
+      "voter": "e2"
+    },
+    {
+      "node": "cp-3",
+      "failureDomain": "rack-east",
+      "voter": "e3"
+    }
+  ],
+  "incident": "A single rack-west connectivity outage took both west hosts offline.",
+  "before": {
+    "at": "10:00:00Z",
+    "clientEndpoint": "https://api.training.invalid:6443",
+    "onlineNodes": [
+      "cp-3"
+    ],
+    "tcp6443": {
+      "cp-1": "timeout",
+      "cp-2": "timeout",
+      "cp-3": "accept"
+    },
+    "reachablePeerPairs": [],
+    "requests": [
+      {
+        "at": "10:00:02Z",
+        "client": "operator",
+        "endpoint": "https://api.training.invalid:6443",
+        "backend": "cp-3",
+        "method": "PATCH",
+        "path": "/api/v1/namespaces/inventory/configmaps/shift-note",
+        "http": 500,
+        "submittedValue": "shift-initial",
+        "outcome": "Storage request timed out",
+        "storageObservation": "Correlated etcd trace: proposal had no leader and was not committed."
+      }
+    ]
+  },
+  "change": "The rack network path to cp-2 returns. Its original voter e2 rejoins e3; cp-1 remains offline.",
+  "after": {
+    "at": "10:05:00Z",
+    "clientEndpoint": "https://api.training.invalid:6443",
+    "onlineNodes": [
+      "cp-2",
+      "cp-3"
+    ],
+    "tcp6443": {
+      "cp-1": "timeout",
+      "cp-2": "accept",
+      "cp-3": "accept"
+    },
+    "reachablePeerPairs": [
+      [
+        "e2",
+        "e3"
+      ]
+    ],
+    "requests": [
+      {
+        "at": "10:05:02Z",
+        "client": "operator",
+        "endpoint": "https://api.training.invalid:6443",
+        "backend": "cp-3",
+        "method": "PATCH",
+        "path": "/api/v1/namespaces/inventory/configmaps/shift-note",
+        "http": 200,
+        "submittedValue": "shift-verified-b",
+        "returnedValue": "shift-verified-b",
+        "resourceVersion": "927"
+      },
+      {
+        "at": "10:05:03Z",
+        "client": "operator",
+        "endpoint": "https://api.training.invalid:6443",
+        "backend": "cp-3",
+        "method": "GET",
+        "path": "/api/v1/namespaces/inventory/configmaps/shift-note",
+        "http": 200,
+        "returnedValue": "shift-verified-b",
+        "resourceVersion": "927"
+      }
+    ]
+  },
+  "answer": {
+    "layer": "storage",
+    "observation": "commit",
+    "repair": "peer"
+  }
+}

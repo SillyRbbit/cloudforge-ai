@@ -1945,6 +1945,18 @@ The JSON observation at 14:41:18 UTC contained seven active runs and recorded th
 
 After integrating main at `3d790c1`, both report formats showed an empty queue at 20:25:59 UTC. GitHub’s runner API showed the same four online, idle runners and their labels. The most recent CI run (46183282052) and all its jobs had completed. All 44 CI tests passed, including the six focused runner-queue tests covering active assignments and matching every queued-job label.
 
+### CKA cluster-05 · Control-plane HA snapshot exercise
+
+[Walkthrough and fixture review](labs/cka-local/control-plane-ha/README.md). Two revision 1 offline cases distinguish a direct endpoint timeout with two connected etcd voters from a shared-endpoint write failure with one surviving voter. Learners grade their diagnosis against timestamped requests, then verify a fresh ConfigMap value through the operator path. Nine local Python tests and both launch smoke runs passed. Evidence is synthetic throughout.
+
+### CKA cluster-08 · Report operator reconciliation snapshot exercise
+
+[Walkthrough and fixture review](labs/cka-local/operator-reconcile/README.md). Two revision 1 offline packets distinguish a CRD validation rejection from a stored detail spec awaiting its controller. Learners predict the current-generation Ready condition and verify the Job’s generation, mode, and Report owner UID. All nine local Python tests and both CLI launch smoke runs passed, including swapped repairs, stale status, and a detail Job owned by another Report. Evidence is synthetic throughout.
+
+### CKA networking-05 · Ingress 404 snapshot exercise
+
+[Walkthrough and fixture review](labs/cka-local/ingress-404/README.md). Two revision 1 offline cases trace the same client-visible 404 to either the default backend or the diagnostics listener. Learners cite correlated controller and backend records and predict four routes for their proposed change. All nine local Python tests and both CLI launch smoke runs passed, including swapped repairs, Service port versus targetPort, element-wise Prefix matching, and catch-all scope. Both repaired tickets ended with synthetic HTTP 200 inventory responses.
+
 ### Cedar Workshop commit, plan and partial apply · November 28, 2026
 
 The enrolled Terraform Associate 004 revision 1 lesson `iac-foundations` now offers **What actually changed at Cedar?** The exercise opens with a reviewed configuration declaring blue for two kiosks. Each reasoning disclosure reveals the next record. Reviewing the plan leaves shop last observed green. The authorized apply records a successful shop update, a separate DNS error and a subsequent blue kiosk readback. DNS still needs its own readback. All records and outcomes are fictional. The browser exercise made no external request or CLI call. [Demo and public lesson](docs/TERRAFORM_COURSE.md#what-actually-changed-at-cedar)
