@@ -5,6 +5,9 @@ import subprocess
 from scripts.ci_checks import SHA, full_run_revision, github_api, latest_pr_run, run_jobs
 
 
+MAIN = "git/ref/heads/main"
+
+
 def check_pr(repo, number, head, api):
     if not SHA.fullmatch(head):
         return False, "Supply the full expected PR head SHA."
@@ -20,9 +23,23 @@ def check_pr(repo, number, head, api):
     if revision is None:
         return False, "Verification, browser gate and all four shards must explicitly succeed."
     tested = api(f"git/commits/{revision}")
-    if (tested["sha"] != revision or [p["sha"] for p in tested["parents"]]
-            != [pr["base"]["sha"], head]):
-        return False, "The tested merge does not contain the current PR base and expected head."
+    parents = [p["sha"] for p in tested["parents"]]
+    if tested["sha"] != revision or len(parents) != 2 or parents[1] != head or not SHA.fullmatch(parents[0]):
+        return False, "The tested merge does not establish a base and the expected PR head."
+    tested_base = parents[0]
+    try:
+        ref = api(MAIN)
+        live_base = ref["object"]["sha"]
+        if ref["ref"] != "refs/heads/main" or ref["object"]["type"] != "commit" or not SHA.fullmatch(live_base):
+            return False, "GitHub did not return a valid commit for refs/heads/main."
+    except (subprocess.SubprocessError, OSError, KeyError, TypeError, ValueError) as exc:
+        return False, f"Cannot verify refs/heads/main ({type(exc).__name__})."
+    if tested_base != live_base:
+        return False, (f"CI tested base {tested_base}, but main is now {live_base}. "
+                       "Update the PR branch with the latest main, wait for fresh full PR CI, "
+                       "then run the guard with the new full head SHA.")
+    if tested_base != pr["base"]["sha"]:
+        return False, "The tested merge does not match the base reported by the PR."
     return True, f"PR #{number} at {head}: full CI passed in run {run['id']}, attempt {run['run_attempt']}."
 
 

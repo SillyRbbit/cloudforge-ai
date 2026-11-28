@@ -7,11 +7,10 @@ import re
 import subprocess
 import sys
 
-from scripts.check_pr_ci import check_pr
+from scripts.check_pr_ci import MAIN, check_pr
 from scripts.ci_checks import SHA, github_api
 from scripts.ci_timing import REPO, SHARDS, latest_run, pages, positive
 
-MAIN = "git/ref/heads/main"
 API_ERRORS = (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError)
 
 
@@ -100,6 +99,8 @@ def collect(api, selected=None):
     cached = cache(api)
 
     def evidence(path):
+        if path == MAIN:
+            return api(path)
         if path.endswith("/jobs?per_page=100"):
             path += "&page=1"
         return cached(path)

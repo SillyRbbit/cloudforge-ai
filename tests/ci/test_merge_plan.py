@@ -4,6 +4,7 @@ import copy
 import unittest
 from urllib.parse import parse_qs, urlsplit
 
+from scripts.check_pr_ci import check_pr
 from scripts.ci_timing import REPO, SHARDS, WORKFLOW
 from scripts.merge_plan import MAIN, collect, open_pulls
 
@@ -43,7 +44,7 @@ class GitHub:
         url = urlsplit(path)
         query = parse_qs(url.query)
         if path == MAIN:
-            return {"object": {"sha": self.main}}
+            return {"ref": "refs/heads/main", "object": {"type": "commit", "sha": self.main}}
         if url.path == "pulls":
             if self.calls[path] == 2 and self.on_final_list:
                 self.on_final_list()
@@ -64,6 +65,21 @@ class GitHub:
 class MergePlanTests(unittest.TestCase):
     def setUp(self):
         self.github = GitHub()
+
+    def test_guard_blocks_second_green_pr_after_first_merges(self):
+        first_merge = self.github.add(1)
+        self.github.add(2)
+        for number, pr in self.github.prs.items():
+            self.assertTrue(check_pr(REPO, number, pr["head"]["sha"], self.github)[0])
+
+        self.github.prs[1]["state"] = "closed"
+        self.github.main = first_merge
+        second = self.github.prs[2]
+        passed, reason = check_pr(REPO, 2, second["head"]["sha"], self.github)
+        self.assertFalse(passed)
+        self.assertIn(second["base"]["sha"], reason)
+        self.assertIn(first_merge, reason)
+        self.assertIn("fresh", reason)
 
     def test_two_green_choices_and_cache(self):
         self.github.add(1)

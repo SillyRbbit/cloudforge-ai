@@ -252,7 +252,7 @@ Before an authorized merge, use the read-only guard with the PR number and its f
 python3 -m scripts.check_pr_ci <PR> --repo SillyRbbit/cloudforge-ai --head <full-expected-head-SHA>
 ```
 
-Require exit 0, then use that same SHA with `gh pr merge --match-head-commit`. The guard verifies the latest full workflow, every required job and shard step, and that the tested merge contains the PR's current base and expected head. A watcher exiting does not prove success. The guard does not merge or change repository settings. GitHub reported branch protection unavailable on this private repository's current plan on November 26, 2026; this procedure cannot prevent a manual bypass.
+Require exit 0, then use that same SHA with `gh pr merge --match-head-commit`. The guard verifies the latest full workflow and every required job and shard step. It reads the target repository’s live `refs/heads/main` and requires the tested merge’s two parents, in order, to be that commit and the expected PR head. An unreadable ref blocks the merge. If `main` has advanced, the guard prints the tested and current base SHAs. Update the PR branch with the latest `main`, wait for fresh full PR CI, and run the guard against the new full head SHA. Check immediately before merging and repeat if another PR lands in between. A watcher exiting does not prove success. The guard does not merge or change repository settings. GitHub reported branch protection unavailable on this private repository's current plan on November 26, 2026; this procedure cannot prevent a manual bypass.
 
 Reproduce one CI shard or the post-merge smoke check with either command.
 
