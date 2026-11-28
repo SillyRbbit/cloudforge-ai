@@ -35,10 +35,11 @@ jobs:
   verify:
     needs: post-merge
     if: ${{ !cancelled() && (needs.post-merge.result != 'success' || needs.post-merge.outputs.mode != 'smoke') }}
-    # PR 84 has explicit approval to use the existing Linux runner.
+    # PRs 82 and 84 have explicit approval to use the existing Linux runner.
     runs-on: &verification-runner >-
       ${{ (github.event_name == 'push' ||
-           (github.event.pull_request.number == 84 && github.event.pull_request.head.repo.full_name == github.repository))
+           (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository &&
+            (github.event.pull_request.number == 82 || github.event.pull_request.number == 84)))
           && 'cloudforge-linux' || 'ubuntu-24.04' }}
     timeout-minutes: 15
     steps:

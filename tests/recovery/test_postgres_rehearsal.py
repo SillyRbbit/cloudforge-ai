@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from urllib.parse import urlsplit
 
 import pytest
 
@@ -38,6 +39,7 @@ def assert_clean(witness, container, scratch):
 @pytest.mark.parametrize("fault,failed_stage", [
     (None, None),
     ("bad dump", "PostgreSQL dump restored into a new empty database"),
+    ("wrong database", "Archived API and fresh sign-in"),
     ("wrong score", "Historical result"),
 ])
 def test_postgres_journey(tmp_path, witness, monkeypatch, capsys, fault, failed_stage):
@@ -75,6 +77,9 @@ def test_postgres_journey(tmp_path, witness, monkeypatch, capsys, fault, failed_
                 sql(server, server.source, "SELECT 1")
             assert sql(server, server.target, "SELECT 1") == "1"
             observed_offline = True
+            if fault == "wrong database":
+                # Keep the working target URL but contradict its expected identity.
+                env = {**env, "PGDATABASE": server.source}
         with original_api(app, env) as client:
             yield client
 
@@ -148,14 +153,47 @@ sys.exit(r.main(['--postgres']))
     assert_clean(witness, container, scratch)
 
 
-def test_browser_combination_and_missing_docker(monkeypatch, capsys):
-    with pytest.raises(SystemExit) as error:
-        rehearsal.main(["--browser", "--postgres"])
-    assert error.value.code == 2
-    assert "not allowed with argument --browser" in capsys.readouterr().err
+@pytest.mark.parametrize("args", [["--postgres"], ["--postgres", "--browser"]])
+def test_missing_docker(args, monkeypatch, capsys):
     monkeypatch.setattr(postgres.shutil, "which", lambda _: None)
-    assert rehearsal.main(["--postgres"]) == 1
+    assert rehearsal.main(args) == 1
     assert "local Docker Unix socket and CLI" in capsys.readouterr().err
+
+
+def test_postgres_browser_rejects_wrong_visible_grade(tmp_path, witness, monkeypatch, capsys):
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    retire = postgres.Server.retire_source
+    visit = rehearsal.recovery_browser.visit
+    ports = []
+    container = None
+
+    def retire_and_check(server):
+        nonlocal container
+        container = server.container
+        retire(server)
+        assert not (server.workspace / "source").exists()
+        with pytest.raises(subprocess.CalledProcessError):
+            sql(server, server.source, "SELECT 1")
+        assert sql(server, server.target, "SELECT current_database()") == server.target
+
+    def wrong_grade(app, workspace, sock, api_url, credentials, expected, bookmarks=None):
+        ports.extend((sock.getsockname()[1], urlsplit(api_url).port))
+        if bookmarks is not None:
+            expected = {**expected, "score": expected["score"] + 1}
+        return visit(app, workspace, sock, api_url, credentials, expected, bookmarks)
+
+    monkeypatch.setattr(postgres.Server, "retire_source", retire_and_check)
+    monkeypatch.setattr(rehearsal.recovery_browser, "visit", wrong_grade)
+    assert rehearsal.main(["--postgres", "--browser"]) == 1
+    output = capsys.readouterr()
+    assert "PASS Historical result\nPASS Draft continuity\n" in output.out
+    assert output.err == "FAIL Visible submitted grade on open and reload\n"
+    assert len(ports) == 4
+    for port in ports:
+        with socket.socket() as probe:
+            probe.settimeout(1)
+            assert probe.connect_ex(("127.0.0.1", port)) != 0
+    assert_clean(witness, container, tmp_path)
 
 
 def test_interrupt_during_container_creation(tmp_path, witness, monkeypatch, capsys):
