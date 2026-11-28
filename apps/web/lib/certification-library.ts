@@ -138,6 +138,11 @@ export function providerName(vendor: string): string {
   return Object.hasOwn(providers, vendor) ? providers[vendor] : vendor;
 }
 
+export function isTerraformPracticeRelease(course: CertificationCard, revision: number | null) {
+  return course.vendor_id === "hashicorp" && course.certification_id === "terraform-associate"
+    && course.exam_version === "004" && revision === 1;
+}
+
 export function coursePresentation(course: CertificationCard): { exam: string; icon: CourseIcon; labs: LabRequirements } {
   const revision = course.enrolled_revision ?? course.package_revision;
   // Bind environment claims to the editions/releases actually reviewed locally.
@@ -163,8 +168,7 @@ export function coursePresentation(course: CertificationCard): { exam: string; i
       setup: revision === 3 ? aiFoundrySetup : aiPilotSetup,
     } };
   }
-  if (course.vendor_id === "hashicorp" && course.certification_id === "terraform-associate"
-    && course.exam_version === "004" && revision === 1) {
+  if (isTerraformPracticeRelease(course, revision)) {
     return { exam: "Terraform Associate", icon: "terraform", labs: {
       summary: ["Local coursework", "Optional CLI labs"],
       coursework: "You only need the local CloudForge app for lessons and scored assessments. You can start without installing Terraform or creating a cloud account.",

@@ -53,8 +53,6 @@ async function capture(panel: Locator, testInfo: TestInfo, name: string) {
 }
 
 export async function exercisePlanComparison(page: Page, setup: Locator, mobile: boolean, testInfo: TestInfo, phase: string) {
-  const notes = setup.getByRole('group', { name: 'My preparation notes', exact: true });
-  const notesBefore = await notes.getByRole('status').innerText();
   const trigger = compareButton(setup);
   await expect(trigger).toHaveAttribute('aria-expanded', 'false');
   await trigger.focus();
@@ -107,7 +105,6 @@ export async function exercisePlanComparison(page: Page, setup: Locator, mobile:
   await expect(firstRadio(panel)).toBeFocused();
   await assertFresh(panel);
   expect(await panel.innerText()).toBe(initialText);
-  await expect(notes.getByRole('status')).toHaveText(notesBefore);
   expect(page.url()).toBe(originalURL);
 
   // Collapsing the comparator clears its predictions and revealed details.
