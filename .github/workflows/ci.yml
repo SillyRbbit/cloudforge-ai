@@ -35,11 +35,7 @@ jobs:
   verify:
     needs: post-merge
     if: ${{ !cancelled() && (needs.post-merge.result != 'success' || needs.post-merge.outputs.mode != 'smoke') }}
-    runs-on: >-
-      ${{ (github.event_name == 'push' ||
-           (github.event_name == 'pull_request' && github.event.pull_request.number == 82 &&
-            github.event.pull_request.head.repo.full_name == github.repository)) &&
-          'cloudforge-linux' || 'ubuntu-24.04' }}
+    runs-on: ${{ (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository) && 'cloudforge-linux' || 'ubuntu-24.04' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
@@ -78,11 +74,7 @@ jobs:
       fail-fast: false
       matrix:
         shard: ${{ fromJSON(needs.post-merge.outputs.shards || '[1,2,3,4]') }}
-    runs-on: >-
-      ${{ (github.event_name == 'push' ||
-           (github.event_name == 'pull_request' && github.event.pull_request.number == 82 &&
-            github.event.pull_request.head.repo.full_name == github.repository)) &&
-          'cloudforge-linux' || 'ubuntu-24.04' }}
+    runs-on: ${{ (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository) && 'cloudforge-linux' || 'ubuntu-24.04' }}
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
@@ -131,11 +123,7 @@ jobs:
   browser:
     needs: [post-merge, browser-tests]
     if: ${{ always() }}
-    runs-on: >-
-      ${{ (github.event_name == 'push' ||
-           (github.event_name == 'pull_request' && github.event.pull_request.number == 82 &&
-            github.event.pull_request.head.repo.full_name == github.repository)) &&
-          'cloudforge-linux' || 'ubuntu-24.04' }}
+    runs-on: ${{ (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository) && 'cloudforge-linux' || 'ubuntu-24.04' }}
     timeout-minutes: 2
     permissions:
       contents: read

@@ -881,6 +881,10 @@ The standalone [Why is this Pod still Pending? snapshot exercise](labs/cka-local
 
 The standalone [Service DNS snapshot exercise](labs/cka-local/service-dns/README.md) has two author-reviewed synthetic v1 cases. Eight offline tests passed from SSD base `e6669ee`, including all 162 choice combinations. Both learner paths scored 4/4. Applying either repair to the other case, or blaming CoreDNS despite the successful direct query, scored 3/4. The CLI grades the lookup, diagnosis, cited observation and client change independently. Its evidence covers DNS resolution only.
 
+## Why is this volume claim still Pending? · CKA storage-01
+
+The standalone [Pending PVC snapshot exercise](labs/cka-local/pending-pvc/README.md) includes two author-reviewed synthetic v1 cases. Nine offline tests passed on SSD base `d20a6a0`, covering 120 diagnosis, evidence and action combinations. Both effective paths verified the original PVC-to-PV binding. Waiting with an explicitly pinned consumer withheld the follow-up, and choosing a released PV for an older same-name claim failed the separate UID check. All verification used local fixtures.
+
 ## Previous release — Does my draft fix this connection?
 
 Implemented locally for the original networking-02 exercise. Open a saved connection comparison, select **Open current NetworkPolicy draft**, and choose **Does my draft fix this connection?** A preview reads the current saved YAML and displays the expected decision, the original submitted decision and the draft decision, with one sentence explaining the outcome. The learner can then select **Check full manifest** to grade every requirement and save a new **manifest checked** result.
