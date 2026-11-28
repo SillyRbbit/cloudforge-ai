@@ -1871,6 +1871,22 @@ The enrolled 004 revision 1 lesson `backend-locking` now offers **Who holds the 
 
 The production build, application and focused browser TypeScript checks passed. Deterministic package verification and the required-review audit returned the original manifest SHA-256 `7b8ed497d35585814a1ddfd93b7ee632d3795df0f2850ab1d967abe59e774266`. Both Terraform browser specs passed, 10 tests in 59.0 seconds. Desktop Chromium and an emulated Pixel 7 opened the lesson through the real revision 1 syllabus with disposable accounts, registries and loopback ports. The tests checked the three interpretations, keyboard focus, mobile reading order, reset, close, and a fresh exercise after same-document navigation. Exercise controls sent zero writes and preserved the learner-table digest. API readbacks confirmed the saved answer, original deadline, grade, scheduled study date and active work. Explicitly synthetic progress projections tested a revision 1 enrollment offered revision 99 and exclusion for a future enrollment. The production harness retained diagnostics in `work/e2e/run-yQBTMG/diagnostics/` in this worktree.
 
+## Offline lexical retrieval lab
+
+The [retrieval walkthrough](labs/ai_local/retrieval_eval/README.md) compares body-only retrieval with a configurable title weight on 11 fictional runbook passages and six human-judged queries. These measurements apply to the synthetic corpus.
+
+```sh
+python3 -m labs.ai_local.retrieval_eval --compare --k 1
+python3 -m labs.ai_local.retrieval_eval --compare --k 3
+python3 -S -m labs.ai_local.retrieval_eval --query resume --k 1 --title-weight 1
+python3 -S -m labs.ai_local.retrieval_eval --query resume --k 1 --title-weight 0
+python3 -S -m unittest discover -s labs/ai_local/retrieval_eval -v
+```
+
+At title weight 2, mean Recall@1 increased from 0.583 to 0.750 and MRR@1 from 0.667 to 0.833. Mean Recall@3 was 1.000 for both rankings. MRR@3 increased from 0.833 to 0.917. The relevant procedures for `label` and `color` each moved from second to first. For `resume`, the restart procedure fell to second. Reading the passages by hand confirmed that the shift report matched one body term and two title terms, scoring 5 at weight 2. The restart procedure matched all three body terms and no title terms, scoring 3. Weight 1 tied the scores, which favored P01 by ID. Weight 0 restored P02 to first place.
+
+All six focused tests passed with Python site packages disabled. They covered hand-calculated metrics, multiple relevant passages, results below the cutoff, ties, empty results, invalid arguments, duplicate IDs, missing judgment targets and the real query trace.
+
 ### CKA workloads-03 · HPA decision snapshot exercise
 
 [Walkthrough and launch command](labs/cka-local/hpa-decision/README.md). Two reviewed revision 1 synthetic packets distinguish a raw recommendation of five capped at three from an unavailable CPU utilization metric with a retained target of three. After the effective repair, each follow-up shows five desired and three observed ready. All 10 local Python tests passed, including both CLI paths, a failed repair and retry, swapped repairs, missing requests despite fresh samples, and rounding. Verification used offline fixtures only.

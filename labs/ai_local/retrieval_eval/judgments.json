@@ -1,0 +1,11 @@
+{
+  "resume": {"P02": "Provides the checkpoint and sheet check needed to continue an interrupted batch. The shift report only counts paused jobs."},
+  "label": {"P04": "Gives the replacement and read-back procedure. The condition survey only records demand for labels."},
+  "color": {"P06": "Describes how to use the reference card to adjust the station. The purchasing passage only orders the card."},
+  "collision": {
+    "P07": "Resolves the duplicate number on the physical trays.",
+    "P08": "Repairs the index after the same collision so both original slips remain traceable."
+  },
+  "preview": {"P09": "Explains how to regenerate a missing preview from an intact master."},
+  "cabinet": {"P10": "Gives the cabinet response and an independent gauge check."}
+}

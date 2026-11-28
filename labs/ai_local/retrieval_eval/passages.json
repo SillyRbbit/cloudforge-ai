@@ -1,0 +1,57 @@
+[
+  {
+    "id": "P01",
+    "title": "Interrupted scan totals",
+    "body": "At closing time, count the scan tickets with a pause mark. Copy the count to the shift report so the morning crew can estimate the backlog."
+  },
+  {
+    "id": "P02",
+    "title": "The blue divider",
+    "body": "To resume an interrupted scan, open the tray log at the blue divider. Compare the last saved frame with the sheet number before feeding the next sheet."
+  },
+  {
+    "id": "P03",
+    "title": "Label condition survey",
+    "body": "Mark each faded barcode on the survey map. Record whether a crew member was asked to replace it. This map is for the quarterly supply estimate."
+  },
+  {
+    "id": "P04",
+    "title": "Replace a faded barcode",
+    "body": "Print a fresh label from the tray ledger. Cover the faded strip and read the new label back into the ledger before moving the tray."
+  },
+  {
+    "id": "P05",
+    "title": "Purchasing the reference card",
+    "body": "Order one spare color target for each station. File the invoice under supplies even if the shipment includes the card used to calibrate a station."
+  },
+  {
+    "id": "P06",
+    "title": "Calibrate with the color target",
+    "body": "Place the reference card under the lamp and adjust the channels until its three patches fall inside the printed ranges. Save this color profile with the station number."
+  },
+  {
+    "id": "P07",
+    "title": "Accession collision at intake",
+    "body": "If two trays carry a duplicate accession number, park both at intake. Compare their signed slips and assign a new number to the later arrival."
+  },
+  {
+    "id": "P08",
+    "title": "Repair the cross-reference",
+    "body": "After a duplicate accession is resolved, amend the index card for each tray. Keep the retired number as a cross-reference to both original slips."
+  },
+  {
+    "id": "P09",
+    "title": "Missing thumbnail",
+    "body": "When a preview tile is missing but the master opens, rebuild the thumbnail from the master and refresh the gallery."
+  },
+  {
+    "id": "P10",
+    "title": "Humidity alarm",
+    "body": "When the humidity alarm sounds, close the cabinet and compare its dial with the spare gauge. Log both readings before reopening the cabinet."
+  },
+  {
+    "id": "P11",
+    "title": "Gallery layout proof",
+    "body": "Use one thumbnail from each collection to proof the gallery layout. Leave a blank tile for collections awaiting a cover image."
+  }
+]
