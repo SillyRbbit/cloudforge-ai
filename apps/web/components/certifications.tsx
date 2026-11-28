@@ -5,6 +5,8 @@ import { request } from "../lib/api";
 import { useSavedMutation, useSavedRecord } from "../lib/use-saved-record";
 import { CriterionEvidence } from "./criterion-evidence";
 import { isTerraformPracticeRelease } from "../lib/certification-library";
+import { TerraformStateModel } from "./terraform-state-model";
+import { TerraformIacEvidence } from "./terraform-iac-evidence";
 import { TerraformHcpRunPractice } from "./terraform-hcp-run-practice";
 import { TerraformBackendLocking } from "./terraform-backend-locking";
 import { TerraformImportDecisions } from "./terraform-import-decisions";
@@ -249,6 +251,8 @@ function CourseRecord({ progress, root }: { progress: EnrollmentProgress; root: 
 
 function terraformExercise(lessonId: string) {
   switch (lessonId) {
+    case "state-model": return <TerraformStateModel />;
+    case "iac-foundations": return <TerraformIacEvidence />;
     case "hcp-runs": return <TerraformHcpRunPractice />;
     case "backend-locking": return <TerraformBackendLocking />;
     case "import-diagnose": return <TerraformImportDecisions />;
