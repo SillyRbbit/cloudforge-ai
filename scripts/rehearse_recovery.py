@@ -14,6 +14,11 @@ import time
 
 import httpx
 
+if __package__:
+    from . import recovery_browser
+else:  # Also support direct invocation of this script.
+    import recovery_browser
+
 
 ROOT = Path(__file__).resolve().parents[1]
 LEARNER = "cloudforge.sqlite3"
@@ -93,10 +98,13 @@ def api(app_root, env):
         listener.listen()
         origin = f"http://127.0.0.1:{listener.getsockname()[1]}"
         fd = listener.fileno()
+        origins = [origin]
+        if web_origin := env.get("CLOUDFORGE_ALLOWED_ORIGINS"):
+            origins.append(web_origin)
         proc = subprocess.Popen(
             [sys.executable, "-I", "-B", "-c", SERVE, str(fd)],
             cwd=app_root / "services/api", pass_fds=(fd,),
-            env={**env, "CLOUDFORGE_ALLOWED_ORIGINS": origin}, stdin=subprocess.DEVNULL,
+            env={**env, "CLOUDFORGE_ALLOWED_ORIGINS": ",".join(origins)}, stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
         )
         try:
@@ -189,19 +197,28 @@ def backup(env, *args):
     command([str(ROOT / "scripts/backup_recovery.py"), *args], ROOT, env)
 
 
-def rehearse():
+def rehearse(browser=False):
     with tempfile.TemporaryDirectory(prefix="cloudforge-rehearsal-") as temporary:
         workspace = Path(temporary).resolve()
         data = workspace / "source"
         data.mkdir(mode=0o700)
         env = environment(workspace, data)
         credentials = {"email": "owner@example.test", "password": secrets.token_urlsafe(32)}
-        with stage("Synthetic owner, enrollment, result and draft"):
-            command(["-m", "cloudforge", "init-db"], ROOT / "services/api", env)
-            command(["scripts/install-ai103-pilot.py", "--revision", "1", "--registry", data / REGISTRY], ROOT, env)
-            with api(ROOT, env) as client:
+        with ExitStack() as source:
+            if browser:
+                web = source.enter_context(recovery_browser.listener())
+                env["CLOUDFORGE_ALLOWED_ORIGINS"] = recovery_browser.origin(web)
+            with stage("Synthetic owner, enrollment, result and draft"):
+                command(["-m", "cloudforge", "init-db"], ROOT / "services/api", env)
+                command(["scripts/install-ai103-pilot.py", "--revision", "1", "--registry", data / REGISTRY], ROOT, env)
+                client = source.enter_context(api(ROOT, env))
                 owner = authenticate(client, credentials, setup=True)
                 progress, pinned, lesson_link, lesson, result, draft = seed(client)
+            if browser:
+                expected = recovery_browser.expectations(pinned, result, draft)
+                bookmarks = recovery_browser.visit(ROOT, workspace, web, str(client.base_url).rstrip("/"),
+                                                   credentials, expected)
+                print("PASS Original result and draft bookmarks captured from the website", flush=True)
         # The source API has exited and both one-shot writers have completed.
         bundle = workspace / "bundle"
         with stage("Bundle integrity"):
@@ -217,8 +234,12 @@ def rehearse():
             require((restored / LEARNER).is_file() and (restored / REGISTRY).is_file())
 
         with ExitStack() as resources:
+            restored_env = environment(workspace, restored)
+            if browser:
+                web = resources.enter_context(recovery_browser.listener())
+                restored_env["CLOUDFORGE_ALLOWED_ORIGINS"] = recovery_browser.origin(web)
             with stage("Archived API and fresh sign-in"):
-                client = resources.enter_context(api(app, environment(workspace, restored)))
+                client = resources.enter_context(api(app, restored_env))
                 require(authenticate(client, credentials) == owner)
             with stage("Enrollment and pinned registry lesson"):
                 require(release(get(client, progress)["course"]) == pinned)
@@ -227,6 +248,14 @@ def rehearse():
                 require(evidence(get(client, result[0])) == result[1])
             with stage("Draft continuity"):
                 require(evidence(get(client, draft[0])) == draft[1])
+            if browser:
+                recovery_browser.visit(app, workspace, web, str(client.base_url).rstrip("/"),
+                                       credentials, expected, bookmarks)
+                print("PASS Browser sign-in, submitted grade and selected draft answer on open and reload", flush=True)
+                with stage("After browsing, API enrollment, release and both saved attempts match the originals"):
+                    require(release(get(client, progress)["course"]) == pinned)
+                    for link, original in (result, draft):
+                        require(evidence(get(client, link)) == original)
 
 
 def interrupt(_signum, _frame):
@@ -234,11 +263,13 @@ def interrupt(_signum, _frame):
 
 
 def main(argv=None):
-    argparse.ArgumentParser(description=__doc__).parse_args(argv)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--browser", action="store_true", help="Also reopen both bookmarks in installed Chromium")
+    args = parser.parse_args(argv)
     previous = signal.signal(signal.SIGTERM, interrupt)
     try:
-        rehearse()
-    except RehearsalError as error:
+        rehearse(args.browser)
+    except (RehearsalError, recovery_browser.BrowserError) as error:
         print(f"FAIL {error}", file=sys.stderr)
         return 1
     except KeyboardInterrupt:
@@ -246,7 +277,8 @@ def main(argv=None):
         return 130
     finally:
         signal.signal(signal.SIGTERM, previous)
-    print("SQLite API recovery passed using synthetic data.")
+    scope = "API and browser" if args.browser else "API"
+    print(f"SQLite {scope} recovery passed using synthetic data.")
     return 0
 
 

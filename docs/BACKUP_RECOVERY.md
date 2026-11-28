@@ -14,7 +14,25 @@ The command creates a private temporary learner database and registry. Through a
 
 A pass means the original owner reopened the same enrollment and pinned lesson, and both original assessment links returned the saved IDs, questions, answers, revisions and deadlines. The submitted score, total and review must match, and the draft must still be in progress. Each required stage prints its outcome. A failure exits nonzero. The temporary databases, bundle and restored files are removed when the command exits or handles an interrupt.
 
-This command accepts no input paths and uses synthetic data throughout. It exercises the SQLite API using installed dependencies. Browser recovery, PostgreSQL recovery and validation of a personal backup require separate rehearsals.
+This command accepts no input paths and uses synthetic data throughout. Its default checks exercise the SQLite API using installed Python dependencies.
+
+### Reopen the bookmarks in Chromium
+
+Run the browser rehearsal from the same checkout.
+
+```sh
+.venv/bin/python -m scripts.rehearse_recovery --browser
+```
+
+Browser mode requires the project's installed Node dependencies and the Chromium version expected by its installed Playwright. It uses the local browser cache, including an explicitly configured `PLAYWRIGHT_BROWSERS_PATH`. A missing dependency produces a failed prerequisite check.
+
+Before backup, the command signs in to a private production build of the source website and reads **Open result** and **Resume practice** from the synthetic enrollment’s **Saved practice** list. After restore, it builds the archived frontend with the restored API’s loopback address and checks the compiled rewrite. A fresh Chromium context signs in using the visible form. It opens each captured path and fragment at the new origin and reloads the page.
+
+The browser checks the submitted result heading, score, total and submitted status. For the unfinished draft it checks that the original answer is visible and selected, the deadline matches and the submit control is available. It never presses that control. A separate API comparison after browsing checks the original enrollment, pinned release and both saved attempts, including their revisions, questions, answers, scores and absolute deadlines.
+
+The command cleans up its temporary profiles, builds, bundle, databases and servers. It prints stage outcomes and exits nonzero on failure. It uses no saved login, screenshots, traces or retained browser report. PostgreSQL and recovery of a personal backup require separate rehearsals.
+
+Run the opt-in browser fault and cleanup tests with `.venv/bin/python -m pytest -q tests/recovery/test_browser_rehearsal.py`.
 
 ## What the bundle preserves
 
