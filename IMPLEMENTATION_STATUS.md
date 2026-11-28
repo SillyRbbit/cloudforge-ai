@@ -871,6 +871,10 @@ The complete production browser suite passed all 92 scenarios in 2.8 minutes. Du
 - Disposable upgrades reopened earlier practice attempts, review dates, the existing exercise drafts and results, checkpoint evidence and held coach work. A second rehearsal started from the actual PR #21 code and schema 12. After upgrade and two new API processes its 4/5 result, frozen connection, newer saved draft revision 2 and held networking session were intact. All original rows matched across 21 tables. A private SQLite backup was integrity-checked, its disposable copy was migrated twice, and the live local demo was upgraded to schema 13. All preexisting rows in the owner database matched the backup and the foreign-key check passed.
 - The demo Next.js and FastAPI processes listen on `127.0.0.1:3000` and `127.0.0.1:8000`. The homepage and API health responded successfully. Anonymous requests to the course returned HTTP 401.
 
+## Which nodes can accept a Pending Pod? · CKA workloads-05
+
+The standalone [Why is this Pod still Pending? snapshot exercise](labs/cka-local/pending-pod/README.md) includes two author-reviewed synthetic v1 cases. Nine offline tests passed on the SSD worktree based on `eb132d6`. They covered an exact 750m CPU fit, a 1m shortfall, spare capacity on a nonmatching node, ineffective changes, and two eligible nodes after an affinity change. The CLI grades the node diagnosis, cited evidence, and simulated change separately.
+
 ## Previous release — Does my draft fix this connection?
 
 Implemented locally for the original networking-02 exercise. Open a saved connection comparison, select **Open current NetworkPolicy draft**, and choose **Does my draft fix this connection?** A preview reads the current saved YAML and displays the expected decision, the original submitted decision and the draft decision, with one sentence explaining the outcome. The learner can then select **Check full manifest** to grade every requirement and save a new **manifest checked** result.
