@@ -35,7 +35,11 @@ jobs:
   verify:
     needs: post-merge
     if: ${{ !cancelled() && (needs.post-merge.result != 'success' || needs.post-merge.outputs.mode != 'smoke') }}
-    runs-on: ${{ github.event_name == 'push' && 'cloudforge-linux' || 'ubuntu-24.04' }}
+    # PR 84 has explicit approval to use the existing Linux runner.
+    runs-on: &verification-runner >-
+      ${{ (github.event_name == 'push' ||
+           (github.event.pull_request.number == 84 && github.event.pull_request.head.repo.full_name == github.repository))
+          && 'cloudforge-linux' || 'ubuntu-24.04' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
@@ -74,7 +78,7 @@ jobs:
       fail-fast: false
       matrix:
         shard: ${{ fromJSON(needs.post-merge.outputs.shards || '[1,2,3,4]') }}
-    runs-on: ${{ github.event_name == 'push' && 'cloudforge-linux' || 'ubuntu-24.04' }}
+    runs-on: *verification-runner
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
@@ -123,7 +127,7 @@ jobs:
   browser:
     needs: [post-merge, browser-tests]
     if: ${{ always() }}
-    runs-on: ${{ github.event_name == 'push' && 'cloudforge-linux' || 'ubuntu-24.04' }}
+    runs-on: *verification-runner
     timeout-minutes: 2
     permissions:
       contents: read
