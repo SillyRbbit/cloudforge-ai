@@ -905,6 +905,10 @@ The standalone [Service DNS snapshot exercise](labs/cka-local/service-dns/README
 
 The standalone [Pending PVC snapshot exercise](labs/cka-local/pending-pvc/README.md) includes two author-reviewed synthetic v1 cases. Nine offline tests passed on SSD base `d20a6a0`, covering 120 diagnosis, evidence and action combinations. Both effective paths verified the original PVC-to-PV binding. Waiting with an explicitly pinned consumer withheld the follow-up, and choosing a released PV for an older same-name claim failed the separate UID check. All verification used local fixtures.
 
+## Why isn’t this HTTPRoute serving traffic? · CKA networking-04
+
+The standalone [HTTPRoute status snapshot exercise](labs/cka-local/httproute-status/README.md) includes two author-reviewed synthetic v1 cases. Nine offline tests passed on SSD base `654d7ed`, including all 96 diagnosis, condition and repair combinations. Both narrow repairs scored 3/3. Tests distinguished a working but overly broad listener change from an ineffective grant in the route namespace, rejected stale status, and checked that both fresh parent conditions still require a separate HTTP request to establish application access.
+
 ## Previous release — Does my draft fix this connection?
 
 Implemented locally for the original networking-02 exercise. Open a saved connection comparison, select **Open current NetworkPolicy draft**, and choose **Does my draft fix this connection?** A preview reads the current saved YAML and displays the expected decision, the original submitted decision and the draft decision, with one sentence explaining the outcome. The learner can then select **Check full manifest** to grade every requirement and save a new **manifest checked** result.
@@ -1860,3 +1864,9 @@ npm exec --yes --package=node@24.22.3 -- node --test tests/ci/e2e-isolation.test
 CLOUDFORGE_TEST_BUILT_WEB_DIR=apps/web npm exec --yes --package=node@24.22.3 -- node --test tests/ci/e2e-concurrency.test.mjs
 python3 -m unittest discover -s tests/ci
 ```
+
+### Terraform backend locking and state migration · November 28, 2026
+
+The enrolled 004 revision 1 lesson `backend-locking` now offers **Who holds the lock, and where is the state?** Its two fictional packets cover a live lock holder and the evidence needed to accept a migration. The second packet withholds the destination readback until the learner reveals the third decision. The browser only displays supplied records. No Terraform command ran, and no S3 backend or lock was accessed. [Demo and public lesson sources](docs/TERRAFORM_COURSE.md#who-holds-the-lock-and-where-is-the-state)
+
+The production build, application and focused browser TypeScript checks passed. Deterministic package verification and the required-review audit returned the original manifest SHA-256 `7b8ed497d35585814a1ddfd93b7ee632d3795df0f2850ab1d967abe59e774266`. Both Terraform browser specs passed, 10 tests in 59.0 seconds. Desktop Chromium and an emulated Pixel 7 opened the lesson through the real revision 1 syllabus with disposable accounts, registries and loopback ports. The tests checked the three interpretations, keyboard focus, mobile reading order, reset, close, and a fresh exercise after same-document navigation. Exercise controls sent zero writes and preserved the learner-table digest. API readbacks confirmed the saved answer, original deadline, grade, scheduled study date and active work. Explicitly synthetic progress projections tested a revision 1 enrollment offered revision 99 and exclusion for a future enrollment. The production harness retained diagnostics in `work/e2e/run-yQBTMG/diagnostics/` in this worktree.

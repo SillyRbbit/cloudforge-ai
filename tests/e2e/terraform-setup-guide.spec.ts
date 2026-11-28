@@ -285,7 +285,7 @@ test('lesson exercise follows the enrolled identity when the offered release cha
     await page.route('**/api/v1' + base + '/progress', route => route.fulfill({ json: { ...progress, course: selected } }));
     for (const [lesson, action] of [['review-workflow', 'Compare Terraform plans'], ['apply-cleanup', 'Which plan actually ran?'],
       ['drift-decisions', 'What will the next plan propose?'], ['provider-boundaries', 'Which provider will Terraform use?'],
-      ['import-diagnose', 'What did the import change?']]) {
+      ['import-diagnose', 'What did the import change?'], ['backend-locking', 'Who holds the lock, and where is the state?']]) {
       selected = { ...progress.course, package_revision: 99 };
       await page.goto(url + '/#' + base.slice(1) + '/lessons/' + lesson);
       const trigger = page.getByRole('button', { name: action, exact: true });
