@@ -1,0 +1,9 @@
+{
+  "warmup": {"id": "warmup", "text": "Invent one short label for a fictional recording booth."},
+  "measured": [
+    {"id": "booth-name", "text": "Invent two short names for fictional recording booths."},
+    {"id": "log-entry", "text": "Write a one-sentence log entry about a fictional booth opening."},
+    {"id": "ticket-label", "text": "Give a fictional ticket for a repaired microphone a three-word label."},
+    {"id": "closing-note", "text": "Write a short reminder to file a fictional booth log before closing."}
+  ]
+}

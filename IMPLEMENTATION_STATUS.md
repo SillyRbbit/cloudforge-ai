@@ -1,3 +1,24 @@
+## Local inference benchmark lab
+
+The [walkthrough](labs/ai_local/inference_benchmark/README.md) compares concurrency 1 and 2 using the same four bundled prompts and a separate warm-up. The lab measures first nonempty streamed text, completed response latency, and successful requests per second. The simulator uses independent threads and fixed scripted delays.
+
+```sh
+python3 -m labs.ai_local.inference_benchmark --demo
+python3 -B -S -m labs.ai_local.inference_benchmark --demo --json
+python3 -B -S -m labs.ai_local.inference_benchmark --demo --timeout 0.1 --json
+python3 -B -S -m labs.ai_local.inference_benchmark --url http://127.0.0.1:11434 --model fictional:latest
+python3 -B -S -m unittest discover -s labs/ai_local/inference_benchmark -v
+```
+
+| Simulator concurrency | Successful requests | Median first text | Median end to end | Successful requests/s |
+| --- | --- | --- | --- | --- |
+| 1 | 4/4 | 45.5 ms | 127.3 ms | 7.79 |
+| 2 | 4/4 | 45.3 ms | 129.0 ms | 15.39 |
+
+This terminal sample measured a separate warm-up at 43.7 ms to first text and 130.8 ms end to end. A separate JSON run gave 7.71 and 15.81 successful requests/s. With the 0.1-second deadline the warm-up timed out at 101.5 ms and the measured phases were skipped. The Ollama inventory probe at 127.0.0.1:11434 returned connection refused. The real-mode command exited 2 before sending a prompt. Real-model timing and device measurements are unavailable.
+
+All ten tests passed with Python site packages disabled. The tests exercised delayed first text, empty chunks, valid and truncated HTTP chunk framing, malformed responses, a trickling stream deadline, redirect and model inventory restrictions, observed peak concurrency, and disposal of the demo listener after success and warm-up failure. The reported timings cover scripted loopback service and client scheduling.
+
 ## Offline citation evaluation lab
 
 The [walkthrough](labs/ai_local/citation_eval/README.md) compares two prewritten answers for each of six synthetic reel-booth questions against explicit claim–passage labels. Local execution with Python 3.12.1 produced these pooled counts.
