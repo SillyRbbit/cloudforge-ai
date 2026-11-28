@@ -1818,3 +1818,21 @@ On a Mac production build based on `00d3601`, a browser regression opened the Po
 After the fix, three repetitions of the Pod incident and Deployment rollout specs passed all 15 tests in 58.5 seconds. Coverage included desktop Chromium, emulated Pixel 7, the immediate bookmark transition and browser Back. The regression used disposable local learner data. The web TypeScript check and all 38 Python CI tests also passed.
 
 On the self-hosted Mac, all 62 Playwright tests in browser shard 4 passed, including the three previously failing journeys. The process launcher then reported `kill EPERM` during cleanup and the shard exited 1. [Run 46135339267](https://github.com/SillyRbbit/cloudforge-ai/actions/runs/46135339267/job/140949274269)
+
+## Read-only backup inventory · 2026-11-28
+
+The inventory lists direct child backup candidates by manifest date and checks one explicitly named bundle on a private scratch copy. The two commands exercised from the repository root were:
+
+```sh
+.venv/bin/python -m scripts.backup_inventory "$backup_directory"
+.venv/bin/python -m scripts.backup_inventory "$backup_directory" --verify intact --json
+```
+
+Using only synthetic databases and the existing backup CLI, the intact SQLite bundle and a copy with bytes appended to its learner snapshot both listed as **integrity not checked**. Verifying the intact bundle returned `verified` (exit 0). Verifying the damaged copy returned `failed` with a checksum or size mismatch (exit 1). Re-listing produced the original inventory. Tests compared file contents, names, modes and modification times before and after these commands, including a bundled certification registry. A separate genuine disposable PostgreSQL 16 dump verified with its matching client and returned `unavailable` (exit 1) with the client removed from PATH.
+
+```sh
+PYTHONPATH=services/api .venv/bin/python -m pytest -q -o addopts= --tb=short services/api/tests/test_backup_inventory.py services/api/tests/test_backup_recovery.py
+PYTHONPATH=services/api .venv/bin/python -m pytest -q -o addopts= --tb=short tests/recovery/test_postgres_rehearsal.py::test_existing_postgres_roundtrip
+```
+
+The inventory and backup suite passed 37 tests, skipped the opt-in database roundtrip and reported one Starlette test-client deprecation warning. The separate disposable PostgreSQL roundtrip passed. Cases covered mixed directories, timestamp ordering, malformed and oversized manifests, unsupported formats, unsafe names and links, private permissions, missing tools, changes during verification and scratch-space isolation. The initial macOS sandbox run blocked Git's temporary-directory lookup during backup creation. The real-archive checks above ran with normal local Git access. Listing reads metadata only. Integrity verification requires scratch space for one bundle. Application sign-in and saved work are exercised by the separate recovery rehearsal.

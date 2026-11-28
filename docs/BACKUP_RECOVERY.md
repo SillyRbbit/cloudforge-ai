@@ -96,6 +96,21 @@ For PostgreSQL, install the project's existing `postgres` dependency and compati
 
 The destination must not already exist. Normal failures and interrupts remove only the newly created partial directory. SQLite snapshot attempts are bounded to 60 seconds and external commands to 120 seconds; a large or busy backup may need a different operator procedure. After a hard kill or power loss, a partial directory can remain: use a new name and do not rely on it unless a complete verification succeeds. The manifest is written last as the completion marker. The command checks its completed bundle before reporting success.
 
+## List backups and verify one
+
+From the repository root, supply the directory containing your backups. Use its physical path (on macOS, for example, `/private/tmp`).
+
+```sh
+.venv/bin/python -m scripts.backup_inventory "$HOME/CloudForgeBackups"
+.venv/bin/python -m scripts.backup_inventory "$HOME/CloudForgeBackups" --verify before-upgrade --json
+```
+
+Listing examines direct child directories for a CloudForge manifest or a recognized bundle member such as `application.tar` or `learner.dump`. A malformed or unreadable completion manifest is also reported. Unrecognizable empty directories have no completion or payload marker. The command reads at most 1 MiB of manifest data plus one overflow-detection byte per candidate. It sorts usable dates newest first in UTC, then shows undated candidates. Every listing says **integrity not checked**. The displayed engine, commit and registry flag come from the manifest.
+
+Pass a single child name to verify that bundle. The command checks ownership, permissions, links and file names before copying the bundle into private scratch space and running the existing integrity verifier. Allow space for one copy in `TMPDIR` (default `/tmp`). The copy is removed on return. PostgreSQL dump verification requires a compatible local `pg_restore`. A successful result describes bundle integrity. Use a recovery rehearsal to establish sign-in and continuity of saved work.
+
+Either command accepts `--json`. Version 1 returns `version`, a `bundles` array and a nullable `error`. Each row includes `name`, `created_at`, `engine`, `application_commit`, `registry`, `metadata`, `integrity` and a diagnostic `detail`. Missing or unusable display fields are null. Metadata states are `listed`, `incomplete`, `invalid`, `unsupported` and `inaccessible`. Integrity states are `not_checked`, `verified`, `failed` and `unavailable`. A completed listing exits zero even with incomplete candidates. A directory error or unsuccessful explicit check exits nonzero.
+
 ## Verify and restore into a separate directory
 
 ```sh
