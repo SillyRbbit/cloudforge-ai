@@ -1,3 +1,30 @@
+## Structured-output extraction lab
+
+The standalone lab compares prompt-only and schema-format ticket extraction on six fictional booth notes. The offline demo replays scripted text. The optional local Ollama comparison uses the same scorer.
+
+```sh
+python3 -m labs.ai_local.structured_output --demo
+python3 -m labs.ai_local.structured_output --demo --case corrected-booth
+python3 -m unittest discover -s labs/ai_local/structured_output -v
+python3 -m unittest discover -s labs/ai_local/inference_benchmark -v
+python3 -m labs.ai_local.structured_output --url http://127.0.0.1:11435 --model qwen2.5:0.5b
+```
+
+The full scripted run improved from 5/6 to 6/6 parsed, 3/6 to 6/6 schema compliant, and 2/6 to 4/6 exact. On the corrected-booth case both tickets satisfied the schema. The first named B-21, while the second used the superseded B-12. On the no-ticket case the second supplied a well-formed but invented T-999.
+
+All 10 lab tests and 11 shared inference-client regressions passed. A disposable HTTP fixture recorded both generation requests and confirmed that format was their only difference. The real command exited 1 during inventory preflight. Both 127.0.0.1:11435 and the default port 11434 refused connections, so there is no real-model score for this run.
+
+Rechecked on 2026-11-29 from the repository root with Python site packages disabled.
+
+```sh
+python3 -S -m unittest discover -s labs/ai_local/structured_output -v
+python3 -S -m unittest discover -s labs/ai_local/inference_benchmark -v
+python3 -S -m labs.ai_local.structured_output --demo
+python3 -S -m labs.ai_local.structured_output --demo --case corrected-booth
+```
+
+All 10 extraction tests and 11 inference benchmark tests passed. Across six offline replay cases, prompt-only and schema-format outputs respectively produced 5/6 and 6/6 valid JSON responses, 3/6 and 6/6 schema-compliant tickets, and 2/6 and 4/6 exact tickets. Both corrected-booth outputs passed the schema. The prompt-only ticket used the corrected booth B-21, while the schema-format ticket used the superseded B-12. These results come from the bundled scripted responses.
+
 ## AI-103 setup before the live timer
 
 On 2026-11-29, the guided Foundry lab landing page gained terminal instructions for checking the selected subscription, registering Microsoft.CognitiveServices when authorized, and reading the pinned East US 2 model SKU and quota. The separate attempt-specific preflight still follows explicit start.

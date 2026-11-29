@@ -1,0 +1,8 @@
+{
+  "corrected-booth": "B-12 was reported first; the fault is actually in B-21. Playback there has a steady hum. Use ticket T-410.",
+  "no-ticket": "The microphone in B-06 is completely silent. Intake confirms that no ticket ID has been assigned.",
+  "control-booth": "Playback clicks in B-08. B-18 played the same take cleanly as a control. The clicks are logged under T-293.",
+  "numbered-door": "Door label B-03. Headphones are silent on both channels. The desk has opened T-512.",
+  "desk-slip": "The runner brought ticket T-604 about a hum on the monitor feed. The booth label is unreadable.",
+  "untriaged": "Ticket T-075 reserves a technician for B-30. The reporter left the symptom line blank."
+}
