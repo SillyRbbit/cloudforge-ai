@@ -1,3 +1,118 @@
+## Offline agent workflow lab
+
+The [walkthrough](labs/ai_local/agent_workflow/README.md) compares two- and three-call budgets across six synthetic recording-booth scenarios. Each tool dispatch spends one call. A valid booth receipt supplies the dependent ticket ID. The workflow allows one retry per lookup.
+
+```sh
+python3 -m labs.ai_local.agent_workflow --compare
+python3 -m labs.ai_local.agent_workflow --case retry
+python3 -m labs.ai_local.agent_workflow --case retry-limit
+PYTHONHASHSEED=1 python3 -B -S -m labs.ai_local.agent_workflow --compare --json
+PYTHONHASHSEED=2 python3 -B -S -m labs.ai_local.agent_workflow --compare --json
+python3 -B -S -m unittest discover -s labs/ai_local/agent_workflow -v
+```
+
+| Budget | Calls dispatched | Complete answers | Supported claims | Call counts matching reference |
+| --- | --- | --- | --- | --- |
+| Two | 11 | 1/6 | 5/5 | 6/6 |
+| Three | 13 | 3/6 | 7/7 | 6/6 |
+
+An independent read of the `retry` fixture confirmed the transient receipt `retry-b1` was followed by `retry-b2`, which records B-17 as recording and identifies T-42. The two-call run stopped before dispatching the ticket lookup and retained the booth claim. The third call returned `retry-t1` and confirmed T-42 was in review. Two extra calls across six cases produced two additional complete answers.
+
+All eight focused tests passed with Python site packages disabled. Mocked dispatch matched the trace, configured budget and expected count for every case. Tests covered the retry limit, partial evidence, terminal failures, malformed receipts and skipped dependent calls. JSON was byte-identical across two hash seeds, and the fixture bytes were preserved. The results cover scripted offline tool behavior.
+
+## Offline tool-calling lab
+
+The [walkthrough](labs/ai_local/tool_calling/README.md) replays nine synthetic recording-booth cases with two read-only status tools. The baseline uses only the proposed result. The validated policy resolves the request, checks the allowlist and argument schema, and requires a matching successful receipt with a known status. Separate reference expectations score the completed traces.
+
+```sh
+python3 -m labs.ai_local.tool_calling --compare
+python3 -m labs.ai_local.tool_calling --case booth
+python3 -m labs.ai_local.tool_calling --case failure
+python3 -m labs.ai_local.tool_calling --case unknown-tool
+PYTHONHASHSEED=1 python3 -B -S -m labs.ai_local.tool_calling --compare --json
+PYTHONHASHSEED=2 python3 -B -S -m labs.ai_local.tool_calling --compare --json
+python3 -B -S -m unittest discover -s labs/ai_local/tool_calling -v
+```
+
+| Policy | Correct routing | Supported status claims | Correct missing-evidence handling |
+| --- | --- | --- | --- |
+| Trust proposal | 6/9 | 0/8 | 0/6 |
+| Validate and lookup | 9/9 | 2/2 | 6/6 |
+
+A direct read of the B-17 fixture confirmed `recording`. The baseline repeated the proposed `idle` value without execution. The validated path executed `get_booth_status` with `{"id":"B-17"}` and used the `ok` receipt identifying B-17 as recording. That case's supported-claim score rose from 0/1 to 1/1. For T-42, the validated call returned `unavailable` and made no status claim.
+
+All eight lab tests passed with site packages disabled. Mocked dispatch confirmed that procedure, ambiguous, malformed, wrong-record and disallowed-tool requests never reached the simulator. The two JSON runs were byte-identical across hash seeds, and the input fixture bytes and records stayed unchanged. These results cover prewritten proposals and a synthetic simulator.
+
+## Offline evaluation release gate
+
+The [walkthrough](labs/ai_local/eval_gate/README.md) validates a single shared runbook comparison report and evaluates exact pooled coverage, per-case coverage, and retained abstention. The standalone fixtures show passing and blocked decisions at the same pooled gain.
+
+```sh
+python3 -m labs.ai_local.eval_gate --demo
+python3 -m labs.ai_local.eval_gate --demo passing
+python3 -B -S -m labs.ai_local.runbook_assistant --compare --k 3 --json > /private/tmp/cloudforge-runbook-report-704290c.json
+python3 -m labs.ai_local.eval_gate --report /private/tmp/cloudforge-runbook-report-704290c.json --baseline body-only --candidate title-weighted
+python3 -m labs.ai_local.eval_gate --report /private/tmp/cloudforge-runbook-report-704290c.json --baseline missing
+python3 -B -S -m unittest discover -s labs/ai_local/eval_gate -v
+```
+
+The blocked demo exited 1. The passing demo exited 0 and preserved the resume answer at the same pooled gain of 3/6 to 4/6. The invalid configuration exited 2. The runbook assistant command ran from an archive of PR #99 head `704290c1f77eceec513ff2cfa16eabb8dca0a3db`. Its generated report also exited 1. On `resume`, baseline extract P02.1 gave the restart procedure and earned 1/1. Candidate extract P01.1 gave an instruction to count interruptions and earned 0/1. This was the sole blocking finding in the real seven-case report. [Runbook assistant PR](https://github.com/SillyRbbit/cloudforge-ai/pull/99)
+
+All eight focused tests passed with site packages disabled. Coverage included exact fraction comparisons, conflicting reference labels, lost abstention, zero denominators, missing case results, duplicate IDs, malformed counts and inconsistent totals. JSON output was byte-identical across hash seeds 1 and 2, and the checked-in fixtures and supplied report preserved their bytes. The release judgment applies to the cases and labels in the supplied report.
+
+## Offline runbook assistant capstone
+
+The [capstone walkthrough](labs/ai_local/runbook_assistant/README.md) uses nine fictional runbook passages, seven questions, and independent reference judgments. The deterministic extractive pipeline reuses the existing lexical ranker and citation scorer. It quotes qualifying sentences from one passage. Both configurations use the same cutoff and two-term sentence threshold.
+
+```sh
+python3 -m labs.ai_local.runbook_assistant --compare --k 3
+python3 -m labs.ai_local.runbook_assistant --config body-only --case resume --k 3
+python3 -m labs.ai_local.runbook_assistant --case resume --k 3 --title-weight 1
+PYTHONHASHSEED=1 python3 -S -m labs.ai_local.runbook_assistant --compare --k 3 --json
+PYTHONHASHSEED=2 python3 -S -m labs.ai_local.runbook_assistant --compare --k 3 --json
+python3 -S -m unittest discover -s labs/ai_local/runbook_assistant -v
+python3 -S -m unittest discover -s labs/ai_local/retrieval_eval
+python3 -S -m unittest discover -s labs/ai_local/citation_eval
+```
+
+At `k=3`, raising the title weight from 0 to 2 increased pooled citation precision and grounded coverage from 3/6 to 4/6. Recall stayed at 6/6 and correct answer decisions at 6/7. For `resume`, both rankings retrieved the relevant checkpoint, but title weighting changed the answer from the checkpoint's resume instruction to the shift tally's counting instruction. Citation precision and grounded coverage both fell from 1/1 to 0/1 for that question. An independent count from the source sentences and titles confirmed that the tally matched two terms in both fields, giving scores 2 and 6 at weights 0 and 2. The checkpoint matched three body terms and no title terms, giving score 3 at both weights. Weight 1 put the tally first as well, at 4 to 3.
+
+All six capstone tests and all 12 tests for the reused labs passed with site packages disabled. The comparison JSON was byte-identical under the two hash seeds. The synthetic `alarm` case shows the limitation of quoting one passage, with both relevant passages retrieved and only one of two required claims covered. The `retention` case shows the limitation of lexical abstention, since a qualifying sentence can fail to answer the question.
+
+## Dedicated browser gate runner · November 28, 2026
+
+Hostinger reported four vCPUs, a 1-minute load average of 1.83, 14,117 MiB available RAM and 189 GiB free disk with its regular runner busy. The repository-scoped runner `cloudforge-hostinger-browser-gate` (ID 24) was registered with the single custom label `cloudforge-browser-gate`. Its enabled systemd service uses the dedicated non-root `cloudforge-browser-gate` account, private home and installation directory `/opt/cloudforge-browser-gate-runner`, and a separate `_work` directory. Its CPU weight gives the regular runner priority under contention. GitHub listed both regular VPS runners online after registration. The regular Hostinger service retained its PID with zero restarts.
+
+All 38 existing CI evidence tests passed with `python3 -m unittest discover -s tests/ci`. Actionlint 1.7.12 passed using the registered runner labels. Comparing the parsed workflow with main showed that only the browser job's runner selector changed. [Runner placement and rollback instructions](README.md#isolated-browser-tests)
+
+**Observed draft PR #96.** Run 46175930773 attempt 1 passed verification, all four browser shards and the browser gate. Verification and shards requested `cloudforge-linux` and split across the regular runners. The gate alone requested `cloudforge-browser-gate` and GitHub assigned runner ID 24. Its checkout was `1062b815d3e3c7c9df77a1ba647b0f05bd64f3fc`, which matched all four successful shard test steps and had PR head `e4e9083664bed06dd295046f6f3d5faac90023f4` as its second parent. The gate's evidence step reported success. [Draft CI receipt](https://github.com/SillyRbbit/cloudforge-ai/actions/runs/46175930773) · [Dedicated gate job](https://github.com/SillyRbbit/cloudforge-ai/actions/runs/46175930773/job/141085083590)
+
+The final shard finished at 19:05:29 UTC. The gate started at 19:05:30 UTC and finished at 19:05:35 UTC, giving **1s wait and 5s runtime**. PR #94 attempt 1 measured **8m 05s wait and 6s runtime**. Both regular VPS runners were already running other shards when the dedicated gate started. Hostinger's regular runner executed shard 2 of another PR's CI from 19:01:44 through 19:05:43 UTC, overlapping the entire gate. The original VPS started its shard 4 at 19:05:29 UTC. The first sample shows successful overlap under observed load. The queue conditions differ between the two PRs. [PR #94 baseline](https://github.com/SillyRbbit/cloudforge-ai/actions/runs/46163136332/job/141059723549) · [Regular Hostinger job](https://github.com/SillyRbbit/cloudforge-ai/actions/runs/46177313164/job/141080447332) · [Original VPS job](https://github.com/SillyRbbit/cloudforge-ai/actions/runs/46177313164/job/141080447345)
+
+The first attempt tested main at `4c7e17e5e25720198eddd9fb1ef2afcb01b6d026`. Main advanced to `9c5009112692b2dc2128f1f1e112563e8e84274a` during CI, and the exact-head merge guard correctly reported the stale base. The branch incorporates that newer main with the same workflow and evidence scripts as the measured attempt. The merge guard must still be run against the exact head before any authorized merge.
+
+After integrating main at `9afe73bf2217322c6c56203a31a83d49b34d41cf`, `python3 -m unittest discover -s tests/ci` passed all 44 tests. Actionlint 1.7.12 passed on `.github/workflows/ci.yml` with the three custom labels used by the workflow supplied in its config. The workflow diff against that main changes only the final browser job’s runner selector for same-repository PRs. Fork PRs still use Ubuntu 24.04, main pushes still use the regular VPS pool, and the gate still checks the four shard test steps against its checkout revision.
+
+## Offline citation evaluation lab
+
+The [walkthrough](labs/ai_local/citation_eval/README.md) compares two prewritten answers for each of six synthetic reel-booth questions against explicit claim–passage labels. Local execution with Python 3.12.1 produced these pooled counts.
+
+| Candidate | Supported citation pairs | Grounded required claims | Correct answer-or-abstain decisions |
+| --- | --- | --- | --- |
+| A | 3/6 | 3/7 | 5/6 |
+| B | 6/7 | 6/7 | 5/6 |
+
+```sh
+python3 -m labs.ai_local.citation_eval --compare
+python3 -m labs.ai_local.citation_eval --case handoff
+python3 -m labs.ai_local.citation_eval --case expiry
+python3 -m labs.ai_local.citation_eval --case lamp
+python3 -m labs.ai_local.citation_eval --case lamp --responses "$edit_dir/lamp.json"
+python3 -S -m unittest discover -s labs/ai_local/citation_eval -v
+```
+
+Executed the walkthrough’s temporary-copy exercise verbatim. Replacing the lamp answer B’s unrelated R2 citation with a repeated R4 changed precision from 1/2 to 1/1. Grounded coverage and abstention accuracy both stayed at 1/1. On handoff, A grounded the reel instruction but omitted the ticket instruction, giving 1/1 precision and 1/2 coverage. All six focused tests passed, including deduplication, pooled counts, abstention, uncited and partially supported answers, and invalid fixture references. The evidence covers the supplied synthetic labels. Independent human review and scoring arbitrary prose are outside the recorded verification.
+
 # GitHub-hosted pull request CI · November 27, 2026
 
 Pull-request verification, all four browser shards and the browser gate use standard GitHub-hosted Ubuntu 24.04. Pushes to main use the repository-scoped CloudForge Linux runner for full verification or the matching-tree smoke path. Required check names, shard selection and exact-head merge evidence are preserved.
@@ -884,6 +999,10 @@ The standalone [Service DNS snapshot exercise](labs/cka-local/service-dns/README
 ## Why is this volume claim still Pending? · CKA storage-01
 
 The standalone [Pending PVC snapshot exercise](labs/cka-local/pending-pvc/README.md) includes two author-reviewed synthetic v1 cases. Nine offline tests passed on SSD base `d20a6a0`, covering 120 diagnosis, evidence and action combinations. Both effective paths verified the original PVC-to-PV binding. Waiting with an explicitly pinned consumer withheld the follow-up, and choosing a released PV for an older same-name claim failed the separate UID check. All verification used local fixtures.
+
+## Why isn’t this HTTPRoute serving traffic? · CKA networking-04
+
+The standalone [HTTPRoute status snapshot exercise](labs/cka-local/httproute-status/README.md) includes two author-reviewed synthetic v1 cases. Nine offline tests passed on SSD base `654d7ed`, including all 96 diagnosis, condition and repair combinations. Both narrow repairs scored 3/3. Tests distinguished a working but overly broad listener change from an ineffective grant in the route namespace, rejected stale status, and checked that both fresh parent conditions still require a separate HTTP request to establish application access.
 
 ## Previous release — Does my draft fix this connection?
 
@@ -1840,6 +1959,164 @@ npm exec --yes --package=node@24.22.3 -- node --test tests/ci/e2e-isolation.test
 CLOUDFORGE_TEST_BUILT_WEB_DIR=apps/web npm exec --yes --package=node@24.22.3 -- node --test tests/ci/e2e-concurrency.test.mjs
 python3 -m unittest discover -s tests/ci
 ```
+
+### Terraform backend locking and state migration · November 28, 2026
+
+The enrolled 004 revision 1 lesson `backend-locking` now offers **Who holds the lock, and where is the state?** Its two fictional packets cover a live lock holder and the evidence needed to accept a migration. The second packet withholds the destination readback until the learner reveals the third decision. The browser only displays supplied records. No Terraform command ran, and no S3 backend or lock was accessed. [Demo and public lesson sources](docs/TERRAFORM_COURSE.md#who-holds-the-lock-and-where-is-the-state)
+
+The production build, application and focused browser TypeScript checks passed. Deterministic package verification and the required-review audit returned the original manifest SHA-256 `7b8ed497d35585814a1ddfd93b7ee632d3795df0f2850ab1d967abe59e774266`. Both Terraform browser specs passed, 10 tests in 59.0 seconds. Desktop Chromium and an emulated Pixel 7 opened the lesson through the real revision 1 syllabus with disposable accounts, registries and loopback ports. The tests checked the three interpretations, keyboard focus, mobile reading order, reset, close, and a fresh exercise after same-document navigation. Exercise controls sent zero writes and preserved the learner-table digest. API readbacks confirmed the saved answer, original deadline, grade, scheduled study date and active work. Explicitly synthetic progress projections tested a revision 1 enrollment offered revision 99 and exclusion for a future enrollment. The production harness retained diagnostics in `work/e2e/run-yQBTMG/diagnostics/` in this worktree.
+
+## Offline lexical retrieval lab
+
+The [retrieval walkthrough](labs/ai_local/retrieval_eval/README.md) compares body-only retrieval with a configurable title weight on 11 fictional runbook passages and six human-judged queries. These measurements apply to the synthetic corpus.
+
+```sh
+python3 -m labs.ai_local.retrieval_eval --compare --k 1
+python3 -m labs.ai_local.retrieval_eval --compare --k 3
+python3 -S -m labs.ai_local.retrieval_eval --query resume --k 1 --title-weight 1
+python3 -S -m labs.ai_local.retrieval_eval --query resume --k 1 --title-weight 0
+python3 -S -m unittest discover -s labs/ai_local/retrieval_eval -v
+```
+
+At title weight 2, mean Recall@1 increased from 0.583 to 0.750 and MRR@1 from 0.667 to 0.833. Mean Recall@3 was 1.000 for both rankings. MRR@3 increased from 0.833 to 0.917. The relevant procedures for `label` and `color` each moved from second to first. For `resume`, the restart procedure fell to second. Reading the passages by hand confirmed that the shift report matched one body term and two title terms, scoring 5 at weight 2. The restart procedure matched all three body terms and no title terms, scoring 3. Weight 1 tied the scores, which favored P01 by ID. Weight 0 restored P02 to first place.
+
+All six focused tests passed with Python site packages disabled. They covered hand-calculated metrics, multiple relevant passages, results below the cutoff, ties, empty results, invalid arguments, duplicate IDs, missing judgment targets and the real query trace.
+
+### CKA workloads-03 · HPA decision snapshot exercise
+
+[Walkthrough and launch command](labs/cka-local/hpa-decision/README.md). Two reviewed revision 1 synthetic packets distinguish a raw recommendation of five capped at three from an unavailable CPU utilization metric with a retained target of three. After the effective repair, each follow-up shows five desired and three observed ready. All 10 local Python tests passed, including both CLI paths, a failed repair and retry, swapped repairs, missing requests despite fresh samples, and rounding. Verification used offline fixtures only.
+
+### CKA cluster-04 · Drain budget snapshot exercise
+
+[Walkthrough and fixture review](labs/cka-local/drain-budget/README.md). Two revision 1 offline packets cover an integer minimum of two and a 100% availability requirement. The first separates Pod recovery from the later positive eviction allowance. The second shows the required healthy count rising to four after an approved scale-up, leaving zero allowed disruptions. All 10 local Python tests passed across fixture consistency, independent grading and terminal flows, including early retry and direct deletion. Both packets retain a synthetic 429 response. Neither records a completed drain.
+
+### CKA cluster-01 · ServiceAccount Pod access snapshot exercise
+
+[Walkthrough and fixture review](labs/cka-local/rbac-access/README.md). Two revision 1 offline packets reproduce a synthetic collection GET denial from either a wrong subject namespace or a missing list verb. Learners predict six access decisions before reviewing their proposed repair. Nine local Python tests passed, including both narrow repairs, swapped repairs, a retained unintended subject, cluster-wide overgrant, and retry from the original packet. Verification used local fixtures and terminal input.
+
+### Terraform HCP run practice · November 28, 2026
+
+The enrolled Terraform Associate 004 revision 1 lesson `hcp-runs` now offers **Can this HCP run apply?** Learners inspect packet H1’s speculative preview, review the separate branch run’s inputs and approval requirements, and diagnose a provider authentication failure in the remote execution environment. All records and outcomes are fictional. The credential repair and fresh run are proposed follow-up work. The browser exercise used no live HCP or VCS connection, CLI execution, provider credentials or uploads. [Demo and public lesson source](docs/TERRAFORM_COURSE.md#can-this-hcp-run-apply)
+
+The production build, application and focused browser TypeScript checks, deterministic package check, and required-review integrity audit passed. The release manifest retained SHA-256 `7b8ed497d35585814a1ddfd93b7ee632d3795df0f2850ab1d967abe59e774266`. Both Terraform production browser specs passed (10 tests in 51.0 seconds). Desktop Chromium and emulated Pixel 7 used the real reviewed package, disposable registries and learners, and dynamically allocated loopback ports. The syllabus journeys checked all three decisions, keyboard selection and disclosure, reset focus, mobile reading order, and cleared choices on close and same-document return. Exercise controls issued zero browser writes and learner-table digests matched before and after interaction. API readbacks confirmed the saved answer, original deadline, prior grade and review, scheduled study date, and active work. Explicitly synthetic progress projections verified inclusion for revision 1 enrollment offered revision 99 and exclusion for a future enrollment. Diagnostics are under `work/e2e/run-2Cyj1b/diagnostics/` in the isolated worktree.
+
+### Terraform HCP project governance practice · November 28, 2026
+
+The enrolled Terraform Associate 004 revision 1 lesson `hcp-governance` now offers **What does the project actually share?** Learners locate kiosk state and run history, identify the access needed for one reviewed network output, and interpret a mandatory policy failure. All records and outcomes are fictional. The packet ends at the failed check. A correction, exception, passing rerun, and apply remain unobserved. Learners use only the local browser app. [Demo and reviewed public lesson](docs/TERRAFORM_COURSE.md#what-does-the-project-actually-share)
+
+The production build, application and browser-spec TypeScript checks, deterministic package check, and required-review integrity audit passed. The reviewed manifest retained SHA-256 `7b8ed497d35585814a1ddfd93b7ee632d3795df0f2850ab1d967abe59e774266`. All 10 focused Terraform browser tests passed in 57.1 seconds. Desktop Chromium and an emulated Pixel 7 opened the lesson from the real reviewed syllabus with disposable accounts, registries and dynamically assigned loopback ports. The tests checked each decision and disclosure, keyboard focus, mobile reading order, reset, close, and a fresh exercise after same-document navigation. The controls issued zero browser writes and the learner-table digests matched. API readbacks confirmed the saved answer, original deadline, prior grade and review, scheduled study date, and active work. Synthetic progress projections retained the exercise for revision 1 enrollment with revision 99 offered and excluded it for a future enrollment. The journeys observed no external browser requests. Diagnostics are in `work/e2e/run-PswIxS/diagnostics/` in this worktree.
+
+### Terraform local CLI input precedence · November 28, 2026
+
+The enrolled 004 revision 1 lesson `values-references` now offers **Which label reaches the resource?** Terraform CLI 1.6.6 on macOS arm64 planned four fresh copies of the built-in lifecycle fixture. Each saved plan proposed creating `terraform_data.release`. Inspecting `change.after.input` with `terraform show -json` yielded green, gold, blue, and gold in command order. The resource changes establish the planned values. Their winning sources follow from the supplied root-module assignments and flag order. No apply or destroy ran. A second four-plan capture matched the checked-in excerpts byte for byte, and its task-owned temporary parent directory was empty afterward. The production static assets contained no saved plan, state, or command-log files. [Demo, capture commands and cleanup](docs/TERRAFORM_COURSE.md#which-label-reaches-the-resource)
+
+The production build, application and browser-spec TypeScript checks, deterministic course check, and required-review integrity audit passed. The manifest retained SHA-256 `7b8ed497d35585814a1ddfd93b7ee632d3795df0f2850ab1d967abe59e774266`. Both Terraform browser specs passed (10 tests in 54.5 seconds). Desktop Chromium and an emulated Pixel 7 opened the lesson via the real reviewed syllabus with disposable learners, registries and dynamic loopback ports. The tests checked the four commands, values and source interpretations, keyboard controls and focus, mobile reading order, reset, close, and cleared choices on same-document return. Exercise use issued zero browser writes and preserved learner-table digests. API readbacks confirmed the saved answer, original deadline, prior grade and review, scheduled study date and active work. Synthetic revision projections checked revision 1 enrollment with a newer offer and exclusion for a future enrollment. Browser diagnostics are under `work/e2e/run-kzRtPZ/diagnostics/` in the isolated worktree.
+
+### Terraform condition outcomes · November 28, 2026
+
+**Which condition stops the plan?** is available in the enrolled Terraform Associate 004 revision 1 lesson **Build dependencies and useful validation**. The browser displays HCL and selected CLI evidence for three independent configurations. [Demo and reproduction instructions](docs/TERRAFORM_COURSE.md#which-condition-stops-the-plan)
+
+Terraform CLI 1.6.6 on macOS arm64 ran six ordinary local plans per capture. With `replicas=4`, variable validation and the known-input resource precondition each exited 1 with their distinct errors. The top-level assertion warned and exited 0. Its saved plan proposed one create at `terraform_data.release` with input `4`. With `replicas=2`, all three controls exited 0 without warnings. JSON inspection confirmed a single create with input `2` in each control. The capture ended at planning. Reproduction matched the supplied excerpts byte for byte, and the task-owned temporary parent was empty after cleanup.
+
+The production build, application and focused browser TypeScript checks, deterministic package check and required-review audit passed. The reviewed manifest SHA-256 was `7b8ed497d35585814a1ddfd93b7ee632d3795df0f2850ab1d967abe59e774266`. Both focused Terraform production browser specs passed, 10 tests in 65 seconds. Desktop Chromium and an emulated Pixel 7 opened the real reviewed lesson through the syllabus using disposable accounts, registries and loopback ports. The checks covered all three disclosures, keyboard selection and focus, mobile reading order, reset, close and same-document navigation away and back. The exercise controls sent zero writes and preserved the learner-table digest, including study status. API readback confirmed the saved answer and original deadline, prior grade, scheduled study date and active work. Explicitly synthetic progress projections verified retention for revision 1 with a newer offer and exclusion for a future enrollment. Browser diagnostics are in this worktree under `work/e2e/run-ao9obZ/diagnostics/`.
+
+### Terraform Associate 004 revision 1 combined exercise candidate · November 28, 2026
+
+Based on fetched main `4c7e17e`, the candidate integrates HCP runs (`e4b310a`), HCP governance (`c7efb24`), input precedence (`6b529ba`) and condition outcomes (`d66d1f4`). Each feature's dedicated files and original verification entry matched its source commit byte for byte. The combined lesson selector, syllabus coverage and course guide contain 12 unique lesson mappings, including all eight from main. The syllabus journey and synthetic release checks now share the same list of expected lessons and exact button titles. [Course guide and demo paths](docs/TERRAFORM_COURSE.md#try-an-exercise-inside-a-lesson)
+
+Terraform CLI 1.6.6 on macOS arm64 reproduced both teaching fixtures byte for byte. Four independent local plans produced inputs green, gold, blue and gold. In the conditions capture, all three controls with input 2 passed. With input 4, validation and the resource precondition exited 1. The advisory assertion warned and exited 0 with one proposed create. Both capture scripts removed their temporary directories. These are planning observations. The HCP records are fictional and were exercised offline.
+
+The Next.js production build, application TypeScript check, strict compilation of both browser specs, deterministic package check and required-review audit passed. The reviewed manifest SHA-256 was `7b8ed497d35585814a1ddfd93b7ee632d3795df0f2850ab1d967abe59e774266` (24 lessons, 78 questions and 37 objectives).
+
+All 10 tests in `terraform-course.spec.ts` and `terraform-setup-guide.spec.ts` passed in 58.9 seconds using the production build, disposable SQLite databases, registries and loopback ports. Desktop Chromium and an emulated Pixel 7 each visited all 12 mapped lessons in one real revision 1 enrollment and exercised the catalog before and after enrollment. The checks covered keyboard selection and disclosure, reset and focus, mobile reading order, close and same-document navigation away and back. Exercise controls sent zero writes. Learner-table digests and API readbacks preserved study status, a saved answer and original deadline, a prior grade, the scheduled study date and active work. Opening a syllabus lesson explicitly saved position. Synthetic release projections checked retention for enrolled revision 1 with offered revision 99 and exclusion for future enrollment. Browser diagnostics are in `work/e2e/run-z77cvT/diagnostics/` in the integration worktree.
+
+## Self-hosted runner queue report · 2026-11-28
+
+`python3 -m scripts.runner_queue` and `python3 -m scripts.runner_queue --json` both ran against the live repository. At 14:39:42 UTC the report showed six active CI runs. PR #86's browser shard 3/4 was running on the VPS, and shard 4/4 was queued with the single requested label `cloudforge-linux`. The Mac was online and idle and lacked that label. Separate reads of the repository runners and attempt 1's job records confirmed the runner states, the named shard 3 assignment (job 141004106597) and the unassigned shard 4 receipt (job 141004106691). [PR #86 run](https://github.com/SillyRbbit/cloudforge-ai/actions/runs/46153203756)
+
+The JSON observation at 14:41:18 UTC contained seven active runs and recorded the VPS running verification for PR #90. Runner and job endpoints are read separately. A receipt identifies an observed assignment, and an online label match says nothing about access to a runner group or the next dispatch. No jobs were dispatched, cancelled or rerun for verification.
+
+`python3 -m unittest discover -s tests/ci` passed all 44 tests. Synthetic fixtures covered all-label matching with a busy VPS and idle Mac, an offline matching runner, unknown busy work, missing runner-list permissions, smoke and full browser dependencies, missing timestamps, partial reruns, pagination and duplicate run discovery. `git diff --check` passed.
+
+After integrating main at `3d790c1`, both report formats showed an empty queue at 20:25:59 UTC. GitHub’s runner API showed the same four online, idle runners and their labels. The most recent CI run (46183282052) and all its jobs had completed. All 44 CI tests passed, including the six focused runner-queue tests covering active assignments and matching every queued-job label.
+
+### CKA cluster-05 · Control-plane HA snapshot exercise
+
+[Walkthrough and fixture review](labs/cka-local/control-plane-ha/README.md). Two revision 1 offline cases distinguish a direct endpoint timeout with two connected etcd voters from a shared-endpoint write failure with one surviving voter. Learners grade their diagnosis against timestamped requests, then verify a fresh ConfigMap value through the operator path. Nine local Python tests and both launch smoke runs passed. Evidence is synthetic throughout.
+
+### CKA cluster-08 · Report operator reconciliation snapshot exercise
+
+[Walkthrough and fixture review](labs/cka-local/operator-reconcile/README.md). Two revision 1 offline packets distinguish a CRD validation rejection from a stored detail spec awaiting its controller. Learners predict the current-generation Ready condition and verify the Job’s generation, mode, and Report owner UID. All nine local Python tests and both CLI launch smoke runs passed, including swapped repairs, stale status, and a detail Job owned by another Report. Evidence is synthetic throughout.
+
+### CKA networking-05 · Ingress 404 snapshot exercise
+
+[Walkthrough and fixture review](labs/cka-local/ingress-404/README.md). Two revision 1 offline cases trace the same client-visible 404 to either the default backend or the diagnostics listener. Learners cite correlated controller and backend records and predict four routes for their proposed change. All nine local Python tests and both CLI launch smoke runs passed, including swapped repairs, Service port versus targetPort, element-wise Prefix matching, and catch-all scope. Both repaired tickets ended with synthetic HTTP 200 inventory responses.
+
+### Cedar Workshop commit, plan and partial apply · November 28, 2026
+
+The enrolled Terraform Associate 004 revision 1 lesson `iac-foundations` now offers **What actually changed at Cedar?** The exercise opens with a reviewed configuration declaring blue for two kiosks. Each reasoning disclosure reveals the next record. Reviewing the plan leaves shop last observed green. The authorized apply records a successful shop update, a separate DNS error and a subsequent blue kiosk readback. DNS still needs its own readback. All records and outcomes are fictional. The browser exercise made no external request or CLI call. [Demo and public lesson](docs/TERRAFORM_COURSE.md#what-actually-changed-at-cedar)
+
+The production build, application and focused browser TypeScript checks, deterministic package check and required-review audit passed. The reviewed manifest SHA-256 is `7b8ed497d35585814a1ddfd93b7ee632d3795df0f2850ab1d967abe59e774266`. Both focused production browser specs passed, 10 tests in 56.5 seconds. Desktop Chromium and an emulated Pixel 7 used the real reviewed package, disposable registries and learners, and loopback ports. Each syllabus journey found exactly its expected exercise in all 13 mapped lessons and none in `state-model` or the capstone. The checks covered the three interpretations, staged evidence, keyboard focus, mobile reading order, reset, close and same-document navigation away and back. Exercise controls sent zero writes. Learner-table digests and API readbacks confirmed preservation of study status, a saved answer and original deadline, a prior grade, a scheduled study date and active work. Explicitly synthetic projections checked revision 1 enrollment with a newer offer and exclusion for a future enrollment. Diagnostics are in `work/e2e/run-Xcjywr/diagnostics/` in this worktree.
+
+### Terraform state model and instance identity · November 28, 2026
+
+The enrolled 004 revision 1 lesson `state-model` now offers **What does Terraform know about this instance?** It uses the sequential decision component from the local Cedar dependency `886d7d8`. Its first two records follow the built-in lifecycle fixture from a saved create plan to the recorded identity and blue output. Its third record describes a separate fictional service whose workspace state is missing. Recovery remains open. [Demo and capture instructions](docs/TERRAFORM_COURSE.md#what-does-terraform-know-about-this-instance)
+
+Two independent runs of `scripts/check-terraform-labs.py` with Terraform CLI 1.6.6 on macOS arm64 passed, 50 commands per run. Each first saved plan proposed creating `terraform_data.release` with input blue and marked both ID and output unknown. After apply, the ID in the detailed state matched the creation record, and the root output reported blue. Both captures yielded identical teaching excerpts after eliding generated IDs. Each checker run applied its reviewed destroy plans and observed empty local state lists. Private captures are under `work/state-model/{lab,repeat}/` in this worktree. A scan of the production static assets found none of the captured generated IDs, raw plan or state files, or command logs. The missing-state scenario involved no file loss, remote service access or recovery operation.
+
+The production build, application and focused browser TypeScript checks, deterministic package check and required-review audit passed. The reviewed manifest SHA-256 is `7b8ed497d35585814a1ddfd93b7ee632d3795df0f2850ab1d967abe59e774266`. Both focused Terraform browser specs passed, 10 tests in 59.3 seconds. Desktop Chromium and an emulated Pixel 7 each visited all 14 teaching lessons through the reviewed syllabus in a disposable enrollment using isolated registries and loopback ports. Each lesson offered exactly its own exercise. The State management domain check and integrated capstone offered none. Tests covered all three interpretations, staged evidence, keyboard focus, mobile reading order, reset, close and same-document navigation. Exercise controls sent zero writes. Learner digests and API readbacks preserved study status, a saved answer, its original deadline, a prior grade, a scheduled study date and active work. Explicitly synthetic projections tested revision 1 with a newer offer and exclusion for a future enrollment. Browser diagnostics are in `work/e2e/run-3smjkj/diagnostics/`.
+
+### Terraform missed-answer lesson practice · November 28, 2026
+
+Submitted Terraform Associate 004 revision 1 results offer optional, unscored practice beside each mapped lesson’s released review link on a missed question. The result and lesson reader use the same 14 exercise mappings. The saved attempt supplies the package identity and revision. Each finding keeps its question, selected answer, explanation and ordinary lesson links visible. Opening a different exercise clears the previous predictions. [Learner demo](docs/TERRAFORM_COURSE.md#practice-from-a-missed-answer)
+
+Desktop Chromium and an emulated Pixel 7 each submitted a real 1/2 Infrastructure as code domain check in an isolated learner database and reviewed registry. Both used the Cedar exercise by keyboard, revealed its records, reset predictions, closed with focus on the trigger, followed the ordinary lesson link and reopened the exact result through Saved practice. The exercise started fresh. The correct finding and in-progress form offered no result exercise. The measured result-to-lesson-and-back journey sent zero writes, and the learner-table digests matched. API readbacks matched the submitted result and the separate in-progress attempt, including answer IDs, grade, explanation, revision and original deadlines, and the scheduled study date matched.
+
+The production build, application and browser TypeScript checks, deterministic package check and required-review audit passed. Manifest SHA-256 was `7b8ed497d35585814a1ddfd93b7ee632d3795df0f2850ab1d967abe59e774266`. Both focused browser specs passed all 12 tests, including the catalog and 14-lesson syllabus journeys. The privacy test checked 24 unsubmitted forms, 78 distinct questions, 156 private digests and explanations, and 10 production JavaScript files. Separate-account isolation also passed. Diagnostics are under `work/e2e/run-ZzJfFh/diagnostics/` in this worktree.
+
+After extending the projection cases, the focused browser TypeScript check and both result journeys passed again (2 tests in 5.5 seconds, `work/e2e/run-WJLhuV/diagnostics/`). Explicitly synthetic API projections covered a newer offer with the real saved revision 1 result, a future saved revision, duplicate and additional mapped targets, an unmapped domain link, and switching between two missed findings. The published package stayed at revision 1. Mobile verification used Chromium emulation.
+
+### CKA storage-02 · backing volume after PVC deletion · November 28, 2026
+
+[Volume reclaim walkthrough](labs/cka-local/volume-reclaim/README.md). Two revision 1 offline snapshot exercises trace the original PVC UID through the bound PV to its CSI driver and handle. All 13 local tests passed. Separate CLI smoke runs recorded retained owner handoff for `disk-104` and cleanup pending for `disk-202`, followed by verified deletion only after the provisioner receipt, absent PV, and authoritative exact-handle NotFound. Checks included the stale same-named claim and premature closure. These results use synthetic inventory. Base revision `9afe73bf2217322c6c56203a31a83d49b34d41cf`.
+
+### CKA troubleshooting-01 · Why is this worker NotReady? · November 28, 2026
+
+[Node heartbeat walkthrough](labs/cka-local/node-heartbeats/README.md). Both revision 1 snapshot exercises passed their local CLI smoke runs, and all 10 standard-library tests passed. Packet A showed Ready=False with advancing renewals and a stopped runtime. Packet B accepted “cause still unknown” for a 102-second Lease gap, then identified the stopped kubelet from its host record. Both synthetic follow-ups verified the original node’s current Ready=True and advancing Lease. Application response remains outside the supplied evidence. SSD worktree base `9afe73bf2217322c6c56203a31a83d49b34d41cf`.
+
+### CKA troubleshooting-03 · attributing a node CPU increase · November 28, 2026
+
+[CPU samples walkthrough](labs/cka-local/cpu-samples/README.md). Two revision 1 offline snapshot exercises distinguish the largest consumer from the contributor to a measured increase. All 11 local standard-library tests passed. Both CLI smoke runs found the API at 600m and a worker increase of 400m once aligned readings were available. Packet B first accepted insufficient evidence, then retained that answer alongside the reassessment after an explicit same-UID, same-window observation request. Both synthetic runs calculated 200m remaining node usage in each window. Base revision `9afe73bf2217322c6c56203a31a83d49b34d41cf`.
+
+### Terraform Associate 004 revision 1 study record · November 28, 2026
+
+**My Terraform study record** opens the existing completion route from the enrolled course overview. The record follows the 24-step syllabus, shows self-reported marks on the 14 teaching lessons, identifies the 10 assessments and links each attempt to its own saved record. Attempt numbers use the progress response’s newest-first history within each lesson, with the oldest numbered 1. An active attempt shows its original deadline. [Learner demo](docs/TERRAFORM_COURSE.md#my-terraform-study-record)
+
+Desktop Chromium and emulated Pixel 7 passed the real reviewed-package journey with disposable learners and registries. Both opened the empty record, marked a lesson studied, scheduled a study date and submitted two 1/2 domain-check results with distinct IDs. Each reopened the original, used the optional Cedar exercise, navigated back, opened the equal-score retry, and resumed a separate active attempt. Keyboard entry and focus, exact result links, syllabus reading order and mobile width passed. The measured overview and record reads fetched zero individual attempts. Only the three explicitly opened attempts were fetched. The review journey sent zero writes. Learner-table digests and API readbacks preserved both submissions, their answers and deadlines, the active answer and deadline, study marks, and the study date. Synthetic progress projections covered an expired summary, revision 1 with a newer offer, and exclusion of a future enrollment. Mobile coverage used browser emulation.
+
+The production build and application and focused browser TypeScript checks passed. Both Terraform browser specs and the AI-103 criterion-evidence spec passed all 16 tests, including the AI-103 record’s criterion-evidence link on both devices. Both additional AI-103 coach-to-completion tests passed. Local diagnostics are under `work/e2e/run-2uK0EI/diagnostics/` and `work/e2e/run-F9hHzI/diagnostics/` in this worktree. The deterministic Terraform package check and required-review audit passed for manifest `7b8ed497d35585814a1ddfd93b7ee632d3795df0f2850ab1d967abe59e774266` (37 objectives, 24 forms, 78 questions).
+
+## Recovery of an active coach session and accepted study block · 2026-11-28
+
+The synthetic owner used one AI-103 revision 3 enrollment for the existing graded attempt and unfinished draft, the planning coach session, and one accepted study block. Revision 3 supports the coach API and the original assessment lesson. Both restored APIs reopened the original enrollment-scoped links after the source stores became unavailable. Two successive reads of each view agreed on the active activity, session revision, 30-minute weekly budget, plan revision, and exactly one identical block with the original ID, activity and calendar date. A separate read-only learner-store query matched the active session ID, enrollment ID and saved scope.
+
+All four local commands passed with disposable resources:
+
+```sh
+.venv/bin/python -m scripts.rehearse_recovery
+.venv/bin/python -m scripts.rehearse_recovery --postgres
+.venv/bin/python -m scripts.rehearse_recovery --browser
+.venv/bin/python -m scripts.rehearse_recovery --postgres --browser
+```
+
+Both Chromium runs signed in through the restored website, reopened and reloaded the original result and draft bookmarks, and observed the saved score, total, draft selection, unfinished state and deadline. Coach and study-plan observations came from authenticated API reads. The exercise covers invocation-owned synthetic work.
+
+```sh
+PYTHONPATH=services/api .venv/bin/python -m pytest -q -o addopts= --tb=short services/api/tests/test_backup_recovery.py services/api/tests/test_recovery_rehearsal.py services/api/tests/test_ai103_coach.py
+PYTHONPATH=services/api .venv/bin/python -m pytest -q -o addopts= --tb=short tests/recovery
+```
+
+The first suite passed 46 tests with one skip for the opt-in PostgreSQL roundtrip and a Starlette test-client deprecation warning. The second suite passed 15 tests, including that roundtrip against disposable PostgreSQL databases. Faults injected into restored SQLite copies made the command exit 1 at the expected check after the grade and draft had passed. A replacement active session or changed activity failed the coach API check, a moved or deleted block failed the study-plan API check, and a changed stored scope failed the session identity check. Two synthetic response fixtures confirmed a session or plan revision change on the second GET also fails its respective check.
 
 ## Offline course release comparison · 2026-11-28
 

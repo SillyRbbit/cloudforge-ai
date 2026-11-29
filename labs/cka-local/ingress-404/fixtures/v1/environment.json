@@ -1,0 +1,87 @@
+{
+  "revision": 1,
+  "ingressClass": {
+    "metadata": {
+      "name": "internal"
+    },
+    "spec": {
+      "controller": "training.example/edge"
+    }
+  },
+  "controller": {
+    "running": true,
+    "controllerClass": "training.example/edge",
+    "fallback": "default"
+  },
+  "service": {
+    "metadata": {
+      "name": "inventory",
+      "namespace": "stock"
+    },
+    "spec": {
+      "ports": [
+        {
+          "name": "api",
+          "port": 80,
+          "targetPort": 8080,
+          "protocol": "TCP"
+        },
+        {
+          "name": "diagnostics",
+          "port": 81,
+          "targetPort": 9090,
+          "protocol": "TCP"
+        }
+      ]
+    }
+  },
+  "endpointSlice": {
+    "metadata": {
+      "namespace": "stock",
+      "labels": {
+        "kubernetes.io/service-name": "inventory"
+      }
+    },
+    "addressType": "IPv4",
+    "ports": [
+      {
+        "name": "api",
+        "port": 8080,
+        "protocol": "TCP"
+      },
+      {
+        "name": "diagnostics",
+        "port": 9090,
+        "protocol": "TCP"
+      }
+    ],
+    "endpoints": [
+      {
+        "addresses": [
+          "192.0.2.11"
+        ],
+        "conditions": {
+          "ready": true
+        },
+        "targetRef": {
+          "kind": "Pod",
+          "name": "inventory-11",
+          "namespace": "stock"
+        }
+      },
+      {
+        "addresses": [
+          "192.0.2.12"
+        ],
+        "conditions": {
+          "ready": true
+        },
+        "targetRef": {
+          "kind": "Pod",
+          "name": "inventory-12",
+          "namespace": "stock"
+        }
+      }
+    ]
+  }
+}

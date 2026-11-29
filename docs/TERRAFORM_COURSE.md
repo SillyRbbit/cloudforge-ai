@@ -14,21 +14,107 @@ After submission, the result releases the original selected answers, score and e
 
 The Cedar C17 capstone is an explicitly fictional review packet. Its planned release R17 and separate legacy-label drift finding D17 have distinct facts. Some findings intentionally block release. After the graded questions, the guide offers an unscored go/no-go reflection; that reflection is neither saved nor graded by CloudForge.
 
+### My Terraform study record
+
+In a revision 1 enrollment, open **Course overview → My Terraform study record**. Follow the syllabus to see which teaching lessons you marked as studied and which assessments have saved attempts. You can open the record before starting the course. Optional browser exercises leave study marks and grades unchanged.
+
+For a demo in a disposable enrollment, submit **Infrastructure as code · Domain check** with a missed answer, then take it again. The record lists both attempts under that assessment, newest first. **Attempt 1** reopens the original answers, score and explanation, including the optional lesson exercise for the miss. Use Back and choose **Attempt 2** to open the retry, even when the two scores match. An active attempt has a **Resume practice** link and its original deadline. An expired attempt is labeled **Expired**.
+
 ### Try an exercise inside a lesson
 
 In the enrolled revision 1 **Course overview**, find the lesson in **Study path** and choose **Open lesson**. Below the source references, open the matching exercise.
 
 | Lesson | Exercise |
 | --- | --- |
+| Describe the system before changing it | What actually changed at Cedar? |
 | Select providers and their configurations | Which provider will Terraform use? |
+| Keep intent, bindings and observations separate | What does Terraform know about this instance? |
 | Initialize, validate and review a plan | Compare Terraform plans |
 | Apply deliberately and verify cleanup | Which plan actually ran? |
-| Compose modules through explicit interfaces | Trace a Terraform module |
+| Pass typed values and query existing objects | Which label reaches the resource? |
+| Build dependencies and useful validation | Which condition stops the plan? |
 | Protect secrets beyond terminal redaction | Where does the sensitive value go? |
+| Compose modules through explicit interfaces | Trace a Terraform module |
+| Choose state storage and protect concurrent work | Who holds the lock, and where is the state? |
 | Reconcile drift without discarding ownership | What will the next plan propose? |
 | Adopt existing objects and inspect a failure | What did the import change? |
+| Trace a controlled HCP Terraform run | Can this HCP run apply? |
+| Organize workspaces and govern changes | What does the project actually share? |
 
 Make a prediction and reveal the evidence or reasoning. Reset to try again, or close the exercise to continue reading. Returning to the lesson starts with the exercise collapsed and its choices empty. Only the local app is required. **Mark as studied** and **Start practice** remain separate actions below the exercise. The catalog’s **View setup guide** also offers the plan comparison, module trace, and sensitive-value exercise before and after enrollment.
+
+### What does Terraform know about this instance?
+
+In the enrolled revision 1 **Study path**, open **Keep intent, bindings and observations separate → Open lesson → What does Terraform know about this instance?** Compare the configured label with the first saved plan. Choose a prediction and open **Show reasoning** to continue to the local apply, then to a separate fictional missing-state case. In the second disclosure, compare the tracked address with the detailed state entry and the root output. **Reset predictions** returns focus to the first choice. Closing or leaving clears the exercise. Learners need only the app. [Reviewed state lesson](../packages/certifications/hashicorp/terraform-associate/004/r1/blobs/9e94aa4c1698ef7657100aededb66678934439e0453a0e3d6f45a1f5141f7449)
+
+To reproduce the first two records, run the repository checker from the worktree root. The supplied capture used Terraform CLI **1.6.6** on macOS arm64. This command creates a new private directory for the checker’s built-in fixtures.
+
+```sh
+capture_dir=$(mktemp -d)
+python3 scripts/check-terraform-labs.py --terraform terraform --output "$capture_dir/check"
+```
+
+In `$capture_dir/check/commands.json`, select the entries for the `lifecycle-…` directory. These records document the default blue label before the checker’s later update to green.
+
+| Commands in the capture | What to inspect |
+| --- | --- |
+| `terraform plan -no-color -out=review.tfplan`, then `terraform show -json review.tfplan` | The change for `terraform_data.release` has actions `["create"]`, `after.input = "blue"`, and both `after_unknown.id` and `after_unknown.output` set to `true`. |
+| `terraform apply -no-color review.tfplan` | The exact saved plan was applied. Its completion summary reports one addition and its root output is `label = "blue"`. |
+| `terraform output -json`, `terraform state list`, then `terraform state show -no-color terraform_data.release` | The output confirms blue. The list gives the address. The state entry contains the generated identity at that address. The browser excerpt elides that ID. |
+
+For cleanup the checker ran `terraform plan -destroy -no-color -out=cleanup.tfplan`, inspected it with `terraform show -json cleanup.tfplan`, applied it with `terraform apply -no-color cleanup.tfplan`, then observed a successful `terraform state list` with empty output. The checker retains its private capture directory for inspection. Only selected teaching fields ship with the app. The missing-state case is fictional and has no CLI run or service readback. [Lifecycle fixture](../labs/terraform-local/lifecycle/main.tf) · [Repository checker](../scripts/check-terraform-labs.py) · [Teaching excerpts](../apps/web/lib/terraform-state-model.json)
+
+### What actually changed at Cedar?
+
+In the enrolled revision 1 **Study path**, open **Describe the system before changing it → Open lesson → What actually changed at Cedar?** Read the reviewed commit and choose what you could report about the two kiosks. Open **Show reasoning** to see the explanation and the next record. Repeat for the plan and the partial apply. Compare the last observed shop label at each step and decide what still needs a DNS readback.
+
+All three records and their outcomes are fictional. Learners need only the local app. **Reset predictions** takes you back to the commit and focuses the first choice. Closing the exercise or leaving the lesson also clears your choices. [Reviewed Cedar worked example](../packages/certifications/hashicorp/terraform-associate/004/r1/blobs/7885eaeb72ff5647c2f8e62029d5acf56124699986a69f07065583a9cf75af3b)
+
+### Can this HCP run apply?
+
+In the enrolled revision 1 **Study path**, open **Trace a controlled HCP Terraform run** and expand **Can this HCP run apply?** Read the workspace settings at the top, choose a prediction for each record, and open **Show reasoning** beside it. The local app supplies all three fictional records. [Reviewed lesson and packet H1](../packages/certifications/hashicorp/terraform-associate/004/r1/blobs/2a473665aa4c0ca360836c93afe86dbcc10e6b3750e35980606beb3953b81739)
+
+1. Inspect the pull request’s speculative plan. Decide what deployment claim the preview supports.
+2. Follow the merged change to the separate branch run. Identify the source, inputs, plan, and workspace controls you would review before authorizing an apply.
+3. Compare the remote provider failure with the laptop’s successful HCP access. Identify where the credential needs attention and what evidence a fresh run would provide. The packet ends at the failure.
+
+**Reset predictions** clears the choices, closes the disclosures, and focuses the first choice. Close the exercise to continue reading. Returning to the lesson starts a fresh exercise.
+
+### Which condition stops the plan?
+
+Open **Study path → Build dependencies and useful validation → Open lesson → Which condition stops the plan?** Each card puts the same range rule in a different declaration. Read the HCL, predict what happens with `replicas=4`, and open **Show reasoning** to see the CLI diagnostic and exit status. The advisory card also shows the address, action and input from the saved plan. **Reset predictions** clears the choices and disclosures and returns focus to the first option. Learners need only the app. [Reviewed public lesson](../packages/certifications/hashicorp/terraform-associate/004/r1/blobs/f35ac51b6747338a774b9bdd46aac34e6ba494991535f1926ba00eca061f254a)
+
+| Location of the rule | Observed with 4 | When to use it |
+| --- | --- | --- |
+| Variable validation | Error, exit 1 | The caller must supply a value within the input contract. |
+| Resource precondition | Error, exit 1 | The resource operation requires a prerequisite. This input was known during planning. |
+| Top-level check assertion | Warning, exit 0. The saved plan proposed one `create` for `terraform_data.release` with input `4`. | The operator should review a budget while planning may continue. |
+
+To reproduce the supplied observations with Terraform CLI 1.6.6, run this from the repository root. A successful comparison prints nothing.
+
+```sh
+python3 scripts/capture-terraform-condition-outcomes.py | diff - apps/web/lib/terraform-condition-outcomes.json
+```
+
+The capture uses six fresh local directories, one per mechanism and value. It runs the following commands in each directory. The capture substitutes its empty plugin directory and the case value (`2` or `4`). The successful plans also receive the JSON inspection.
+
+```sh
+terraform init -input=false -no-color -get=false -plugin-dir="$empty_plugin_dir"
+terraform plan -input=false -no-color -var="replicas=$value" -out=review.tfplan
+terraform show -json review.tfplan
+```
+
+Each control with `replicas=2` exited 0 without warnings and proposed one create with input `2`. All six plans used ordinary exit codes. The capture stopped at planning, then removed the temporary configurations and saved plans. The browser receives only the declaration excerpts, CLI version, selected diagnostics, exit statuses and advisory plan fields. [Capture script](../scripts/capture-terraform-condition-outcomes.py) · [Supplied excerpts](../apps/web/lib/terraform-condition-outcomes.json)
+
+### Who holds the lock, and where is the state?
+
+In the enrolled revision 1 **Study path**, open **Choose state storage and protect concurrent work**, then choose **Who holds the lock, and where is the state?** Read the evidence above each question, select a prediction, and open its **Show reasoning** disclosure. All records are fictional. The local app supplies the command excerpts and readback. The example binding, `example_depot.main → depot-47`, comes from the course’s public import example. [Reviewed import example](../packages/certifications/hashicorp/terraform-associate/004/r1/blobs/cb0c7518a2644e4e47d9456406b2457aac0108d494b184a43bb85ee9d58ec94c) · [Reviewed backend lesson](../packages/certifications/hashicorp/terraform-associate/004/r1/blobs/51318ecbcce8703c6d9ddb10f027bdb1953fac50593fe11400f47aac4f24c8c1)
+
+- In the shared-lock packet, identify the holder from Run B’s report. The packet ends with Run A still applying.
+- In the independent migration packet, compare the local binding with the intended S3 destination. Decide what a successful `terraform init -reconfigure` establishes.
+- For the owner’s acceptance decision, choose the evidence you would require. Reveal the fictional destination readback and compare both the resource address and the object ID with the verified backup.
+
+Use **Reset predictions** to clear all three choices, close the disclosures, and focus the first choice. Closing the exercise or leaving the lesson also clears it.
 
 ### What did the import change?
 
@@ -39,6 +125,12 @@ In the enrolled revision 1 **Study path**, open **Adopt existing objects and ins
 3. Inspect the subsequent normal plan. The location mismatch proposes replacing the depot. Leave that plan unapplied, reconcile the configured location with the existing depot, and review a fresh plan. Its result is unknown.
 
 **Reset predictions** clears every choice, closes the reasoning, and returns focus to the first choice. Closing the exercise or leaving the lesson also clears it. The exercise runs entirely in the local browser app.
+
+### What does the project actually share?
+
+From the enrolled revision 1 **Study path**, open **Organize workspaces and govern changes** and expand **What does the project actually share?** Read Cedar’s workspace arrangement, then use the three fictional records to decide where to inspect the kiosk change, what access a single output warrants, and whether the policy result permits an apply. Choose **Show reasoning** under each question to check your interpretation. [Reviewed governance lesson](../packages/certifications/hashicorp/terraform-associate/004/r1/blobs/2d15f0b89c8994e66442fa57d7dfb0f856709dffc5385744a19c5c2110cba731)
+
+The policy record ends at the mandatory failure. Correcting the configuration and reviewing a fresh plan are possible next steps. **Reset predictions** clears the choices and returns focus to the first one. Close the exercise to continue reading. The exercise needs only the local app.
 
 ### Which provider will Terraform use?
 
@@ -65,6 +157,12 @@ Choose a prediction for each independent path, then open **Show reasoning** unde
 | Edit the configuration to green first | green | blue | green | None |
 
 The refresh-only apply records the observation. Editing the configuration preserves the owner’s decision as the desired color. **Reset predictions** clears all choices, closes the reasoning and returns focus to the first choice. This exercise runs entirely in the local app. The built-in `terraform_data` lab manages local lifecycle data and cannot demonstrate remote drift.
+
+## Practice from a missed answer
+
+In a disposable revision 1 enrollment, open **Infrastructure as code · Domain check**, choose **Start practice**, and submit with a missed answer. Under that question, read the released explanation. Beside **Review Describe the system before changing it**, open **What actually changed at Cedar?** to practice interpreting a commit, a plan, and a partial apply. This optional exercise covers the lesson’s broader topic. Your submitted choice and score stay visible while you practice.
+
+Make a prediction and open **Show reasoning**. **Reset predictions** lets you try again. Select the exercise title again to close it and return focus to the trigger. You can also follow the ordinary review link to the lesson, then choose **Course overview → Saved practice → Open result** for the original attempt. The exercise opens with fresh choices each time. Only missed findings with a released link to a mapped lesson offer this practice.
 
 ## What each result means
 
@@ -106,6 +204,27 @@ The supplied run used Terraform CLI **1.6.6** on macOS arm64. In the private `co
 | `cleanup.tfplan` | `terraform plan -destroy -no-color -out=cleanup.tfplan`, `terraform show -json cleanup.tfplan`, `terraform apply -no-color cleanup.tfplan`, `terraform state list` | Apply destroyed one instance. The final listing exited with code 0 and empty stdout. Saved plans, backups and logs can still exist on disk. |
 
 The browser uses [selected commands and excerpts](../apps/web/lib/terraform-apply-cleanup.json) from this repository run. Learners can try the exercise without installing Terraform.
+
+## Which label reaches the resource?
+
+In the enrolled revision 1 **Study path**, open **Pass typed values and query existing objects**, then **Which label reaches the resource?** Read the shared root-module settings and predict the planned input and its source for each command. In the last decision, read the flags left to right in both commands. Open **Show reasoning** under each prediction. **Reset predictions** clears the choices, closes the disclosures, and focuses the first choice. The browser supplies the plans. Learners need only the local app. [Reviewed lesson](../packages/certifications/hashicorp/terraform-associate/004/r1/blobs/b782ea70f3c61a0338a687eefbbde18975e938058a46b6265233b94e8facd8cc) · [Lifecycle fixture](../labs/terraform-local/lifecycle/main.tf)
+
+To reproduce from the repository root with Terraform on your PATH, run:
+
+```sh
+python3 scripts/capture-terraform-input-precedence.py
+```
+
+Terraform CLI **1.6.6** on macOS arm64 generated the supplied excerpts. The script creates four fresh local directories, each with the fixture's `main.tf`, `label = "green"` in `terraform.tfvars`, and `label = "gold"` in `release.tfvars`. Each process receives `TF_VAR_label=blue` in an isolated environment. The declared string default is also blue. Each directory starts with empty state and uses only the built-in `terraform_data.release`.
+
+| Local root-module command | Planned input | Source inferred from the command and setup |
+| --- | --- | --- |
+| `terraform plan` | `"green"` | Automatically loaded `terraform.tfvars` |
+| `terraform plan -var-file=release.tfvars` | `"gold"` | Explicit file |
+| `terraform plan -var-file=release.tfvars -var='label=blue'` | `"blue"` | Final explicit value |
+| `terraform plan -var='label=blue' -var-file=release.tfvars` | `"gold"` | Final explicit file |
+
+For each row, the script runs `terraform init -input=false -get=false -plugin-dir=<empty-directory>`, appends `-input=false -out=review.tfplan` to the plan command, then runs `terraform show -json review.tfplan`. It checks the resource address and create action and reads `change.after.input`. That field establishes the value Terraform planned. The assignment order explains which source supplied it. The script removes its temporary directories and saved plans before printing the excerpts. No apply or destroy ran. [Capture script](../scripts/capture-terraform-input-precedence.py) · [Supplied excerpts](../apps/web/lib/terraform-input-precedence.json)
 
 ## Trace a Terraform module
 

@@ -1,0 +1,14 @@
+{
+  "id": "count",
+  "A": {
+    "claims": {
+      "time": [
+        "R5",
+        "R5"
+      ]
+    }
+  },
+  "B": {
+    "abstain": true
+  }
+}
