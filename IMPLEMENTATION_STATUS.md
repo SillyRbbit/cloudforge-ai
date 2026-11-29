@@ -1,3 +1,20 @@
+## Offline RAG context-budget lab
+
+The lab replays six synthetic recording-booth rankings and compares whole-passage packing at a fixed word budget. Verification from the repository root:
+
+```sh
+python3 -m labs.ai_local.context_budget --compare --budget 80
+python3 -m labs.ai_local.context_budget --compare --budget 80 --case key-handoff
+python3 -m labs.ai_local.context_budget --compare --budget 88
+python3 -m unittest discover -s labs/ai_local/context_budget -v
+```
+
+All 10 focused tests passed. Both policies retrieved evidence for 9/10 required facts. At 80 words each packed 8/10 and completed 4/6 questions. At 88 words both packed 9/10 and completed 5/6. The failed-lamp logging question never retrieved the passage naming the violet card.
+
+An independent whitespace field count with awk gave 65 words for the handoff log, 11 for normal transfer and 12 for late relief. The log describes filing the blue carbon copy. Only the 11-word passage gives the key to the incoming engineer, and only the 12-word passage names the red desk pouch for late relief. At 80 words, rank order spends 65 + 11 and has 4 left. Shortest first spends 11 + 12 and keeps both key facts. On the carbon-copy question the same choice drops the only evidence for the clock drawer. Rank order first keeps both key facts at 23 words by skipping the log, loses that ability when the log first fits at 65, and regains it at 88. A test enumerated all positive budgets through 88.
+
+These are synthetic evidence-availability measurements using a whitespace word budget. Model answers, tokenizer limits and actual retrieval quality were outside this run.
+
 ## CI contention report
 
 The report uses GitHub's recorded runner assignments across CloudForge workflows. It separates the selected attempt's running jobs, inferred runnable gaps and browser-gate prerequisite phase. The recorded overlaps describe activity on the two named VPS runners.
