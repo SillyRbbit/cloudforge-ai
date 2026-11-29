@@ -3,6 +3,7 @@
 import { useEffect, useId, useState } from "react";
 import { ApiError, request } from "../lib/api";
 import { useCourseDraftSave } from "../lib/course-switch";
+import { buildStudyCalendar } from "../lib/study-calendar";
 import type { EnrollmentStudyPlan } from "../lib/types";
 import { PlannedCoachBlocks } from "./ai103-course-coach";
 import { delayedClaimHref } from "./delayed-claim-review";
@@ -16,15 +17,16 @@ type Props = {
   onOpenLesson: (lessonId: string) => void;
   refreshVersion?: number;
   onDateSaved?: () => void;
-  allowRemoveStudyDate?: boolean;
+  allowSavedStudyActions?: boolean;
 };
 
 export function EnrollmentPlan(props: Props) {
   return <LessonDates key={props.enrollmentId} {...props} />;
 }
 
-function LessonDates({ enrollmentId, csrf, lessons, onDirty, onOpenLesson, refreshVersion, onDateSaved, allowRemoveStudyDate = false }: Props) {
+function LessonDates({ enrollmentId, csrf, lessons, onDirty, onOpenLesson, refreshVersion, onDateSaved, allowSavedStudyActions = false }: Props) {
   const savedDateDescriptionId = useId();
+  const calendarDescriptionId = useId();
   const path = `/enrollments/${encodeURIComponent(enrollmentId)}/study-plan`;
   const [plan, setPlan] = useState<EnrollmentStudyPlan | null>(null);
   const [lessonId, setLessonId] = useState(lessons[0]?.id ?? "");
@@ -76,7 +78,7 @@ function LessonDates({ enrollmentId, csrf, lessons, onDirty, onOpenLesson, refre
   }
 
   async function removeDate() {
-    if (!allowRemoveStudyDate || !plan || !storedDate || busy) return;
+    if (!allowSavedStudyActions || !plan || !storedDate || busy) return;
     setBusy(true);
     setNotice("");
     try {
@@ -97,6 +99,28 @@ function LessonDates({ enrollmentId, csrf, lessons, onDirty, onOpenLesson, refre
       }
     } finally {
       setBusy(false);
+    }
+  }
+
+  function downloadCalendar() {
+    if (!allowSavedStudyActions || !plan?.entries.length || busy) return;
+    try {
+      const calendar = buildStudyCalendar(plan.entries, lessons);
+      const href = URL.createObjectURL(new Blob([calendar], { type: "text/calendar;charset=utf-8" }));
+      const anchor = document.createElement("a");
+      try {
+        anchor.href = href;
+        anchor.download = "terraform-associate-004-study-plan.ics";
+        anchor.hidden = true;
+        document.body.append(anchor);
+        anchor.click();
+        setNotice("Study calendar download requested.");
+      } finally {
+        anchor.remove();
+        window.setTimeout(() => URL.revokeObjectURL(href), 1000);
+      }
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Your study calendar could not be downloaded.");
     }
   }
 
@@ -128,6 +152,10 @@ function LessonDates({ enrollmentId, csrf, lessons, onDirty, onOpenLesson, refre
         </a>{" · "}<time dateTime={entry.scheduled_date}>{calendarDate(entry.scheduled_date)}</time>
       </li>)}
     </ul> : <p>No lessons scheduled.</p>)}
+    {allowSavedStudyActions && plan && plan.entries.length > 0 && <div>
+      <p id={calendarDescriptionId}>This file is a snapshot of your saved study dates. Download it again after you move or remove a date. Manage previously imported events in your calendar app.</p>
+      <button type="button" className="text-button" aria-describedby={calendarDescriptionId} disabled={busy} onClick={downloadCalendar}>Download study calendar (.ics)</button>
+    </div>}
     {claimReviews.length > 0 && <div><h3>Claim reviews</h3><ul>
       {claimReviews.map(review => <li key={review.id}>
         <a href={delayedClaimHref(enrollmentId, review.attempt_id, review.question_id, review.option_id)}>Open delayed claim review</a>
@@ -146,7 +174,7 @@ function LessonDates({ enrollmentId, csrf, lessons, onDirty, onOpenLesson, refre
       </fieldset>
       <button type="submit" className="button secondary" disabled={busy || !dirty || !plan}>Save study date</button>
     </form>
-    {allowRemoveStudyDate && plan && storedDate && <section aria-label="Selected saved study date">
+    {allowSavedStudyActions && plan && storedDate && <section aria-label="Selected saved study date">
       <p id={savedDateDescriptionId}>Saved study date for <strong>{selectedTitle}</strong>: <time dateTime={storedDate}>{calendarDate(storedDate)}</time>.</p>
       <button type="button" className="text-button" aria-describedby={savedDateDescriptionId} disabled={busy} onClick={() => void removeDate()}>Remove study date</button>
     </section>}
