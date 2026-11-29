@@ -3,18 +3,10 @@
 import { useEffect, useState } from "react";
 import { ApiError, request } from "../lib/api";
 import { useCourseDraftSave } from "../lib/course-switch";
-import type { AI103PlannedBlock, DelayedClaimSummary, CriterionReviewSummary } from "../lib/types";
+import type { EnrollmentStudyPlan } from "../lib/types";
 import { PlannedCoachBlocks } from "./ai103-course-coach";
 import { delayedClaimHref } from "./delayed-claim-review";
 import { calendarDate } from "./learning";
-
-type SavedPlan = {
-  revision: number;
-  claim_reviews?: DelayedClaimSummary[];
-  criterion_reviews?: CriterionReviewSummary[];
-  coach_blocks?: AI103PlannedBlock[];
-  entries: { id: string; lesson_id: string; scheduled_date: string }[];
-};
 
 type Props = {
   enrollmentId: string;
@@ -32,7 +24,7 @@ export function EnrollmentPlan(props: Props) {
 
 function LessonDates({ enrollmentId, csrf, lessons, onDirty, onOpenLesson, refreshVersion, onDateSaved }: Props) {
   const path = `/enrollments/${encodeURIComponent(enrollmentId)}/study-plan`;
-  const [plan, setPlan] = useState<SavedPlan | null>(null);
+  const [plan, setPlan] = useState<EnrollmentStudyPlan | null>(null);
   const [lessonId, setLessonId] = useState(lessons[0]?.id ?? "");
   const [editedDate, setEditedDate] = useState<string | null>(null);
   const storedDate = plan?.entries.find(entry => entry.lesson_id === lessonId)?.scheduled_date ?? "";
@@ -44,7 +36,7 @@ function LessonDates({ enrollmentId, csrf, lessons, onDirty, onOpenLesson, refre
 
   useEffect(() => {
     const controller = new AbortController();
-    request<SavedPlan>(path, { signal: controller.signal }).then(value => {
+    request<EnrollmentStudyPlan>(path, { signal: controller.signal }).then(value => {
       if (!controller.signal.aborted) setPlan(value);
     }).catch((error: Error) => {
       if (!controller.signal.aborted) setNotice(error.message);
@@ -61,7 +53,7 @@ function LessonDates({ enrollmentId, csrf, lessons, onDirty, onOpenLesson, refre
     if (!plan || !dirty || busy) return false;
     setBusy(true);
     try {
-      setPlan(await request<SavedPlan>(path, {
+      setPlan(await request<EnrollmentStudyPlan>(path, {
         method: "PUT", csrf, body: { lesson_id: lessonId, scheduled_date: date, revision: plan.revision },
       }));
       setEditedDate(null);

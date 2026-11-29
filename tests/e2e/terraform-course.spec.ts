@@ -122,16 +122,21 @@ async function record(testInfo: TestInfo, name: string, evidence: object) {
 }
 
 async function schedule(page: Page, base: string, lesson: string, offset: number) {
-  const plan = page.getByRole('region', { name: 'Course study plan', exact: true });
   const date = new Date();
   date.setUTCDate(date.getUTCDate() + offset);
-  const scheduledDate = date.toISOString().slice(0, 10);
+  const plan = await saveStudyDate(page, base, lesson, date.toISOString().slice(0, 10));
+  expect(plan.entries).toHaveLength(1);
+  return plan;
+}
+
+async function saveStudyDate(page: Page, base: string, lesson: string, scheduledDate: string) {
+  const plan = page.getByRole('region', { name: 'Course study plan', exact: true });
   await plan.getByLabel('Lesson to schedule').selectOption(lesson);
   await plan.getByLabel('Study date', { exact: true }).fill(scheduledDate);
   const stored = saved(page, base + '/study-plan', 'PUT');
   await plan.getByRole('button', { name: 'Save study date', exact: true }).click();
   const result = await stored;
-  expect(result.entries).toEqual([expect.objectContaining({ lesson_id: lesson, scheduled_date: scheduledDate })]);
+  expect(result.entries).toContainEqual(expect.objectContaining({ lesson_id: lesson, scheduled_date: scheduledDate }));
   return result;
 }
 
@@ -265,6 +270,89 @@ for (const mobile of [false, true]) {
         });
       });
 
+    test.describe('study record calendar dates', () => {
+      test.use({ timezoneId: 'America/Los_Angeles', locale: 'en-US' });
+
+      test('shows saved and rescheduled days by lesson and retries just the schedule read',
+        { tag: '@restart-web' }, async ({ page, coachApp }) => {
+          const { url, databasePath, packageRegistryPath } = coachApp;
+          install(packageRegistryPath);
+          await setupOwner(page, url);
+          await link(page, 'Certification catalog').click();
+          const base = await enroll(page, manifest().title);
+          const { read } = account(page, url);
+          const progress = await read(base + '/progress');
+          const first: Lesson = progress.lessons.find((l: Lesson) => l.id === 'iac-foundations');
+          const second: Lesson = progress.lessons.find((l: Lesson) => l.id === 'state-model');
+          const domain: Lesson = progress.lessons.find((l: Lesson) => l.id === 'check-iac');
+          const entry = link(page, 'My Terraform study record');
+          const overview = link(page, 'Course overview');
+          const plan = page.getByRole('region', { name: 'Course study plan' });
+          const rows = page.locator('.study-record > li');
+          const row = (lesson: Lesson) => rows.filter({ has: link(page, lesson.title) });
+          const planPath = base + '/study-plan';
+          const recordHash = '#' + base.slice(1) + '/completion';
+          const reads: string[] = [], writes: string[] = [];
+          page.on('request', req => {
+            if (new URL(page.url()).hash !== recordHash) return;
+            const path = new URL(req.url()).pathname;
+            if (req.method() !== 'GET' && req.method() !== 'HEAD') writes.push(path);
+            if (path === '/api/v1' + planPath || path.startsWith('/api/v1' + base + '/attempts/')) reads.push(path);
+          });
+          const expectedRead = '/api/v1' + planPath;
+          await expect(plan.getByText('No lessons scheduled.')).toBeVisible();
+          const emptyRead = saved(page, planPath, 'GET');
+          await entry.click();
+          expect((await emptyRead).entries).toEqual([]);
+          await expect(rows).toHaveCount(24);
+          await expect(rows.locator('time')).toHaveCount(0);
+          await expect(page.getByRole('main').getByRole('alert')).toHaveCount(0);
+          expect(reads).toEqual([expectedRead]);
+
+          await overview.click();
+          await saveStudyDate(page, base, first.id, '2027-03-14');
+          await saveStudyDate(page, base, second.id, '2027-03-20');
+          await openLesson(page, url, base, first);
+          await button(page, 'Mark as studied').click();
+          await expect(button(page, 'Mark as unread')).toBeVisible();
+          await openLesson(page, url, base, domain);
+          const result = await submit(page, base, await start(page, base), 0);
+          await overview.click();
+          await entry.click();
+          await expect(row(first)).toContainText('Marked studied · Scheduled for Mar 14, 2027');
+          await expect(row(second)).toContainText('No study mark · Scheduled for Mar 20, 2027');
+          await expect(rows.filter({ hasText: 'Scheduled for' })).toHaveCount(2);
+          expect(reads).toEqual([expectedRead, expectedRead]);
+
+          await overview.click();
+          await expect(plan.getByRole('link', { name: first.title })).toBeVisible();
+          const changed = await saveStudyDate(page, base, first.id, '2027-11-07');
+          const before = learnerDigest(databasePath);
+          await test.step('Simulated 503 for the record date read, followed by a real retry', async () => {
+            await page.route('**/api/v1' + planPath, r => r.fulfill({ status: 503, json: { detail: 'Simulated outage' } }), { times: 1 });
+            await entry.click();
+            const alert = page.getByRole('main').getByRole('alert');
+            await expect(alert).toHaveCount(1);
+            await expect(alert).toContainText('Study dates could not be loaded.');
+            await expect(rows).toHaveCount(24);
+            await expect(row(first)).toContainText('Marked studied');
+            await expect(row(domain).getByRole('link', { name: 'Attempt 1 · Submitted · 0 / 2' })).toHaveAttribute('href',
+              '#' + formPath(base, result).slice(1));
+            await expect(rows.filter({ hasText: 'Scheduled for' })).toHaveCount(0);
+            await alert.getByRole('button', { name: 'Retry study dates' }).press('Enter');
+            await expect(row(first)).toContainText('Marked studied · Scheduled for Nov 7, 2027');
+            await expect(row(first).locator('time')).toHaveAttribute('datetime', '2027-11-07');
+            await expect(row(second)).toContainText('No study mark · Scheduled for Mar 20, 2027');
+            await expect(alert).toHaveCount(0);
+          });
+          expect(reads).toEqual(Array(4).fill(expectedRead));
+          expect(writes).toEqual([]);
+          expect(learnerDigest(databasePath)).toEqual(before);
+          expect(await read(planPath)).toEqual(changed);
+          expect(frozen(await read(formPath(base, result)))).toEqual(frozen(result));
+        });
+    });
+
     test('study record opens each equal-score result and resumes the original active attempt',
       { tag: '@restart-web' }, async ({ page, coachApp }, info) => {
         test.setTimeout(120_000);
@@ -382,6 +470,7 @@ for (const mobile of [false, true]) {
           await expect(row('state-model').getByRole('link', { name: /Attempt 1 · Expired/ })).toHaveAttribute('href',
             '#' + formPath(base, active).slice(1));
           await expect(activeLink).toHaveCount(0);
+          await expect(row('iac-foundations').locator('time')).toHaveAttribute('datetime', plan.entries[0].scheduled_date);
           projected.course.enrolled_revision = 99;
           await page.reload();
           await expect(page.getByRole('heading', { name: 'Course link unavailable' })).toBeVisible();
