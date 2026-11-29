@@ -1,0 +1,50 @@
+{
+  "foldback-return": {
+    "score": 95,
+    "question": "Where should I return the rental foldback unit?",
+    "passage": "The rental form still prints Bay A. The final handover moves the rental return to Bay C. Bay A accepts studio-owned units only.",
+    "answer": "Take it to Bay A."
+  },
+  "quiet-light": {
+    "score": 86,
+    "question": "Which light tells the hallway crew to remain quiet?",
+    "passage": "A violet light above the booth door requests quiet from the hallway crew during a take.",
+    "answer": "The violet light above the booth door."
+  },
+  "cue-pencil": {
+    "score": 76,
+    "question": "Where do the marked cue pencils go between takes?",
+    "passage": "The script tray has a grooved left edge for marked cue pencils between takes.",
+    "answer": "In the groove on the left edge of the script tray."
+  },
+  "backup-disc": {
+    "score": 70,
+    "question": "Who initials the sleeve of the backup disc?",
+    "passage": "The transfer operator initials the disc sleeve. The producer initials the separate release form.",
+    "answer": "The transfer operator."
+  },
+  "loan-stand": {
+    "score": 69,
+    "question": "Where is the borrowed music stand collected?",
+    "passage": "Resident stands stay by the piano. Collect borrowed stands at the loading hatch.",
+    "answer": "By the piano."
+  },
+  "splice-roll": {
+    "score": 50,
+    "question": "Where should a sealed roll of splice tape be stored?",
+    "passage": "Only the open roll sits on the cutting bench. Sealed rolls stay in the dry locker.",
+    "answer": "On the cutting bench."
+  },
+  "slate-bell": {
+    "score": 34,
+    "question": "How many bell strikes announce the start of a slate?",
+    "passage": "The slate caller rings the desk bell twice before reading the session number.",
+    "answer": "Two strikes."
+  },
+  "booth-map": {
+    "score": 12,
+    "question": "Where is the booth map for visiting engineers?",
+    "passage": "Visiting engineers can unfold the booth map from the pocket inside the guest binder.",
+    "answer": "In the pocket inside the guest binder."
+  }
+}

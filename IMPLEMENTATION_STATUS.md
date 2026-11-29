@@ -1,3 +1,19 @@
+## Offline answer-or-abstain lab
+
+Eight synthetic development cases and eight distinct held-out cases replay fixed proposals for a recording-booth assistant. Commands verified from the repository root:
+
+```sh
+python3 -m labs.ai_local.selective_answering --compare --development-only
+python3 -m labs.ai_local.selective_answering --compare
+python3 -m labs.ai_local.selective_answering --compare --threshold 83 --case foldback-return
+python3 -m labs.ai_local.selective_answering --compare --case booth-map
+python3 -m unittest discover -s labs/ai_local/selective_answering -v
+```
+
+The frozen cutoff of 70 had development coverage 5/8 and error 1/5. In a separate hand tally from the test fixtures, always answering emitted all eight proposals. Three were wrong: foldback-return, loan-stand and splice-roll. At 70 the four emitted answers were foldback-return, quiet-light, cue-pencil and backup-disc. Only foldback-return was wrong. Held-out coverage fell from 8/8 to 4/8 and selective error from 3/8 to 1/4. The 25% held-out error exceeded the development limit of 20%. The score-95 answer directed a rental to Bay A after its handover had moved to Bay C. The correct score-12 map location was withheld.
+
+All nine focused tests passed, including exact-fraction qualification, tied scores, empty-answer denominators, no qualifying cutoff and split isolation. Inverting every held-out label preserved the entire development table and cutoff, while changing tuned test error from 1/4 to 3/4. Trying a separate learner cutoff of 83 yielded coverage 2/8 and error 1/2. These small, hand-authored splits exercise threshold selection and evaluation. The scores have no claimed probability calibration or live-model performance.
+
 ## CI contention report
 
 The report uses GitHub's recorded runner assignments across CloudForge workflows. It separates the selected attempt's running jobs, inferred runnable gaps and browser-gate prerequisite phase. The recorded overlaps describe activity on the two named VPS runners.
