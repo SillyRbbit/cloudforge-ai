@@ -1,3 +1,20 @@
+## Offline trainable ticket router
+
+A standard-library multinomial Naive Bayes lab fits 12 fictional incident notes in memory and evaluates six other incidents. Commands run from the repository root:
+
+```sh
+python3 -m labs.ai_local.ticket_router --compare
+python3 -m labs.ai_local.ticket_router --compare --case Q203
+python3 -m labs.ai_local.ticket_router --compare --case Q258
+python3 -m unittest discover -s labs/ai_local/ticket_router -v
+```
+
+The training-majority Audio baseline matched 2/6 reviewed routes and the learned router matched 5/6. Learned recall was 2/2 for Audio, 2/2 for Booth hardware and 1/2 for Session software. On Q258 the router favored Audio from words including signal and microphone. The reviewed cause was the meter display in the session application.
+
+An independent count from the fixture files gave 44 vocabulary words. Audio had 6/12 documents, 30 tokens and no occurrences of latch. Booth hardware had 3/12 documents, 15 tokens and three occurrences. Session software had 3/12 documents, 15 tokens and no occurrences. On Q203 only latch was known and it appeared twice. Exact prior-times-likelihood products were 4/3481 for hardware, 1/10952 for Audio and 1/13924 for software. The hardware-versus-Audio margin was -0.693147 from the priors plus 3.225644 from latch, or +2.532497.
+
+All seven focused tests passed. Rotating only the held-out review labels changed learned accuracy from 5/6 to 1/6 while preserving fitted counts and both policies’ predictions. The six synthetic test incidents support an instructional comparison only.
+
 ## CI contention report
 
 The report uses GitHub's recorded runner assignments across CloudForge workflows. It separates the selected attempt's running jobs, inferred runnable gaps and browser-gate prerequisite phase. The recorded overlaps describe activity on the two named VPS runners.
