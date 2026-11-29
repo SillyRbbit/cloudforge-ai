@@ -56,17 +56,17 @@ def private(info):
     return info.st_uid == os.geteuid() and not info.st_mode & 0o077
 
 
-def check_member(info):
-    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or not private(info):
+def check_member(info, *, identify_only=False):
+    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_uid != os.geteuid() or (not identify_only and not private(info)):
         raise Refused("Bundle members must be private, owned regular files without links.")
 
 
 @contextmanager
-def member(folder, name):
-    check_member(os.stat(name, dir_fd=folder, follow_symlinks=False))
+def member(folder, name, *, identify_only=False):
+    check_member(os.stat(name, dir_fd=folder, follow_symlinks=False), identify_only=identify_only)
     fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=folder)
     try:
-        check_member(os.fstat(fd))
+        check_member(os.fstat(fd), identify_only=identify_only)
         with open(fd, "rb", closefd=False) as stream:
             yield stream
     finally:
@@ -180,21 +180,31 @@ def inspect(parent, path, selected=False):
             return None
         if not found:
             return None
-        if not private(os.fstat(fd)):
+        private_dir = private(os.fstat(fd))
+        if not private_dir and found != {MANIFEST}:
             raise Refused("The bundle directory must be private and owned by this operator.")
         if MANIFEST not in found:
             row.detail = "Missing completion manifest."
         else:
-            with member(fd, MANIFEST) as source:
-                manifest_stamp = file_stamp(os.fstat(source.fileno()))
+            with member(fd, MANIFEST, identify_only=found == {MANIFEST}) as source:
+                info = os.fstat(source.fileno())
+                manifest_stamp = file_stamp(info)
                 raw = source.read(MAX_MANIFEST + 1)
-            if len(raw) > MAX_MANIFEST:
-                raise ValueError
-            manifest = json.loads(raw.decode("utf-8"))
+            safe = private_dir and private(info)
+            try:
+                if len(raw) > MAX_MANIFEST:
+                    raise ValueError
+                manifest = json.loads(raw.decode("utf-8"))
+            except (ValueError, RecursionError):
+                if not safe:
+                    raise Refused("Bundle permissions are not private.") from None
+                raise
             if found == {MANIFEST} and isinstance(manifest, dict):
                 fmt = manifest.get("format")
                 if not isinstance(fmt, str) or not fmt.startswith("cloudforge-private-backup-"):
                     return None
+            if not safe:
+                raise Refused("Bundle permissions are not private.")
             names = set(os.listdir(fd))
             describe(row, manifest, names)
             if row.metadata == "listed":

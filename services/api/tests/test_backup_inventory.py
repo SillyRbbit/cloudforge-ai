@@ -99,11 +99,15 @@ def test_mixed_listing_only_reads_manifests(tmp_path, monkeypatch, capsys):
     unrelated = tmp_path / "other-project"
     unrelated.mkdir(mode=0o700)
     write_manifest(unrelated, {"format": "unrelated", "name": "another project"})
+    public_app = tmp_path / "ordinary-app"
+    public_app.mkdir()
+    public_app.chmod(0o755)
+    (public_app / "manifest.json").write_text('{"name":"ordinary app"}')
     open_member = inventory.member
 
-    def metadata_only(folder, name):
+    def metadata_only(folder, name, **options):
         assert name == "manifest.json"
-        return open_member(folder, name)
+        return open_member(folder, name, **options)
 
     monkeypatch.setattr(inventory, "member", metadata_only)
     rows = report(capsys, tmp_path)["bundles"]
