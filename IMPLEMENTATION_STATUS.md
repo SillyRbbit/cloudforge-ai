@@ -1,3 +1,20 @@
+## Offline evaluation release gate
+
+The [walkthrough](labs/ai_local/eval_gate/README.md) validates a single shared runbook comparison report and evaluates exact pooled coverage, per-case coverage, and retained abstention. The standalone fixtures show passing and blocked decisions at the same pooled gain.
+
+```sh
+python3 -m labs.ai_local.eval_gate --demo
+python3 -m labs.ai_local.eval_gate --demo passing
+python3 -B -S -m labs.ai_local.runbook_assistant --compare --k 3 --json > /private/tmp/cloudforge-runbook-report-704290c.json
+python3 -m labs.ai_local.eval_gate --report /private/tmp/cloudforge-runbook-report-704290c.json --baseline body-only --candidate title-weighted
+python3 -m labs.ai_local.eval_gate --report /private/tmp/cloudforge-runbook-report-704290c.json --baseline missing
+python3 -B -S -m unittest discover -s labs/ai_local/eval_gate -v
+```
+
+The blocked demo exited 1. The passing demo exited 0 and preserved the resume answer at the same pooled gain of 3/6 to 4/6. The invalid configuration exited 2. The runbook assistant command ran from an archive of PR #99 head `704290c1f77eceec513ff2cfa16eabb8dca0a3db`. Its generated report also exited 1. On `resume`, baseline extract P02.1 gave the restart procedure and earned 1/1. Candidate extract P01.1 gave an instruction to count interruptions and earned 0/1. This was the sole blocking finding in the real seven-case report. [Runbook assistant PR](https://github.com/SillyRbbit/cloudforge-ai/pull/99)
+
+All eight focused tests passed with site packages disabled. Coverage included exact fraction comparisons, conflicting reference labels, lost abstention, zero denominators, missing case results, duplicate IDs, malformed counts and inconsistent totals. JSON output was byte-identical across hash seeds 1 and 2, and the checked-in fixtures and supplied report preserved their bytes. The release judgment applies to the cases and labels in the supplied report.
+
 ## Offline runbook assistant capstone
 
 The [capstone walkthrough](labs/ai_local/runbook_assistant/README.md) uses nine fictional runbook passages, seven questions, and independent reference judgments. The deterministic extractive pipeline reuses the existing lexical ranker and citation scorer. It quotes qualifying sentences from one passage. Both configurations use the same cutoff and two-term sentence threshold.
