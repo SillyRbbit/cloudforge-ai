@@ -1,0 +1,30 @@
+[
+  {
+    "id": "resume",
+    "text": "What should I do to resume an interrupted recording?"
+  },
+  {
+    "id": "label",
+    "text": "How do I replace a faded label?"
+  },
+  {
+    "id": "tone",
+    "text": "How should I calibrate the reference tone?"
+  },
+  {
+    "id": "alarm",
+    "text": "Where do I log a humidity alarm and who must I notify?"
+  },
+  {
+    "id": "disposal",
+    "text": "How many years should I keep a discarded calibration strip?"
+  },
+  {
+    "id": "ticket",
+    "text": "Where should I file a disputed tray ticket?"
+  },
+  {
+    "id": "retention",
+    "text": "How long should I keep the shift tally?"
+  }
+]
