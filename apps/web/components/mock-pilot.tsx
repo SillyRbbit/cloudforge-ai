@@ -37,7 +37,7 @@ export function MockPilot({ id, task, csrf, onSessionError }: {
       else window.location.hash = "cka-mock/" + item.id;
     });
   }
-  return <section className="course-start">
+  return <section className="live-lab-card">
     <a href="#course">Back to CKA course</a>
     <h1>CloudForge CKA mock pilot</h1>
     {mutation.error && <p role="alert">{mutation.error}</p>}
@@ -58,8 +58,12 @@ export function MockPilot({ id, task, csrf, onSessionError }: {
         <button className="button primary" disabled={mutation.pending} onClick={() => action(true)}>Start 30-minute mock</button></>}
       {run.state === "running" && active && <>
         <Countdown run={run} /><p>Deadline <time dateTime={run.deadline!}>{new Date(run.deadline!).toLocaleString()}</time></p>
-        <details><summary>Open your learner terminal</summary><p>From the operator terminal, write a fresh learner kubeconfig. In a separate shell, select that file before using kubectl.</p>
-          <pre>{"mkdir -p -m 700 \"$HOME/.kube\"\n" + cmd("access") + " --output \"$HOME/.kube/cloudforge-" + id + ".yaml\"\nexport KUBECONFIG=\"$HOME/.kube/cloudforge-" + id + ".yaml\""}</pre></details>
+        <details><summary>Open your learner terminal</summary>
+          <p>In the operator terminal, create a private learner kubeconfig.</p>
+          <pre>{'mkdir -p -m 700 "$HOME/.kube"\n' + cmd("access") + ' --output "$HOME/.kube/cloudforge-' + id + '.yaml"'}</pre>
+          <p>In a separate learner shell, select that file before running kubectl.</p>
+          <pre>{'export KUBECONFIG="$HOME/.kube/cloudforge-' + id + '.yaml"'}</pre>
+        </details>
         <nav aria-label="Mock tasks"><ol>{run.tasks.map(item =>
           <li key={item.id}><a aria-current={item.id === active.id ? "step" : undefined} href={link + "/" + item.id}>{item.title} · {item.points} points</a></li>)}</ol></nav>
         <h2>{active.title}</h2><p>{active.request}</p><p>Namespace <code>{run.namespace}</code></p>
