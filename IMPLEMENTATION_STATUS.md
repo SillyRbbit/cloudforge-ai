@@ -1,3 +1,17 @@
+## Printable CKA portfolio entry
+
+From Objective evidence, the learner selects a timed miss and its recorded resolution. The portfolio displays the requirement, both dated observations and the provenance recorded for each submission. The authenticated version 1 preview supplies the pair. The print action opens the browser dialog. [Learner instructions](docs/OBJECTIVE_EVIDENCE.md#print-a-portfolio-entry)
+
+```sh
+npm run typecheck
+npm run test:e2e -- --build objective-evidence-export.spec.ts ai103-criterion-export.spec.ts objective-evidence.spec.ts
+env -u CLOUDFORGE_TEST_DATABASE_URL PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=services/api CLOUDFORGE_DATABASE_URL=sqlite:///work/portfolio-api/default.sqlite3 CLOUDFORGE_PACKAGE_REGISTRY=work/portfolio-api/registry.sqlite3 .venv/bin/python -m pytest -q services/api/tests/test_evidence_export.py services/api/tests/test_criterion_export.py
+```
+
+TypeScript and the production frontend build passed. All 15 browser tests passed using isolated servers and synthetic learner records. Coverage included all three CKA requirements, desktop columns and mobile reading order, keyboard opening and dismissal, focus restoration, an incomplete selection, a delayed reply after reselection, missing historical provenance, and the CKA and AI-103 JSON downloads. The recorded learner state matched before and after viewing and printing. Both API export suites passed (16 tests).
+
+The desktop test wrote real Chromium PDFs using Playwright at 100% scale with headers and footers off. US Letter and A4 portrait each contained exactly one page. Both files were rasterized with `pdftoppm -png -scale-to 1080 -singlefile INPUT.pdf OUTPUT` and visually inspected. Each included the objective, full requirement, both findings and the record details in legible grayscale, without clipped text or application chrome. Print inspection covered the synthetic storage pair in Chromium. Physical printer output was outside this check.
+
 ## Structured-output extraction lab
 
 The standalone lab compares prompt-only and schema-format ticket extraction on six fictional booth notes. The offline demo replays scripted text. The optional local Ollama comparison uses the same scorer.
