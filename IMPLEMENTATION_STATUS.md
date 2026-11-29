@@ -2362,3 +2362,20 @@ The first setup refused a network policy after the API server omitted its empty 
 - `npm run test:e2e -- --build tests/e2e/cka-mock-pilot.spec.ts tests/e2e/course.spec.ts tests/e2e/live-lab.spec.ts` passed all 15 production Chromium tests in 39.1 seconds, with 6.4 seconds of startup. These include desktop and mobile course-final and existing practical regressions. PostgreSQL checks used `scripts.recovery_postgres.disposable_server` with cached postgres:16 and `CLOUDFORGE_TEST_DATABASE_URL` pointing to its own database.
 
 **Expansion.** Time the tickets with independent learners and use their observations to calibrate a second original form. Add coverage of the remaining objectives, including cluster architecture and node administration in a separately authorized restorable environment, before piloting a full two-hour form.
+
+### Revised cue path and meter recovery · live acceptance, 2026-11-29
+
+Tested PR #127 head `fed5345cc40122d5512fb0adb78c8228ff94581f` on the approved local k3d cluster. Chromium used the isolated production learner UI to reserve and explicitly start attempt `df78bb51-0cdc-48a9-9c7a-7705265b8194` against a fresh SQLite database. The UI displayed the deadline `2026-11-29T21:12:12.060382Z`. The operator ran `.venv/bin/python scripts/cka_mock_terminal.py` for setup, scoped access, submission (twice) and cleanup on that attempt.
+
+The learner ran `kubectl label pod/cue-receiver cue=on-air --overwrite` and `kubectl patch configmap/meter-settings --type=merge -p '{"data":{"input":"studio"}}'` using the scoped kubeconfig. After `kubectl wait --for=condition=Ready pod/level-meter --timeout=180s`, the original meter Pod was Ready. EndpointSlice `cue-cfcwt` listed the ready receiver Pod UID `39357e2e-6d3a-450c-8382-ed9df54197be` on TCP 8080.
+
+| Ticket | Predicted | Observed | Terminal grading evidence |
+| --- | ---: | ---: | --- |
+| Mixing desk | 0/25 | 0/25 | One replica desired and one available. |
+| Cue Service | 25/25 | 25/25 | One ready intended target. The probe from archive-binder through ClusterIP 10.43.242.74 on port 80 returned the expected cue body. |
+| Archive | 0/25 | 0/25 | Original 1 MiB claim bound. The reader kept its scratch volume. |
+| Level meter | 25/25 | 25/25 | The input setting matched and the original Pod, UID `8c2b049c-a872-4ca5-9c67-31b2105ffc65`, changed from unready to Ready. |
+
+The saved result at `2026-11-29T20:43:38.343856Z` was **50/100**. A second terminal submission returned 50/100 and the SQLite result matched byte for byte, including the timestamp and all four findings. Reopening the learner bookmark displayed the same score.
+
+Cleanup confirmed physical backing reclamation. Independent Kubernetes reads confirmed that marker-claim and PV `pvc-9552e462-c277-4476-88d0-f6ca21b35f4b` were absent and the retained attempt namespace had its original UID. The read-only witness namespace had the same UID and resource version (387) before setup and after cleanup. The isolated learner services were stopped and their disposable runtime removed.
