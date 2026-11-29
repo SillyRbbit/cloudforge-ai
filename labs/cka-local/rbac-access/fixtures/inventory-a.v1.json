@@ -1,0 +1,88 @@
+{
+  "id": "inventory-a",
+  "revision": 1,
+  "ticket": "The reporting job receives 403 Forbidden when it lists Pods in inventory.",
+  "identity": {
+    "username": "system:serviceaccount:reporting:reader"
+  },
+  "requests": [
+    {
+      "username": "system:serviceaccount:reporting:reader",
+      "method": "GET",
+      "path": "/api/v1/namespaces/inventory/pods",
+      "code": 403,
+      "response": "Forbidden: User \"system:serviceaccount:reporting:reader\" cannot list resource \"pods\" in API group \"\" in the namespace \"inventory\""
+    },
+    {
+      "username": "system:serviceaccount:reporting:reader",
+      "method": "GET",
+      "path": "/api/v1/namespaces/inventory/pods/inventory-api-0",
+      "code": 403,
+      "response": "Forbidden: User \"system:serviceaccount:reporting:reader\" cannot get resource \"pods\" in API group \"\" in the namespace \"inventory\""
+    }
+  ],
+  "accounts": [
+    {
+      "apiVersion": "v1",
+      "kind": "ServiceAccount",
+      "metadata": {
+        "namespace": "reporting",
+        "name": "reader"
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "ServiceAccount",
+      "metadata": {
+        "namespace": "inventory",
+        "name": "reader"
+      }
+    }
+  ],
+  "roles": [
+    {
+      "apiVersion": "rbac.authorization.k8s.io/v1",
+      "kind": "Role",
+      "metadata": {
+        "namespace": "inventory",
+        "name": "inventory-pod-reader"
+      },
+      "rules": [
+        {
+          "apiGroups": [
+            ""
+          ],
+          "resources": [
+            "pods"
+          ],
+          "verbs": [
+            "get",
+            "list"
+          ]
+        }
+      ]
+    }
+  ],
+  "bindings": [
+    {
+      "apiVersion": "rbac.authorization.k8s.io/v1",
+      "kind": "RoleBinding",
+      "metadata": {
+        "namespace": "inventory",
+        "name": "inventory-pod-reader"
+      },
+      "roleRef": {
+        "apiGroup": "rbac.authorization.k8s.io",
+        "kind": "Role",
+        "name": "inventory-pod-reader"
+      },
+      "subjects": [
+        {
+          "kind": "ServiceAccount",
+          "name": "reader",
+          "namespace": "inventory"
+        }
+      ]
+    }
+  ]
+}

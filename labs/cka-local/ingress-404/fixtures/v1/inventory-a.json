@@ -1,0 +1,122 @@
+{
+  "revision": 1,
+  "id": "inventory-a",
+  "ticket": "GET /api/items on inventory.example.test returns 404, but the inventory Pods are Ready.",
+  "ingress": {
+    "metadata": {
+      "name": "inventory",
+      "namespace": "stock"
+    },
+    "spec": {
+      "ingressClassName": "internal",
+      "rules": [
+        {
+          "host": "inventory.example.test",
+          "http": {
+            "paths": [
+              {
+                "path": "/api",
+                "pathType": "Exact",
+                "backend": {
+                  "service": {
+                    "name": "inventory",
+                    "port": {
+                      "name": "api"
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "http": {
+    "method": "GET",
+    "host": "inventory.example.test",
+    "path": "/api/items",
+    "requestId": "req-274",
+    "status": 404,
+    "body": "Not Found"
+  },
+  "controllerLog": [
+    {
+      "time": "09:59:58Z",
+      "requestId": "req-103",
+      "method": "GET",
+      "host": "other.example.test",
+      "path": "/api/items",
+      "matchedRule": null,
+      "upstream": "192.0.2.90:8000",
+      "upstreamStatus": 404
+    },
+    {
+      "time": "10:00:00Z",
+      "requestId": "req-274",
+      "method": "GET",
+      "host": "inventory.example.test",
+      "path": "/api/items",
+      "matchedRule": null,
+      "upstream": "192.0.2.90:8000",
+      "upstreamStatus": 404
+    }
+  ],
+  "backendLog": [
+    {
+      "time": "10:00:00Z",
+      "requestId": "req-274",
+      "method": "GET",
+      "host": "inventory.example.test",
+      "path": "/api/items",
+      "localAddress": "192.0.2.90:8000",
+      "listener": "default",
+      "responseStatus": 404
+    },
+    {
+      "time": "09:59:58Z",
+      "requestId": "req-103",
+      "method": "GET",
+      "host": "other.example.test",
+      "path": "/api/items",
+      "localAddress": "192.0.2.90:8000",
+      "listener": "default",
+      "responseStatus": 404
+    }
+  ],
+  "followup": {
+    "http": {
+      "method": "GET",
+      "host": "inventory.example.test",
+      "path": "/api/items",
+      "requestId": "req-274-retry",
+      "status": 200,
+      "body": {
+        "items": [
+          "notebook",
+          "pencil"
+        ]
+      }
+    },
+    "controllerLog": {
+      "time": "10:05:00Z",
+      "requestId": "req-274-retry",
+      "method": "GET",
+      "host": "inventory.example.test",
+      "path": "/api/items",
+      "matchedRule": "stock/inventory",
+      "upstream": "192.0.2.12:8080",
+      "upstreamStatus": 200
+    },
+    "backendLog": {
+      "time": "10:05:00Z",
+      "requestId": "req-274-retry",
+      "method": "GET",
+      "host": "inventory.example.test",
+      "path": "/api/items",
+      "localAddress": "192.0.2.12:8080",
+      "listener": "api",
+      "responseStatus": 200
+    }
+  }
+}
