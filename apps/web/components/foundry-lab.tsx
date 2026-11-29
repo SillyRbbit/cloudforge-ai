@@ -23,6 +23,38 @@ function AccountDisclosure() {
   </section>;
 }
 
+function AzureSetupGuide() {
+  return <section className="cert-card" aria-labelledby="foundry-azure-setup">
+    <h2 id="foundry-azure-setup">Set up Azure before starting the timer</h2>
+    <p>For the live lab, run these commands in your own terminal. You can open this guide or use Offline rehearsal at any time. The 60-minute timer starts when you choose <strong>Start live lab</strong>.</p>
+    <ol className="foundry-steps">
+      <li><strong>Confirm your subscription.</strong> If needed, sign in with <code>az login</code> and select the subscription you intend to use. Check its name, ID, cloud and state before continuing.
+        <pre tabIndex={0}><code>{`az account show --query '{subscription:name,subscriptionId:id,cloud:environmentName,state:state}' -o table`}</code></pre>
+        Look for your intended subscription, <code>AzureCloud</code> and <code>Enabled</code>.
+      </li>
+      <li><strong>Check the provider registration.</strong> This command reads the current state.
+        <pre tabIndex={0}><code>az provider show --namespace Microsoft.CognitiveServices --query registrationState -o tsv</code></pre>
+        If it says <code>Registered</code>, continue. If it says <code>Registering</code>, wait and check again.
+        <details><summary>How to register if the result is NotRegistered</summary>
+          <p>Registration changes the selected subscription. When you are ready for the live lab and have permission, run the following command, then repeat the state check. If access is denied, ask your subscription administrator to register the provider.</p>
+          <pre tabIndex={0}><code>az provider register --namespace Microsoft.CognitiveServices --wait</code></pre>
+        </details>
+      </li>
+      <li><strong>Look up the exact model in East US 2.</strong> Read the Foundry catalog entry for the lab’s base model and Global Standard deployment.
+        <pre tabIndex={0}><code>{`az cognitiveservices model list --location eastus2 \\
+  --query "[?kind=='AIServices' && model.name=='gpt-4.1-mini' && model.version=='2025-04-14'].model.skus[] | [?name=='GlobalStandard' && usageName=='OpenAI.GlobalStandard.gpt4.1-mini'].{sku:name,quotaMetric:usageName}" -o table`}</code></pre>
+        Look for <code>GlobalStandard</code> and <code>OpenAI.GlobalStandard.gpt4.1-mini</code>. A catalog entry alone does not guarantee a new deployment. In the <a href="https://ai.azure.com/" target="_blank" rel="noreferrer">Foundry portal</a>, check that this subscription can make a new deployment of this version and SKU in East US 2, especially if the model is marked legacy or deprecated. Leave the deployment unsubmitted.
+      </li>
+      <li><strong>Check your remaining regional quota.</strong> Read usage for the matching quota metric.
+        <pre tabIndex={0}><code>{`az cognitiveservices usage list --location eastus2 \\
+  --query "[?name.value=='OpenAI.GlobalStandard.gpt4.1-mini'].{used:currentValue,limit:limit,unit:unit}" -o table`}</code></pre>
+        Subtract used from limit and confirm the remainder covers the capacity you plan to deploy. If either lookup is empty, fails, or shows insufficient quota, leave the timer stopped and check availability and quota with your subscription administrator.
+      </li>
+    </ol>
+    <p>Once ready, start the live lab and run the attempt’s separate terminal preflight before creating its resources.</p>
+  </section>;
+}
+
 function PreflightGuide() {
   return <section className="cert-card" aria-labelledby="foundry-preflight"><h2 id="foundry-preflight">Resources, permissions and estimated cost</h2>
     <dl className="foundry-fields">
@@ -138,7 +170,7 @@ function Landing({ root, api, ...controls }: Controls & { root: string; api: str
   const saved = useSavedRecord<FoundryList>(api, controls.onSessionError);
   return <><h1>Test a Foundry agent against a source note</h1>
     <p>Create a prompt agent, ask one question answered by the note and one it cannot answer, then review both responses and verify cleanup.</p>
-    <AccountDisclosure /><PreflightGuide />
+    <AccountDisclosure /><PreflightGuide /><AzureSetupGuide />
     {saved.data ? <><History root={root} attempts={saved.data.attempts} /><Starter data={saved.data} root={root} api={api} {...controls} /></>
       : <LoadStatus {...saved} />}
   </>;
