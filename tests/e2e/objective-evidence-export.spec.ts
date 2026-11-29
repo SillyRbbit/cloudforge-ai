@@ -70,6 +70,81 @@ for (const mobile of [false, true]) {
     test.use(mobile ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, userAgent: devices['Pixel 7'].userAgent }
       : { viewport: { width: 1440, height: 900 } });
 
+    test('previews and prints only the selected timed pair', async ({ page, coachApp }, testInfo) => {
+      const { url, databasePath } = coachApp;
+      await setupOwner(page, url);
+      const source = await gradedPractical(page, coachApp, ['volume'], undefined, true);
+      const resolution = await gradedPractical(page, coachApp, [], source.id);
+      const pair = selected(source, resolution);
+      await page.getByRole('button', { name: 'Objective map', exact: true }).click();
+      await page.getByTestId('objective-evidence-' + objective).press('Enter');
+      const region = page.getByRole('region', { name: 'Export timed evidence' });
+      const trigger = region.getByRole('button', { name: 'Preview portfolio entry' });
+      const miss = region.getByLabel('Original timed miss');
+      const resolved = region.getByLabel('Recorded resolving result');
+      await expect(trigger).toBeDisabled();
+      await miss.selectOption(pair.miss_id);
+      await expect(trigger).toBeDisabled();
+      await resolved.selectOption(pair.resolution_id);
+      const before = learnerState(databasePath);
+      const requests: string[] = [];
+      page.on('request', req => {
+        if (req.method() !== 'GET' && new URL(req.url()).pathname.startsWith('/api/')) requests.push(new URL(req.url()).pathname);
+      });
+      await trigger.focus();
+      await trigger.press('Enter');
+      const dialog = page.getByRole('dialog', { name: 'CKA portfolio entry' });
+      await expect(dialog.getByRole('heading', { level: 2 })).toBeFocused();
+      const original = dialog.getByRole('region', { name: 'Original timed finding' });
+      const later = dialog.getByRole('region', { name: 'Recorded resolution' });
+      await expect(original).toContainText('Hint requested');
+      await expect(original).toContainText('emptyDir');
+      await expect(original).toContainText('Package revision at submissionNot recorded');
+      await expect(later).toContainText('No hint requested');
+      await expect(later).toContainText('Requirement met');
+      const a = (await original.boundingBox())!, b = (await later.boundingBox())!;
+      expect(mobile ? b.y >= a.y + a.height : b.x >= a.x + a.width).toBe(true);
+      expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+
+      await page.evaluate(() => { window.print = () => { document.title = 'Print invoked'; }; });
+      await dialog.getByRole('button', { name: 'Print / Save PDF' }).press('Enter');
+      await expect(page).toHaveTitle('Print invoked');
+      if (!mobile) {
+        for (const format of ['Letter', 'A4'] as const) {
+          const pdf = await page.pdf({ format, scale: 1, displayHeaderFooter: false, path: testInfo.outputPath(format + '.pdf') });
+          expect(pdf.toString('latin1').match(/\/Type\s*\/Page\b/g)).toHaveLength(1);
+        }
+        await page.emulateMedia({ media: 'print' });
+        await expect(region).toBeHidden();
+        await expect(dialog.getByRole('button', { name: 'Print / Save PDF' })).toBeHidden();
+        await page.emulateMedia({ media: 'screen' });
+      }
+      if (mobile) await dialog.getByRole('button', { name: 'Close preview' }).press('Enter');
+      else await page.keyboard.press('Escape');
+      await expect(dialog).toHaveCount(0);
+      await expect(trigger).toBeFocused();
+      expect(requests).toEqual([exportPath + '/preview']);
+
+      // Hold a genuine reply across a selection change. Its content must never become printable.
+      let received!: () => void, release!: () => void;
+      const arrived = new Promise<void>(resolve => { received = resolve; });
+      const hold = new Promise<void>(resolve => { release = resolve; });
+      await page.route('**' + exportPath + '/preview', async route => {
+        const response = await route.fetch();
+        received();
+        await hold;
+        await route.fulfill({ response });
+      }, { times: 1 });
+      await trigger.click();
+      await arrived;
+      await resolved.selectOption('');
+      release();
+      await page.unrouteAll({ behavior: 'wait' });
+      await expect(trigger).toBeDisabled();
+      await expect(dialog).toHaveCount(0);
+      expect(learnerState(databasePath)).toBe(before);
+    });
+
     test('downloads only the explicitly previewed historical requirement pair after a later result and a restart',
       { tag: '@restart-web' }, async ({ page, browser, coachApp }) => {
         test.setTimeout(100_000);
@@ -181,3 +256,24 @@ for (const mobile of [false, true]) {
       });
   });
 }
+
+test('uses the selected requirement’s observations for Service routing and worker isolation', async ({ page, coachApp }) => {
+  await setupOwner(page, coachApp.url);
+  const source = await gradedPractical(page, coachApp, ['service', 'policy']);
+  const resolution = await gradedPractical(page, coachApp, [], source.id);
+  for (const [objectiveId, requirement, observation] of [
+    ['troubleshooting-05', 'service', 'Client access succeeded'],
+    ['networking-02', 'policy', 'Worker denied on both listeners'],
+  ]) {
+    await page.goto(coachApp.url + '/#objectives/' + objectiveId + '/evidence');
+    const region = page.getByRole('region', { name: 'Export timed evidence' });
+    await region.getByLabel('Original timed miss').selectOption('timed:' + source.result.event_id + ':' + requirement);
+    await region.getByLabel('Recorded resolving result').selectOption('timed:' + resolution.result.event_id + ':' + requirement);
+    await region.getByRole('button', { name: 'Preview portfolio entry' }).click();
+    const dialog = page.getByRole('dialog', { name: 'CKA portfolio entry' });
+    await expect(dialog.getByRole('region', { name: 'Original timed finding' })).toContainText(observation);
+    await expect(dialog.getByRole('region', { name: 'Recorded resolution' })).toContainText(observation + 'Yes');
+    await expect(dialog).not.toContainText('Original marker recovered');
+    await dialog.getByRole('button', { name: 'Close preview' }).click();
+  }
+});

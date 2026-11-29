@@ -37,6 +37,12 @@ On **View objective evidence**, use **Export timed evidence** to select an **Ori
 
 The export includes the enrollment’s CKA release, objective, requirement and separate miss and resolution records. Both records carry their own findings, allowlisted observations and provenance. A historical fact that was never recorded is represented by JSON `null`. The exact enrollment package revision at preview time is available separately from each timed submission’s historical package revision. The server checks the authenticated enrollment, the evidence relationship and the approved preview on download. [Schema, exclusions and verification](../IMPLEMENTATION_STATUS.md#portable-learning-evidence-export)
 
+### Print a portfolio entry
+
+In **Objective map → View objective evidence → Export timed evidence**, choose the **Original timed miss** and **Recorded resolving result**, then select **Preview portfolio entry**. You can open either preview directly after selecting the pair. The portfolio shows the checked requirement and each submission’s observations, assistance and revision details. “Not recorded” marks missing historical information. The later result confirms the requirement observed on that attempt. The export does not record the steps the learner took between checks.
+
+Choose **Print / Save PDF** to open the browser’s print dialog. Select US Letter or A4, portrait, 100% scale, with browser headers and footers off. The one-page layout includes both findings. Close the preview or press Escape to return to the same selection. Opening the entry keeps it local to the signed-in session.
+
 ## Deployment rollout observations
 
 Open **Open Deployment rollout lab** from workloads-01 in the objective map. The run records the original response, stalled revision and verified recovery separately. Open a numbered observation to revisit its original evidence. The hint and recovery choice are learner actions. The terminal verifies cleanup before a live pass. [Lab walkthrough](../labs/cka-local/rollout/README.md)
