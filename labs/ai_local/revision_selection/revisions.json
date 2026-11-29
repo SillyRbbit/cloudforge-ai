@@ -1,0 +1,32 @@
+{
+  "KEY-01": {
+    "procedure": "booth-key",
+    "start": "2025-01-01",
+    "end": "2025-07-01",
+    "instruction": "Return the booth key to the sound desk and sign the blue ledger."
+  },
+  "KEY-02": {
+    "procedure": "booth-key",
+    "start": "2025-07-01",
+    "end": null,
+    "instruction": "Seal the booth key in the numbered pouch and deposit it in the wall safe."
+  },
+  "CUE-01": {
+    "procedure": "cue-check",
+    "start": "2025-02-10",
+    "end": "2025-04-10",
+    "instruction": "Log the cue lamp check on the console card."
+  },
+  "CUE-02": {
+    "procedure": "cue-check",
+    "start": "2025-04-14",
+    "end": null,
+    "instruction": "Enter the cue lamp check in the stage ledger."
+  },
+  "REEL-01": {
+    "procedure": "reel-return",
+    "start": "2025-03-01",
+    "end": "2025-05-01",
+    "instruction": "Put the reference reel in the green transit crate."
+  }
+}

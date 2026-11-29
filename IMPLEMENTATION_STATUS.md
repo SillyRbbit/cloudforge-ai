@@ -1,3 +1,19 @@
+## Offline incident-date revision selection
+
+Seven synthetic recording-booth cases use fixed incident dates and procedure-scoped candidates. The comparison and traces ran from the repository root:
+
+```sh
+python3 -m labs.ai_local.revision_selection --compare
+python3 -m labs.ai_local.revision_selection --compare --case key-eve
+python3 -m labs.ai_local.revision_selection --compare --case key-change
+python3 -m labs.ai_local.revision_selection --compare --case cue-gap
+python3 -m unittest discover -s labs/ai_local/revision_selection -v
+```
+
+Latest start matched 3/7 reviewed decisions, emitted 4/7 out-of-period citations, and abstained on 0/2 required cases. Incident-date selection matched 7/7, emitted 0/5 out-of-period citations, and abstained on 2/2 required cases. All 11 focused tests passed.
+
+An independent in-memory SQLite query over the source fixture selected the booth-key row satisfying `start <= incident AND (finish IS NULL OR incident < finish)`. On 2025-06-30 it returned KEY-01, which sends the key to the sound desk and requires a signature in the blue ledger. On 2025-07-01 it returned KEY-02, which sends the sealed numbered pouch to the wall safe. Latest start quoted KEY-02 on both dates. The scores cover deterministic selection among supplied revisions. Retrieval performance, source authenticity in real deployments, and generated answer quality are outside this exercise.
+
 ## CI contention report
 
 The report uses GitHub's recorded runner assignments across CloudForge workflows. It separates the selected attempt's running jobs, inferred runnable gaps and browser-gate prerequisite phase. The recorded overlaps describe activity on the two named VPS runners.

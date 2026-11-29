@@ -1,0 +1,9 @@
+{
+  "key-eve": {"citation": "KEY-01", "answer": "Return the booth key to the sound desk and sign the blue ledger."},
+  "key-change": {"citation": "KEY-02", "answer": "Seal the booth key in the numbered pouch and deposit it in the wall safe."},
+  "key-later": {"citation": "KEY-02", "answer": "Seal the booth key in the numbered pouch and deposit it in the wall safe."},
+  "cue-last-shift": {"citation": "CUE-01", "answer": "Log the cue lamp check on the console card."},
+  "cue-gap": null,
+  "cue-restart": {"citation": "CUE-02", "answer": "Enter the cue lamp check in the stage ledger."},
+  "reel-retired": null
+}
