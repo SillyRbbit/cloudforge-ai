@@ -1,0 +1,24 @@
+{
+  "key-handoff": {
+    "Give the key to the incoming engineer.": ["normal-transfer"],
+    "If relief is late, seal the key in the red desk pouch.": ["late-transfer"]
+  },
+  "carbon-copy": {
+    "File the blue carbon copy in the clock drawer.": ["handoff-log"]
+  },
+  "room-tone": {
+    "Capture thirty seconds of room tone before the stand moves.": ["room-tone", "tone-card"],
+    "Read the take number aloud immediately after the clap.": ["take-slate"]
+  },
+  "reel-storage": {
+    "Place the finished reel in the felt tray beside the talkback desk.": ["reel-desk"],
+    "Pencil the take number onto the sleeve.": ["reel-label"]
+  },
+  "cue-test": {
+    "Press the square button once.": ["lamp-check"],
+    "Record failure on the violet maintenance card.": ["lamp-fault"]
+  },
+  "cue-log": {
+    "Record failure on the violet maintenance card.": ["lamp-fault"]
+  }
+}

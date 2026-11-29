@@ -45,6 +45,37 @@ An independent Python read of the actual CKA downloads found 23 unique all-day e
 
 The Terraform browser regression compared each downloaded UID to the shipped format applied to the server's saved entry ID. An independent read of both device runs found two scheduled events, with the moved event retaining its UID from March 14 to November 7, 2027. Each export matched the saved dates while edits were pending. The downloads made no HTTP requests and preserved the synthetic learner state. Verification exercised file creation and decoding in Chromium. Calendar-client import was outside these checks.
 
+## Offline RAG context-budget lab
+
+The lab replays six synthetic recording-booth rankings and compares whole-passage packing at a fixed word budget. Verification from the repository root:
+
+```sh
+python3 -m labs.ai_local.context_budget --compare --budget 80
+python3 -m labs.ai_local.context_budget --compare --budget 80 --case key-handoff
+python3 -m labs.ai_local.context_budget --compare --budget 88
+python3 -m unittest discover -s labs/ai_local/context_budget -v
+```
+
+All 10 focused tests passed. Both policies retrieved evidence for 9/10 required facts. At 80 words each packed 8/10 and completed 4/6 questions. At 88 words both packed 9/10 and completed 5/6. The failed-lamp logging question never retrieved the passage naming the violet card.
+
+An independent whitespace field count with awk gave 65 words for the handoff log, 11 for normal transfer and 12 for late relief. The log describes filing the blue carbon copy. Only the 11-word passage gives the key to the incoming engineer, and only the 12-word passage names the red desk pouch for late relief. At 80 words, rank order spends 65 + 11 and has 4 left. Shortest first spends 11 + 12 and keeps both key facts. On the carbon-copy question the same choice drops the only evidence for the clock drawer. Rank order first keeps both key facts at 23 words by skipping the log, loses that ability when the log first fits at 65, and regains it at 88. A test enumerated all positive budgets through 88.
+
+These are synthetic evidence-availability measurements using a whitespace word budget. Model answers, tokenizer limits and actual retrieval quality were outside this run.
+
+
+### Replay verification with site packages disabled
+
+On 2026-11-29, the following checks ran from the repository root after updating against main at `fcf5d37`. All four commands passed again after updating against `e152138`.
+
+```sh
+python3 -S -m unittest discover -s labs/ai_local/context_budget -v
+python3 -S -m labs.ai_local.context_budget --compare --budget 80
+python3 -S -m labs.ai_local.context_budget --compare --budget 80 --case key-handoff
+python3 -S -m labs.ai_local.context_budget --compare --budget 88
+```
+
+All 10 tests passed. Both policies retrieved evidence for 9/10 required facts at both budgets. At 80 words each packed 8/10 facts and fully covered 4/6 questions. At 88 words each packed 9/10 facts and fully covered 5/6 questions. In the 80-word key-handoff trace, rank order packed 65 and 11 words, then skipped the 12-word late-relief passage with four words left. Shortest first packed both handoff passages and retained both facts. The runs used bundled synthetic offline rankings and a whitespace word budget.
+
 ## Printable CKA portfolio entry
 
 From Objective evidence, the learner selects a timed miss and its recorded resolution. The portfolio displays the requirement, both dated observations and the provenance recorded for each submission. The authenticated version 1 preview supplies the pair. The print action opens the browser dialog. [Learner instructions](docs/OBJECTIVE_EVIDENCE.md#print-a-portfolio-entry)
