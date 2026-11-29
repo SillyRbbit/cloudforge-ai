@@ -14,6 +14,12 @@ After submission, the result releases the original selected answers, score and e
 
 The Cedar C17 capstone is an explicitly fictional review packet. Its planned release R17 and separate legacy-label drift finding D17 have distinct facts. Some findings intentionally block release. After the graded questions, the guide offers an unscored go/no-go reflection; that reflection is neither saved nor graded by CloudForge.
 
+### My Terraform study record
+
+In a revision 1 enrollment, open **Course overview → My Terraform study record**. Follow the syllabus to see which teaching lessons you marked as studied and which assessments have saved attempts. You can open the record before starting the course. Optional browser exercises leave study marks and grades unchanged.
+
+For a demo in a disposable enrollment, submit **Infrastructure as code · Domain check** with a missed answer, then take it again. The record lists both attempts under that assessment, newest first. **Attempt 1** reopens the original answers, score and explanation, including the optional lesson exercise for the miss. Use Back and choose **Attempt 2** to open the retry, even when the two scores match. An active attempt has a **Resume practice** link and its original deadline. An expired attempt is labeled **Expired**.
+
 ### Try an exercise inside a lesson
 
 In the enrolled revision 1 **Course overview**, find the lesson in **Study path** and choose **Open lesson**. Below the source references, open the matching exercise.
