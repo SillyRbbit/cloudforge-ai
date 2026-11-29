@@ -1,0 +1,236 @@
+{
+  "case": "a",
+  "revision": 1,
+  "ticket": "The inventory API responds through worker-a, but the external check against worker-b fails.",
+  "scope": "One external client. Preserve externalTrafficPolicy: Local. Both node addresses must serve GET /inventory via the published NodePort. One additional matching replica on worker-b is authorized if needed.",
+  "clientIP": "198.51.100.24",
+  "nodes": {
+    "at": "2026-11-01T10:01:00Z",
+    "addresses": {
+      "worker-a": "192.0.2.11",
+      "worker-b": "192.0.2.12"
+    },
+    "nodePortAddresses": [
+      "192.0.2.0/24"
+    ],
+    "bothAddressesEligible": true
+  },
+  "before": {
+    "at": "2026-11-01T10:01:10Z",
+    "service": {
+      "namespace": "inventory",
+      "name": "inventory-api",
+      "uid": "14000000-0000-4000-8000-000000000101",
+      "type": "NodePort",
+      "externalTrafficPolicy": "Local",
+      "selector": {
+        "app": "inventory-api"
+      },
+      "protocol": "TCP",
+      "port": 8080,
+      "targetPort": 8000,
+      "nodePort": 31080
+    },
+    "deployment": {
+      "uid": "14000000-0000-4000-8000-000000000104",
+      "replicas": 1,
+      "templateRevision": "inventory-v1"
+    },
+    "pods": [
+      {
+        "namespace": "inventory",
+        "name": "inventory-api-2",
+        "uid": "14000000-0000-4000-8000-000000000102",
+        "nodeName": "worker-a",
+        "podIP": "10.42.2.7",
+        "labels": {
+          "app": "inventory-api"
+        },
+        "ready": true,
+        "terminating": false,
+        "createdAt": "2026-11-01T10:00:01Z"
+      }
+    ],
+    "slice": {
+      "namespace": "inventory",
+      "serviceName": "inventory-api",
+      "serviceUID": "14000000-0000-4000-8000-000000000101",
+      "port": 8000,
+      "protocol": "TCP",
+      "endpoints": [
+        {
+          "nodeName": "worker-a",
+          "address": "10.42.2.7",
+          "conditions": {
+            "ready": true,
+            "terminating": false
+          },
+          "targetRef": {
+            "kind": "Pod",
+            "namespace": "inventory",
+            "name": "inventory-api-2",
+            "uid": "14000000-0000-4000-8000-000000000102"
+          }
+        }
+      ]
+    }
+  },
+  "requests": [
+    {
+      "at": "2026-11-01T10:02:00Z",
+      "clientIP": "198.51.100.24",
+      "destinationIP": "192.0.2.11",
+      "destinationPort": 31080,
+      "protocol": "TCP",
+      "method": "GET",
+      "path": "/inventory",
+      "response": {
+        "outcome": "HTTP",
+        "status": 200,
+        "body": {
+          "application": "inventory",
+          "podUID": "14000000-0000-4000-8000-000000000102",
+          "nodeName": "worker-a"
+        }
+      }
+    },
+    {
+      "at": "2026-11-01T10:02:05Z",
+      "clientIP": "198.51.100.24",
+      "destinationIP": "192.0.2.12",
+      "destinationPort": 31080,
+      "protocol": "TCP",
+      "method": "GET",
+      "path": "/inventory",
+      "response": {
+        "outcome": "timeout",
+        "status": null
+      }
+    }
+  ],
+  "after": {
+    "at": "2026-11-01T10:04:10Z",
+    "service": {
+      "namespace": "inventory",
+      "name": "inventory-api",
+      "uid": "14000000-0000-4000-8000-000000000101",
+      "type": "NodePort",
+      "externalTrafficPolicy": "Local",
+      "selector": {
+        "app": "inventory-api"
+      },
+      "protocol": "TCP",
+      "port": 8080,
+      "targetPort": 8000,
+      "nodePort": 31080
+    },
+    "deployment": {
+      "uid": "14000000-0000-4000-8000-000000000104",
+      "replicas": 2,
+      "templateRevision": "inventory-v1"
+    },
+    "pods": [
+      {
+        "namespace": "inventory",
+        "name": "inventory-api-2",
+        "uid": "14000000-0000-4000-8000-000000000102",
+        "nodeName": "worker-a",
+        "podIP": "10.42.2.7",
+        "labels": {
+          "app": "inventory-api"
+        },
+        "ready": true,
+        "terminating": false,
+        "createdAt": "2026-11-01T10:00:01Z"
+      },
+      {
+        "namespace": "inventory",
+        "name": "inventory-api-3",
+        "uid": "14000000-0000-4000-8000-000000000103",
+        "nodeName": "worker-b",
+        "podIP": "10.42.3.7",
+        "labels": {
+          "app": "inventory-api"
+        },
+        "ready": true,
+        "terminating": false,
+        "createdAt": "2026-11-01T10:04:01Z"
+      }
+    ],
+    "slice": {
+      "namespace": "inventory",
+      "serviceName": "inventory-api",
+      "serviceUID": "14000000-0000-4000-8000-000000000101",
+      "port": 8000,
+      "protocol": "TCP",
+      "endpoints": [
+        {
+          "nodeName": "worker-a",
+          "address": "10.42.2.7",
+          "conditions": {
+            "ready": true,
+            "terminating": false
+          },
+          "targetRef": {
+            "kind": "Pod",
+            "namespace": "inventory",
+            "name": "inventory-api-2",
+            "uid": "14000000-0000-4000-8000-000000000102"
+          }
+        },
+        {
+          "nodeName": "worker-b",
+          "address": "10.42.3.7",
+          "conditions": {
+            "ready": true,
+            "terminating": false
+          },
+          "targetRef": {
+            "kind": "Pod",
+            "namespace": "inventory",
+            "name": "inventory-api-3",
+            "uid": "14000000-0000-4000-8000-000000000103"
+          }
+        }
+      ]
+    }
+  },
+  "rechecks": [
+    {
+      "at": "2026-11-01T10:04:20Z",
+      "clientIP": "198.51.100.24",
+      "destinationIP": "192.0.2.11",
+      "destinationPort": 31080,
+      "protocol": "TCP",
+      "method": "GET",
+      "path": "/inventory",
+      "response": {
+        "outcome": "HTTP",
+        "status": 200,
+        "body": {
+          "application": "inventory",
+          "podUID": "14000000-0000-4000-8000-000000000102",
+          "nodeName": "worker-a"
+        }
+      }
+    },
+    {
+      "at": "2026-11-01T10:04:25Z",
+      "clientIP": "198.51.100.24",
+      "destinationIP": "192.0.2.12",
+      "destinationPort": 31080,
+      "protocol": "TCP",
+      "method": "GET",
+      "path": "/inventory",
+      "response": {
+        "outcome": "HTTP",
+        "status": 200,
+        "body": {
+          "application": "inventory",
+          "podUID": "14000000-0000-4000-8000-000000000103",
+          "nodeName": "worker-b"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,235 @@
+{
+  "case": "a",
+  "revision": 1,
+  "ticket": "I scaled the inventory API from two replicas to three. The API accepted the change, but only two replicas are Ready.",
+  "scope": "inventory namespace; one control-plane host cp-1. ReplicaSet and Pod inventories include every relevant owner. UTC normalized synthetic excerpts.",
+  "scale": {
+    "before": {
+      "at": "2026-11-01T09:59:30Z",
+      "uid": "62d861c2-327b-4942-9719-000000000101",
+      "generation": 7,
+      "desiredReplicas": 2,
+      "templateRevision": "b7f4",
+      "ownedReplicaSetUID": "62d861c2-327b-4942-9719-000000000102",
+      "readyPodUIDs": [
+        "62d861c2-327b-4942-9719-000000000103",
+        "62d861c2-327b-4942-9719-000000000104"
+      ]
+    },
+    "update": {
+      "at": "2026-11-01T10:00:00Z",
+      "request": "PUT deployments/inventory-api/scale",
+      "replicas": 3,
+      "httpStatus": 200
+    },
+    "readback": {
+      "at": "2026-11-01T10:00:01Z",
+      "deploymentUID": "62d861c2-327b-4942-9719-000000000101",
+      "replicas": 3,
+      "generation": 8,
+      "templateRevision": "b7f4"
+    }
+  },
+  "deployment": {
+    "at": "2026-11-01T10:02:00Z",
+    "record": {
+      "name": "inventory-api",
+      "uid": "62d861c2-327b-4942-9719-000000000101",
+      "generation": 8,
+      "observedGeneration": 7,
+      "desiredReplicas": 3,
+      "readyReplicas": 2,
+      "templateRevision": "b7f4"
+    }
+  },
+  "replicas": {
+    "at": "2026-11-01T10:02:00Z",
+    "records": [
+      {
+        "name": "inventory-api-b7f4",
+        "uid": "62d861c2-327b-4942-9719-000000000102",
+        "ownerKind": "Deployment",
+        "ownerUID": "62d861c2-327b-4942-9719-000000000101",
+        "templateRevision": "b7f4",
+        "desiredReplicas": 2
+      }
+    ]
+  },
+  "pods": {
+    "at": "2026-11-01T10:02:00Z",
+    "records": [
+      {
+        "name": "inventory-api-b7f4-3",
+        "uid": "62d861c2-327b-4942-9719-000000000103",
+        "ownerKind": "ReplicaSet",
+        "ownerUID": "62d861c2-327b-4942-9719-000000000102",
+        "labels": {
+          "app": "inventory"
+        },
+        "createdAt": "2026-11-01T09:10:00Z",
+        "nodeName": "worker-1",
+        "phase": "Running",
+        "ready": true
+      },
+      {
+        "name": "inventory-api-b7f4-4",
+        "uid": "62d861c2-327b-4942-9719-000000000104",
+        "ownerKind": "ReplicaSet",
+        "ownerUID": "62d861c2-327b-4942-9719-000000000102",
+        "labels": {
+          "app": "inventory"
+        },
+        "createdAt": "2026-11-01T09:10:00Z",
+        "nodeName": "worker-1",
+        "phase": "Running",
+        "ready": true
+      },
+      {
+        "name": "inventory-job-x",
+        "uid": "62d861c2-327b-4942-9719-000000000109",
+        "ownerKind": "Job",
+        "ownerUID": "62d861c2-327b-4942-9719-000000000108",
+        "labels": {
+          "app": "inventory"
+        },
+        "createdAt": "2026-11-01T09:20:00Z",
+        "nodeName": "worker-1",
+        "phase": "Running",
+        "ready": true
+      }
+    ]
+  },
+  "scheduling": {
+    "at": "2026-11-01T10:02:00Z",
+    "schedulerName": "default-scheduler",
+    "podRequest": {
+      "cpu": "100m",
+      "memory": "64Mi"
+    },
+    "node": {
+      "name": "worker-1",
+      "ready": true,
+      "unschedulable": false,
+      "taints": [],
+      "remainingPodSlots": 12,
+      "uncommittedCPU": "800m",
+      "uncommittedMemory": "512Mi"
+    },
+    "constraints": "All inventory replicas use the default scheduler. No affinity, selector, volumes, host ports, scheduling gates or other placement restrictions.",
+    "currentTicketEvents": [],
+    "archivedEvent": {
+      "at": "2026-11-01T08:30:00Z",
+      "source": "default-scheduler",
+      "reason": "FailedScheduling",
+      "regardingUID": "62d861c2-327b-4942-9719-000000000106",
+      "message": "Insufficient cpu (previous Pod incarnation)"
+    }
+  },
+  "host": {
+    "at": "2026-11-01T10:02:00Z",
+    "node": "cp-1",
+    "source": "host-local process inventory and health checks",
+    "records": [
+      {
+        "component": "kube-controller-manager",
+        "state": "stopped",
+        "health": "unavailable",
+        "since": "2026-11-01T09:59:50Z"
+      },
+      {
+        "component": "kube-scheduler",
+        "state": "running",
+        "health": "healthy",
+        "since": "2026-11-01T09:00:00Z"
+      }
+    ]
+  },
+  "followUp": {
+    "at": "2026-11-01T10:06:00Z",
+    "timeline": [
+      {
+        "at": "2026-11-01T10:05:06Z",
+        "event": "ReplicaSet desired count updated",
+        "replicaSetUID": "62d861c2-327b-4942-9719-000000000102",
+        "desired": 3
+      },
+      {
+        "at": "2026-11-01T10:05:07Z",
+        "event": "Pod created",
+        "replicaSetUID": "62d861c2-327b-4942-9719-000000000102",
+        "podUID": "62d861c2-327b-4942-9719-000000000105"
+      }
+    ],
+    "deployment": {
+      "name": "inventory-api",
+      "uid": "62d861c2-327b-4942-9719-000000000101",
+      "generation": 8,
+      "observedGeneration": 8,
+      "desiredReplicas": 3,
+      "readyReplicas": 3,
+      "templateRevision": "b7f4"
+    },
+    "replicaSet": {
+      "name": "inventory-api-b7f4",
+      "uid": "62d861c2-327b-4942-9719-000000000102",
+      "ownerKind": "Deployment",
+      "ownerUID": "62d861c2-327b-4942-9719-000000000101",
+      "templateRevision": "b7f4",
+      "desiredReplicas": 3
+    },
+    "pods": [
+      {
+        "name": "inventory-api-b7f4-3",
+        "uid": "62d861c2-327b-4942-9719-000000000103",
+        "ownerKind": "ReplicaSet",
+        "ownerUID": "62d861c2-327b-4942-9719-000000000102",
+        "labels": {
+          "app": "inventory"
+        },
+        "createdAt": "2026-11-01T09:10:00Z",
+        "nodeName": "worker-1",
+        "phase": "Running",
+        "ready": true
+      },
+      {
+        "name": "inventory-api-b7f4-4",
+        "uid": "62d861c2-327b-4942-9719-000000000104",
+        "ownerKind": "ReplicaSet",
+        "ownerUID": "62d861c2-327b-4942-9719-000000000102",
+        "labels": {
+          "app": "inventory"
+        },
+        "createdAt": "2026-11-01T09:10:00Z",
+        "nodeName": "worker-1",
+        "phase": "Running",
+        "ready": true
+      },
+      {
+        "name": "inventory-job-x",
+        "uid": "62d861c2-327b-4942-9719-000000000109",
+        "ownerKind": "Job",
+        "ownerUID": "62d861c2-327b-4942-9719-000000000108",
+        "labels": {
+          "app": "inventory"
+        },
+        "createdAt": "2026-11-01T09:20:00Z",
+        "nodeName": "worker-1",
+        "phase": "Running",
+        "ready": true
+      },
+      {
+        "name": "inventory-api-b7f4-5",
+        "uid": "62d861c2-327b-4942-9719-000000000105",
+        "ownerKind": "ReplicaSet",
+        "ownerUID": "62d861c2-327b-4942-9719-000000000102",
+        "labels": {
+          "app": "inventory"
+        },
+        "createdAt": "2026-11-01T10:05:07Z",
+        "nodeName": "worker-1",
+        "phase": "Running",
+        "ready": true
+      }
+    ]
+  }
+}

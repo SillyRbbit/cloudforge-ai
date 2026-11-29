@@ -2188,3 +2188,15 @@ The inventory and backup suite passed 37 tests, skipped the opt-in database roun
 Review verification passed all seven inventory tests, including a public application directory with an unrelated manifest and private synthetic bundles.
 
 Review verification passed all eight contention tests. With the gate creation timestamp missing, individual observed gaps remain visible and the exact runnable-gap total and its comparison delta are unknown.
+
+### CKA troubleshooting-02 · Why didn’t the third replica start? · November 28, 2026
+
+[Third replica walkthrough](labs/cka-local/third-replica/README.md). Two revision 1 offline snapshot exercises trace an accepted scale through Deployment observation, ReplicaSet reconciliation and Pod binding. All 10 local tests and both CLI smoke runs passed. In A the original ReplicaSet scaled and created a third owned Pod. In B the scheduler assigned the existing pending Pod UID to worker-1. Both follow-ups verified three Ready Pods owned by the intended ReplicaSet. Stale events and an unrelated same-label Pod failed as proof. These are synthetic workload observations. Base revision `39aeb2448ea20858575c788a8427058b2e5a5594`.
+
+### CKA cluster-07 · The Pod was scheduled. What blocked startup? · November 28, 2026
+
+[Pod startup walkthrough](labs/cka-local/pod-startup/README.md). Three revision 1 offline packets distinguish a refused runtime socket, an exhausted CNI address pool and a missing CSI node registration. All 11 local tests and all three CLI smoke runs passed. For the original Pod UID each synthetic retry showed sandbox creation, allocation of 192.0.2.68, or mount of inventory-vol-3 on worker-1, respectively, followed by api container start. Readiness and application response require separate evidence. Base revision `9c5bccaf2230703734e457e7ee3e1e8237e9778a`.
+
+### CKA networking-03 · Why does this NodePort work on only one node? · November 28, 2026
+
+[NodePort locality walkthrough](labs/cka-local/nodeport-local/README.md). Two revision 1 offline snapshots distinguish a missing ready local endpoint from an external probe sent to the Service port. All 11 local tests and both CLI smoke runs passed. Both packets recorded inventory HTTP 200 on each node IP at NodePort 31080 under externalTrafficPolicy Local. Packet A added one ready worker-b Pod while retaining the original worker-a backend. Packet B reached the original worker-b Pod after correcting the probe. All observations are synthetic. Base revision `9c5bccaf2230703734e457e7ee3e1e8237e9778a`.
