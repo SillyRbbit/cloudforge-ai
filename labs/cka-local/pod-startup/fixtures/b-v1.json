@@ -1,0 +1,162 @@
+{
+  "case": "b",
+  "revision": 1,
+  "ticket": "The inventory Pod was assigned to worker-1, but its application container has not started.",
+  "scope": {
+    "podUID": "ee085dbc-b930-4bcb-818f-000000000002",
+    "node": "worker-1",
+    "attempt": "start-21"
+  },
+  "cards": {
+    "pod": [
+      {
+        "id": "P1",
+        "at": "2026-11-02T10:02:00Z",
+        "source": "Pod readback",
+        "namespace": "inventory",
+        "name": "inventory",
+        "uid": "ee085dbc-b930-4bcb-818f-000000000002",
+        "nodeName": "worker-1",
+        "container": "api",
+        "phase": "Pending",
+        "containerState": "Waiting",
+        "started": false,
+        "persistentVolumeClaim": null
+      }
+    ],
+    "events": [
+      {
+        "id": "E0",
+        "at": "2026-11-02T08:05:00Z",
+        "source": "archived Event",
+        "namespace": "inventory",
+        "name": "inventory",
+        "podUID": "987e2203-1510-4984-994d-000000000002",
+        "reason": "FailedScheduling",
+        "message": "Insufficient cpu"
+      },
+      {
+        "id": "E1",
+        "at": "2026-11-02T10:00:00Z",
+        "source": "scheduler Event",
+        "podUID": "ee085dbc-b930-4bcb-818f-000000000002",
+        "node": "worker-1",
+        "reason": "Scheduled"
+      },
+      {
+        "id": "E2",
+        "at": "2026-11-02T10:01:04Z",
+        "source": "kubelet Event",
+        "podUID": "ee085dbc-b930-4bcb-818f-000000000002",
+        "node": "worker-1",
+        "attempt": "start-21",
+        "reason": "FailedCreatePodSandBox",
+        "message": "Sandbox setup failed: network ADD returned an error for sandbox-21"
+      }
+    ],
+    "kubelet": [
+      {
+        "id": "K1",
+        "at": "2026-11-02T10:01:03Z",
+        "source": "kubelet journal",
+        "podUID": "ee085dbc-b930-4bcb-818f-000000000002",
+        "node": "worker-1",
+        "attempt": "start-21",
+        "operation": "RunPodSandbox",
+        "result": "sandbox setup failed",
+        "detail": "network ADD failed",
+        "sandboxID": "sandbox-21"
+      }
+    ],
+    "runtime": [
+      {
+        "id": "R1",
+        "at": "2026-11-02T10:01:00Z",
+        "source": "runtime RPC trace",
+        "podUID": "ee085dbc-b930-4bcb-818f-000000000002",
+        "node": "worker-1",
+        "attempt": "start-21",
+        "endpoint": "unix:///run/containerd/containerd.sock",
+        "operation": "RunPodSandbox",
+        "result": "accepted",
+        "sandboxID": "sandbox-21"
+      }
+    ],
+    "network": [
+      {
+        "id": "N1",
+        "at": "2026-11-02T10:01:02Z",
+        "source": "node network allocator",
+        "podUID": "ee085dbc-b930-4bcb-818f-000000000002",
+        "node": "worker-1",
+        "attempt": "start-21",
+        "sandboxID": "sandbox-21",
+        "operation": "CNI ADD",
+        "configuredPool": "192.0.2.64/28",
+        "allocatableAddressesFree": 0,
+        "result": "failed: no allocatable address"
+      }
+    ],
+    "storage": [
+      {
+        "id": "V1",
+        "at": "2026-11-02T10:02:00Z",
+        "source": "Pod volume references",
+        "podUID": "ee085dbc-b930-4bcb-818f-000000000002",
+        "persistentVolumeClaims": []
+      }
+    ],
+    "registration": [
+      {
+        "id": "D1",
+        "at": "2026-11-02T10:02:00Z",
+        "source": "complete node-local registered CSI driver list",
+        "node": "worker-1",
+        "drivers": [
+          "disk.csi.example.test"
+        ]
+      }
+    ]
+  },
+  "assessment": {
+    "operation": "allocate",
+    "interface": "cni",
+    "proof": "address",
+    "citations": [
+      [
+        "E2",
+        "R1",
+        "N1"
+      ],
+      [
+        "K1",
+        "R1",
+        "N1"
+      ]
+    ],
+    "explanation": "The runtime accepted the sandbox RPC. The matching ADD failed when its configured pool had zero allocatable addresses."
+  },
+  "followUp": [
+    {
+      "at": "2026-11-02T10:06:02Z",
+      "podUID": "ee085dbc-b930-4bcb-818f-000000000002",
+      "node": "worker-1",
+      "attempt": "start-22",
+      "operation": "CNI ADD",
+      "result": "success",
+      "pool": "192.0.2.64/28",
+      "podIP": "192.0.2.68",
+      "sandboxID": "sandbox-22"
+    },
+    {
+      "at": "2026-11-02T10:06:05Z",
+      "podUID": "ee085dbc-b930-4bcb-818f-000000000002",
+      "node": "worker-1",
+      "attempt": "start-22",
+      "operation": "StartContainer",
+      "result": "success",
+      "container": "api",
+      "sandboxID": "sandbox-22"
+    }
+  ]
+}
