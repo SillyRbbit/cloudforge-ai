@@ -117,7 +117,7 @@ def require_installed_model(endpoint, model, timeout):
         rows = inventory["models"]
         if not isinstance(rows, list):
             raise ValueError()
-    except (KeyError, TypeError, ValueError):
+    except (KeyError, TypeError, ValueError, RecursionError):
         raise ValueError("The local model inventory is invalid or exceeds the size limit.") from None
     entries = [row for row in rows if isinstance(row, dict) and model in (row.get("name"), row.get("model"))]
     if not entries:
@@ -140,7 +140,7 @@ def frames(response):
             continue
         try:
             frame = json.loads(line)
-        except ValueError:
+        except (ValueError, RecursionError):
             raise RequestFailure("malformed_stream", "A response frame was not valid JSON.") from None
         if isinstance(frame, dict) and "error" in frame:
             raise RequestFailure("stream_error", "The runtime signaled an error in the stream.")

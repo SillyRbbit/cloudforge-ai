@@ -98,6 +98,13 @@ class InferenceBenchmarkTests(unittest.TestCase):
         with serve(scripted([(0, b"40\r\ntruncated")], headers=headers)) as endpoint:
             self.assertEqual(request(endpoint)["status"], "incomplete_stream")
 
+    def test_excessive_json_depth(self):
+        nested = b"[" * 3000 + b"0" + b"]" * 3000 + b"\n"
+        with serve(scripted([(0, nested)])) as endpoint:
+            self.assertEqual(request(endpoint)["status"], "malformed_stream")
+            with self.assertRaisesRegex(ValueError, "inventory"):
+                require_installed_model(endpoint, "fictional:latest", 1)
+
     def test_deadline_cuts_off_trickling_stream(self):
         text = b'{"response":"x","done":false}\n'
         rows = [(0, text), *[(0.04, text)] * 14, (0.04, DONE)]
