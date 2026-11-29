@@ -1,7 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { request } from "../lib/api";
+import { isTerraformPracticePackage } from "../lib/certification-library";
+import { TerraformResultExercises } from "./terraform-exercise-disclosure";
+import { terraformExercise } from "./terraform-lesson-exercises";
 import { LinkedFoundryReviews } from "./foundry-claim-practice";
 import { criterionEvidencePath } from "./criterion-evidence";
 import { CriterionPractice, type CriterionPhase } from "./criterion-practice";
@@ -47,15 +50,15 @@ function findingLabel(selected: boolean, supported: boolean, hasEvidence: boolea
   return selected ? "Extra selection" : "Correctly left unselected";
 }
 
-function PracticeQuestion({ root, question, review, value, disabled, change, criterionHref, findingHref }: {
-  root: string;
+function PracticeQuestion({ root, terraformPractice, question, review, value, disabled, change, criterionHref, findingHref }: {
+  root: string; terraformPractice?: boolean;
   question: Question; review?: Review; value: Selection | null; disabled: boolean;
   change: (value: Selection) => void; criterionHref?: string; findingHref?: string;
 }) {
   const multi = "selected_option_ids" in question;
   const hasEvidence = multi && !!question.source_passage && !!question.ai_reply;
   const selected = Array.isArray(value) ? value : [];
-  return <fieldset className="cert-question" disabled={disabled}>
+  return <fieldset className="cert-question">
     <legend>{question.prompt}</legend>
     {multi && <>
       {hasEvidence && <dl className="claim-evidence">
@@ -70,10 +73,10 @@ function PracticeQuestion({ root, question, review, value, disabled, change, cri
         ? review.option_feedback.find(item => item.option_id === option.id) : undefined;
       return <div key={option.id}>
         <label>{multi
-          ? <input type="checkbox" name={question.id} checked={selected.includes(option.id)}
+          ? <input disabled={disabled} type="checkbox" name={question.id} checked={selected.includes(option.id)}
               onChange={event => change(event.target.checked
                 ? [...selected, option.id] : selected.filter(id => id !== option.id))} />
-          : <input type="radio" name={question.id} checked={value === option.id} onChange={() => change(option.id)} />}
+          : <input disabled={disabled} type="radio" name={question.id} checked={value === option.id} onChange={() => change(option.id)} />}
           {option.text}
         </label>
         {feedback && <p className="claim-feedback">
@@ -84,8 +87,17 @@ function PracticeQuestion({ root, question, review, value, disabled, change, cri
     {review?.review_lessons?.length && <p><strong>{review.correct ? "Criterion met · 1 / 1" : "Revisit this criterion · 0 / 1"}</strong></p>}
     {review && "correct_option_id" in review && <p><strong>{review.correct ? "Correct." : "Correct answer: " +
       (question.options.find(o => o.id === review.correct_option_id)?.text ?? review.correct_option_id) + "."}</strong> <span>{review.explanation}</span></p>}
-    {review && !review.correct && review.review_lessons?.map(lesson => <p key={lesson.id}>
-      <a href={root + "/lessons/" + encodeURIComponent(lesson.id)}>Review {lesson.title}</a></p>)}
+    {review && !review.correct && review.review_lessons?.map((lesson, index, lessons) => {
+      const exercise = terraformPractice && lessons.findIndex(target => target.id === lesson.id) === index
+        && terraformExercise(lesson.id);
+      return <Fragment key={lesson.id + "/" + index}>
+        <p><a href={root + "/lessons/" + encodeURIComponent(lesson.id)}>Review {lesson.title}</a></p>
+        {exercise && <>
+          <p className="small-note">Optional, unscored practice on this lesson’s broader topic.</p>
+          {exercise}
+        </>}
+      </Fragment>;
+    })}
     {(findingHref || criterionHref) && <div className="button-row">
       {findingHref && <a href={findingHref}>Open scored finding</a>}
       {criterionHref && <a className="button secondary" href={criterionHref}>Practice the criterion I missed</a>}
@@ -113,7 +125,9 @@ export function EnrollmentPractice(props: Props) {
   if (props.selectedQuestion && (!hasReleasedCriteria(record.data) || !record.data.questions.some(q => q.id === props.selectedQuestion && q.item_id))) {
     return <p role="alert">This criterion is unavailable in this assessment. <a href={props.root + "/criterion-evidence"}>All criterion evidence</a></p>;
   }
-  return <PracticeEditor {...props} initial={record.data} reload={record.retry} />;
+  return <TerraformResultExercises key={record.data.id}>
+    <PracticeEditor {...props} initial={record.data} reload={record.retry} />
+  </TerraformResultExercises>;
 }
 
 function AssessmentFinding({ attempt, finding, root }: { attempt: EnrollmentAttempt; finding: string; root: string }) {
@@ -205,7 +219,8 @@ function PracticeEditor({ root, path, csrf, selectedQuestion, onDirty, onSession
       const review = attempt.review?.find(r => r.item_id === question.id);
       const findingHref = hasReleasedCriteria(attempt) && attempt.status === "submitted" && review
         ? root + "/attempts/" + encodeURIComponent(attempt.id) + "/findings/" + encodeURIComponent(question.id) : undefined;
-      return <PracticeQuestion root={root} findingHref={findingHref} key={question.id} question={question} review={review}
+      return <PracticeQuestion terraformPractice={attempt.status === "submitted" && isTerraformPracticePackage(attempt.pack_id, attempt.pack_revision)}
+        root={root} findingHref={findingHref} key={question.id} question={question} review={review}
         criterionHref={findingHref && hasCriterionPractice(attempt, review) ? findingHref + "/criterion-practice/immediate" : undefined}
         value={edits[question.id] ?? savedSelection(question)} disabled={!active || mutation.pending || mutation.conflict}
         change={value => change(question, value)} />;

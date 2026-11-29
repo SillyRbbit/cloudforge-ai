@@ -5,18 +5,7 @@ import { request } from "../lib/api";
 import { useSavedMutation, useSavedRecord } from "../lib/use-saved-record";
 import { CriterionEvidence } from "./criterion-evidence";
 import { isTerraformPracticeRelease } from "../lib/certification-library";
-import { TerraformHcpRunPractice } from "./terraform-hcp-run-practice";
-import { TerraformBackendLocking } from "./terraform-backend-locking";
-import { TerraformImportDecisions } from "./terraform-import-decisions";
-import { TerraformProviderSelection } from "./terraform-provider-selection";
-import { TerraformConditionOutcomes } from "./terraform-condition-outcomes";
-import { TerraformDriftDecisions } from "./terraform-drift-decisions";
-import { TerraformInputPrecedence } from "./terraform-input-precedence";
-import { TerraformApplyCleanup } from "./terraform-apply-cleanup";
-import { TerraformPlanPractice } from "./terraform-plan-practice";
-import { TerraformModulePractice } from "./terraform-module-practice";
-import { TerraformHcpGovernance } from "./terraform-hcp-governance";
-import { TerraformSensitiveDisplay } from "./terraform-sensitive-display";
+import { terraformExercise } from "./terraform-lesson-exercises";
 import { CourseCatalog } from "./certification-library";
 import { ArchivedCheckpoint } from "./checkpoint";
 import { CompetencyConnections } from "./competency-connections";
@@ -245,24 +234,6 @@ function CourseRecord({ progress, root }: { progress: EnrollmentProgress; root: 
       </li>;
     })}</ul>
   </>;
-}
-
-function terraformExercise(lessonId: string) {
-  switch (lessonId) {
-    case "hcp-runs": return <TerraformHcpRunPractice />;
-    case "backend-locking": return <TerraformBackendLocking />;
-    case "import-diagnose": return <TerraformImportDecisions />;
-    case "provider-boundaries": return <TerraformProviderSelection />;
-    case "expressions-conditions": return <TerraformConditionOutcomes />;
-    case "drift-decisions": return <TerraformDriftDecisions />;
-    case "values-references": return <TerraformInputPrecedence />;
-    case "apply-cleanup": return <TerraformApplyCleanup />;
-    case "review-workflow": return <TerraformPlanPractice />;
-    case "module-interfaces": return <TerraformModulePractice />;
-    case "hcp-governance": return <TerraformHcpGovernance />;
-    case "sensitive-data": return <TerraformSensitiveDisplay />;
-    default: return null;
-  }
 }
 
 function PortableLesson({ terraformPractice, id, api, root, courseTitle, csrf, onSessionError, nextLesson, openLesson }: Controls & {

@@ -4,7 +4,8 @@
   gap: 12px;
 }
 
-.paths h3 { margin-top: 0; }
+.sequence { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.paths h3, .sequence h3 { margin-top: 0; }
 .colors { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-block: 12px; }
 .colors dt { color: var(--muted); }
 .colors dd { margin: 0; font-family: var(--mono); }
