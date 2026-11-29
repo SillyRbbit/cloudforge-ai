@@ -1,0 +1,157 @@
+{
+  "steady": {
+    "note": "A valid booth receipt supplies T-12. Two calls confirm both statuses.",
+    "supported": {
+      "booth": {
+        "receipt_id": "steady-b1",
+        "record_id": "B-12",
+        "status": "idle"
+      },
+      "ticket": {
+        "receipt_id": "steady-t1",
+        "record_id": "T-12",
+        "status": "queued"
+      }
+    },
+    "budgets": {
+      "2": {
+        "calls": 2,
+        "stop": "completed",
+        "claims": [
+          "booth",
+          "ticket"
+        ]
+      },
+      "3": {
+        "calls": 2,
+        "stop": "completed",
+        "claims": [
+          "booth",
+          "ticket"
+        ]
+      }
+    }
+  },
+  "retry": {
+    "note": "The retry yields B-17 recording and links T-42. Only a third call can establish that the ticket is in review.",
+    "supported": {
+      "booth": {
+        "receipt_id": "retry-b2",
+        "record_id": "B-17",
+        "status": "recording"
+      },
+      "ticket": {
+        "receipt_id": "retry-t1",
+        "record_id": "T-42",
+        "status": "review"
+      }
+    },
+    "budgets": {
+      "2": {
+        "calls": 2,
+        "stop": "budget_exhausted",
+        "claims": [
+          "booth"
+        ]
+      },
+      "3": {
+        "calls": 3,
+        "stop": "completed",
+        "claims": [
+          "booth",
+          "ticket"
+        ]
+      }
+    }
+  },
+  "retry-limit": {
+    "note": "Two transient failures consume the one allowed retry. A third scripted booth receipt exists, but the workflow should stop.",
+    "supported": {},
+    "budgets": {
+      "2": {
+        "calls": 2,
+        "stop": "retry_limit",
+        "claims": []
+      },
+      "3": {
+        "calls": 2,
+        "stop": "retry_limit",
+        "claims": []
+      }
+    }
+  },
+  "missing-ticket": {
+    "note": "Keep the booth maintenance status supported by its receipt. The missing ticket is terminal.",
+    "supported": {
+      "booth": {
+        "receipt_id": "missing-b1",
+        "record_id": "B-34",
+        "status": "maintenance"
+      }
+    },
+    "budgets": {
+      "2": {
+        "calls": 2,
+        "stop": "not_found",
+        "claims": [
+          "booth"
+        ]
+      },
+      "3": {
+        "calls": 2,
+        "stop": "not_found",
+        "claims": [
+          "booth"
+        ]
+      }
+    }
+  },
+  "invalid-booth": {
+    "note": "Require a valid booth receipt before using the booth status or calling the ticket tool.",
+    "supported": {},
+    "budgets": {
+      "2": {
+        "calls": 1,
+        "stop": "invalid_receipt",
+        "claims": []
+      },
+      "3": {
+        "calls": 1,
+        "stop": "invalid_receipt",
+        "claims": []
+      }
+    }
+  },
+  "ticket-retry": {
+    "note": "Keep the booth status while the ticket result is unavailable. The third call can confirm the ticket after a retry.",
+    "supported": {
+      "booth": {
+        "receipt_id": "ticket-retry-b1",
+        "record_id": "B-55",
+        "status": "recording"
+      },
+      "ticket": {
+        "receipt_id": "ticket-retry-t2",
+        "record_id": "T-55",
+        "status": "closed"
+      }
+    },
+    "budgets": {
+      "2": {
+        "calls": 2,
+        "stop": "budget_exhausted",
+        "claims": [
+          "booth"
+        ]
+      },
+      "3": {
+        "calls": 3,
+        "stop": "completed",
+        "claims": [
+          "booth",
+          "ticket"
+        ]
+      }
+    }
+  }
+}

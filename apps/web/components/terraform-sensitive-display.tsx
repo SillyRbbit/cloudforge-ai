@@ -1,5 +1,6 @@
 "use client";
 
+import { TerraformExerciseDisclosure } from "./terraform-exercise-disclosure";
 import { useId, useRef, useState } from "react";
 import capture from "../lib/terraform-sensitive-display.json";
 import practice from "./terraform-plan-practice.module.css";
@@ -67,13 +68,5 @@ function DisplayExercise() {
 }
 
 export function TerraformSensitiveDisplay() {
-  const id = useId();
-  const [open, setOpen] = useState(false);
-  return <div className={practice.practice}>
-    <button type="button" id={id} className="button secondary" aria-expanded={open} aria-controls={id + "-panel"}
-      onClick={() => setOpen(!open)}>Where does the sensitive value go?</button>
-    <section id={id + "-panel"} aria-labelledby={id} hidden={!open}>
-      {open && <DisplayExercise />}
-    </section>
-  </div>;
+  return <TerraformExerciseDisclosure title="Where does the sensitive value go?"><DisplayExercise /></TerraformExerciseDisclosure>;
 }

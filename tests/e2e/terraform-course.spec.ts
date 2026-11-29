@@ -3,6 +3,8 @@ import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { expect, test } from './coach-fixture';
+import { learnerDigest } from './doctor-report-fixture';
+import { exerciseIacEvidence, openFreshIacEvidence } from './terraform-iac-evidence';
 import { account, seedPolicyRepair, setupOwner } from './learner-fixture';
 
 const edition = resolve('packages/certifications/hashicorp/terraform-associate/004');
@@ -261,6 +263,229 @@ for (const mobile of [false, true]) {
           fullServiceRestarts: 2, externalBrowserRequests: external.length,
           evidenceKind: 'Browser knowledge practice and self-reported reading; no Terraform command execution is asserted here.',
         });
+      });
+
+    test('study record opens each equal-score result and resumes the original active attempt',
+      { tag: '@restart-web' }, async ({ page, coachApp }, info) => {
+        test.setTimeout(120_000);
+        const { url, databasePath, packageRegistryPath } = coachApp;
+        install(packageRegistryPath);
+        await setupOwner(page, url);
+        const { read } = account(page, url);
+        const course = manifest();
+        await link(page, 'Certification catalog').click();
+        const base = await enroll(page, course.title);
+        const progress = await read(base + '/progress');
+        const lessons = new Map<string, Lesson>(progress.lessons.map((lesson: Lesson) => [lesson.id, lesson]));
+        const title = 'My Terraform study record';
+        const heading = page.getByRole('heading', { level: 1, name: title });
+        const entry = link(page, title);
+        const rows = page.locator('.study-record > li');
+        const row = (id: string) => rows.filter({ has: link(page, lessons.get(id)!.title) });
+        const writes: string[] = [], attemptReads: string[] = [];
+        page.on('request', req => {
+          const path = new URL(req.url()).pathname;
+          if (!['GET', 'HEAD'].includes(req.method())) writes.push(path);
+          if (req.method() === 'GET' && path.startsWith('/api/v1' + base + '/attempts/')) attemptReads.push(path);
+        });
+        const empty = learnerDigest(databasePath);
+        await entry.press('Enter');
+        await expect(heading).toBeFocused();
+        await expect(page.getByText('No saved practice attempts yet.')).toBeVisible();
+        await expect(rows.locator(':scope > a')).toHaveText(course.study_path.map(id => lessons.get(id)!.title));
+        await expect(rows.filter({ hasText: 'No study mark' })).toHaveCount(14);
+        for (const id of checks) await expect(row(id)).toContainText('· Assessment');
+        await expect(link(page, 'Show my AI-103 evidence by criterion')).toHaveCount(0);
+        expect(learnerDigest(databasePath)).toEqual(empty);
+        expect(writes).toEqual([]);
+        expect(attemptReads).toEqual([]);
+
+        await link(page, 'Course overview').click();
+        const plan = await schedule(page, base, 'iac-foundations', 4);
+        await openLesson(page, url, base, lessons.get('iac-foundations')!);
+        await button(page, 'Mark as studied').click();
+        await expect(button(page, 'Mark as unread')).toBeVisible();
+        await link(page, 'Course overview').click();
+        await entry.click();
+        await expect(row('iac-foundations')).toContainText('Marked studied');
+        const results: Form[] = [];
+        for (let index = 0; index < 2; index++) {
+          await openLesson(page, url, base, lessons.get('check-iac')!);
+          const form = await start(page, base);
+          for (const [i, item] of form.questions.entries()) await answer(page, item, course, i === 1);
+          results.push(await submit(page, base, form, 1));
+        }
+        const [original, retry] = results;
+        expect(retry.id).not.toBe(original.id);
+        await openLesson(page, url, base, lessons.get('state-model')!);
+        const active = await start(page, base);
+        const activeChoice = await answer(page, active.questions[0], course, true);
+        await button(page, 'Save answers').click();
+        await expect(page.getByRole('status')).toHaveText('Answers saved to your account.');
+        const partial = await read(formPath(base, active));
+        expect(partial.deadline_at).toBe(active.deadline_at);
+        expect(partial.questions[0].selected_option_id).toBeTruthy();
+
+        const before = learnerDigest(databasePath);
+        writes.length = 0;
+        attemptReads.length = 0;
+        await link(page, 'Course overview').click();
+        await entry.press('Enter');
+        await expect(heading).toBeFocused();
+        const originalLink = row('check-iac').getByRole('link', { name: 'Attempt 1 · Submitted · 1 / 2' });
+        const retryLink = row('check-iac').getByRole('link', { name: 'Attempt 2 · Submitted · 1 / 2' });
+        const activeLink = row('state-model').getByRole('link', { name: 'Resume practice · Attempt 1' });
+        await expect(originalLink).toHaveAttribute('href', '#' + formPath(base, original).slice(1));
+        await expect(retryLink).toHaveAttribute('href', '#' + formPath(base, retry).slice(1));
+        await expect(activeLink).toHaveAttribute('href', '#' + formPath(base, active).slice(1));
+        await expect(row('state-model').locator('time')).toHaveAttribute('datetime', active.deadline_at);
+        await expect(row('state-model')).toContainText('No study mark');
+        expect(attemptReads).toEqual([]);
+        await capture(page, info, 'terraform-study-record');
+        if (mobile) {
+          const tops = await rows.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().top));
+          expect(tops).toEqual([...tops].sort((a, b) => a - b));
+        }
+        await retryLink.focus();
+        await page.keyboard.press('Tab');
+        await expect(originalLink).toBeFocused();
+        await page.keyboard.press('Enter');
+        await expect(page).toHaveURL(route(url, formPath(base, original)));
+        const missed = page.getByRole('group', { name: original.questions[0].prompt, exact: true });
+        const exercise = await openFreshIacEvidence(missed);
+        await exercise.getByRole('radio').first().check();
+        await exercise.locator('summary').first().press('Enter');
+        await expect(exercise.getByRole('heading', { name: 'Read the plan' })).toBeVisible();
+        await page.goBack();
+        await expect(heading).toBeFocused();
+        await retryLink.click();
+        await expect(page).toHaveURL(route(url, formPath(base, retry)));
+        await expect(page.getByRole('heading', { name: '1 / 2' })).toBeVisible();
+        await page.goBack();
+        await activeLink.click();
+        await expect(page).toHaveURL(route(url, formPath(base, active)));
+        await expect(page.getByRole('radio', { name: activeChoice, exact: true })).toBeChecked();
+        await expect(page.locator('time')).toHaveAttribute('datetime', active.deadline_at);
+        expect(attemptReads).toEqual([original, retry, active].map(form => '/api/v1' + formPath(base, form)));
+        expect(writes).toEqual([]);
+        expect(learnerDigest(databasePath)).toEqual(before);
+        for (const form of [original, retry, partial]) expect(frozen(await read(formPath(base, form)))).toEqual(frozen(form));
+        expect(await read(base + '/study-plan')).toEqual(plan);
+
+        await test.step('Synthetic newer offer, expired summary, and future enrollment', async () => {
+          const current = await read(base + '/progress');
+          const projected = { ...current, course: { ...current.course, package_revision: 99 },
+            attempts: current.attempts.map((a: Form) => a.id === active.id ? { ...a, status: 'expired', score: 1 } : a) };
+          await page.route('**/api/v1' + base + '/progress', r => r.fulfill({ json: projected }));
+          await link(page, 'Course overview').click();
+          await entry.click();
+          await expect(row('state-model').getByRole('link', { name: /Attempt 1 · Expired/ })).toHaveAttribute('href',
+            '#' + formPath(base, active).slice(1));
+          await expect(activeLink).toHaveCount(0);
+          projected.course.enrolled_revision = 99;
+          await page.reload();
+          await expect(page.getByRole('heading', { name: 'Course link unavailable' })).toBeVisible();
+          await link(page, 'Course overview').click();
+          await expect(page.getByRole('heading', { name: course.title, exact: true })).toBeVisible();
+          await expect(entry).toHaveCount(0);
+        });
+      });
+
+    test('opens optional lesson practice beside a submitted miss and reopens the exact saved result',
+      { tag: '@restart-web' }, async ({ page, coachApp }, info) => {
+        test.setTimeout(120_000);
+        const { url, databasePath, packageRegistryPath } = coachApp;
+        install(packageRegistryPath);
+        await setupOwner(page, url);
+        const { read, save } = account(page, url);
+        const course = manifest();
+        await link(page, 'Certification catalog').click();
+        const base = await enroll(page, course.title);
+        const progress = await read(base + '/progress');
+        const domain = progress.lessons.find((lesson: Lesson) => lesson.id === 'check-iac');
+        const studyPlan = await schedule(page, base, 'iac-foundations', 3);
+        await openLesson(page, url, base, domain);
+        const form = await start(page, base);
+        const title = 'What actually changed at Cedar?';
+        await expect(button(page, title)).toHaveCount(0);
+        const [miss, hit] = form.questions;
+        const selection = await answer(page, miss, course, false);
+        await answer(page, hit, course, true);
+        const result = await submit(page, base, form, 1);
+        const path = formPath(base, result);
+        const feedback = result.review!.find(row => row.item_id === miss.id)!;
+        const target = feedback.review_lessons!.find(lesson => lesson.id === 'iac-foundations')!;
+        expect(target).toBeDefined();
+        const missed = page.getByRole('group', { name: miss.prompt, exact: true });
+        const correct = page.getByRole('group', { name: hit.prompt, exact: true });
+        const trigger = missed.getByRole('button', { name: title, exact: true });
+        const reviewLink = missed.getByRole('link', { name: 'Review ' + target.title, exact: true });
+        await expect(correct.getByRole('button')).toHaveCount(0);
+        await expect(reviewLink).toHaveAttribute('href', '#' + base.slice(1) + '/lessons/iac-foundations');
+        const active = await save('post', base + '/attempts', { lesson_id: 'state-model' }, { 'Idempotency-Key': crypto.randomUUID() });
+        const activePath = formPath(base, active);
+        const partial = await save('put', activePath + '/responses/' + active.questions[0].id,
+          { option_id: active.questions[0].options[0].id, revision: active.revision });
+        const before = learnerDigest(databasePath);
+        const writes: string[] = [];
+        page.on('request', req => { if (!['GET', 'HEAD'].includes(req.method())) writes.push(req.method() + ' ' + req.url()); });
+        await expect(missed.getByText('Optional, unscored practice on this lesson’s broader topic.')).toBeVisible();
+        await exerciseIacEvidence(page, missed, mobile, info, 'submitted-miss');
+        await expect(missed.getByText(feedback.explanation, { exact: true })).toBeVisible();
+        const originalChoice = missed.getByRole('radio', { name: selection, exact: true });
+        await expect(originalChoice).toBeChecked();
+        await expect(originalChoice).toBeDisabled();
+        await expect(page.getByRole('heading', { name: '1 / 2', exact: true })).toBeVisible();
+        await reviewLink.click();
+        await expect(page.getByRole('heading', { level: 1, name: target.title })).toBeVisible();
+        await link(page, 'Course overview').click();
+        await page.getByRole('region', { name: 'Saved practice' }).getByRole('link', { name: 'Open result' }).click();
+        await expect(page).toHaveURL(route(url, path));
+        await openFreshIacEvidence(missed);
+        expect(writes).toEqual([]);
+        expect(learnerDigest(databasePath)).toEqual(before);
+        expect(frozen(await read(path))).toEqual(frozen(result));
+        expect(frozen(await read(activePath))).toEqual(frozen(partial));
+        expect(await read(base + '/study-plan')).toEqual(studyPlan);
+
+        await test.step('Synthetic newer offer with the original saved result', async () => {
+          const current = await read(base + '/progress');
+          await page.route('**/api/v1' + base + '/progress', r => r.fulfill({ json: {
+            ...current, course: { ...current.course, package_revision: 99 },
+          } }));
+          await page.reload();
+          await openFreshIacEvidence(missed);
+        });
+        await test.step('Synthetic duplicate, additional, and unmapped targets across two missed findings', async () => {
+          const second = progress.lessons.find((lesson: Lesson) => lesson.id === 'state-model') as Lesson;
+          const unknown = { id: 'check-iac', title: domain.title };
+          const projected = { ...result, score: 0, review: result.review!.map(row => ({
+            ...row, correct: false, review_lessons: row.item_id === miss.id ? [target, target, { id: second.id, title: second.title }, unknown] : [target],
+          })) };
+          await page.route('**/api/v1' + path, r => r.fulfill({ json: projected }));
+          await page.reload();
+          await expect(trigger).toHaveCount(1);
+          await expect(missed.getByRole('button', { name: 'What does Terraform know about this instance?', exact: true })).toHaveCount(1);
+          await expect(missed.getByRole('button')).toHaveCount(2);
+          await expect(missed.getByRole('link', { name: 'Review ' + unknown.title })).toHaveAttribute('href',
+            '#' + base.slice(1) + '/lessons/check-iac');
+          const first = await openFreshIacEvidence(missed);
+          await first.getByRole('radio').first().check();
+          await first.locator('summary').click();
+          await openFreshIacEvidence(correct);
+          await expect(first).toBeHidden();
+          await openFreshIacEvidence(missed);
+        });
+        await test.step('Synthetic future saved result with a real revision 1 enrollment', async () => {
+          await page.unroute('**/api/v1' + base + '/progress');
+          await page.unroute('**/api/v1' + path);
+          await page.route('**/api/v1' + path, r => r.fulfill({ json: { ...result, pack_revision: 99 } }));
+          await page.reload();
+          await expect(reviewLink).toBeVisible();
+          await expect(missed.getByText(feedback.explanation, { exact: true })).toBeVisible();
+          await expect(missed.getByRole('button')).toHaveCount(0);
+        });
+        expect(writes).toEqual([]);
       });
 
     test('explicit switching preserves Terraform, AI-103 and CKA answers, original grades, dates and active attempts',

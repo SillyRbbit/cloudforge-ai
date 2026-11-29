@@ -1,0 +1,8 @@
+[
+  {"id": "resume", "text": "resume interrupted scan"},
+  {"id": "label", "text": "replace faded barcode"},
+  {"id": "color", "text": "calibrate color target"},
+  {"id": "collision", "text": "duplicate accession number"},
+  {"id": "preview", "text": "missing thumbnail"},
+  {"id": "cabinet", "text": "humidity alarm"}
+]

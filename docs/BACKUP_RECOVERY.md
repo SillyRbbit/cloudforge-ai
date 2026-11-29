@@ -10,9 +10,11 @@ Run this from the repository root with the project’s Python dependencies insta
 .venv/bin/python -m scripts.rehearse_recovery
 ```
 
-The command creates a private temporary learner database and registry. Through a loopback API it creates an owner, enrolls in reviewed AI-103 revision 1, submits a graded attempt and saves an answer in a second attempt. It stops its writers before creating and verifying the bundle. After restoring into a new directory it removes the source databases, starts the archived API on its own loopback socket and signs in with a fresh session.
+The command creates a private temporary learner database and registry. Through a loopback API it creates an owner, enrolls in reviewed AI-103 revision 3, submits a graded attempt and saves an answer in a second attempt. It stops its writers before creating and verifying the bundle. After restoring into a new directory it removes the source databases, starts the archived API on its own loopback socket and signs in with a fresh session.
 
 A pass means the original owner reopened the same enrollment and pinned lesson, and both original assessment links returned the saved IDs, questions, answers, revisions and deadlines. The submitted score, total and review must match, and the draft must still be in progress. Each required stage prints its outcome. A failure exits nonzero. The temporary databases, bundle and restored files are removed when the command exits or handles an interrupt.
+
+All four modes use the same enrollment to check coaching. The synthetic learner starts the planning coach, chooses a 30-minute weekly budget and accepts one block on a date offered by the API. After fresh sign-in the rehearsal reads the original scoped coach and study-plan links twice. The active activity, session revision and budget must match. Both views must show exactly the original block, including its ID, activity and calendar date, and the plan revision must match on each read. The command reports these as two API checks. A separate read-only query compares the stored active session ID, enrollment ID and scope, which the coach response does not expose together.
 
 This command accepts no input paths and uses synthetic data throughout. Its default checks exercise the SQLite API using installed Python dependencies.
 
@@ -44,7 +46,7 @@ Run this from the repository root with the project’s Python dependencies (incl
 
 The command creates a uniquely named container with a temporary data filesystem and a dynamically assigned loopback port. It uses the cached image’s own `pg_dump` and `pg_restore`. It generates a database password for this run and uses a private libpq password file for the host API. No database URL, credentials, existing database or input bundle is required. A missing prerequisite exits nonzero. The command does not pull an image.
 
-The source API creates the same synthetic owner, AI-103 revision 1 enrollment, graded result and unfinished draft as the SQLite rehearsal. Once its writers stop, the backup CLI takes a PostgreSQL snapshot and includes the SQLite certification registry. The rehearsal verifies and extracts the bundle and imports the dump in a single transaction into a separately named database freshly created from `template0`. Database creation refuses an existing target. It drops the source database and removes its registry before starting the archived API with the restored stores.
+The source API creates the same synthetic owner, AI-103 revision 3 enrollment, graded result and unfinished draft as the SQLite rehearsal. Once its writers stop, the backup CLI takes a PostgreSQL snapshot and includes the SQLite certification registry. The rehearsal verifies and extracts the bundle and imports the dump in a single transaction into a separately named database freshly created from `template0`. Database creation refuses an existing target. It drops the source database and removes its registry before starting the archived API with the restored stores.
 
 A pass requires a fresh sign-in as the same owner, the original enrollment and pinned lesson, and both original attempt links. The submitted grade, saved draft answer, revisions and absolute deadlines must match. Stage output identifies where a failure occurred. Normal completion, failure and handled interruption clean up the run-owned container and temporary workspace. After a hard kill or an unavailable Docker daemon, an interrupted container can remain; cleanup errors identify the rehearsal container by name.
 
@@ -95,6 +97,21 @@ Substitute the actual configured paths. If there is no package registry, explici
 For PostgreSQL, install the project's existing `postgres` dependency and compatible `pg_dump`/`pg_restore` clients separately. Configure libpq locally with `PGHOST`, `PGPORT`, `PGUSER`, a plain database name in `PGDATABASE`, and an operator-owned password file if needed. Do not put credentials in the command or shell history. Replace `--sqlite ...` with `--postgres`. The command exports a read-only repeatable-read snapshot and passes its identifier to `pg_dump`; dependency metadata and the custom-format dump use that same snapshot. PostgreSQL ownership and grants are intentionally excluded from the dump.
 
 The destination must not already exist. Normal failures and interrupts remove only the newly created partial directory. SQLite snapshot attempts are bounded to 60 seconds and external commands to 120 seconds; a large or busy backup may need a different operator procedure. After a hard kill or power loss, a partial directory can remain: use a new name and do not rely on it unless a complete verification succeeds. The manifest is written last as the completion marker. The command checks its completed bundle before reporting success.
+
+## List backups and verify one
+
+From the repository root, supply the directory containing your backups. Use its physical path (on macOS, for example, `/private/tmp`).
+
+```sh
+.venv/bin/python -m scripts.backup_inventory "$HOME/CloudForgeBackups"
+.venv/bin/python -m scripts.backup_inventory "$HOME/CloudForgeBackups" --verify before-upgrade --json
+```
+
+Listing examines direct child directories for a CloudForge manifest or a recognized bundle member such as `application.tar` or `learner.dump`. A malformed or unreadable completion manifest is also reported. Unrecognizable empty directories have no completion or payload marker. The command reads at most 1 MiB of manifest data plus one overflow-detection byte per candidate. It sorts usable dates newest first in UTC, then shows undated candidates. Every listing says **integrity not checked**. The displayed engine, commit and registry flag come from the manifest.
+
+Pass a single child name to verify that bundle. The command checks ownership, permissions, links and file names before copying the bundle into private scratch space and running the existing integrity verifier. Allow space for one copy in `TMPDIR` (default `/tmp`). The copy is removed on return. PostgreSQL dump verification requires a compatible local `pg_restore`. A successful result describes bundle integrity. Use a recovery rehearsal to establish sign-in and continuity of saved work.
+
+Either command accepts `--json`. Version 1 returns `version`, a `bundles` array and a nullable `error`. Each row includes `name`, `created_at`, `engine`, `application_commit`, `registry`, `metadata`, `integrity` and a diagnostic `detail`. Missing or unusable display fields are null. Metadata states are `listed`, `incomplete`, `invalid`, `unsupported` and `inaccessible`. Integrity states are `not_checked`, `verified`, `failed` and `unavailable`. A completed listing exits zero even with incomplete candidates. A directory error or unsuccessful explicit check exits nonzero.
 
 ## Verify and restore into a separate directory
 

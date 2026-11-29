@@ -49,7 +49,8 @@ def test_roundtrip_offline_source_and_personal_configuration(private_tmp, tmp_pa
     assert capsys.readouterr().out.splitlines() == [
         "PASS Synthetic owner, enrollment, result and draft", "PASS Bundle integrity",
         "PASS Restore", "PASS Archived API and fresh sign-in", "PASS Enrollment and pinned registry lesson",
-        "PASS Historical result", "PASS Draft continuity",
+        "PASS Historical result", "PASS Draft continuity", "PASS API coach continuity",
+        "PASS API study-plan continuity", "PASS Stored active coach session ID, enrollment and scope",
     ]
     assert list(private_tmp.iterdir()) == []
     assert sentinel.read_bytes() == b"personal fixture"
@@ -60,6 +61,11 @@ def test_roundtrip_offline_source_and_personal_configuration(private_tmp, tmp_pa
     ("unavailable API", "Archived API and fresh sign-in"),
     ("changed score", "Historical result"),
     ("lost answer", "Draft continuity"),
+    ("different active session", "API coach continuity"),
+    ("wrong active activity", "API coach continuity"),
+    ("moved block", "API study-plan continuity"),
+    ("missing block", "API study-plan continuity"),
+    ("wrong saved scope", "Stored active coach session ID, enrollment and scope"),
 ])
 def test_rejects_broken_restored_copy(private_tmp, monkeypatch, capsys, fault, stage):
     original = rehearsal.backup
@@ -76,11 +82,22 @@ def test_rejects_broken_restored_copy(private_tmp, monkeypatch, capsys, fault, s
             (app / "services/api/cloudforge/main.py").unlink()
         else:
             with closing(sqlite3.connect(data / rehearsal.LEARNER)) as db:
-                if fault == "changed score":
-                    count = db.execute("UPDATE attempts SET score = (score = 0) WHERE status = 'submitted'").rowcount
-                else:
-                    count = db.execute("UPDATE attempts SET responses = '{}' WHERE status = 'in_progress'").rowcount
-                assert count == 1
+                mutations = {
+                    "changed score": "UPDATE attempts SET score = (score = 0) WHERE status = 'submitted'",
+                    "lost answer": "UPDATE attempts SET responses = '{}' WHERE status = 'in_progress'",
+                    "different active session": """UPDATE coach_sessions SET id = 'replacement-session'
+                        WHERE status = 'active'""",
+                    "wrong active activity": """UPDATE coach_sessions SET state =
+                        json_set(state, '$.activity.href', '#other-synthetic-lesson') WHERE status = 'active'""",
+                    "moved block": "UPDATE coach_blocks SET scheduled_date = date(scheduled_date, '+1 day')",
+                    "missing block": "DELETE FROM coach_blocks",
+                    "wrong saved scope": """UPDATE coach_sessions SET state =
+                        json_set(state, '$.scope', 'vision') WHERE status = 'active'""",
+                }
+                assert db.execute(mutations[fault]).rowcount == 1
+                if fault == "different active session":
+                    assert db.execute("UPDATE coach_blocks SET session_id = 'replacement-session'").rowcount == 1
+                    assert not db.execute("PRAGMA foreign_key_check").fetchall()
                 db.commit()
 
     monkeypatch.setattr(rehearsal, "backup", damage_after_restore)
@@ -88,7 +105,37 @@ def test_rejects_broken_restored_copy(private_tmp, monkeypatch, capsys, fault, s
     output = capsys.readouterr()
     assert output.err == f"FAIL {stage}\n"
     assert f"PASS {stage}\n" not in output.out
+    if stage.startswith(("API ", "Stored ")):
+        assert "PASS Draft continuity\n" in output.out
     assert list(private_tmp.iterdir()) == []
+
+
+@pytest.mark.parametrize(("changed_path", "field", "failed_stage"), [
+    ("coach", "session_revision", "API coach continuity"),
+    ("study-plan", "revision", "API study-plan continuity"),
+])
+def test_repeat_read_detects_a_revision_change(monkeypatch, changed_path, field, failed_stage):
+    activity = {"href": "#synthetic-lesson"}
+    block = {"id": "synthetic", "scheduled_date": "2027-01-08", "activity": activity}
+    saved = rehearsal.Coaching("coach", "study-plan", activity, 3, 30, block, 1)
+    views = {
+        saved.coach_link: dict(active=activity, session_revision=3, weekly_minutes=30, blocks=[block]),
+        saved.plan_link: dict(revision=1, coach_blocks=[block]),
+    }
+    reads = []
+
+    def changed_projection(client, path):
+        reads.append(path)
+        view = views[path]
+        if path == changed_path and reads.count(path) == 2:
+            return {**view, field: view[field] + 1}
+        return view
+
+    monkeypatch.setattr(rehearsal, "get", changed_projection)
+    with pytest.raises(rehearsal.RehearsalError, match=failed_stage):
+        rehearsal.verify_coaching(None, saved)
+    assert reads[:2] == [saved.coach_link, saved.plan_link]
+    assert reads.count(changed_path) == 2
 
 
 def test_interruption_reaps_api_and_removes_workspace(private_tmp, tmp_path):
