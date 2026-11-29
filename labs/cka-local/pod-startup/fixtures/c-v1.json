@@ -1,0 +1,172 @@
+{
+  "case": "c",
+  "revision": 1,
+  "ticket": "The inventory Pod was assigned to worker-1, but its application container has not started.",
+  "scope": {
+    "podUID": "ee085dbc-b930-4bcb-818f-000000000003",
+    "node": "worker-1",
+    "attempt": "start-31"
+  },
+  "cards": {
+    "pod": [
+      {
+        "id": "P1",
+        "at": "2026-11-03T10:02:00Z",
+        "source": "Pod readback",
+        "namespace": "inventory",
+        "name": "inventory",
+        "uid": "ee085dbc-b930-4bcb-818f-000000000003",
+        "nodeName": "worker-1",
+        "container": "api",
+        "phase": "Pending",
+        "containerState": "Waiting",
+        "started": false,
+        "persistentVolumeClaim": "inventory-data"
+      }
+    ],
+    "events": [
+      {
+        "id": "E0",
+        "at": "2026-11-03T08:05:00Z",
+        "source": "archived Event",
+        "namespace": "inventory",
+        "name": "inventory",
+        "podUID": "987e2203-1510-4984-994d-000000000003",
+        "reason": "FailedScheduling",
+        "message": "Insufficient cpu"
+      },
+      {
+        "id": "E1",
+        "at": "2026-11-03T10:00:00Z",
+        "source": "scheduler Event",
+        "podUID": "ee085dbc-b930-4bcb-818f-000000000003",
+        "node": "worker-1",
+        "reason": "Scheduled"
+      },
+      {
+        "id": "E2",
+        "at": "2026-11-03T10:01:04Z",
+        "source": "kubelet Event",
+        "podUID": "ee085dbc-b930-4bcb-818f-000000000003",
+        "node": "worker-1",
+        "attempt": "start-31",
+        "reason": "FailedMount",
+        "message": "MountVolume.SetUp failed for pv-inventory: driver unavailable on this node"
+      }
+    ],
+    "kubelet": [
+      {
+        "id": "K1",
+        "at": "2026-11-03T10:01:03Z",
+        "source": "kubelet volume manager",
+        "podUID": "ee085dbc-b930-4bcb-818f-000000000003",
+        "node": "worker-1",
+        "attempt": "start-31",
+        "volume": "pv-inventory",
+        "driver": "disk.csi.example.test",
+        "operation": "resolve node driver for mount",
+        "result": "driver not registered; NodePublishVolume not dispatched"
+      }
+    ],
+    "runtime": [
+      {
+        "id": "R1",
+        "at": "2026-11-03T10:02:00Z",
+        "source": "host service inventory",
+        "node": "worker-1",
+        "endpoint": "unix:///run/containerd/containerd.sock",
+        "service": "containerd",
+        "state": "running"
+      }
+    ],
+    "network": [
+      {
+        "id": "N1",
+        "at": "2026-11-03T10:02:00Z",
+        "source": "network trace summary",
+        "podUID": "ee085dbc-b930-4bcb-818f-000000000003",
+        "node": "worker-1",
+        "attempt": "start-31",
+        "addCallsRecorded": 0
+      }
+    ],
+    "storage": [
+      {
+        "id": "V1",
+        "at": "2026-11-03T10:01:01Z",
+        "source": "PVC readback",
+        "namespace": "inventory",
+        "claim": "inventory-data",
+        "uid": "claim-33",
+        "phase": "Bound",
+        "volumeName": "pv-inventory"
+      },
+      {
+        "id": "V2",
+        "at": "2026-11-03T10:01:01Z",
+        "source": "PV readback",
+        "volume": "pv-inventory",
+        "claimRefUID": "claim-33",
+        "driver": "disk.csi.example.test",
+        "volumeHandle": "inventory-vol-3"
+      }
+    ],
+    "registration": [
+      {
+        "id": "D1",
+        "at": "2026-11-03T10:01:02Z",
+        "source": "complete node-local registered CSI driver list",
+        "node": "worker-1",
+        "drivers": [
+          "other.csi.example.test"
+        ]
+      },
+      {
+        "id": "D2",
+        "at": "2026-11-03T10:01:02Z",
+        "source": "complete node-local registered CSI driver list",
+        "node": "worker-2",
+        "drivers": [
+          "other.csi.example.test",
+          "disk.csi.example.test"
+        ]
+      }
+    ]
+  },
+  "assessment": {
+    "operation": "mount",
+    "interface": "csi",
+    "proof": "mounted",
+    "citations": [
+      [
+        "E2",
+        "V2",
+        "D1"
+      ]
+    ],
+    "explanation": "FailedMount names pv-inventory. Its PV requires disk.csi.example.test, absent from the complete worker-1 registration list."
+  },
+  "followUp": [
+    {
+      "at": "2026-11-03T10:06:02Z",
+      "podUID": "ee085dbc-b930-4bcb-818f-000000000003",
+      "node": "worker-1",
+      "attempt": "start-32",
+      "operation": "NodePublishVolume",
+      "result": "success",
+      "driver": "disk.csi.example.test",
+      "volumeHandle": "inventory-vol-3",
+      "target": "Pod volume mount"
+    },
+    {
+      "at": "2026-11-03T10:06:05Z",
+      "podUID": "ee085dbc-b930-4bcb-818f-000000000003",
+      "node": "worker-1",
+      "attempt": "start-32",
+      "operation": "StartContainer",
+      "result": "success",
+      "container": "api",
+      "sandboxID": "sandbox-32"
+    }
+  ]
+}

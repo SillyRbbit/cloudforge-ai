@@ -1,0 +1,157 @@
+{
+  "case": "a",
+  "revision": 1,
+  "ticket": "The inventory Pod was assigned to worker-1, but its application container has not started.",
+  "scope": {
+    "podUID": "ee085dbc-b930-4bcb-818f-000000000001",
+    "node": "worker-1",
+    "attempt": "start-11"
+  },
+  "cards": {
+    "pod": [
+      {
+        "id": "P1",
+        "at": "2026-11-01T10:02:00Z",
+        "source": "Pod readback",
+        "namespace": "inventory",
+        "name": "inventory",
+        "uid": "ee085dbc-b930-4bcb-818f-000000000001",
+        "nodeName": "worker-1",
+        "container": "api",
+        "phase": "Pending",
+        "containerState": "Waiting",
+        "started": false,
+        "persistentVolumeClaim": null
+      }
+    ],
+    "events": [
+      {
+        "id": "E0",
+        "at": "2026-11-01T08:05:00Z",
+        "source": "archived Event",
+        "namespace": "inventory",
+        "name": "inventory",
+        "podUID": "987e2203-1510-4984-994d-000000000001",
+        "reason": "FailedScheduling",
+        "message": "Insufficient cpu"
+      },
+      {
+        "id": "E1",
+        "at": "2026-11-01T10:00:00Z",
+        "source": "scheduler Event",
+        "podUID": "ee085dbc-b930-4bcb-818f-000000000001",
+        "node": "worker-1",
+        "reason": "Scheduled"
+      },
+      {
+        "id": "E2",
+        "at": "2026-11-01T10:01:04Z",
+        "source": "kubelet Event",
+        "podUID": "ee085dbc-b930-4bcb-818f-000000000001",
+        "node": "worker-1",
+        "attempt": "start-11",
+        "reason": "FailedCreatePodSandBox",
+        "message": "Sandbox setup failed: runtime service unavailable"
+      }
+    ],
+    "kubelet": [
+      {
+        "id": "K1",
+        "at": "2026-11-01T10:01:02Z",
+        "source": "kubelet journal",
+        "podUID": "ee085dbc-b930-4bcb-818f-000000000001",
+        "node": "worker-1",
+        "attempt": "start-11",
+        "operation": "RunPodSandbox",
+        "configuredEndpoint": "unix:///run/containerd/containerd.sock",
+        "result": "dial failed: connection refused before RPC delivery"
+      }
+    ],
+    "runtime": [
+      {
+        "id": "R1",
+        "at": "2026-11-01T10:01:03Z",
+        "source": "host service inventory",
+        "node": "worker-1",
+        "service": "containerd",
+        "serves": "unix:///run/containerd/containerd.sock",
+        "state": "stopped",
+        "since": "2026-11-01T10:00:55Z"
+      },
+      {
+        "id": "R2",
+        "at": "2026-11-01T10:02:00Z",
+        "source": "sandbox trace summary",
+        "podUID": "ee085dbc-b930-4bcb-818f-000000000001",
+        "node": "worker-1",
+        "attempt": "start-11",
+        "successfulSandboxCreations": 0
+      }
+    ],
+    "network": [
+      {
+        "id": "N1",
+        "at": "2026-11-01T10:02:00Z",
+        "source": "network trace summary",
+        "podUID": "ee085dbc-b930-4bcb-818f-000000000001",
+        "node": "worker-1",
+        "attempt": "start-11",
+        "addCallsRecorded": 0
+      }
+    ],
+    "storage": [
+      {
+        "id": "V1",
+        "at": "2026-11-01T10:02:00Z",
+        "source": "Pod volume references",
+        "podUID": "ee085dbc-b930-4bcb-818f-000000000001",
+        "persistentVolumeClaims": []
+      }
+    ],
+    "registration": [
+      {
+        "id": "D1",
+        "at": "2026-11-01T10:02:00Z",
+        "source": "complete node-local registered CSI driver list",
+        "node": "worker-1",
+        "drivers": [
+          "disk.csi.example.test"
+        ]
+      }
+    ]
+  },
+  "assessment": {
+    "operation": "dial",
+    "interface": "cri",
+    "proof": "sandbox",
+    "citations": [
+      [
+        "K1",
+        "R1"
+      ]
+    ],
+    "explanation": "The kubelet could not dial its configured endpoint. The service for that exact socket was stopped on worker-1."
+  },
+  "followUp": [
+    {
+      "at": "2026-11-01T10:06:02Z",
+      "podUID": "ee085dbc-b930-4bcb-818f-000000000001",
+      "node": "worker-1",
+      "attempt": "start-12",
+      "operation": "RunPodSandbox",
+      "result": "success",
+      "endpoint": "unix:///run/containerd/containerd.sock",
+      "sandboxID": "sandbox-12"
+    },
+    {
+      "at": "2026-11-01T10:06:05Z",
+      "podUID": "ee085dbc-b930-4bcb-818f-000000000001",
+      "node": "worker-1",
+      "attempt": "start-12",
+      "operation": "StartContainer",
+      "result": "success",
+      "container": "api",
+      "sandboxID": "sandbox-12"
+    }
+  ]
+}
