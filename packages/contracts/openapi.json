@@ -13595,6 +13595,45 @@
         "summary": "Checkpoint Result"
       }
     },
+    "/v1/cka/snapshots/{lab_id}/walkthrough": {
+      "get": {
+        "operationId": "snapshot_walkthrough_v1_cka_snapshots__lab_id__walkthrough_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "lab_id",
+            "required": true,
+            "schema": {
+              "title": "Lab Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Snapshot Walkthrough"
+      }
+    },
     "/v1/coach": {
       "get": {
         "operationId": "read_coach_v1_coach_get",
