@@ -1,3 +1,25 @@
+## Offline agent workflow lab
+
+The [walkthrough](labs/ai_local/agent_workflow/README.md) compares two- and three-call budgets across six synthetic recording-booth scenarios. Each tool dispatch spends one call. A valid booth receipt supplies the dependent ticket ID. The workflow allows one retry per lookup.
+
+```sh
+python3 -m labs.ai_local.agent_workflow --compare
+python3 -m labs.ai_local.agent_workflow --case retry
+python3 -m labs.ai_local.agent_workflow --case retry-limit
+PYTHONHASHSEED=1 python3 -B -S -m labs.ai_local.agent_workflow --compare --json
+PYTHONHASHSEED=2 python3 -B -S -m labs.ai_local.agent_workflow --compare --json
+python3 -B -S -m unittest discover -s labs/ai_local/agent_workflow -v
+```
+
+| Budget | Calls dispatched | Complete answers | Supported claims | Call counts matching reference |
+| --- | --- | --- | --- | --- |
+| Two | 11 | 1/6 | 5/5 | 6/6 |
+| Three | 13 | 3/6 | 7/7 | 6/6 |
+
+An independent read of the `retry` fixture confirmed the transient receipt `retry-b1` was followed by `retry-b2`, which records B-17 as recording and identifies T-42. The two-call run stopped before dispatching the ticket lookup and retained the booth claim. The third call returned `retry-t1` and confirmed T-42 was in review. Two extra calls across six cases produced two additional complete answers.
+
+All eight focused tests passed with Python site packages disabled. Mocked dispatch matched the trace, configured budget and expected count for every case. Tests covered the retry limit, partial evidence, terminal failures, malformed receipts and skipped dependent calls. JSON was byte-identical across two hash seeds, and the fixture bytes were preserved. The results cover scripted offline tool behavior.
+
 ## Offline tool-calling lab
 
 The [walkthrough](labs/ai_local/tool_calling/README.md) replays nine synthetic recording-booth cases with two read-only status tools. The baseline uses only the proposed result. The validated policy resolves the request, checks the allowlist and argument schema, and requires a matching successful receipt with a known status. Separate reference expectations score the completed traces.
