@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import { ApiError, request } from "../lib/api";
 import { useCourseDraftSave } from "../lib/course-switch";
 import { buildStudyCalendar } from "../lib/study-calendar";
 import type { EnrollmentStudyPlan } from "../lib/types";
 import { PlannedCoachBlocks } from "./ai103-course-coach";
 import { delayedClaimHref } from "./delayed-claim-review";
-import { calendarDate } from "./learning";
+import { calendarDate, localToday } from "./learning";
 
 type Props = {
   enrollmentId: string;
@@ -19,6 +19,54 @@ type Props = {
   onDateSaved?: () => void;
   allowSavedStudyActions?: boolean;
 };
+
+type StudyDate = EnrollmentStudyPlan["entries"][number];
+
+function StudyAgenda({ entries, lessons, renderEntry }: {
+  entries: StudyDate[];
+  lessons: Props["lessons"];
+  renderEntry: (entry: StudyDate) => ReactNode;
+}) {
+  const [today, setToday] = useState(localToday);
+  useEffect(() => {
+    let timer: number;
+    function updateDay() {
+      const now = new Date();
+      setToday(localToday());
+      window.clearTimeout(timer);
+      const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+      timer = window.setTimeout(updateDay, midnight.getTime() - now.getTime());
+    }
+    updateDay();
+    window.addEventListener("focus", updateDay);
+    document.addEventListener("visibilitychange", updateDay);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("focus", updateDay);
+      document.removeEventListener("visibilitychange", updateDay);
+    };
+  }, []);
+
+  const order = new Map(lessons.map((lesson, index) => [lesson.id, index]));
+  const groups: Record<"Today" | "Upcoming" | "Earlier", StudyDate[]> = { Today: [], Upcoming: [], Earlier: [] };
+  for (const entry of entries) {
+    const day = entry.scheduled_date;
+    const group = day === today ? "Today" : day > today ? "Upcoming" : "Earlier";
+    groups[group].push(entry);
+  }
+  return <>{Object.entries(groups).map(([name, items]) => {
+    if (!items.length) return null;
+    items.sort((a, b) => {
+      const days = a.scheduled_date.localeCompare(b.scheduled_date);
+      if (days) return name === "Earlier" ? -days : days;
+      return (order.get(a.lesson_id) ?? lessons.length) - (order.get(b.lesson_id) ?? lessons.length);
+    });
+    return <section key={name} aria-label={name}>
+      <h3>{name}</h3>
+      <ul>{items.map(renderEntry)}</ul>
+    </section>;
+  })}</>;
+}
 
 export function EnrollmentPlan(props: Props) {
   return <LessonDates key={props.enrollmentId} {...props} />;
@@ -126,6 +174,19 @@ function LessonDates({ enrollmentId, csrf, lessons, onDirty, onOpenLesson, refre
 
   useCourseDraftSave(dirty && !busy && plan ? save : null);
 
+  function renderEntry(entry: StudyDate) {
+    return <li key={entry.id}>
+      <a href={`#enrollments/${encodeURIComponent(enrollmentId)}/lessons/${encodeURIComponent(entry.lesson_id)}`}
+        onClick={event => {
+          if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+          event.preventDefault();
+          onOpenLesson(entry.lesson_id);
+        }}>
+        {lessons.find(lesson => lesson.id === entry.lesson_id)?.title ?? entry.lesson_id}
+      </a>{" · "}<time dateTime={entry.scheduled_date}>{calendarDate(entry.scheduled_date)}</time>
+    </li>;
+  }
+
   const claimReviews = plan?.claim_reviews ?? [];
   if (lessons.length === 0) return null;
   return <section className="panel overlay-card" aria-label="Course study plan">
@@ -140,18 +201,9 @@ function LessonDates({ enrollmentId, csrf, lessons, onDirty, onOpenLesson, refre
         <div className="button-row"><a href={review.href}>Open delayed criterion review</a>
           <a href={review.evidence_href}>Open supporting result</a></div>
       </li>)}</ul></section>}
-    {plan && (plan.entries.length ? <ul>
-      {plan.entries.map(entry => <li key={entry.id}>
-        <a href={`#enrollments/${encodeURIComponent(enrollmentId)}/lessons/${encodeURIComponent(entry.lesson_id)}`}
-          onClick={event => {
-            if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-            event.preventDefault();
-            onOpenLesson(entry.lesson_id);
-          }}>
-          {lessons.find(lesson => lesson.id === entry.lesson_id)?.title ?? entry.lesson_id}
-        </a>{" · "}<time dateTime={entry.scheduled_date}>{calendarDate(entry.scheduled_date)}</time>
-      </li>)}
-    </ul> : <p>No lessons scheduled.</p>)}
+    {plan && (plan.entries.length === 0 ? <p>No lessons scheduled.</p>
+      : allowSavedStudyActions ? <StudyAgenda entries={plan.entries} lessons={lessons} renderEntry={renderEntry} />
+      : <ul>{plan.entries.map(renderEntry)}</ul>)}
     {allowSavedStudyActions && plan && plan.entries.length > 0 && <div>
       <p id={calendarDescriptionId}>This file is a snapshot of your saved study dates. Download it again after you move or remove a date. Manage previously imported events in your calendar app.</p>
       <button type="button" className="text-button" aria-describedby={calendarDescriptionId} disabled={busy} onClick={downloadCalendar}>Download study calendar (.ics)</button>
