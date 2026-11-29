@@ -1,5 +1,6 @@
 """Reopen synthetic learner work through an API restored from a fresh backup."""
 import argparse
+from dataclasses import dataclass
 from contextlib import ExitStack, contextmanager
 import os
 from pathlib import Path
@@ -15,8 +16,9 @@ import time
 import httpx
 
 if __package__:
-    from . import recovery_browser, recovery_postgres
+    from . import backup_recovery, recovery_browser, recovery_postgres
 else:  # Also support direct invocation of this script.
+    import backup_recovery
     import recovery_browser
     import recovery_postgres
 
@@ -39,13 +41,14 @@ def require(condition):
 
 
 @contextmanager
-def stage(label):
+def stage(label, *, report=True):
     try:
         yield
     except Exception:
         # HTTP responses, child errors and assessment evidence can be private.
         raise RehearsalError(label) from None
-    print(f"PASS {label}", flush=True)
+    if report:
+        print(f"PASS {label}", flush=True)
 
 
 def environment(workspace, data):
@@ -165,6 +168,74 @@ def evidence(attempt):
     return {key: attempt[key] for key in fields}
 
 
+@dataclass(frozen=True)
+class Coaching:
+    coach_link: str
+    plan_link: str
+    activity: dict
+    session_revision: int
+    weekly_minutes: int
+    block: dict
+    plan_revision: int
+
+
+COACH_SCOPE = "planning"
+
+
+def book_coaching(client, base):
+    coach_link = f"{base}/coach?scope={COACH_SCOPE}"
+    plan_link = base + "/study-plan"
+
+    def choose(view, action, **values):
+        payload = dict(command=action, decision_key=view["decision_key"],
+                       session_revision=view["session_revision"], **values)
+        return client.post(coach_link, json=payload).raise_for_status().json()
+
+    first = get(client, coach_link)
+    require(first["active"] is None and not first["blocks"])
+    started = choose(first, "start")
+    budget = choose(started, "budget", weekly_minutes=30)
+    day = min(budget["dates"])
+    accepted = choose(budget, "plan", scheduled_date=day)
+
+    coach = get(client, coach_link)
+    plan = get(client, plan_link)
+    block, = accepted["blocks"]
+    require(block["id"] and block["scheduled_date"] == day)
+    require(block["activity"] == first["recommendation"] == started["active"] == coach["active"])
+    require(coach["blocks"] == plan["coach_blocks"] == [block])
+    require(coach["session_revision"] == accepted["session_revision"] > 0
+            and coach["weekly_minutes"] == 30 and plan["revision"] > 0)
+    return Coaching(coach_link, plan_link, coach["active"], coach["session_revision"],
+                    coach["weekly_minutes"], block, plan["revision"])
+
+
+def stored_session(data, pg, database):
+    # The learner API exposes the saved activity and revision but omits the internal ID and scope.
+    query = "SELECT id, enrollment_id, state ->> 'scope' FROM coach_sessions WHERE status = 'active'"
+    if pg:
+        rows = pg.cli("exec", "--user", "postgres", pg.container, "psql", "-XAt",
+                      "-v", "ON_ERROR_STOP=1", "-d", database, "-c", query).splitlines()
+        row, = rows
+        return tuple(row.split("|"))
+    with backup_recovery.sqlite_read(data / LEARNER) as db:
+        row, = db.execute(query)
+        return row
+
+
+def verify_coaching(client, saved):
+    # Read both views before repeating either, so cross-view changes are detectable.
+    for repeated in (False, True):
+        with stage("API coach continuity", report=repeated):
+            coach = get(client, saved.coach_link)
+            require(coach["active"] == saved.activity and coach["session_revision"] == saved.session_revision
+                    and coach["weekly_minutes"] == saved.weekly_minutes)
+        with stage("API study-plan continuity", report=repeated):
+            plan = get(client, saved.plan_link)
+            require(plan["revision"] == saved.plan_revision
+                    and plan.get("coach_blocks") == coach["blocks"] == [saved.block])
+
+
 def seed(client):
     course = next(c for c in get(client, "/v1/certifications")["courses"]
                   if tuple(c[k] for k in EDITION_FIELDS) == EDITION)
@@ -172,6 +243,7 @@ def seed(client):
     enrolled = client.post("/v1/enrollments", json={k: course[k] for k in fields}).raise_for_status().json()
     enrollment_id = enrolled["enrollment_id"]
     base = f"/v1/enrollments/{enrollment_id}"
+    coaching = book_coaching(client, base)
     lesson_link = f"{base}/lessons/{LESSON}"
     lesson = get(client, lesson_link)
     attempts = []
@@ -191,12 +263,12 @@ def seed(client):
     result, draft = [(link, evidence(get(client, link))) for link in attempts]
     progress_link = base + "/progress"
     pinned = release(get(client, progress_link)["course"])
-    require(pinned == (*EDITION, 1, enrollment_id))
+    require(pinned == (*EDITION, 3, enrollment_id))
     require(result[0] != draft[0] and result[1]["status"] == "submitted"
             and isinstance(result[1]["score"], int) and result[1]["total"] > 0)
     require(draft[1]["status"] == "in_progress" and draft[1]["questions"][0]["selected_option_id"]
             and draft[1]["deadline_at"])
-    return progress_link, pinned, lesson_link, lesson, result, draft
+    return progress_link, pinned, lesson_link, lesson, result, draft, coaching
 
 
 def backup(env, *args):
@@ -219,10 +291,12 @@ def rehearse(browser=False, postgres=False):
                 env["CLOUDFORGE_ALLOWED_ORIGINS"] = recovery_browser.origin(web)
             with stage("Synthetic owner, enrollment, result and draft"):
                 command(["-m", "cloudforge", "init-db"], ROOT / "services/api", env)
-                command(["scripts/install-ai103-pilot.py", "--revision", "1", "--registry", data / REGISTRY], ROOT, env)
+                command(["scripts/install-ai103-pilot.py", "--revision", "3", "--registry", data / REGISTRY], ROOT, env)
                 client = source.enter_context(api(ROOT, env))
                 owner = authenticate(client, credentials, setup=True)
-                progress, pinned, lesson_link, lesson, result, draft = seed(client)
+                progress, pinned, lesson_link, lesson, result, draft, coaching = seed(client)
+                session = stored_session(data, pg, pg.source if pg else None)
+                require(session[0] and session[1:] == (pinned[-1], COACH_SCOPE))
             if browser:
                 expected = recovery_browser.expectations(pinned, result, draft)
                 bookmarks = recovery_browser.visit(ROOT, workspace, web, str(client.base_url).rstrip("/"),
@@ -267,6 +341,9 @@ def rehearse(browser=False, postgres=False):
                 require(evidence(get(client, result[0])) == result[1])
             with stage("Draft continuity"):
                 require(evidence(get(client, draft[0])) == draft[1])
+            verify_coaching(client, coaching)
+            with stage("Stored active coach session ID, enrollment and scope"):
+                require(stored_session(restored, pg, pg.target if pg else None) == session)
             if browser:
                 recovery_browser.visit(app, workspace, web, str(client.base_url).rstrip("/"),
                                        credentials, expected, bookmarks)

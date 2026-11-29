@@ -2095,3 +2095,25 @@ After extending the projection cases, the focused browser TypeScript check and b
 Desktop Chromium and emulated Pixel 7 passed the real reviewed-package journey with disposable learners and registries. Both opened the empty record, marked a lesson studied, scheduled a study date and submitted two 1/2 domain-check results with distinct IDs. Each reopened the original, used the optional Cedar exercise, navigated back, opened the equal-score retry, and resumed a separate active attempt. Keyboard entry and focus, exact result links, syllabus reading order and mobile width passed. The measured overview and record reads fetched zero individual attempts. Only the three explicitly opened attempts were fetched. The review journey sent zero writes. Learner-table digests and API readbacks preserved both submissions, their answers and deadlines, the active answer and deadline, study marks, and the study date. Synthetic progress projections covered an expired summary, revision 1 with a newer offer, and exclusion of a future enrollment. Mobile coverage used browser emulation.
 
 The production build and application and focused browser TypeScript checks passed. Both Terraform browser specs and the AI-103 criterion-evidence spec passed all 16 tests, including the AI-103 record’s criterion-evidence link on both devices. Both additional AI-103 coach-to-completion tests passed. Local diagnostics are under `work/e2e/run-2uK0EI/diagnostics/` and `work/e2e/run-F9hHzI/diagnostics/` in this worktree. The deterministic Terraform package check and required-review audit passed for manifest `7b8ed497d35585814a1ddfd93b7ee632d3795df0f2850ab1d967abe59e774266` (37 objectives, 24 forms, 78 questions).
+
+## Recovery of an active coach session and accepted study block · 2026-11-28
+
+The synthetic owner used one AI-103 revision 3 enrollment for the existing graded attempt and unfinished draft, the planning coach session, and one accepted study block. Revision 3 supports the coach API and the original assessment lesson. Both restored APIs reopened the original enrollment-scoped links after the source stores became unavailable. Two successive reads of each view agreed on the active activity, session revision, 30-minute weekly budget, plan revision, and exactly one identical block with the original ID, activity and calendar date. A separate read-only learner-store query matched the active session ID, enrollment ID and saved scope.
+
+All four local commands passed with disposable resources:
+
+```sh
+.venv/bin/python -m scripts.rehearse_recovery
+.venv/bin/python -m scripts.rehearse_recovery --postgres
+.venv/bin/python -m scripts.rehearse_recovery --browser
+.venv/bin/python -m scripts.rehearse_recovery --postgres --browser
+```
+
+Both Chromium runs signed in through the restored website, reopened and reloaded the original result and draft bookmarks, and observed the saved score, total, draft selection, unfinished state and deadline. Coach and study-plan observations came from authenticated API reads. The exercise covers invocation-owned synthetic work.
+
+```sh
+PYTHONPATH=services/api .venv/bin/python -m pytest -q -o addopts= --tb=short services/api/tests/test_backup_recovery.py services/api/tests/test_recovery_rehearsal.py services/api/tests/test_ai103_coach.py
+PYTHONPATH=services/api .venv/bin/python -m pytest -q -o addopts= --tb=short tests/recovery
+```
+
+The first suite passed 46 tests with one skip for the opt-in PostgreSQL roundtrip and a Starlette test-client deprecation warning. The second suite passed 15 tests, including that roundtrip against disposable PostgreSQL databases. Faults injected into restored SQLite copies made the command exit 1 at the expected check after the grade and draft had passed. A replacement active session or changed activity failed the coach API check, a moved or deleted block failed the study-plan API check, and a changed stored scope failed the session identity check. Two synthetic response fixtures confirmed a session or plan revision change on the second GET also fails its respective check.
