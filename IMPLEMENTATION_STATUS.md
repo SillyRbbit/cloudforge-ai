@@ -1,3 +1,18 @@
+## Offline incident-level split leakage lab
+
+Six frozen fictional booth notes were routed using two pools of seven references. Both had two Audio, three Booth hardware and two Session software notes. The pools shared five references. The two replacements each preserved the original reference's team.
+
+```sh
+python3 -m labs.ai_local.split_leakage --compare
+python3 -m labs.ai_local.split_leakage --compare --case N01
+python3 -m labs.ai_local.split_leakage --compare --case N06
+python3 -m unittest discover -s labs/ai_local/split_leakage -v
+```
+
+All eight focused tests passed. The note-level split represented 2/6 test incidents and routed 5/6 correctly. The incident-level split represented 0/6 and routed 3/6 correctly. N01 and N02 changed teams. N06 abstained in both runs and remained in the denominator. Predictions stayed identical after all test labels were changed, and after test labels and incident IDs were withheld from prediction entirely.
+
+Hand check for N01: its six words are amber, lamp, flickers, during, bass and takes. N11 shares amber, bass, lamp and takes and adds make and flicker, giving 4/8. N31 shares amber, flickers and lamp and adds before and warmup, giving 3/8. All other references in either pool share zero words with N01. Removing the B104 paraphrase switched its prediction from Audio (reviewed team) to Booth hardware. The two-correct-route difference is specific to these synthetic notes and label-matched replacements.
+
 ## CI contention report
 
 The report uses GitHub's recorded runner assignments across CloudForge workflows. It separates the selected attempt's running jobs, inferred runnable gaps and browser-gate prerequisite phase. The recorded overlaps describe activity on the two named VPS runners.
