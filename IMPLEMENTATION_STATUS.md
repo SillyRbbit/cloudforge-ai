@@ -1,3 +1,11 @@
+## AI-103 setup before the live timer
+
+On 2026-11-29, the guided Foundry lab landing page gained terminal instructions for checking the selected subscription, registering Microsoft.CognitiveServices when authorized, and reading the pinned East US 2 model SKU and quota. The separate attempt-specific preflight still follows explicit start.
+
+`npm run test:e2e -- tests/e2e/foundry-lab.spec.ts -g 'passed attempt keeps'` passed both desktop Chromium and emulated Pixel 7 cases using disposable local services. Both opened the registration disclosure before selecting a lab environment. The staged learner production build passed TypeScript and static generation with its existing API rewrite. Port 3014 served the updated guide bundle after restart. The learner database had zero Foundry attempts before and after.
+
+The read-only CLI checks returned NotRegistered and the catalog row for GlobalStandard / OpenAI.GlobalStandard.gpt4.1-mini. The matching usage query returned no row, so quota remains unknown. The registration command was checked against CLI help only. No live deployment was tested.
+
 ## CI contention report
 
 The report uses GitHub's recorded runner assignments across CloudForge workflows. It separates the selected attempt's running jobs, inferred runnable gaps and browser-gate prerequisite phase. The recorded overlaps describe activity on the two named VPS runners.
