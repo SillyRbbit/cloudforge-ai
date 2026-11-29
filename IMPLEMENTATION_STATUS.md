@@ -12,6 +12,33 @@ TypeScript and the production frontend build passed. All 15 browser tests passed
 
 The desktop test wrote real Chromium PDFs using Playwright at 100% scale with headers and footers off. US Letter and A4 portrait each contained exactly one page. Both files were rasterized with `pdftoppm -png -scale-to 1080 -singlefile INPUT.pdf OUTPUT` and visually inspected. Each included the objective, full requirement, both findings and the record details in legible grayscale, without clipped text or application chrome. Print inspection covered the synthetic storage pair in Chromium. Physical printer output was outside this check.
 
+## Structured-output extraction lab
+
+The standalone lab compares prompt-only and schema-format ticket extraction on six fictional booth notes. The offline demo replays scripted text. The optional local Ollama comparison uses the same scorer.
+
+```sh
+python3 -m labs.ai_local.structured_output --demo
+python3 -m labs.ai_local.structured_output --demo --case corrected-booth
+python3 -m unittest discover -s labs/ai_local/structured_output -v
+python3 -m unittest discover -s labs/ai_local/inference_benchmark -v
+python3 -m labs.ai_local.structured_output --url http://127.0.0.1:11435 --model qwen2.5:0.5b
+```
+
+The full scripted run improved from 5/6 to 6/6 parsed, 3/6 to 6/6 schema compliant, and 2/6 to 4/6 exact. On the corrected-booth case both tickets satisfied the schema. The first named B-21, while the second used the superseded B-12. On the no-ticket case the second supplied a well-formed but invented T-999.
+
+All 10 lab tests and 11 shared inference-client regressions passed. A disposable HTTP fixture recorded both generation requests and confirmed that format was their only difference. The real command exited 1 during inventory preflight. Both 127.0.0.1:11435 and the default port 11434 refused connections, so there is no real-model score for this run.
+
+Rechecked on 2026-11-29 from the repository root with Python site packages disabled.
+
+```sh
+python3 -S -m unittest discover -s labs/ai_local/structured_output -v
+python3 -S -m unittest discover -s labs/ai_local/inference_benchmark -v
+python3 -S -m labs.ai_local.structured_output --demo
+python3 -S -m labs.ai_local.structured_output --demo --case corrected-booth
+```
+
+All 10 extraction tests and 11 inference benchmark tests passed. Across six offline replay cases, prompt-only and schema-format outputs respectively produced 5/6 and 6/6 valid JSON responses, 3/6 and 6/6 schema-compliant tickets, and 2/6 and 4/6 exact tickets. Both corrected-booth outputs passed the schema. The prompt-only ticket used the corrected booth B-21, while the schema-format ticket used the superseded B-12. These results come from the bundled scripted responses.
+
 ## AI-103 setup before the live timer
 
 On 2026-11-29, the guided Foundry lab landing page gained terminal instructions for checking the selected subscription, registering Microsoft.CognitiveServices when authorized, and reading the pinned East US 2 model SKU and quota. The separate attempt-specific preflight still follows explicit start.
@@ -2260,3 +2287,11 @@ Desktop Chromium and emulated Pixel 7 used a reviewed Terraform package, disposa
 File-format verification used Python `icalendar` 6.3.2 installed in the ignored test workspace. It parsed all 12 original browser downloads from the final run (18 events) and decoded the synthetic summary, including its punctuation, backslash, newline and multibyte characters. Each event contained only UID, UTC DTSTAMP, date-only DTSTART and SUMMARY. The byte checks confirmed CRLF endings and complete UTF-8 characters on physical lines of at most 75 octets. Calendar-client import was not exercised. [iCalendar event definition](https://www.rfc-editor.org/rfc/rfc5545#section-3.6.1)
 
 The production build, application and focused browser TypeScript checks passed. All 36 production browser tests passed across the Terraform course and setup guide, AI-103 coach, criterion evidence and offline Foundry lab, and course switching (2.3 minutes). Local diagnostics and downloaded files are under `work/e2e/run-WLmTyX/diagnostics/`. The deterministic Terraform package check and required-review audit passed for manifest `7b8ed497d35585814a1ddfd93b7ee632d3795df0f2850ab1d967abe59e774266` (37 objectives, 24 forms and 78 questions).
+
+### CKA storage and troubleshooting snapshot entries · November 29, 2026
+
+Local candidate based on `feab4727e495fa823341eb3badcf60b07752e3db`. **Practice this CKA objective** opens the two-case volume-reclaim exercise from **Trace a storage claim to its volume** and storage-02, node-heartbeats from **Triage a node that stops reporting** and troubleshooting-01, and cpu-samples from **Interpret resource usage across Pods and nodes** and troubleshooting-03. The shared storage lesson offers volume-reclaim once. Its live storage lab is still available there and on storage-03. All six supported labs use the existing Mac Terminal preview and authenticated local walkthrough.
+
+- Both focused production Playwright tests passed on desktop Chromium (1440 × 900) and emulated Pixel 7 (390 × 844), with one disposable owner per layout. Across 24 lesson and objective-map visits covering the three additions and the three originals, each clipboard command launched from the worktree root and displayed the fixture ticket. Each local walkthrough matched the learner section of its README. Back returned to the originating URL and focused the invoking button. The storage checks also verified the unique snapshot entry and the live storage button.
+- After each visit and CLI launch, the digest of all learner tables matched its baseline, including a submitted quiz, an active quiz deadline, a scheduled review and an unfinished coach session. The CLIs created no account evidence. The first browser run used the letter A at the volume exercise’s numeric menu. The passing run selected packet 1 for that CLI. Browser receipt: `work/e2e/run-HVvbHZ/diagnostics/`.
+- The documented Python suites passed separately (volume-reclaim 13, node-heartbeats 10, cpu-samples 11). All 22 focused API tests passed, covering the walkthrough, course final and objective evidence. Anonymous walkthrough access returned 401, an unlisted lab returned 404, and six malformed section-boundary cases returned 404 without review text. Frontend typechecking, production build and contract regeneration passed with no generated contract changes.

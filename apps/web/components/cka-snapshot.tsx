@@ -13,6 +13,15 @@ const labs = [
   { id: "nodeport-local", lesson: "cka-service-selectors", objective: "networking-03", cases: 2,
     title: "Why does this NodePort work on only one node?",
     ticket: "The inventory API responds through worker-a, but the external check against worker-b fails." },
+  { id: "volume-reclaim", lesson: "cka-storage", objective: "storage-02", cases: 2,
+    title: "The PVC is gone. What happened to the backing volume?",
+    ticket: "The inventory-data PVC was deleted after its last consumer stopped. Can I close the storage cleanup ticket?" },
+  { id: "node-heartbeats", lesson: "cka-node-triage", objective: "troubleshooting-01", cases: 2,
+    title: "Why is this worker NotReady?",
+    ticket: "The inventory worker shows NotReady. What failed, and how will I know it recovered?" },
+  { id: "cpu-samples", lesson: "cka-resource-metrics", objective: "troubleshooting-03", cases: 2,
+    title: "Which workload accounts for the worker’s CPU increase?",
+    ticket: "CPU on the inventory worker rose between two observations. Which workload accounts for the measured increase?" },
 ];
 
 export function SnapshotEntry({ surface, id }: { surface: "lesson" | "objective"; id: string }) {

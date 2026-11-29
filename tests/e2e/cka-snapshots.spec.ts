@@ -9,13 +9,16 @@ const labs = [
   ['third-replica', 'troubleshooting-02', 'cka-component-triage'],
   ['pod-startup', 'cluster-07', 'cka-extension-interfaces'],
   ['nodeport-local', 'networking-03', 'cka-service-selectors'],
+  ['volume-reclaim', 'storage-02', 'cka-storage'],
+  ['node-heartbeats', 'troubleshooting-01', 'cka-node-triage'],
+  ['cpu-samples', 'troubleshooting-03', 'cka-resource-metrics'],
 ] as const;
 
 for (const mobile of [false, true]) {
   test.describe(mobile ? 'emulated Pixel 7 snapshot entries' : 'desktop snapshot entries', () => {
     test.use(mobile ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, userAgent: devices['Pixel 7'].userAgent }
       : { viewport: { width: 1440, height: 900 } });
-    test('six read-only entry points launch their documented cases', async ({ page, context, coachApp }) => {
+    test('twelve read-only entry points launch their documented cases', async ({ page, context, coachApp }) => {
       const { url, databasePath } = coachApp;
       const walkthrough = url + '/api/v1/cka/snapshots/';
       expect((await page.request.get(walkthrough + 'third-replica/walkthrough')).status()).toBe(401);
@@ -38,7 +41,11 @@ for (const mobile of [false, true]) {
         const dir = 'labs/cka-local/' + slug;
         const readme = readFileSync(dir + '/README.md', 'utf8');
         const title = readme.split('\n')[0].slice(2);
-        const guide = readme.split('\n## Walkthrough\n')[1].split('\n## Fixture review\n')[0].trim();
+        const end = slug === 'volume-reclaim' ? 'Case review'
+          : slug === 'node-heartbeats' ? 'Fixture review and verification' : 'Fixture review';
+        const [instructions, review] = readme.split('\n## Walkthrough\n')[1].split('\n## ' + end + '\n');
+        expect(review).toBeTruthy();
+        const guide = instructions.trim();
         const cases = readdirSync(dir + '/fixtures').filter(name => name.endsWith('-v1.json'));
         const ticket = JSON.parse(readFileSync(dir + '/fixtures/a-v1.json', 'utf8')).ticket;
         for (const surface of ['lesson', 'objective'] as const) {
@@ -46,6 +53,12 @@ for (const mobile of [false, true]) {
           await page.goto(url + origin);
           const source = surface === 'lesson' ? page.getByRole('article') : page.getByTestId('objective-' + objective);
           const entry = source.getByRole('button', { name: 'Practice this CKA objective · ' + title });
+          await expect(entry).toHaveCount(1);
+          if (slug === 'volume-reclaim') {
+            await expect(page.getByRole('button', { name: 'Practice this CKA objective · ' + title })).toHaveCount(1);
+            const storage = surface === 'lesson' ? source : page.getByTestId('objective-storage-03');
+            await expect(storage.getByRole('button', { name: 'Open live storage lab' })).toBeVisible();
+          }
           await entry.click();
           const dialog = page.getByRole('dialog', { name: title });
           await expect(dialog).toBeVisible();
@@ -59,7 +72,8 @@ for (const mobile of [false, true]) {
           expect(copied).toBe('python3 ' + dir + '/exercise.py');
           expect(guide).toContain(copied);
           const [python, script] = copied.split(' ');
-          const transcript = execFileSync(python, [script], { encoding: 'utf8', input: 'a\nq\n', timeout: 5000 });
+          const firstPacket = slug === 'volume-reclaim' ? '1' : 'a';
+          const transcript = execFileSync(python, [script], { encoding: 'utf8', input: firstPacket + '\nq\n', timeout: 5000 });
           expect(transcript).toContain(ticket);
           expect(transcript).toContain('[snapshot exercise]');
           const popup = page.waitForEvent('popup');
