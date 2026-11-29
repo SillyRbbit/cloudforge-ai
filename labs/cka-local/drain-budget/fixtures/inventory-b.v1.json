@@ -1,0 +1,123 @@
+{
+  "id": "inventory-b",
+  "revision": 1,
+  "ticket": "The worker is cordoned for maintenance, but drain cannot evict the inventory API Pod.",
+  "authorization": "One additional replica is approved. The availability policy must remain in force throughout maintenance.",
+  "namespace": "inventory",
+  "targetPod": "inventory-api-x7k2p",
+  "nodes": [
+    {
+      "name": "worker-1",
+      "spec.unschedulable": true
+    },
+    {
+      "name": "worker-2",
+      "spec.unschedulable": false
+    },
+    {
+      "name": "worker-3",
+      "spec.unschedulable": false
+    }
+  ],
+  "deployment": "inventory-api",
+  "selector": {
+    "app": "inventory-api"
+  },
+  "pdbName": "inventory-availability",
+  "generation": 2,
+  "minAvailable": "100%",
+  "eviction": {
+    "at": "09:00:00Z",
+    "subresource": "pods/eviction",
+    "pod": "inventory-api-x7k2p",
+    "code": 429,
+    "reason": "TooManyRequests",
+    "message": "Cannot evict pod as it would violate the pod's disruption budget."
+  },
+  "snapshots": [
+    {
+      "title": "Initial maintenance observation",
+      "at": "09:00:00Z",
+      "replicas": 3,
+      "pods": [
+        {
+          "name": "inventory-api-x7k2p",
+          "node": "worker-1",
+          "labels": {
+            "app": "inventory-api"
+          },
+          "Ready": true
+        },
+        {
+          "name": "inventory-api-b3v8q",
+          "node": "worker-2",
+          "labels": {
+            "app": "inventory-api"
+          },
+          "Ready": true
+        },
+        {
+          "name": "inventory-api-c9p4m",
+          "node": "worker-3",
+          "labels": {
+            "app": "inventory-api"
+          },
+          "Ready": true
+        }
+      ],
+      "budgetStatus": {
+        "observedGeneration": 2,
+        "expectedPods": 3,
+        "currentHealthy": 3,
+        "desiredHealthy": 3,
+        "disruptionsAllowed": 0
+      }
+    },
+    {
+      "title": "Approved scale-up to four, after reconciliation",
+      "at": "09:05:00Z",
+      "replicas": 4,
+      "pods": [
+        {
+          "name": "inventory-api-x7k2p",
+          "node": "worker-1",
+          "labels": {
+            "app": "inventory-api"
+          },
+          "Ready": true
+        },
+        {
+          "name": "inventory-api-b3v8q",
+          "node": "worker-2",
+          "labels": {
+            "app": "inventory-api"
+          },
+          "Ready": true
+        },
+        {
+          "name": "inventory-api-c9p4m",
+          "node": "worker-3",
+          "labels": {
+            "app": "inventory-api"
+          },
+          "Ready": true
+        },
+        {
+          "name": "inventory-api-f6w2n",
+          "node": "worker-2",
+          "labels": {
+            "app": "inventory-api"
+          },
+          "Ready": true
+        }
+      ],
+      "budgetStatus": {
+        "observedGeneration": 2,
+        "expectedPods": 4,
+        "currentHealthy": 4,
+        "desiredHealthy": 4,
+        "disruptionsAllowed": 0
+      }
+    }
+  ]
+}

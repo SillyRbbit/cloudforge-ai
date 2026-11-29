@@ -1,0 +1,176 @@
+[
+  {
+    "id": "steady",
+    "description": "Both tools answer on the first attempt.",
+    "booth_id": "B-12",
+    "responses": {
+      "get_booth_status": {
+        "B-12": [
+          {
+            "receipt_id": "steady-b1",
+            "record_id": "B-12",
+            "outcome": "ok",
+            "status": "idle",
+            "ticket_id": "T-12"
+          }
+        ]
+      },
+      "get_ticket_status": {
+        "T-12": [
+          {
+            "receipt_id": "steady-t1",
+            "record_id": "T-12",
+            "outcome": "ok",
+            "status": "queued"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "id": "retry",
+    "description": "The booth lookup recovers on its second attempt.",
+    "booth_id": "B-17",
+    "responses": {
+      "get_booth_status": {
+        "B-17": [
+          {
+            "receipt_id": "retry-b1",
+            "record_id": "B-17",
+            "outcome": "transient",
+            "detail": "The booth status index is temporarily unavailable."
+          },
+          {
+            "receipt_id": "retry-b2",
+            "record_id": "B-17",
+            "outcome": "ok",
+            "status": "recording",
+            "ticket_id": "T-42"
+          }
+        ]
+      },
+      "get_ticket_status": {
+        "T-42": [
+          {
+            "receipt_id": "retry-t1",
+            "record_id": "T-42",
+            "outcome": "ok",
+            "status": "review"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "id": "retry-limit",
+    "description": "The booth lookup fails twice.",
+    "booth_id": "B-29",
+    "responses": {
+      "get_booth_status": {
+        "B-29": [
+          {
+            "receipt_id": "limited-b1",
+            "record_id": "B-29",
+            "outcome": "transient",
+            "detail": "The booth index is busy."
+          },
+          {
+            "receipt_id": "limited-b2",
+            "record_id": "B-29",
+            "outcome": "transient",
+            "detail": "The booth index is still busy."
+          },
+          {
+            "receipt_id": "limited-b3",
+            "record_id": "B-29",
+            "outcome": "ok",
+            "status": "idle",
+            "ticket_id": "T-29"
+          }
+        ]
+      },
+      "get_ticket_status": {}
+    }
+  },
+  {
+    "id": "missing-ticket",
+    "description": "The booth exists. Its ticket lookup returns no record.",
+    "booth_id": "B-34",
+    "responses": {
+      "get_booth_status": {
+        "B-34": [
+          {
+            "receipt_id": "missing-b1",
+            "record_id": "B-34",
+            "outcome": "ok",
+            "status": "maintenance",
+            "ticket_id": "T-64"
+          }
+        ]
+      },
+      "get_ticket_status": {
+        "T-64": [
+          {
+            "receipt_id": "missing-t1",
+            "record_id": "T-64",
+            "outcome": "not_found",
+            "detail": "No ticket record exists for this ID."
+          }
+        ]
+      }
+    }
+  },
+  {
+    "id": "invalid-booth",
+    "description": "A booth receipt declares success but contains an invalid ticket ID.",
+    "booth_id": "B-48",
+    "responses": {
+      "get_booth_status": {
+        "B-48": [
+          {
+            "receipt_id": "invalid-b1",
+            "record_id": "B-48",
+            "outcome": "ok",
+            "status": "idle",
+            "ticket_id": "48"
+          }
+        ]
+      },
+      "get_ticket_status": {}
+    }
+  },
+  {
+    "id": "ticket-retry",
+    "description": "The ticket lookup encounters a transient failure.",
+    "booth_id": "B-55",
+    "responses": {
+      "get_booth_status": {
+        "B-55": [
+          {
+            "receipt_id": "ticket-retry-b1",
+            "record_id": "B-55",
+            "outcome": "ok",
+            "status": "recording",
+            "ticket_id": "T-55"
+          }
+        ]
+      },
+      "get_ticket_status": {
+        "T-55": [
+          {
+            "receipt_id": "ticket-retry-t1",
+            "record_id": "T-55",
+            "outcome": "transient",
+            "detail": "The ticket index is temporarily unavailable."
+          },
+          {
+            "receipt_id": "ticket-retry-t2",
+            "record_id": "T-55",
+            "outcome": "ok",
+            "status": "closed"
+          }
+        ]
+      }
+    }
+  }
+]

@@ -5,13 +5,7 @@ import { request } from "../lib/api";
 import { useSavedMutation, useSavedRecord } from "../lib/use-saved-record";
 import { CriterionEvidence } from "./criterion-evidence";
 import { isTerraformPracticeRelease } from "../lib/certification-library";
-import { TerraformImportDecisions } from "./terraform-import-decisions";
-import { TerraformProviderSelection } from "./terraform-provider-selection";
-import { TerraformDriftDecisions } from "./terraform-drift-decisions";
-import { TerraformApplyCleanup } from "./terraform-apply-cleanup";
-import { TerraformPlanPractice } from "./terraform-plan-practice";
-import { TerraformModulePractice } from "./terraform-module-practice";
-import { TerraformSensitiveDisplay } from "./terraform-sensitive-display";
+import { terraformExercise } from "./terraform-lesson-exercises";
 import { CourseCatalog } from "./certification-library";
 import { ArchivedCheckpoint } from "./checkpoint";
 import { CompetencyConnections } from "./competency-connections";
@@ -156,7 +150,8 @@ function EnrollmentWorkspace({ route, csrf, onSessionError, onDirty }: Controls 
   const {course, lessons, attempts, study_path: studyPath} = state.data;
   const hasCoach = course.vendor_id === "microsoft" && course.certification_id === "ai-103"
     && course.exam_version === "2026-04-16" && course.enrolled_revision === 3;
-  if (!hasCoach && ((route.page === "overview" && route.target) || route.page === "completion" || route.page === "recheck-coach" || route.page === "criterion-evidence" || route.finding || route.selectedQuestion)) {
+  const terraformRecord = isTerraformPracticeRelease(course, course.enrolled_revision);
+  if (!hasCoach && ((route.page === "overview" && route.target) || (route.page === "completion" && !terraformRecord) || route.page === "recheck-coach" || route.page === "criterion-evidence" || route.finding || route.selectedQuestion)) {
     return <><h1>Course link unavailable</h1><a href={root}>Course overview</a></>;
   }
   const pathIndex = studyPath?.indexOf(route.target) ?? -1;
@@ -181,8 +176,8 @@ function EnrollmentWorkspace({ route, csrf, onSessionError, onDirty }: Controls 
         <CriterionEvidence exportSelection={route.exportSelection} path={api + "/criterion-evidence"} root={root} formId={route.target} itemId={route.criterionItem}
           sourceAttempt={route.sourceAttempt} selectedQuestion={route.selectedQuestion} csrf={csrf} onSessionError={onSessionError} />
       </>
-      : route.page === "completion" ? <CourseRecord progress={state.data} root={root} />
-      : route.page === "lessons" ? <PortableLesson terraformPractice={isTerraformPracticeRelease(course, course.enrolled_revision)} id={route.target} nextLesson={nextLesson} openLesson={openLesson} api={api} root={root} courseTitle={course.title} csrf={csrf} onSessionError={onSessionError} />
+      : route.page === "completion" ? <CourseRecord progress={state.data} root={root} terraform={terraformRecord} />
+      : route.page === "lessons" ? <PortableLesson terraformPractice={terraformRecord} id={route.target} nextLesson={nextLesson} openLesson={openLesson} api={api} root={root} courseTitle={course.title} csrf={csrf} onSessionError={onSessionError} />
       : route.page === "attempts" ? <EnrollmentPractice root={root} path={api + "/attempts/" + encode(route.target)} finding={route.finding} selectedQuestion={route.selectedQuestion}
         criterionPhase={route.criterionPhase} checkNumber={route.checkNumber} courseTitle={course.title} csrf={csrf} onDirty={onDirty} onSessionError={onSessionError} />
       : <>
@@ -193,6 +188,7 @@ function EnrollmentWorkspace({ route, csrf, onSessionError, onDirty }: Controls 
           <div className="button-row">{firstLesson && !attempts.length && !state.data.lessons_completed && state.data.resume.lesson_id === firstLesson.id
             ? <button className="button primary" disabled={mutation.pending} onClick={() => openLesson(firstLesson.id)}>Start course</button>
             : resume && resume !== root && <a className="button primary" href={resume}>Resume activity</a>}
+            {terraformRecord && <a href={root + "/completion"}>My Terraform study record</a>}
             {hasCoach && <EvidenceEntry root={root} />}
             {course.is_cka && <a className="text-button" href="/?course=cka#course">Open CKA course</a>}</div>
         </section>
@@ -222,37 +218,43 @@ function EvidenceEntry({ root }: { root: string }) {
   return <a href={root + "/criterion-evidence"}>Show my AI-103 evidence by criterion</a>;
 }
 
-function CourseRecord({ progress, root }: { progress: EnrollmentProgress; root: string }) {
+function TerraformAttemptLink({ attempt, href, number }: {
+  attempt: EnrollmentProgress["attempts"][number]; href: string; number: number;
+}) {
+  if (attempt.status === "in_progress") return <>
+    <a href={href}>Resume practice · Attempt {number}</a>
+    {" · Deadline "}<time dateTime={attempt.deadline_at}>{new Date(attempt.deadline_at).toLocaleString()}</time>
+  </>;
+  return <a href={href}>Attempt {number} · {attempt.status === "expired" ? "Expired" : "Submitted"}
+    {attempt.score !== null && ` · ${attempt.score} / ${attempt.total}`}</a>;
+}
+
+function CourseRecord({ progress, root, terraform }: { progress: EnrollmentProgress; root: string; terraform: boolean }) {
   const path = progress.study_path ?? [];
   return <>
-    <CourseHeading title="Course completion record" context={progress.course.title} />
-    <p>Study marks are self-reported. Each score opens the saved local assessment.</p>
-    <p><EvidenceEntry root={root} /></p>
-    <ul className="course-syllabus">{path.map(id => {
+    <CourseHeading title={terraform ? "My Terraform study record" : "Course completion record"} context={progress.course.title} />
+    {terraform
+      ? <p>Study marks record lessons you marked as studied. Optional browser exercises leave study marks and scores unchanged.</p>
+      : <><p>Study marks are self-reported. Each score opens the saved local assessment.</p><p><EvidenceEntry root={root} /></p></>}
+    {terraform && progress.attempts.length === 0 && <p>No saved practice attempts yet.</p>}
+    <ul className={terraform ? "course-syllabus study-record" : "course-syllabus"}>{path.map(id => {
       const lesson = progress.lessons.find(row => row.id === id);
       if (!lesson) return null;
       const results = progress.attempts.filter(a => a.lesson_id === id);
+      const assessment = terraform && (id.startsWith("check-") || id === "cumulative-check" || id === "integrated-capstone");
+      const studyMark = lesson.completed ? "Marked studied" : "No study mark";
       return <li key={id}><a href={root + "/lessons/" + encode(id)}>{lesson.title}</a>
-        {" · "}{lesson.completed ? "Marked studied" : "No study mark"}
-        {results.length > 0 && <ul>{results.map(a => <li key={a.id}><a href={root + "/attempts/" + encode(a.id)}>
-          {a.status === "in_progress" ? "Resume assessment" : (a.status === "expired" ? "Expired" : "Submitted") + " · " + a.score + " / " + a.total}
-        </a></li>)}</ul>}
+        {" · "}{assessment ? "Assessment" : studyMark}
+        {results.length > 0 && <ul>{results.map((a, index) => {
+          const href = root + "/attempts/" + encode(a.id);
+          return <li key={a.id}>{terraform
+            ? <TerraformAttemptLink attempt={a} href={href} number={results.length - index} />
+            : <a href={href}>{a.status === "in_progress" ? "Resume assessment" : (a.status === "expired" ? "Expired" : "Submitted") + " · " + a.score + " / " + a.total}</a>}
+          </li>;
+        })}</ul>}
       </li>;
     })}</ul>
   </>;
-}
-
-function terraformExercise(lessonId: string) {
-  switch (lessonId) {
-    case "import-diagnose": return <TerraformImportDecisions />;
-    case "provider-boundaries": return <TerraformProviderSelection />;
-    case "drift-decisions": return <TerraformDriftDecisions />;
-    case "apply-cleanup": return <TerraformApplyCleanup />;
-    case "review-workflow": return <TerraformPlanPractice />;
-    case "module-interfaces": return <TerraformModulePractice />;
-    case "sensitive-data": return <TerraformSensitiveDisplay />;
-    default: return null;
-  }
 }
 
 function PortableLesson({ terraformPractice, id, api, root, courseTitle, csrf, onSessionError, nextLesson, openLesson }: Controls & {

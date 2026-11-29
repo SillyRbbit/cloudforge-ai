@@ -1,0 +1,118 @@
+{
+  "id": "shift-a",
+  "revision": 1,
+  "ticket": "After a control-plane outage, the operator cannot save a ConfigMap.",
+  "sharedEndpoint": "https://api.training.invalid:6443",
+  "nodes": [
+    {
+      "node": "cp-1",
+      "failureDomain": "rack-west",
+      "voter": "e1"
+    },
+    {
+      "node": "cp-2",
+      "failureDomain": "rack-west",
+      "voter": "e2"
+    },
+    {
+      "node": "cp-3",
+      "failureDomain": "rack-east",
+      "voter": "e3"
+    }
+  ],
+  "incident": "One host is offline.",
+  "before": {
+    "at": "10:00:00Z",
+    "clientEndpoint": "https://cp-1.training.invalid:6443",
+    "onlineNodes": [
+      "cp-2",
+      "cp-3"
+    ],
+    "tcp6443": {
+      "cp-1": "timeout",
+      "cp-2": "accept",
+      "cp-3": "accept"
+    },
+    "reachablePeerPairs": [
+      [
+        "e2",
+        "e3"
+      ]
+    ],
+    "requests": [
+      {
+        "at": "10:00:02Z",
+        "client": "operator",
+        "endpoint": "https://cp-1.training.invalid:6443",
+        "backend": null,
+        "method": "PATCH",
+        "path": "/api/v1/namespaces/inventory/configmaps/shift-note",
+        "http": null,
+        "submittedValue": "shift-initial",
+        "outcome": "TCP connect timed out before HTTP"
+      },
+      {
+        "at": "10:00:03Z",
+        "client": "comparison client",
+        "endpoint": "https://api.training.invalid:6443",
+        "backend": "cp-3",
+        "method": "PATCH",
+        "path": "/api/v1/namespaces/inventory/configmaps/shift-note",
+        "http": 200,
+        "submittedValue": "path-check",
+        "returnedValue": "path-check",
+        "resourceVersion": "801"
+      }
+    ]
+  },
+  "change": "The operator selects the approved shared endpoint.",
+  "after": {
+    "at": "10:05:00Z",
+    "clientEndpoint": "https://api.training.invalid:6443",
+    "onlineNodes": [
+      "cp-2",
+      "cp-3"
+    ],
+    "tcp6443": {
+      "cp-1": "timeout",
+      "cp-2": "accept",
+      "cp-3": "accept"
+    },
+    "reachablePeerPairs": [
+      [
+        "e2",
+        "e3"
+      ]
+    ],
+    "requests": [
+      {
+        "at": "10:05:02Z",
+        "client": "operator",
+        "endpoint": "https://api.training.invalid:6443",
+        "backend": "cp-3",
+        "method": "PATCH",
+        "path": "/api/v1/namespaces/inventory/configmaps/shift-note",
+        "http": 200,
+        "submittedValue": "shift-verified-a",
+        "returnedValue": "shift-verified-a",
+        "resourceVersion": "819"
+      },
+      {
+        "at": "10:05:03Z",
+        "client": "operator",
+        "endpoint": "https://api.training.invalid:6443",
+        "backend": "cp-3",
+        "method": "GET",
+        "path": "/api/v1/namespaces/inventory/configmaps/shift-note",
+        "http": 200,
+        "returnedValue": "shift-verified-a",
+        "resourceVersion": "819"
+      }
+    ]
+  },
+  "answer": {
+    "layer": "client",
+    "observation": "paths",
+    "repair": "endpoint"
+  }
+}

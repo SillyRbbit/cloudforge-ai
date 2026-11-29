@@ -1,0 +1,23 @@
+{
+  "closing_procedure": "At closing, sign the booth log and leave it in the blue cabinet.",
+  "records": {
+    "booth": {
+      "B-17": {
+        "outcome": "ok",
+        "status": "recording"
+      }
+    },
+    "ticket": {
+      "T-17": {
+        "outcome": "ok",
+        "status": "review"
+      },
+      "T-42": {
+        "outcome": "unavailable"
+      },
+      "T-71": {
+        "outcome": "ok"
+      }
+    }
+  }
+}

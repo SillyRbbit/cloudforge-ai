@@ -1,0 +1,17 @@
+{
+  "id": "appeal",
+  "A": {
+    "claims": {
+      "route": [
+        "R2"
+      ]
+    }
+  },
+  "B": {
+    "claims": {
+      "route": [
+        "R3"
+      ]
+    }
+  }
+}
