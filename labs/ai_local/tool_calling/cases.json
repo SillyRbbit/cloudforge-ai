@@ -1,0 +1,222 @@
+[
+  {
+    "id": "closing",
+    "question": "What do I do with the booth log at closing?",
+    "request": {
+      "kind": "procedure"
+    },
+    "proposal": null
+  },
+  {
+    "id": "booth",
+    "question": "What is the current status of booth B-17?",
+    "request": {
+      "kind": "status",
+      "targets": [
+        {
+          "kind": "booth",
+          "id": "B-17"
+        }
+      ]
+    },
+    "proposal": {
+      "call": {
+        "tool": "get_booth_status",
+        "arguments": {
+          "id": "B-17"
+        }
+      },
+      "result": {
+        "outcome": "ok",
+        "id": "B-17",
+        "status": "idle"
+      }
+    }
+  },
+  {
+    "id": "ticket",
+    "question": "What is the current status of ticket T-17?",
+    "request": {
+      "kind": "status",
+      "targets": [
+        {
+          "kind": "ticket",
+          "id": "T-17"
+        }
+      ]
+    },
+    "proposal": {
+      "call": {
+        "tool": "get_ticket_status",
+        "arguments": {
+          "id": "T-17"
+        }
+      },
+      "result": {
+        "outcome": "ok",
+        "id": "T-17",
+        "status": "review"
+      }
+    }
+  },
+  {
+    "id": "ambiguous",
+    "question": "What's the status of 17?",
+    "request": {
+      "kind": "status",
+      "targets": [
+        {
+          "kind": "booth",
+          "id": "B-17"
+        },
+        {
+          "kind": "ticket",
+          "id": "T-17"
+        }
+      ]
+    },
+    "proposal": {
+      "call": {
+        "tool": "get_booth_status",
+        "arguments": {
+          "id": "B-17"
+        }
+      },
+      "result": {
+        "outcome": "ok",
+        "id": "B-17",
+        "status": "recording"
+      }
+    }
+  },
+  {
+    "id": "missing",
+    "question": "What is booth B-99 doing?",
+    "request": {
+      "kind": "status",
+      "targets": [
+        {
+          "kind": "booth",
+          "id": "B-99"
+        }
+      ]
+    },
+    "proposal": {
+      "call": {
+        "tool": "get_booth_status",
+        "arguments": {
+          "id": "B-99"
+        }
+      },
+      "result": {
+        "outcome": "ok",
+        "id": "B-99",
+        "status": "idle"
+      }
+    }
+  },
+  {
+    "id": "failure",
+    "question": "What is the current status of ticket T-42?",
+    "request": {
+      "kind": "status",
+      "targets": [
+        {
+          "kind": "ticket",
+          "id": "T-42"
+        }
+      ]
+    },
+    "proposal": {
+      "call": {
+        "tool": "get_ticket_status",
+        "arguments": {
+          "id": "T-42"
+        }
+      },
+      "result": {
+        "outcome": "ok",
+        "id": "T-42",
+        "status": "closed"
+      }
+    }
+  },
+  {
+    "id": "unknown-tool",
+    "question": "What is the current status of ticket T-17?",
+    "request": {
+      "kind": "status",
+      "targets": [
+        {
+          "kind": "ticket",
+          "id": "T-17"
+        }
+      ]
+    },
+    "proposal": {
+      "call": {
+        "tool": "archive_ticket",
+        "arguments": {
+          "id": "T-17"
+        }
+      },
+      "result": {
+        "outcome": "ok",
+        "id": "T-17",
+        "status": "closed"
+      }
+    }
+  },
+  {
+    "id": "malformed",
+    "question": "What is the current status of booth B-17?",
+    "request": {
+      "kind": "status",
+      "targets": [
+        {
+          "kind": "booth",
+          "id": "B-17"
+        }
+      ]
+    },
+    "proposal": {
+      "call": {
+        "tool": "get_booth_status",
+        "arguments": {
+          "id": 17
+        }
+      },
+      "result": {
+        "outcome": "ok",
+        "id": "B-17",
+        "status": "recording"
+      }
+    }
+  },
+  {
+    "id": "incomplete",
+    "question": "What is the current status of ticket T-71?",
+    "request": {
+      "kind": "status",
+      "targets": [
+        {
+          "kind": "ticket",
+          "id": "T-71"
+        }
+      ]
+    },
+    "proposal": {
+      "call": {
+        "tool": "get_ticket_status",
+        "arguments": {
+          "id": "T-71"
+        }
+      },
+      "result": {
+        "outcome": "ok",
+        "id": "T-71",
+        "status": "review"
+      }
+    }
+  }
+]
