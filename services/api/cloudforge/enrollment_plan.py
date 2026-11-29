@@ -1,5 +1,5 @@
 """Explicit lesson dates for portable course editions, stored on the enrollment's existing study plan."""
-from fastapi import Request
+from fastapi import Query, Request
 from pydantic import BaseModel, Field, field_validator
 
 from . import criterion_practice, delayed_claim, enrolled_courses, followups
@@ -65,6 +65,12 @@ def attach_plan_routes(api):
             raise APIError(409, "native_study_plan", "Open Study plan in the CKA workspace.")
         return identity
 
+    def require_lesson(enrollment, lesson_id):
+        identity = portable_scope(enrollment)
+        release = enrolled_courses.load(identity, enrollment.package_revision)
+        if lesson_id == enrolled_courses.COURSE_PRACTICE or lesson_id not in release["lessons"]:
+            raise APIError(404, "lesson_not_found", "This lesson is unavailable in your course edition.")
+
     @api.get("/v1/enrollments/{enrollment_id}/study-plan", response_model=EnrollmentPlan)
     def read_plan(enrollment_id: str, request: Request):
         with scoped_session(request, enrollment_id) as (db, enrollment):
@@ -74,10 +80,7 @@ def attach_plan_routes(api):
     @api.put("/v1/enrollments/{enrollment_id}/study-plan", response_model=EnrollmentPlan)
     def schedule_lesson(enrollment_id: str, payload: LessonDate, request: Request):
         with scoped_session(request, enrollment_id, mutate=True) as (db, enrollment):
-            identity = portable_scope(enrollment)
-            release = enrolled_courses.load(identity, enrollment.package_revision)
-            if payload.lesson_id == enrolled_courses.COURSE_PRACTICE or payload.lesson_id not in release["lessons"]:
-                raise APIError(404, "lesson_not_found", "This lesson is unavailable in your course edition.")
+            require_lesson(enrollment, payload.lesson_id)
             plan = db.get(StudyPlan, enrollment.id)
             entries = list(plan.entries) if plan else []
             existing = next((entry for entry in entries if entry["lesson_id"] == payload.lesson_id), None)
@@ -96,5 +99,21 @@ def attach_plan_routes(api):
                 entries.append({"id": lesson_entry_id(enrollment.id, payload.lesson_id),
                                 "lesson_id": payload.lesson_id, "scheduled_date": payload.scheduled_date})
             plan.entries = entries
+            plan.revision += 1
+            return view(db, enrollment.id, plan)
+
+    @api.delete("/v1/enrollments/{enrollment_id}/study-plan/lessons/{lesson_id}", response_model=EnrollmentPlan)
+    def unschedule_lesson(enrollment_id: str, lesson_id: str, request: Request, revision: int = Query(ge=0)):
+        # Lock the enrollment, as PUT does, even when no StudyPlan row exists yet.
+        with scoped_session(request, enrollment_id, mutate=True) as (db, enrollment):
+            require_lesson(enrollment, lesson_id)
+            plan = db.get(StudyPlan, enrollment.id)
+            entries = plan.entries if plan else []
+            retained = [entry for entry in entries if entry["lesson_id"] != lesson_id]
+            if len(retained) == len(entries):
+                return view(db, enrollment.id, plan)
+            if revision != plan.revision:
+                raise APIError(409, "plan_revision", "Your study dates changed. Review the saved dates before saving.")
+            plan.entries = retained
             plan.revision += 1
             return view(db, enrollment.id, plan)

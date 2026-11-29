@@ -16464,6 +16464,64 @@
         "summary": "Schedule Lesson"
       }
     },
+    "/v1/enrollments/{enrollment_id}/study-plan/lessons/{lesson_id}": {
+      "delete": {
+        "operationId": "unschedule_lesson_v1_enrollments__enrollment_id__study_plan_lessons__lesson_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "enrollment_id",
+            "required": true,
+            "schema": {
+              "title": "Enrollment Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "lesson_id",
+            "required": true,
+            "schema": {
+              "title": "Lesson Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "revision",
+            "required": true,
+            "schema": {
+              "minimum": 0,
+              "title": "Revision",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnrollmentPlan"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Unschedule Lesson"
+      }
+    },
     "/v1/enrollments/{enrollment_id}/upgrade": {
       "post": {
         "operationId": "upgrade_v1_enrollments__enrollment_id__upgrade_post",
