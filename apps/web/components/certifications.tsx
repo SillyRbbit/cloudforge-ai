@@ -10,13 +10,14 @@ import { CourseCatalog } from "./certification-library";
 import { ArchivedCheckpoint } from "./checkpoint";
 import { CompetencyConnections } from "./competency-connections";
 import { FoundryEntry, FoundryLab } from "./foundry-lab";
+import { calendarDate } from "./learning";
 import { EnrollmentPlan } from "./enrollment-plan";
 import { AI103CourseCoach } from "./ai103-course-coach";
 import { ClaimPracticeCoach, type ClaimCoachLocation } from "./claim-practice-coach";
 import { EnrollmentPractice } from "./enrollment-practice";
 import type { CriterionPhase } from "./criterion-practice";
 
-import type { CriterionExportSelection, EnrollmentProgress,
+import type { CriterionExportSelection, EnrollmentProgress, EnrollmentStudyPlan,
   EnrolledLesson } from "../lib/types";
 type Controls = { csrf: string; onSessionError: (error: unknown) => Promise<boolean> };
 export type CourseLocation = { id: string; page: "overview" | "completion" | "resume" | "lessons" | "attempts" | "recheck-coach" | "criterion-evidence"; target: string;
@@ -176,7 +177,9 @@ function EnrollmentWorkspace({ route, csrf, onSessionError, onDirty }: Controls 
         <CriterionEvidence exportSelection={route.exportSelection} path={api + "/criterion-evidence"} root={root} formId={route.target} itemId={route.criterionItem}
           sourceAttempt={route.sourceAttempt} selectedQuestion={route.selectedQuestion} csrf={csrf} onSessionError={onSessionError} />
       </>
-      : route.page === "completion" ? <CourseRecord progress={state.data} root={root} terraform={terraformRecord} />
+      : route.page === "completion" && terraformRecord ? <TerraformStudyRecord key={api} progress={state.data}
+        root={root} api={api} onSessionError={onSessionError} />
+      : route.page === "completion" ? <CourseRecord progress={state.data} root={root} />
       : route.page === "lessons" ? <PortableLesson terraformPractice={terraformRecord} id={route.target} nextLesson={nextLesson} openLesson={openLesson} api={api} root={root} courseTitle={course.title} csrf={csrf} onSessionError={onSessionError} />
       : route.page === "attempts" ? <EnrollmentPractice root={root} path={api + "/attempts/" + encode(route.target)} finding={route.finding} selectedQuestion={route.selectedQuestion}
         criterionPhase={route.criterionPhase} checkNumber={route.checkNumber} courseTitle={course.title} csrf={csrf} onDirty={onDirty} onSessionError={onSessionError} />
@@ -229,7 +232,18 @@ function TerraformAttemptLink({ attempt, href, number }: {
     {attempt.score !== null && ` · ${attempt.score} / ${attempt.total}`}</a>;
 }
 
-function CourseRecord({ progress, root, terraform }: { progress: EnrollmentProgress; root: string; terraform: boolean }) {
+type RecordProps = { progress: EnrollmentProgress; root: string };
+
+function TerraformStudyRecord({ progress, root, api, onSessionError }: RecordProps & Pick<Controls, "onSessionError"> & { api: string }) {
+  const plan = useSavedRecord<EnrollmentStudyPlan>(api + "/study-plan", onSessionError);
+  return <CourseRecord progress={progress} root={root} terraformPlan={plan} />;
+}
+
+function CourseRecord({ progress, root, terraformPlan }: RecordProps & {
+  terraformPlan?: ReturnType<typeof useSavedRecord<EnrollmentStudyPlan>>;
+}) {
+  const terraform = terraformPlan !== undefined;
+  const dates = new Map(terraformPlan?.data?.entries.map(entry => [entry.lesson_id, entry.scheduled_date]));
   const path = progress.study_path ?? [];
   return <>
     <CourseHeading title={terraform ? "My Terraform study record" : "Course completion record"} context={progress.course.title} />
@@ -237,14 +251,19 @@ function CourseRecord({ progress, root, terraform }: { progress: EnrollmentProgr
       ? <p>Study marks record lessons you marked as studied. Optional browser exercises leave study marks and scores unchanged.</p>
       : <><p>Study marks are self-reported. Each score opens the saved local assessment.</p><p><EvidenceEntry root={root} /></p></>}
     {terraform && progress.attempts.length === 0 && <p>No saved practice attempts yet.</p>}
+    {terraformPlan?.error && <div className="notice error" role="alert">
+      Study dates could not be loaded. <button type="button" className="text-button" onClick={terraformPlan.retry}>Retry study dates</button>
+    </div>}
     <ul className={terraform ? "course-syllabus study-record" : "course-syllabus"}>{path.map(id => {
       const lesson = progress.lessons.find(row => row.id === id);
       if (!lesson) return null;
       const results = progress.attempts.filter(a => a.lesson_id === id);
       const assessment = terraform && (id.startsWith("check-") || id === "cumulative-check" || id === "integrated-capstone");
+      const scheduledDate = dates.get(id);
       const studyMark = lesson.completed ? "Marked studied" : "No study mark";
       return <li key={id}><a href={root + "/lessons/" + encode(id)}>{lesson.title}</a>
         {" · "}{assessment ? "Assessment" : studyMark}
+        {scheduledDate && <> · Scheduled for <time dateTime={scheduledDate}>{calendarDate(scheduledDate)}</time></>}
         {results.length > 0 && <ul>{results.map((a, index) => {
           const href = root + "/attempts/" + encode(a.id);
           return <li key={a.id}>{terraform

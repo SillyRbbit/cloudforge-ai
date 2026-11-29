@@ -18,6 +18,8 @@ The Cedar C17 capstone is an explicitly fictional review packet. Its planned rel
 
 In a revision 1 enrollment, open **Course overview → My Terraform study record**. Follow the syllabus to see which teaching lessons you marked as studied and which assessments have saved attempts. You can open the record before starting the course. Optional browser exercises leave study marks and grades unchanged.
 
+To try scheduled dates, open **Course overview → Course study plan**, choose a lesson and a study date, and select **Save study date**. Schedule a second lesson for a different day. Open **My Terraform study record** to see **Scheduled for** beside each matching lesson. A lesson you marked as studied shows both the mark and its date. To move one date, change it in **Course study plan** and reopen the record. If dates fail to load, **Retry study dates** reloads the schedule while the lesson and attempt links remain available.
+
 For a demo in a disposable enrollment, submit **Infrastructure as code · Domain check** with a missed answer, then take it again. The record lists both attempts under that assessment, newest first. **Attempt 1** reopens the original answers, score and explanation, including the optional lesson exercise for the miss. Use Back and choose **Attempt 2** to open the retry, even when the two scores match. An active attempt has a **Resume practice** link and its original deadline. An expired attempt is labeled **Expired**.
 
 ### Try an exercise inside a lesson
