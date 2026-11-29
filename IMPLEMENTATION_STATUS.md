@@ -1,3 +1,17 @@
+## Offline weight-quantization lab
+
+The standalone lab compares the original two-output linear classifier with reconstructed symmetric INT8 weights on seven synthetic inputs. Verification ran from the repository root:
+
+```sh
+python3 -m labs.ai_local.weight_quantization --compare
+python3 -m labs.ai_local.weight_quantization --compare --case balanced
+python3 -m unittest discover -s labs/ai_local/weight_quantization -v
+```
+
+One shared scale preserved 5/7 original predictions, with a maximum absolute output-score error of 1. Two per-row scales preserved 7/7, with maximum error 0 on this fixture. All six tests passed, covering signed codes, rounding exact halves to even, zero groups, ties, the acceptance decisions and suite reporting.
+
+An independent exact-fraction calculation read the fixture values for input [1, 1]. With shared scale 100/127, the small weight 1/4 is 127/400 of a step and rounds to zero. With row scale 1/508 it maps to code 127 and reconstructs exactly. Original scores were [1/4, 1/2], shared-scale scores [1/4, 0], and per-row scores [1/4, 1/2]. The winners were outputs 2, 1 and 2 respectively. Agreement measures preservation of the original decision on unlabeled inputs. The lab exercises weight reconstruction in Python and supplies no measurements of packed storage or inference speed.
+
 ## CI contention report
 
 The report uses GitHub's recorded runner assignments across CloudForge workflows. It separates the selected attempt's running jobs, inferred runnable gaps and browser-gate prerequisite phase. The recorded overlaps describe activity on the two named VPS runners.

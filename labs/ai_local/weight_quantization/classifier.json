@@ -1,0 +1,13 @@
+{
+  "weights": [[100.0, -100.0], [0.25, 0.25]],
+  "bias": [0.25, 0.0],
+  "inputs": {
+    "balanced": [1, 1],
+    "left-only": [1, 0],
+    "right-only": [0, 1],
+    "opposed": [1, -1],
+    "negative": [-1, -1],
+    "half": [0.5, 0.5],
+    "double": [2, 2]
+  }
+}
