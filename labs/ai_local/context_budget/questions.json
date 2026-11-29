@@ -1,0 +1,26 @@
+{
+  "key-handoff": {
+    "question": "Who gets the booth key at handoff, and where does it go if relief is late?",
+    "ranking": ["handoff-log", "normal-transfer", "late-transfer"]
+  },
+  "carbon-copy": {
+    "question": "Where does the overnight engineer file the blue carbon copy?",
+    "ranking": ["handoff-log", "late-transfer", "normal-transfer"]
+  },
+  "room-tone": {
+    "question": "How much room tone is needed, and when should the take number be read?",
+    "ranking": ["tone-card", "take-slate", "room-tone"]
+  },
+  "reel-storage": {
+    "question": "Where should a finished reel be placed and how should its sleeve be marked?",
+    "ranking": ["reel-desk", "room-tone", "reel-label"]
+  },
+  "cue-test": {
+    "question": "How is the cue lamp tested, and where is a failure recorded?",
+    "ranking": ["lamp-check", "take-slate", "lamp-fault"]
+  },
+  "cue-log": {
+    "question": "Which maintenance card records a failed cue lamp test?",
+    "ranking": ["lamp-check", "handoff-log", "take-slate"]
+  }
+}
