@@ -65,3 +65,37 @@ class MockPilotTests(unittest.TestCase):
         with self.assertRaisesRegex(Blocked, "unavailable"):
             self.pilot.submit()
         self.pilot.save.assert_called_once_with(sealed=True)
+
+    def test_routing_requires_owned_endpoint_and_the_real_http_body(self):
+        from types import SimpleNamespace
+        pilot = self.pilot
+        pilot.identity = Mock()
+        pilot.backing = Mock()
+        pilot.namespace = "test"
+        roots = self.docs
+        for doc in roots.values():
+            doc["metadata"].update(uid=str(uuid4()), generation=1)
+        receiver = roots["Pod/cue-receiver"]
+        receiver["metadata"]["labels"]["cue"] = "on-air"
+        condition = {"conditions": [{"type": "Ready", "status": "True"}]}
+        receiver["status"] = condition
+        roots["Pod/archive-binder"]["status"] = condition
+        cue = roots["Service/cue"]
+        cue["spec"].update(type="ClusterIP", clusterIP="10.0.0.8")
+        cue["spec"]["ports"][0]["protocol"] = "TCP"
+        slice_ = {"metadata": {"ownerReferences": [{"kind": "Service", "uid": cue["metadata"]["uid"], "controller": True}]},
+                  "ports": [{"port": 8080, "protocol": "TCP"}], "endpoints": [{"conditions": {"ready": True},
+                  "targetRef": {"uid": receiver["metadata"]["uid"]}}]}
+        pilot.bound = roots.get
+        pilot.get = lambda resource, **kwargs: {"items": [slice_] if resource.startswith("endpointslices") else []}
+        pilot.cli = Mock(return_value=SimpleNamespace(returncode=0, stdout=b"cue accepted\n", stderr=b""))
+        self.assertTrue(pilot.observations()["route"][0])
+        pilot.cli.return_value.stdout = b"other\n"
+        self.assertFalse(pilot.observations()["route"][0])
+        pilot.cli.return_value = SimpleNamespace(returncode=1, stdout=b"", stderr=b"API unavailable")
+        with self.assertRaisesRegex(Blocked, "unavailable"):
+            pilot.observations()
+        del receiver["metadata"]["labels"]
+        pilot.cli.reset_mock()
+        self.assertFalse(pilot.observations()["route"][0])
+        pilot.cli.assert_not_called()

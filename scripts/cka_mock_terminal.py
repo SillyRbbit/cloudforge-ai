@@ -164,17 +164,17 @@ class Pilot(StorageExercise, Target):
         mix = self.bound("Deployment/mixing-desk")
         receiver = self.bound("Pod/cue-receiver")
         service = self.bound("Service/cue")
-        spec = service["spec"]
+        spec = service["spec"] if service else {}
         targets = []
         for item in self.get("endpointslices.discovery.k8s.io", ns=self.namespace, selector="kubernetes.io/service-name=cue")["items"]:
-            require(controller(item, "Service", {uid(service)}), "ownership")
+            require(service and controller(item, "Service", {uid(service)}), "ownership")
             for endpoint in item.get("endpoints") or []:
                 if endpoint.get("conditions", {}).get("ready") is True:
                     targets.append((endpoint.get("targetRef", {}).get("uid"), any(p.get("port") == 8080 and p.get("protocol") == "TCP"
                                                                                 for p in item.get("ports") or [])))
         route = (spec.get("type") == "ClusterIP" and not spec.get("externalIPs") and spec.get("clusterIP") not in (None, "None")
                  and any(p.get("port") == 80 and p.get("protocol") == "TCP" and p.get("targetPort") == 8080 for p in spec["ports"])
-                 and bool(spec.get("selector")) and contains(receiver["metadata"]["labels"], spec["selector"])
+                 and receiver is not None and bool(spec.get("selector")) and contains(receiver["metadata"].get("labels", {}), spec["selector"])
                  and ready(receiver) and targets == [(uid(receiver), True)])
         if route:
             address = ipaddress.ip_address(spec["clusterIP"])
@@ -188,17 +188,20 @@ class Pilot(StorageExercise, Target):
                         "unavailable", "Could not establish the outcome of the in-namespace HTTP check.")
             route = response.returncode == 0 and response.stdout == b"cue accepted\n"
         reader = self.bound("Deployment/take-reader")
-        sets = {uid(rs) for rs in self.get("replicasets", ns=self.namespace)["items"] if controller(rs, "Deployment", {uid(reader)})}
+        sets = {uid(rs) for rs in self.get("replicasets", ns=self.namespace)["items"] if reader and controller(rs, "Deployment", {uid(reader)})}
         readers = [p for p in self.get("pods", ns=self.namespace)["items"] if ready(p) and controller(p, "ReplicaSet", sets)]
         archive = (available(reader, 1) and archive_mount(reader["spec"]["template"]["spec"])
                    and len(readers) == 1 and archive_mount(readers[0]["spec"]))
         config = self.bound("ConfigMap/meter-settings")
         meter = self.bound("Pod/level-meter")
-        mode = config.get("data", {}).get("input") == "studio"
-        return {"capacity": (available(mix, 2), f"Desired {mix['spec']['replicas']}, available {mix.get('status', {}).get('availableReplicas', 0)}."),
+        mode = (config or {}).get("data", {}).get("input") == "studio"
+        meter_ready = bool(meter and ready(meter))
+        desired = mix["spec"].get("replicas") if mix else "absent"
+        replicas = (mix or {}).get("status", {}).get("availableReplicas", 0)
+        return {"capacity": (available(mix, 2), f"Desired {desired}, available {replicas}."),
                 "route": (route, f"Ready endpoint entries: {len(targets)}. Intended Service routing and HTTP response confirmed: {route}."),
                 "archive": (archive, f"Original claim and backing bound. Ready reader with requested mount: {archive}."),
-                "meter": (mode and ready(meter), f"Original Pod Ready: {ready(meter)}. Projected input setting matched: {mode}.")}
+                "meter": (mode and meter_ready, f"Original Pod Ready: {meter_ready}. Projected input setting matched: {mode}.")}
 
     def submit(self):
         self.identity()

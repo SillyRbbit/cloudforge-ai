@@ -65,6 +65,8 @@ def fixtures(namespace, storage_class):
 
 
 def available(deploy, replicas):
+    if not deploy:
+        return False
     status = deploy.get("status", {})
     return (deploy["spec"].get("replicas") == replicas and status.get("observedGeneration") == deploy["metadata"]["generation"]
             and all(status.get(key, 0) == replicas for key in ("updatedReplicas", "availableReplicas", "replicas")))
