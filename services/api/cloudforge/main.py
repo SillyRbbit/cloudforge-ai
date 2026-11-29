@@ -13,13 +13,13 @@ from argon2 import PasswordHasher, Type
 from argon2.exceptions import InvalidHashError, VerificationError
 from fastapi import FastAPI, Query, Request, Response
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, PlainTextResponse
 from sqlalchemy import delete, select
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.orm import Session, defer
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import evidence_export, objective_evidence, packages
+from . import evidence_export, objective_evidence, packages, snapshot_guides
 from . import service_practice, policy_practice, storage_practice, practical_coach, live_lab, overlay, course, course_final, config, coach, coach_blocks, followups, outage, outage_reviews, service_case, result_explanations, selector_questions, selector_notes, note_practice, connection_comparisons
 from .enrollment_scope import cka_edition_filter
 from .exercise_registry import COACH_EXERCISE_IDS, GRADERS, load_exercises
@@ -461,6 +461,17 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
                     "attempt_count": len(closed), "active_attempt_id": active.id if active else None,
                 })
             return {"lessons": summaries}
+
+    @api.get("/v1/cka/snapshots/{lab_id}/walkthrough", response_class=PlainTextResponse)
+    def snapshot_walkthrough(lab_id: str, request: Request):
+        with Session(api.state.engine) as db:
+            request_cka_enrollment(db, request)
+        if lab_id not in snapshot_guides.REVIEW_HEADINGS:
+            raise APIError(404, "unknown_snapshot", "This snapshot exercise is unavailable.")
+        instructions = snapshot_guides.read_walkthrough(lab_id)
+        if instructions is None:
+            raise APIError(404, "missing_walkthrough", "The learner walkthrough is unavailable.")
+        return instructions
 
     @api.get("/v1/lessons/{lesson_id}", response_model=LessonResponse)
     def lesson_detail(lesson_id: str, request: Request):
