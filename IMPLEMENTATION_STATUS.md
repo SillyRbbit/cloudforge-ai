@@ -14,6 +14,25 @@ The full scripted run improved from 5/6 to 6/6 parsed, 3/6 to 6/6 schema complia
 
 All 10 lab tests and 11 shared inference-client regressions passed. A disposable HTTP fixture recorded both generation requests and confirmed that format was their only difference. The real command exited 1 during inventory preflight. Both 127.0.0.1:11435 and the default port 11434 refused connections, so there is no real-model score for this run.
 
+Rechecked on 2026-11-29 from the repository root with Python site packages disabled.
+
+```sh
+python3 -S -m unittest discover -s labs/ai_local/structured_output -v
+python3 -S -m unittest discover -s labs/ai_local/inference_benchmark -v
+python3 -S -m labs.ai_local.structured_output --demo
+python3 -S -m labs.ai_local.structured_output --demo --case corrected-booth
+```
+
+All 10 extraction tests and 11 inference benchmark tests passed. Across six offline replay cases, prompt-only and schema-format outputs respectively produced 5/6 and 6/6 valid JSON responses, 3/6 and 6/6 schema-compliant tickets, and 2/6 and 4/6 exact tickets. Both corrected-booth outputs passed the schema. The prompt-only ticket used the corrected booth B-21, while the schema-format ticket used the superseded B-12. These results come from the bundled scripted responses.
+
+## AI-103 setup before the live timer
+
+On 2026-11-29, the guided Foundry lab landing page gained terminal instructions for checking the selected subscription, registering Microsoft.CognitiveServices when authorized, and reading the pinned East US 2 model SKU and quota. The separate attempt-specific preflight still follows explicit start.
+
+`npm run test:e2e -- tests/e2e/foundry-lab.spec.ts -g 'passed attempt keeps'` passed both desktop Chromium and emulated Pixel 7 cases using disposable local services. Both opened the registration disclosure before selecting a lab environment. The staged learner production build passed TypeScript and static generation with its existing API rewrite. Port 3014 served the updated guide bundle after restart. The learner database had zero Foundry attempts before and after.
+
+The read-only CLI checks returned NotRegistered and the catalog row for GlobalStandard / OpenAI.GlobalStandard.gpt4.1-mini. The matching usage query returned no row, so quota remains unknown. The registration command was checked against CLI help only. No live deployment was tested.
+
 ## CI contention report
 
 The report uses GitHub's recorded runner assignments across CloudForge workflows. It separates the selected attempt's running jobs, inferred runnable gaps and browser-gate prerequisite phase. The recorded overlaps describe activity on the two named VPS runners.
@@ -2226,3 +2245,31 @@ Desktop Chromium and emulated Pixel 7 used the production app, real reviewed pac
 The production build, application and focused browser TypeScript checks, deterministic package check and required-review audit passed. The reviewed manifest SHA-256 was `7b8ed497d35585814a1ddfd93b7ee632d3795df0f2850ab1d967abe59e774266` (37 objectives, 24 forms, 78 questions). The newer offer, future enrollment and expired summary were synthetic projections. Mobile verification used Chromium emulation.
 
 All 22 production browser tests across the Terraform course, setup guide, AI-103 criterion evidence and course coach specs passed in 1.8 minutes. The Terraform course spec also passed independently on the final test files (12 tests in 52.6 seconds). The record tests retained separate links for equal-score results and verified the saved answer and original deadline of a separate active attempt. The AI-103 regressions exercised criterion-evidence navigation.
+
+### Removing a scheduled Terraform study date · November 29, 2026
+
+In the Terraform Associate 004 revision 1 overview, **Remove study date** acts on the selected lesson and the saved date displayed beside it. The button’s accessible description includes both. The enrollment-scoped DELETE uses the same owner, CSRF, transaction and revision checks as the portable date editor. Removing the last date retains the plan revision. A repeated removal of an absent date returns the current plan. An operator can reproduce the learner journey in the [course guide](docs/TERRAFORM_COURSE.md#my-terraform-study-record).
+
+All nine enrollment-plan API tests passed on file-backed SQLite and again on PostgreSQL 16.14. The PostgreSQL run used a locally cached image, an ephemeral loopback port and a disposable database. The harness confirmed removal of its container. Tests used synthetic portable packages and exercised foreign-account and CSRF rejection, idempotent repeats, stale revisions, simultaneous edits on different lessons, duplicate removal and concurrent first-plan creation. An additional 46 enrollment, curriculum-plan and AI-103 coach API regressions passed on SQLite. Pytest emitted the existing Starlette test-client deprecation warning.
+
+The OpenAPI comparison with PR #110 showed one added DELETE operation. All other paths and schemas matched. Regenerating both contract files twice produced identical bytes. The production build, application and focused browser TypeScript checks, deterministic Terraform package build check and required-review audit passed. The reviewed manifest retains SHA-256 `7b8ed497d35585814a1ddfd93b7ee632d3795df0f2850ab1d967abe59e774266`.
+
+All 28 tests in the production Terraform course, setup guide, AI-103 criterion evidence, AI-103 course coach and course-switching specs passed in 1.8 minutes. Desktop Chromium and emulated Pixel 7 each used the real reviewed Terraform release, a disposable learner and registry, and ephemeral loopback ports. The removal journey reached the button with Tab, checked its accessible description, and activated it with Enter. The learner scheduled two lessons, removed and re-added one, and used a second signed-in tab to trigger a real revision conflict. The stale tab displayed the new day after a GET and issued its next DELETE only on explicit activation. Removing the last date produced the empty plan. The record sent zero writes and retained the study mark, exact submitted result link, active attempt, answer and original deadline. All learner-table digests outside the study plan matched before and after the edits. The newer-offer and future-enrollment checks used synthetic projections. Mobile coverage used browser emulation. Local diagnostics are under `work/e2e/run-rOF51w/diagnostics/`.
+
+### CKA lesson and objective-map entries for three offline snapshot exercises · November 29, 2026
+
+Local review candidate based on `019a827fe6c92e0aa03a7d61c62fec7f8b153381`. The CKA lessons **Locate the failed control-plane component**, **Route a runtime, network or volume symptom**, and **Trace a Kubernetes Service to its Pods** and their respective objective-map rows (troubleshooting-02, cluster-07, networking-03) now offer **Practice this CKA objective**. The optional preview gives the ticket, case count, Mac Terminal instructions, a copyable command, and a local walkthrough. The signed-in walkthrough endpoint serves the learner instructions from the corresponding lab README. All seven cases and their graders remain in the existing terminal exercises. Their results stay in that terminal session.
+
+- Production browser verification passed on desktop Chromium (1440 × 900) and emulated Pixel 7 (390 × 844) with separate disposable SQLite accounts. Both Playwright tests opened all six entries, checked their titles, tickets and case counts against the lab files, read the actual clipboard, ran each copied command from the worktree root, selected packet A, and checked its ticket and snapshot label. All 12 launches passed. Each walkthrough opened locally and matched the instructions in its README, excluding the fixture review. Unauthenticated access returned 401 and an unlisted lab returned 404.
+- The lesson Back button and browser Back from the objective map returned to the original URL and focused the original entry on both layouts. The learner database digest matched after every visit, including a submitted quiz score, an active quiz deadline, a review scheduled for the test date, and an unfinished coach session.
+- The three original Python suites passed (10 third-replica, 11 pod-startup, 11 nodeport-local). The course-final and objective-evidence API regression suites passed (15 tests). OpenAPI and TypeScript contracts regenerated, frontend typechecking and the production build passed. Local browser receipt: `work/e2e/run-g535oa/diagnostics/`. The course release, fixtures, and grader files have no changes in this candidate.
+
+### Terraform study calendar download · November 29, 2026
+
+Terraform Associate 004 enrolled revision 1 exposes **Download study calendar (.ics)** beside the saved schedule. Each event takes its title from the syllabus, its all-day date from the loaded plan, and its UID from the opaque study-plan entry ID. The file is a point-in-time snapshot. A subsequent download reflects schedule edits, and the learner manages imported events in their calendar app. [Learner demo](docs/TERRAFORM_COURSE.md#my-terraform-study-record)
+
+Desktop Chromium and emulated Pixel 7 used a reviewed Terraform package, disposable accounts and registries, ephemeral loopback ports, and the America/Los_Angeles time zone. Pressing Enter downloaded `terraform-associate-004-study-plan.ics`, kept keyboard focus on the button, and issued zero HTTP requests. The first export had the March 14, 2027 lesson and March 20 domain check. Exporting with an unsaved November 7 draft kept March 14 in the file and left the draft editable. After a saved move, the same event UID carried November 7. Removing one item yielded one event. Emptying the schedule removed the action. The study mark, submitted result, saved active answer and original deadline survived. Newer-offer, future-enrollment and long Unicode-title cases used labeled synthetic projections.
+
+File-format verification used Python `icalendar` 6.3.2 installed in the ignored test workspace. It parsed all 12 original browser downloads from the final run (18 events) and decoded the synthetic summary, including its punctuation, backslash, newline and multibyte characters. Each event contained only UID, UTC DTSTAMP, date-only DTSTART and SUMMARY. The byte checks confirmed CRLF endings and complete UTF-8 characters on physical lines of at most 75 octets. Calendar-client import was not exercised. [iCalendar event definition](https://www.rfc-editor.org/rfc/rfc5545#section-3.6.1)
+
+The production build, application and focused browser TypeScript checks passed. All 36 production browser tests passed across the Terraform course and setup guide, AI-103 coach, criterion evidence and offline Foundry lab, and course switching (2.3 minutes). Local diagnostics and downloaded files are under `work/e2e/run-WLmTyX/diagnostics/`. The deterministic Terraform package check and required-review audit passed for manifest `7b8ed497d35585814a1ddfd93b7ee632d3795df0f2850ab1d967abe59e774266` (37 objectives, 24 forms and 78 questions).
