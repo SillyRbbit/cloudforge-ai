@@ -139,8 +139,11 @@ export function providerName(vendor: string): string {
 }
 
 export function isTerraformPracticeRelease(course: CertificationCard, revision: number | null) {
-  return course.vendor_id === "hashicorp" && course.certification_id === "terraform-associate"
-    && course.exam_version === "004" && revision === 1;
+  return isTerraformPracticePackage([course.vendor_id, course.certification_id, course.exam_version].join("/"), revision);
+}
+
+export function isTerraformPracticePackage(packId: string | null | undefined, revision: number | null | undefined) {
+  return packId === "hashicorp/terraform-associate/004" && revision === 1;
 }
 
 export function coursePresentation(course: CertificationCard): { exam: string; icon: CourseIcon; labs: LabRequirements } {

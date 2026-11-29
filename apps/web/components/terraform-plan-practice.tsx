@@ -1,5 +1,6 @@
 "use client";
 
+import { TerraformExerciseDisclosure } from "./terraform-exercise-disclosure";
 import { useId, useRef, useState } from "react";
 import capture from "../lib/terraform-lifecycle-plans.json";
 import styles from "./terraform-plan-practice.module.css";
@@ -57,13 +58,5 @@ function Comparison() {
 }
 
 export function TerraformPlanPractice() {
-  const id = useId();
-  const [open, setOpen] = useState(false);
-  return <div className={styles.practice}>
-    <button type="button" id={id} className="button secondary" aria-expanded={open} aria-controls={id + "-panel"}
-      onClick={() => setOpen(!open)}>Compare Terraform plans</button>
-    <section id={id + "-panel"} aria-labelledby={id} hidden={!open}>
-      {open && <Comparison />}
-    </section>
-  </div>;
+  return <TerraformExerciseDisclosure title="Compare Terraform plans"><Comparison /></TerraformExerciseDisclosure>;
 }
