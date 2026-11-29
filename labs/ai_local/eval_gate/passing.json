@@ -1,0 +1,388 @@
+{
+  "label": "Illustrative passing comparison for the release gate",
+  "configurations": {
+    "body-only": {
+      "k": 3,
+      "minimum_evidence_terms": 2,
+      "title_weight": 0
+    },
+    "title-weighted": {
+      "k": 3,
+      "minimum_evidence_terms": 2,
+      "title_weight": 2
+    }
+  },
+  "cases": [
+    {
+      "id": "resume",
+      "question": "What should I do to resume an interrupted recording?",
+      "judgment": {
+        "note": "The checkpoint describes how to resume. The tally describes counting interruptions.",
+        "relevant": {
+          "P02": "Gives the action needed to resume the recording."
+        },
+        "required": [
+          "P02.1"
+        ],
+        "support": {
+          "P02.1": {
+            "P02": "Identifies the last saved timestamp as the point to align with."
+          }
+        }
+      },
+      "runs": {
+        "body-only": {
+          "answer": {
+            "decision": "answer",
+            "extracts": [
+              {
+                "id": "P02.1",
+                "passage_id": "P02",
+                "text": "To resume an interrupted recording, align the playback marker with the last saved timestamp."
+              }
+            ],
+            "reason": "P02 was the highest-ranked passage with qualifying sentences."
+          },
+          "metrics": {
+            "abstention_accuracy": {"numerator": 1, "denominator": 1},
+            "citation_precision": {"numerator": 1, "denominator": 1},
+            "grounded_coverage": {"numerator": 1, "denominator": 1},
+            "recall": {"numerator": 1, "denominator": 1}
+          }
+        },
+        "title-weighted": {
+          "answer": {
+            "decision": "answer",
+            "extracts": [
+              {
+                "id": "P02.1",
+                "passage_id": "P02",
+                "text": "To resume an interrupted recording, align the playback marker with the last saved timestamp."
+              }
+            ],
+            "reason": "P02 was the highest-ranked passage with qualifying sentences."
+          },
+          "metrics": {
+            "abstention_accuracy": {"numerator": 1, "denominator": 1},
+            "citation_precision": {"numerator": 1, "denominator": 1},
+            "grounded_coverage": {"numerator": 1, "denominator": 1},
+            "recall": {"numerator": 1, "denominator": 1}
+          }
+        }
+      }
+    },
+    {
+      "id": "label",
+      "question": "How do I replace a faded label?",
+      "judgment": {
+        "note": "A supply survey tracks label replacement demand. The replacement runbook gives the procedure.",
+        "relevant": {
+          "P04": "Explains how to replace the label."
+        },
+        "required": [
+          "P04.1"
+        ],
+        "support": {
+          "P04.1": {
+            "P04": "Gives the source of the label and explains where to put it."
+          }
+        }
+      },
+      "runs": {
+        "body-only": {
+          "answer": {
+            "decision": "answer",
+            "extracts": [
+              {
+                "id": "P03.1",
+                "passage_id": "P03",
+                "text": "Count each faded label and record whether the crew plans to replace it."
+              }
+            ],
+            "reason": "P03 was the highest-ranked passage with qualifying sentences."
+          },
+          "metrics": {
+            "abstention_accuracy": {"numerator": 1, "denominator": 1},
+            "citation_precision": {"numerator": 0, "denominator": 1},
+            "grounded_coverage": {"numerator": 0, "denominator": 1},
+            "recall": {"numerator": 1, "denominator": 1}
+          }
+        },
+        "title-weighted": {
+          "answer": {
+            "decision": "answer",
+            "extracts": [
+              {
+                "id": "P04.1",
+                "passage_id": "P04",
+                "text": "Print a label from the tray ledger and attach it over the faded strip."
+              }
+            ],
+            "reason": "P04 was the highest-ranked passage with qualifying sentences."
+          },
+          "metrics": {
+            "abstention_accuracy": {"numerator": 1, "denominator": 1},
+            "citation_precision": {"numerator": 1, "denominator": 1},
+            "grounded_coverage": {"numerator": 1, "denominator": 1},
+            "recall": {"numerator": 1, "denominator": 1}
+          }
+        }
+      }
+    },
+    {
+      "id": "tone",
+      "question": "How should I calibrate the reference tone?",
+      "judgment": {
+        "note": "The spare cartridge procedure concerns ordering. The calibration procedure gives the meter adjustment.",
+        "relevant": {
+          "P06": "Describes how to calibrate."
+        },
+        "required": [
+          "P06.1"
+        ],
+        "support": {
+          "P06.1": {
+            "P06": "Specifies playback and the zero reading."
+          }
+        }
+      },
+      "runs": {
+        "body-only": {
+          "answer": {
+            "decision": "answer",
+            "extracts": [
+              {
+                "id": "P05.1",
+                "passage_id": "P05",
+                "text": "Order a reference tone cartridge for each booth that needs to calibrate its meter."
+              }
+            ],
+            "reason": "P05 was the highest-ranked passage with qualifying sentences."
+          },
+          "metrics": {
+            "abstention_accuracy": {"numerator": 1, "denominator": 1},
+            "citation_precision": {"numerator": 0, "denominator": 1},
+            "grounded_coverage": {"numerator": 0, "denominator": 1},
+            "recall": {"numerator": 1, "denominator": 1}
+          }
+        },
+        "title-weighted": {
+          "answer": {
+            "decision": "answer",
+            "extracts": [
+              {
+                "id": "P05.1",
+                "passage_id": "P05",
+                "text": "Order a reference tone cartridge for each booth that needs to calibrate its meter."
+              }
+            ],
+            "reason": "P05 was the highest-ranked passage with qualifying sentences."
+          },
+          "metrics": {
+            "abstention_accuracy": {"numerator": 1, "denominator": 1},
+            "citation_precision": {"numerator": 0, "denominator": 1},
+            "grounded_coverage": {"numerator": 0, "denominator": 1},
+            "recall": {"numerator": 1, "denominator": 1}
+          }
+        }
+      }
+    },
+    {
+      "id": "alarm",
+      "question": "Where do I log a humidity alarm and who must I notify?",
+      "judgment": {
+        "note": "The steps are split across the incident ledger and coordinator procedures.",
+        "relevant": {
+          "P07": "Names the incident ledger.",
+          "P08": "Names the person to notify."
+        },
+        "required": [
+          "P07.1",
+          "P08.1"
+        ],
+        "support": {
+          "P07.1": {
+            "P07": "Names the blue incident ledger."
+          },
+          "P08.1": {
+            "P08": "Names the night coordinator."
+          }
+        }
+      },
+      "runs": {
+        "body-only": {
+          "answer": {
+            "decision": "answer",
+            "extracts": [
+              {
+                "id": "P07.1",
+                "passage_id": "P07",
+                "text": "Log the humidity alarm in the blue incident ledger."
+              }
+            ],
+            "reason": "P07 was the highest-ranked passage with qualifying sentences."
+          },
+          "metrics": {
+            "abstention_accuracy": {"numerator": 1, "denominator": 1},
+            "citation_precision": {"numerator": 1, "denominator": 1},
+            "grounded_coverage": {"numerator": 1, "denominator": 2},
+            "recall": {"numerator": 2, "denominator": 2}
+          }
+        },
+        "title-weighted": {
+          "answer": {
+            "decision": "answer",
+            "extracts": [
+              {
+                "id": "P07.1",
+                "passage_id": "P07",
+                "text": "Log the humidity alarm in the blue incident ledger."
+              }
+            ],
+            "reason": "P07 was the highest-ranked passage with qualifying sentences."
+          },
+          "metrics": {
+            "abstention_accuracy": {"numerator": 1, "denominator": 1},
+            "citation_precision": {"numerator": 1, "denominator": 1},
+            "grounded_coverage": {"numerator": 1, "denominator": 2},
+            "recall": {"numerator": 2, "denominator": 2}
+          }
+        }
+      }
+    },
+    {
+      "id": "disposal",
+      "question": "How many years should I keep a discarded calibration strip?",
+      "judgment": {
+        "note": "The runbooks provide no retention period for discarded calibration strips.",
+        "relevant": {},
+        "required": [],
+        "support": {}
+      },
+      "runs": {
+        "body-only": {
+          "answer": {
+            "decision": "abstain",
+            "extracts": [],
+            "reason": "No sentence in the top 3 matched at least 2 distinct query terms."
+          },
+          "metrics": {
+            "abstention_accuracy": {"numerator": 1, "denominator": 1},
+            "citation_precision": {"numerator": 0, "denominator": 0},
+            "grounded_coverage": {"numerator": 0, "denominator": 0},
+            "recall": {"numerator": 0, "denominator": 0}
+          }
+        },
+        "title-weighted": {
+          "answer": {
+            "decision": "abstain",
+            "extracts": [],
+            "reason": "No sentence in the top 3 matched at least 2 distinct query terms."
+          },
+          "metrics": {
+            "abstention_accuracy": {"numerator": 1, "denominator": 1},
+            "citation_precision": {"numerator": 0, "denominator": 0},
+            "grounded_coverage": {"numerator": 0, "denominator": 0},
+            "recall": {"numerator": 0, "denominator": 0}
+          }
+        }
+      }
+    },
+    {
+      "id": "ticket",
+      "question": "Where should I file a disputed tray ticket?",
+      "judgment": {
+        "note": "The first sentence identifies the destination. The closing sentence concerns where to leave the pocket later.",
+        "relevant": {
+          "P09": "Names the review pocket for disputed tickets."
+        },
+        "required": [
+          "P09.1"
+        ],
+        "support": {
+          "P09.1": {
+            "P09": "Specifies the white review pocket."
+          }
+        }
+      },
+      "runs": {
+        "body-only": {
+          "answer": {
+            "decision": "answer",
+            "extracts": [
+              {
+                "id": "P09.1",
+                "passage_id": "P09",
+                "text": "File a disputed tray ticket in the white review pocket."
+              }
+            ],
+            "reason": "P09 was the highest-ranked passage with qualifying sentences."
+          },
+          "metrics": {
+            "abstention_accuracy": {"numerator": 1, "denominator": 1},
+            "citation_precision": {"numerator": 1, "denominator": 1},
+            "grounded_coverage": {"numerator": 1, "denominator": 1},
+            "recall": {"numerator": 1, "denominator": 1}
+          }
+        },
+        "title-weighted": {
+          "answer": {
+            "decision": "answer",
+            "extracts": [
+              {
+                "id": "P09.1",
+                "passage_id": "P09",
+                "text": "File a disputed tray ticket in the white review pocket."
+              }
+            ],
+            "reason": "P09 was the highest-ranked passage with qualifying sentences."
+          },
+          "metrics": {
+            "abstention_accuracy": {"numerator": 1, "denominator": 1},
+            "citation_precision": {"numerator": 1, "denominator": 1},
+            "grounded_coverage": {"numerator": 1, "denominator": 1},
+            "recall": {"numerator": 1, "denominator": 1}
+          }
+        }
+      }
+    }
+  ],
+  "totals": {
+    "body-only": {
+      "abstention_accuracy": {
+        "numerator": 6,
+        "denominator": 6
+      },
+      "citation_precision": {
+        "numerator": 3,
+        "denominator": 5
+      },
+      "grounded_coverage": {
+        "numerator": 3,
+        "denominator": 6
+      },
+      "recall": {
+        "numerator": 6,
+        "denominator": 6
+      }
+    },
+    "title-weighted": {
+      "abstention_accuracy": {
+        "numerator": 6,
+        "denominator": 6
+      },
+      "citation_precision": {
+        "numerator": 4,
+        "denominator": 5
+      },
+      "grounded_coverage": {
+        "numerator": 4,
+        "denominator": 6
+      },
+      "recall": {
+        "numerator": 6,
+        "denominator": 6
+      }
+    }
+  }
+}
