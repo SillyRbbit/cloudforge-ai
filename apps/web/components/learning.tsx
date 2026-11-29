@@ -6,6 +6,7 @@ import { overlayLessonId, overlayTitle } from "./overlay";
 
 import { useEffect, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from "react";
 import { serviceCaseId } from "./service-case";
+import { calendarEntries, serializeStudyCalendar } from "../lib/study-calendar";
 import type { CoachObjective, LessonSummary, ObjectiveMap, PlanEntry, StudyPlan } from "../lib/types";
 
 export function safeSourceUrl(url: string) {
@@ -154,6 +155,25 @@ export function StudyPlanPanel({ plan, lessonCount, focusRequest, refreshKey, bu
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [plan?.revision, refreshKey]);
 
+  const scheduled = calendarEntries(plan?.entries ?? []);
+  const reviews = scheduled.filter(entry => entry.source_attempt_id).length;
+  const lessons = scheduled.length - reviews;
+
+  function downloadCalendar() {
+    const file = new Blob([serializeStudyCalendar(scheduled, new Date())], { type: "text/calendar;charset=utf-8" });
+    const url = URL.createObjectURL(file);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "cloudforge-cka-study-plan.ics";
+    document.body.append(link);
+    try {
+      link.click();
+    } finally {
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+  }
+
   function submitSettings(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (plan) setConfirm(true);
@@ -175,6 +195,12 @@ export function StudyPlanPanel({ plan, lessonCount, focusRequest, refreshKey, bu
     {conflict && <div className="notice error" role="alert"><p>This plan changed elsewhere or a save could not be confirmed. Refresh the saved plan before editing again. Refreshing replaces the unsaved dates shown here.</p><button className="button secondary" disabled={busy} onClick={() => void onRefresh()}>Refresh plan</button></div>}
     {plan ? <>
       <div className="plan-overview"><span>{plan.entries.filter((entry) => !entry.source_attempt_id).length} lesson activities</span><span>{plan.entries.filter((entry) => !!entry.source_attempt_id).length} review sessions</span><span><strong>{plan.remaining_minutes}</strong> min remaining</span><span>{plan.weekly_minutes} min each week</span><span>From {calendarDate(plan.start_date)}</span>{!conflict && <button className="text-button" disabled={busy} onClick={() => void onRefresh()}>Refresh plan</button>}</div>
+      <div className="button-row">
+        <button type="button" className="button secondary" aria-describedby="calendar-scope"
+          disabled={busy || conflict || !scheduled.length} onClick={downloadCalendar}>Download study calendar (.ics)</button>
+      </div>
+      <p id="calendar-scope" className="small-note">Snapshot of {lessons} saved {lessons === 1 ? "lesson" : "lessons"} and {reviews} {reviews === 1 ? "review" : "reviews"}.
+        Includes overdue dates. Skipped and completed entries are excluded. Your calendar app handles repeat imports.</p>
       {plan.warnings.length > 0 && <aside className="plan-warnings" aria-label="Schedule warnings"><h2>Check your schedule</h2><ul>{plan.warnings.map((warning, index) => <li key={index}>{warning}</li>)}</ul><p>Your chosen dates have been kept.</p></aside>}
       <div className="plan-entries">{plan.entries.map((entry, index) => <article key={entry.id} tabIndex={-1} ref={(node) => { if (node) entryRefs.current.set(entry.id, node); else entryRefs.current.delete(entry.id); }} className={`plan-entry ${entry.skipped ? "skipped" : ""}`} data-testid={entry.source_attempt_id ? `plan-review-${entry.source_attempt_id}` : `plan-entry-${entry.lesson_id}`} aria-label={entry.title}>
         <div className="plan-entry-heading"><span className="path-number">{String(index + 1).padStart(2, "0")}</span><div><h2>{entry.title}</h2><p>{entry.estimated_minutes} min · {entry.source_attempt_id ? "Review session" : "Lesson and concept practice"}</p></div><span className={`badge ${entry.completed ? "teal" : ""}`}>{entry.completed ? entry.source_attempt_id ? "Review complete" : "Activity complete" : entry.skipped ? "Skipped" : "Planned"}</span></div>

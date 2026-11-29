@@ -1,3 +1,17 @@
+## CKA study calendar download
+
+The CKA Study plan exports its saved, dated lessons and reviews as all-day events. Each event uses the plan entry’s opaque UUID, so saving a new date preserves its identity. [Learner instructions](docs/CKA_COURSE.md#take-your-study-dates-to-a-calendar)
+
+```sh
+npm run typecheck
+npm run test:e2e -- --build cka-study-calendar.spec.ts first-slice.spec.ts
+env -u CLOUDFORGE_TEST_DATABASE_URL PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=services/api CLOUDFORGE_DATABASE_URL=sqlite:///work/calendar-api/default.sqlite3 CLOUDFORGE_PACKAGE_REGISTRY=work/calendar-api/registry.sqlite3 .venv/bin/python -m pytest -q services/api/tests/test_curriculum_plan.py
+```
+
+TypeScript and the isolated production build passed. All 20 Playwright checks and 38 curriculum/plan API tests passed. Chromium downloaded two calendars from a disposable learner account using Enter on the export button, including at a 390px viewport. The browser tests decoded and compared every title and date with the saved plan, checked the mutation requests and learner database contents, and covered absent, empty, saving and conflicted plans. The serializer check exercised punctuation, newlines, UTF-8 folding, UTC timestamps, leap day, daylight-saving and year boundaries. For the last representable iCalendar date (9999-12-31), the event specifies a duration of one day since the following year exceeds four digits.
+
+A separate Python read of the two downloaded files found 23 distinct UIDs in each (22 lessons and one review). “Prepare nodes for a kubeadm installation” still occupied Monday, March 10, 2025 while Tuesday was in the edit field. After Save date, its start was March 11 and its exclusive end was March 12. Both files carried UID `f2892efb-8a77-5831-83bf-920a9a7a9302@study.cloudforge.invalid`. “Review: Reason about access with Roles and bindings” retained its own UID on Monday. The skipped and completed entries were absent. Verification covered local file generation and decoding. Third-party calendar import behavior was untested.
+
 ## CI contention report
 
 The report uses GitHub's recorded runner assignments across CloudForge workflows. It separates the selected attempt's running jobs, inferred runnable gaps and browser-gate prerequisite phase. The recorded overlaps describe activity on the two named VPS runners.
