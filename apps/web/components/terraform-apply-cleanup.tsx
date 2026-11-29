@@ -1,5 +1,6 @@
 "use client";
 
+import { TerraformExerciseDisclosure } from "./terraform-exercise-disclosure";
 import { useId, useRef, useState } from "react";
 import capture from "../lib/terraform-apply-cleanup.json";
 import layout from "./terraform-module-practice.module.css";
@@ -72,13 +73,5 @@ function CleanupPredictions() {
 }
 
 export function TerraformApplyCleanup() {
-  const id = useId();
-  const [open, setOpen] = useState(false);
-  return <div className={practice.practice}>
-    <button className="button secondary" type="button" id={id} aria-expanded={open} aria-controls={id + "-panel"}
-      onClick={() => setOpen(!open)}>Which plan actually ran?</button>
-    <section id={id + "-panel"} aria-labelledby={id} hidden={!open}>
-      {open && <CleanupPredictions />}
-    </section>
-  </div>;
+  return <TerraformExerciseDisclosure title="Which plan actually ran?"><CleanupPredictions /></TerraformExerciseDisclosure>;
 }

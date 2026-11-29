@@ -152,6 +152,12 @@ Choose a prediction for each independent path, then open **Show reasoning** unde
 
 The refresh-only apply records the observation. Editing the configuration preserves the owner’s decision as the desired color. **Reset predictions** clears all choices, closes the reasoning and returns focus to the first choice. This exercise runs entirely in the local app. The built-in `terraform_data` lab manages local lifecycle data and cannot demonstrate remote drift.
 
+## Practice from a missed answer
+
+In a disposable revision 1 enrollment, open **Infrastructure as code · Domain check**, choose **Start practice**, and submit with a missed answer. Under that question, read the released explanation. Beside **Review Describe the system before changing it**, open **What actually changed at Cedar?** to practice interpreting a commit, a plan, and a partial apply. This optional exercise covers the lesson’s broader topic. Your submitted choice and score stay visible while you practice.
+
+Make a prediction and open **Show reasoning**. **Reset predictions** lets you try again. Select the exercise title again to close it and return focus to the trigger. You can also follow the ordinary review link to the lesson, then choose **Course overview → Saved practice → Open result** for the original attempt. The exercise opens with fresh choices each time. Only missed findings with a released link to a mapped lesson offer this practice.
+
 ## What each result means
 
 | Activity | Evidence | Limit |
