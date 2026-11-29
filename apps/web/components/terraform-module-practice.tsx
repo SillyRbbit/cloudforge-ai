@@ -1,5 +1,6 @@
 "use client";
 
+import { TerraformExerciseDisclosure } from "./terraform-exercise-disclosure";
 import { useId, useRef, useState } from "react";
 import capture from "../lib/terraform-module-trace.json";
 import practice from "./terraform-plan-practice.module.css";
@@ -91,13 +92,5 @@ function ModuleExercise() {
 }
 
 export function TerraformModulePractice() {
-  const id = useId();
-  const [open, setOpen] = useState(false);
-  return <div className={practice.practice}>
-    <button type="button" id={id} className="button secondary" aria-expanded={open} aria-controls={id + "-panel"}
-      onClick={() => setOpen(!open)}>Trace a Terraform module</button>
-    <section id={id + "-panel"} aria-labelledby={id} hidden={!open}>
-      {open && <ModuleExercise />}
-    </section>
-  </div>;
+  return <TerraformExerciseDisclosure title="Trace a Terraform module"><ModuleExercise /></TerraformExerciseDisclosure>;
 }
