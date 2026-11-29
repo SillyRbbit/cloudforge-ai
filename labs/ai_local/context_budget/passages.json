@@ -1,0 +1,12 @@
+{
+  "handoff-log": "The overnight engineer files the blue carbon copy in the clock drawer. The white sheet stays on the desk for the morning producer. Each sheet has room for a booth number, a time, and the initials of both engineers. If the pen leaves a faint mark on the lower sheet, rewrite the entry before separating the pages so the archive copy can be read later.",
+  "normal-transfer": "At handoff, give the brass booth key to the incoming engineer.",
+  "late-transfer": "If relief is late, seal the key in the red desk pouch.",
+  "room-tone": "Record thirty seconds of room tone before moving the microphone stand.",
+  "tone-card": "Before the stand moves, capture thirty seconds of room tone for edits.",
+  "take-slate": "Read the take number aloud immediately after the clap.",
+  "reel-desk": "Place each finished reel in the felt tray beside the talkback desk.",
+  "reel-label": "Write the take number on the reel sleeve in pencil.",
+  "lamp-check": "Test the amber cue lamp by pressing the square button once.",
+  "lamp-fault": "Record a failed cue lamp test on the violet maintenance card."
+}

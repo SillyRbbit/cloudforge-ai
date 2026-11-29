@@ -2,13 +2,16 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { request, requestJsonAttachment } from "../lib/api";
 import type { CriterionExportSelection, ObjectiveExportPreview, ObjectiveExportSelection } from "../lib/types";
 import { useSavedMutation } from "../lib/use-saved-record";
+import { CkaPortfolioEntry, readPortfolioEntry } from "./cka-portfolio-entry";
 
 export type ExportProps = { path: string; csrf: string; onSessionError: (error: unknown) => Promise<boolean> };
 
-export function ExportActions({ path, csrf, onSessionError, selection, filename }: ExportProps & {
-  selection: ObjectiveExportSelection | CriterionExportSelection; filename: string;
+export function ExportActions({ path, csrf, onSessionError, selection, filename, portfolio = false }: ExportProps & {
+  selection: ObjectiveExportSelection | CriterionExportSelection; filename: string; portfolio?: boolean;
 }) {
   const [preview, setPreview] = useState<ObjectiveExportPreview | null>(null);
+  const [entry, setEntry] = useState<ReturnType<typeof readPortfolioEntry> | null>(null);
+  const portfolioButton = useRef<HTMLButtonElement>(null);
   const [message, setMessage] = useState("");
   const action = useSavedMutation(onSessionError);
   const current = useRef(false);
@@ -19,14 +22,18 @@ export function ExportActions({ path, csrf, onSessionError, selection, filename 
     return () => { current.current = false; };
   }, []);
 
-  function openPreview() {
+  function openPreview(mode: "json" | "portfolio") {
     void action.run(async signal => {
       setMessage("");
       setPreview(null);
+      setEntry(null);
       const result = await request<ObjectiveExportPreview>(path + "/export/preview", {
         method: "POST", body: selection, csrf, signal,
       });
-      if (current.current && !signal.aborted) {
+      if (!current.current || signal.aborted) return;
+      if (mode === "portfolio") {
+        setEntry(readPortfolioEntry(result.json_text));
+      } else {
         setPreview(result);
         setMessage("Preview ready. Review the JSON before downloading.");
       }
@@ -66,7 +73,13 @@ export function ExportActions({ path, csrf, onSessionError, selection, filename 
   }
 
   return <>
-    <button className="button secondary" disabled={action.pending} onClick={openPreview}>Preview JSON</button>
+    <button className="button secondary" disabled={action.pending} onClick={() => openPreview("json")}>Preview JSON</button>
+    {portfolio && <button ref={portfolioButton} className="button secondary" aria-haspopup="dialog" disabled={action.pending}
+      onClick={() => openPreview("portfolio")}>Preview portfolio entry</button>}
+    {entry && <CkaPortfolioEntry entry={entry} onDismiss={() => {
+      setEntry(null);
+      requestAnimationFrame(() => portfolioButton.current?.focus());
+    }} />}
     <p role="status">{message}</p>
     {action.error && <p className="notice error" role="alert">{action.error}</p>}
     {preview && <>
