@@ -1,0 +1,121 @@
+{
+  "case": "a",
+  "revision": 1,
+  "ticket": "The inventory worker shows NotReady. What failed, and how will I know it recovered?",
+  "graceSeconds": 50,
+  "summary": {
+    "observedAt": "2026-11-01T10:02:02Z",
+    "name": "inventory-worker",
+    "uid": "4e82bd67-07d4-4463-8e85-b8c1c8d64001",
+    "displayStatus": "NotReady"
+  },
+  "conditions": {
+    "current": {
+      "observedAt": "2026-11-01T10:02:02Z",
+      "condition": {
+        "type": "Ready",
+        "status": "False",
+        "reason": "KubeletNotReady",
+        "lastHeartbeatTime": "2026-11-01T10:01:58Z",
+        "lastTransitionTime": "2026-11-01T10:01:58Z"
+      }
+    },
+    "archived": {
+      "observedAt": "2026-11-01T10:00:11Z",
+      "condition": {
+        "type": "Ready",
+        "status": "True",
+        "reason": "KubeletReady",
+        "lastHeartbeatTime": "2026-11-01T10:00:10Z",
+        "lastTransitionTime": "2026-11-01T10:00:00Z"
+      }
+    }
+  },
+  "leases": [
+    {
+      "observedAt": "2026-11-01T10:01:52Z",
+      "lease": {
+        "namespace": "kube-node-lease",
+        "name": "inventory-worker",
+        "ownerNodeUID": "4e82bd67-07d4-4463-8e85-b8c1c8d64001",
+        "spec": {
+          "holderIdentity": "inventory-worker",
+          "renewTime": "2026-11-01T10:01:50Z"
+        }
+      }
+    },
+    {
+      "observedAt": "2026-11-01T10:02:02Z",
+      "lease": {
+        "namespace": "kube-node-lease",
+        "name": "inventory-worker",
+        "ownerNodeUID": "4e82bd67-07d4-4463-8e85-b8c1c8d64001",
+        "spec": {
+          "holderIdentity": "inventory-worker",
+          "renewTime": "2026-11-01T10:02:00Z"
+        }
+      }
+    }
+  ],
+  "kubelet": {
+    "observedAt": "2026-11-01T10:02:02Z",
+    "host": "inventory-worker",
+    "unit": "kubelet.service",
+    "state": "active",
+    "configuredCRI": "unix:///run/containerd/containerd.sock",
+    "journal": {
+      "at": "2026-11-01T10:01:58Z",
+      "message": "Runtime status check failed: dial unix:///run/containerd/containerd.sock: connection refused"
+    }
+  },
+  "runtime": {
+    "observedAt": "2026-11-01T10:02:02Z",
+    "host": "inventory-worker",
+    "unit": "containerd.service",
+    "endpoint": "unix:///run/containerd/containerd.sock",
+    "state": "inactive (stopped)",
+    "criStatus": "connection refused"
+  },
+  "followUp": [
+    {
+      "observedAt": "2026-11-01T10:03:02Z",
+      "nodeUID": "4e82bd67-07d4-4463-8e85-b8c1c8d64001",
+      "ready": {
+        "type": "Ready",
+        "status": "True",
+        "reason": "KubeletReady",
+        "lastHeartbeatTime": "2026-11-01T10:02:57Z",
+        "lastTransitionTime": "2026-11-01T10:02:57Z"
+      },
+      "lease": {
+        "namespace": "kube-node-lease",
+        "name": "inventory-worker",
+        "ownerNodeUID": "4e82bd67-07d4-4463-8e85-b8c1c8d64001",
+        "spec": {
+          "holderIdentity": "inventory-worker",
+          "renewTime": "2026-11-01T10:03:00Z"
+        }
+      }
+    },
+    {
+      "observedAt": "2026-11-01T10:03:12Z",
+      "nodeUID": "4e82bd67-07d4-4463-8e85-b8c1c8d64001",
+      "ready": {
+        "type": "Ready",
+        "status": "True",
+        "reason": "KubeletReady",
+        "lastHeartbeatTime": "2026-11-01T10:02:57Z",
+        "lastTransitionTime": "2026-11-01T10:02:57Z"
+      },
+      "lease": {
+        "namespace": "kube-node-lease",
+        "name": "inventory-worker",
+        "ownerNodeUID": "4e82bd67-07d4-4463-8e85-b8c1c8d64001",
+        "spec": {
+          "holderIdentity": "inventory-worker",
+          "renewTime": "2026-11-01T10:03:10Z"
+        }
+      }
+    }
+  ]
+}
