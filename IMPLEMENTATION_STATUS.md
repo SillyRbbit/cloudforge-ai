@@ -12,6 +12,24 @@ TypeScript and the isolated production build passed. All 20 Playwright checks an
 
 A separate Python read of the two downloaded files found 23 distinct UIDs in each (22 lessons and one review). “Prepare nodes for a kubeadm installation” still occupied Monday, March 10, 2025 while Tuesday was in the edit field. After Save date, its start was March 11 and its exclusive end was March 12. Both files carried UID `f2892efb-8a77-5831-83bf-920a9a7a9302@study.cloudforge.invalid`. “Review: Reason about access with Roles and bindings” retained its own UID on Monday. The skipped and completed entries were absent. Verification covered local file generation and decoding. Third-party calendar import behavior was untested.
 
+### Certification Library keyboard focus on PR #123
+
+In the [failed Mac job](https://github.com/SillyRbbit/cloudforge-ai/actions/runs/46271710644/job/141376424199), both device traces show a same-document `page.goto` from `#dashboard` to `#certifications`. The library heading rendered, but Playwright reported it inactive for ten seconds. The retained snapshots identify the assertion target and omit the active element. GitHub tested merge commit `d35b097`, whose parents were main `019a827` and PR head `620a74f`. The catalog, shell routing and failing spec were identical on those two parents.
+
+Both original cases passed locally at each parent. Twelve additional instrumented cases on the PR head passed under ordinary scheduling. Holding the sign-in dashboard’s pending animation frame until the library mounted reproduced the same focus failure on both parents. The active element changed from `h1#certification-library-title` to `main#main-content` while the document retained focus. The dashboard callback used the shared main ref after navigation. This establishes an application race independent of the calendar feature. The CI trace does not establish the exact frame timing or the historical active element. The CI Mac used the dedicated runner account and the full first shard; local runs used isolated production Chromium under the interactive account.
+
+The hash navigation handler now cancels the outgoing view’s pending focus frame when accepting a new route. The regression opens the catalog with Enter, advances the controlled browser clock, verifies heading focus, opens a course, returns with Back and checks that Tab reaches search. The original desktop/mobile focus assertion remains and records the actual element and document focus on a future failure.
+
+```sh
+npm run test:e2e -- --build certification-library.spec.ts -g 'search and provider filters'
+npm run test:e2e -- --build certification-library.spec.ts -g 'pending dashboard frame'
+npm run test:e2e -- --build certification-library.spec.ts -g 'pending dashboard frame|search and provider filters' --repeat-each=3
+npm run test:e2e -- --build certification-library.spec.ts cka-study-calendar.spec.ts
+npm run typecheck
+```
+
+The keyboard regression failed at the post-frame focus assertion before the correction. Against integrated main `f64e5d2`, all nine repeated cases passed and the heading kept focus. All eight tests across the complete two specs passed, as did the production build and TypeScript. An independent read of the two downloaded files found the same 23 event UIDs. The kubeadm lesson exported March 10, 2025 with the Tuesday edit unsaved and March 11 after Save date. Its UID was `81629ec6-fae1-58e5-ba87-a594de90cbca@study.cloudforge.invalid` in both synthetic downloads.
+
 ## CI contention report
 
 The report uses GitHub's recorded runner assignments across CloudForge workflows. It separates the selected attempt's running jobs, inferred runnable gaps and browser-gate prerequisite phase. The recorded overlaps describe activity on the two named VPS runners.
