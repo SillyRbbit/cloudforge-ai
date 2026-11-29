@@ -2117,3 +2117,13 @@ PYTHONPATH=services/api .venv/bin/python -m pytest -q -o addopts= --tb=short tes
 ```
 
 The first suite passed 46 tests with one skip for the opt-in PostgreSQL roundtrip and a Starlette test-client deprecation warning. The second suite passed 15 tests, including that roundtrip against disposable PostgreSQL databases. Faults injected into restored SQLite copies made the command exit 1 at the expected check after the grade and draft had passed. A replacement active session or changed activity failed the coach API check, a moved or deleted block failed the study-plan API check, and a changed stored scope failed the session identity check. Two synthetic response fixtures confirmed a session or plan revision change on the second GET also fails its respective check.
+
+## Offline course release comparison · 2026-11-28
+
+Ran `.venv/bin/python -m scripts.compare_course_releases microsoft ai-103 2026-04-16 1 3` and its `--json` form against the checked-in bundles. Revision 1 had 5 activities and revision 3 had 116. The report identified 111 additions, zero removals and zero semantic changes to retained activities. Independent JSON reads of the two descriptors confirmed that `group-01` is absent from revision 1 and is a lesson at index zero of revision 3's 21-lesson study path. Both manifest digests matched the checked-in review records. The Terraform command with `hashicorp terraform-associate 004 1 1` exited zero and reported no changes.
+
+```sh
+PYTHONPATH=services/api .venv/bin/python -m pytest -q -o addopts= --tb=short services/api/tests/test_compare_course_releases.py services/api/tests/test_package_validation.py services/api/tests/test_package_store.py services/api/tests/test_package_catalog.py
+```
+
+All 78 tests passed with one existing Starlette test-client deprecation warning. Focused synthetic cases covered public and private changes, adds/removals, set reordering, ordered study paths and prerequisite lessons, source repins, identity mismatches, invalid grading, unsupported descriptors and missing assets. The real comparison produced identical JSON on repeat, preserved package bytes and file modification times, and created no files in a disposable directory with explicit learner and registry paths. These checks exercise local checked-in content. They supply no publication approval or installed-registry state.
