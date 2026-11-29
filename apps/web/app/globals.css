@@ -264,6 +264,11 @@ select{font:inherit;color:var(--text);background:var(--side);border:1px solid va
 .course-evidence dt { color: var(--muted); font-size: 12px; }
 .course-evidence dd { margin: 0; font-size: 21px; font-weight: 650; }
 .course-syllabus { margin: 30px 0; }
+.study-record { list-style: none; padding: 0; }
+.study-record > li { padding: 12px 0; border-bottom: 1px solid var(--line); }
+.study-record > li > a { font-weight: 600; }
+.study-record ul { margin: 6px 0 0; padding-inline-start: 24px; }
+.study-record ul li { padding: 4px 0; }
 .course-syllabus .section-title { flex-wrap: wrap; gap: 8px; }
 .course-domain { margin: 14px 0; padding: 18px 22px; border: 1px solid var(--line); border-radius: 8px; }
 .course-domain header,.course-domain li,.course-finals li { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; }
