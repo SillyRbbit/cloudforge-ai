@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { expect, test } from './coach-fixture';
+import type { EnrollmentStudyPlan } from '../../apps/web/lib/types';
 import { learnerDigest } from './doctor-report-fixture';
 import { exerciseIacEvidence, openFreshIacEvidence } from './terraform-iac-evidence';
 import { calendarAction, downloadStudyCalendar } from './terraform-study-calendar';
@@ -541,6 +542,9 @@ for (const mobile of [false, true]) {
           ];
           const enrollmentId = base.split('/').at(-1)!;
           const initialUids = await downloadStudyCalendar(page, info, 'saved-lesson-and-assessment', scheduled(firstDate), enrollmentId);
+          const savedEntries: EnrollmentStudyPlan['entries'] = initialPlan.entries;
+          expect(initialUids).toEqual(Object.fromEntries(savedEntries.map(entry =>
+            [entry.lesson_id, 'cloudforge-study-' + encodeURIComponent(entry.id) + '@cloudforge.local'])));
           expect(learnerDigest(databasePath)).toEqual(originalState);
           await plan(page).getByLabel('Lesson to schedule').selectOption(first.id);
           await plan(page).getByLabel('Study date', { exact: true }).fill(replacementDate);

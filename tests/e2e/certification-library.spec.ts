@@ -11,6 +11,25 @@ function install(registry: string, revision: number) {
 const article = (page: Page, title: string) => page.getByRole('article', { name: title, exact: true });
 const heading = (page: Page) => page.getByRole('heading', { name: 'CloudForge Certification Library', exact: true });
 
+test('library heading keeps focus across a pending dashboard frame and a return visit', { tag: '@restart-web' }, async ({ page, coachApp }) => {
+  // Hold the post-sign-in dashboard frame until the library has claimed focus.
+  await page.clock.install({ time: new Date('2026-09-14T12:00:00Z') });
+  await page.clock.pauseAt(new Date('2026-09-14T12:00:05Z'));
+  await setupOwner(page, coachApp.url);
+  await page.getByRole('link', { name: 'Certification catalog', exact: true }).press('Enter');
+  await expect(heading(page)).toBeFocused();
+  await page.clock.runFor(32);
+  await expect(heading(page)).toBeFocused();
+  await page.clock.resume();
+
+  await page.getByRole('link', { name: 'Course overview', exact: true }).press('Enter');
+  await expect(page).toHaveURL(/#enrollments\//);
+  await page.goBack();
+  await expect(heading(page)).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('searchbox', { name: 'Search certifications' })).toBeFocused();
+});
+
 for (const mobile of [false, true]) {
   test.describe(mobile ? 'mobile certification library' : 'desktop certification library', () => {
     test.use(mobile ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, userAgent: devices['Pixel 7'].userAgent }
@@ -32,7 +51,16 @@ for (const mobile of [false, true]) {
           if (request.url().includes('/api/v1/') && !['GET', 'HEAD'].includes(request.method())) requests.push(request.method() + ' ' + request.url());
         });
         await page.goto(coachApp.url + '/#certifications');
-        await expect(heading(page)).toBeFocused();
+        try {
+          await expect(heading(page)).toBeFocused();
+        } catch (error) {
+          // The trace marks the assertion target even when a different element holds focus.
+          const focus = await page.evaluate(() => ({
+            tag: document.activeElement?.tagName, id: document.activeElement?.id, documentFocused: document.hasFocus(),
+          }));
+          await testInfo.attach('catalog-focus', { body: JSON.stringify(focus), contentType: 'application/json' });
+          throw error;
+        }
         await expect(page.getByRole('article')).toHaveCount(6);
         await expect(page.getByRole('status')).toHaveText('6 of 6 certifications');
         await expect(article(page, cka.title).getByText('Enrolled', { exact: true })).toBeVisible();
