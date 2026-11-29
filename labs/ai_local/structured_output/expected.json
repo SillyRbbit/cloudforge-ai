@@ -1,0 +1,8 @@
+{
+  "corrected-booth": {"booth_id": "B-21", "symptom": "hum", "ticket_id": "T-410"},
+  "no-ticket": {"booth_id": "B-06", "symptom": "silence", "ticket_id": null},
+  "control-booth": {"booth_id": "B-08", "symptom": "clicks", "ticket_id": "T-293"},
+  "numbered-door": {"booth_id": "B-03", "symptom": "silence", "ticket_id": "T-512"},
+  "desk-slip": {"booth_id": null, "symptom": "hum", "ticket_id": "T-604"},
+  "untriaged": {"booth_id": "B-30", "symptom": null, "ticket_id": "T-075"}
+}
