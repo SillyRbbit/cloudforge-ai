@@ -1,0 +1,38 @@
+{
+  "id": "inventory-a",
+  "revision": 1,
+  "ticket": "The inventory API is busy, but the Deployment is still at three replicas.",
+  "authorization": "You may set the HPA maximum to five if it is lower, or add a 250m CPU request to the API template if missing. Preserve the 50% target and every other setting.",
+  "initial": {
+    "sampleEnd": "2026-11-28T10:00:00Z",
+    "hpaSpec": {"scaleTargetRef": {"apiVersion": "apps/v1", "kind": "Deployment", "name": "inventory-api"}, "minReplicas": 1, "maxReplicas": 3, "metrics": [{"type": "Resource", "resource": {"name": "cpu", "target": {"type": "Utilization", "averageUtilization": 50}}}]},
+    "hpaStatus": {"currentReplicas": 3, "desiredReplicas": 3, "conditions": [{"type": "ScalingActive", "status": "True", "reason": "ValidMetricFound"}, {"type": "ScalingLimited", "status": "True", "reason": "TooManyReplicas"}], "currentMetrics": [{"type": "Resource", "resource": {"name": "cpu", "current": {"averageUtilization": 80, "averageValue": "200m"}}}]},
+    "deployment": {"name": "inventory-api", "spec": {"replicas": 3, "template": {"spec": {"containers": [{"name": "api", "resources": {"requests": {"cpu": "250m"}}}]}}}, "status": {"readyReplicas": 3}},
+    "pods": [
+      {"name": "inventory-api-6d9f57c48-4mc2t", "Ready": "True", "spec": {"containers": [{"name": "api", "resources": {"requests": {"cpu": "250m"}}}]}},
+      {"name": "inventory-api-6d9f57c48-7pk9n", "Ready": "True", "spec": {"containers": [{"name": "api", "resources": {"requests": {"cpu": "250m"}}}]}},
+      {"name": "inventory-api-6d9f57c48-v8rd6", "Ready": "True", "spec": {"containers": [{"name": "api", "resources": {"requests": {"cpu": "250m"}}}]}}
+    ],
+    "samples": [
+      {"name": "inventory-api-6d9f57c48-4mc2t", "timestamp": "2026-11-28T10:00:00Z", "window": "30s", "containers": [{"name": "api", "usage": {"cpu": "200m"}}]},
+      {"name": "inventory-api-6d9f57c48-7pk9n", "timestamp": "2026-11-28T10:00:00Z", "window": "30s", "containers": [{"name": "api", "usage": {"cpu": "200m"}}]},
+      {"name": "inventory-api-6d9f57c48-v8rd6", "timestamp": "2026-11-28T10:00:00Z", "window": "30s", "containers": [{"name": "api", "usage": {"cpu": "200m"}}]}
+    ]
+  },
+  "followUp": {
+    "sampleEnd": "2026-11-28T10:30:00Z",
+    "hpaSpec": {"scaleTargetRef": {"apiVersion": "apps/v1", "kind": "Deployment", "name": "inventory-api"}, "minReplicas": 1, "maxReplicas": 5, "metrics": [{"type": "Resource", "resource": {"name": "cpu", "target": {"type": "Utilization", "averageUtilization": 50}}}]},
+    "hpaStatus": {"currentReplicas": 3, "desiredReplicas": 5, "conditions": [{"type": "ScalingActive", "status": "True", "reason": "ValidMetricFound"}, {"type": "ScalingLimited", "status": "False", "reason": "DesiredWithinRange"}], "currentMetrics": [{"type": "Resource", "resource": {"name": "cpu", "current": {"averageUtilization": 80, "averageValue": "200m"}}}]},
+    "deployment": {"name": "inventory-api", "spec": {"replicas": 5, "template": {"spec": {"containers": [{"name": "api", "resources": {"requests": {"cpu": "250m"}}}]}}}, "status": {"readyReplicas": 3}},
+    "pods": [
+      {"name": "inventory-api-6d9f57c48-4mc2t", "Ready": "True", "spec": {"containers": [{"name": "api", "resources": {"requests": {"cpu": "250m"}}}]}},
+      {"name": "inventory-api-6d9f57c48-7pk9n", "Ready": "True", "spec": {"containers": [{"name": "api", "resources": {"requests": {"cpu": "250m"}}}]}},
+      {"name": "inventory-api-6d9f57c48-v8rd6", "Ready": "True", "spec": {"containers": [{"name": "api", "resources": {"requests": {"cpu": "250m"}}}]}}
+    ],
+    "samples": [
+      {"name": "inventory-api-6d9f57c48-4mc2t", "timestamp": "2026-11-28T10:30:00Z", "window": "30s", "containers": [{"name": "api", "usage": {"cpu": "200m"}}]},
+      {"name": "inventory-api-6d9f57c48-7pk9n", "timestamp": "2026-11-28T10:30:00Z", "window": "30s", "containers": [{"name": "api", "usage": {"cpu": "200m"}}]},
+      {"name": "inventory-api-6d9f57c48-v8rd6", "timestamp": "2026-11-28T10:30:00Z", "window": "30s", "containers": [{"name": "api", "usage": {"cpu": "200m"}}]}
+    ]
+  }
+}

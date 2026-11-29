@@ -1,0 +1,22 @@
+{
+  "terraformVersion": "1.6.6",
+  "plan": {
+    "address": "terraform_data.release",
+    "change": {
+      "actions": [
+        "create"
+      ],
+      "after": {
+        "input": "blue"
+      },
+      "after_unknown": {
+        "id": true,
+        "output": true
+      }
+    }
+  },
+  "applySummary": "Apply complete! Resources: 1 added, 0 changed, 0 destroyed.",
+  "rootOutput": "label = \"blue\"",
+  "stateList": "terraform_data.release",
+  "stateShow": "# terraform_data.release:\nid               = \"[ID elided]\""
+}

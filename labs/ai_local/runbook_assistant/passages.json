@@ -1,0 +1,66 @@
+[
+  {
+    "id": "P01",
+    "title": "Interrupted recording tallies",
+    "sentences": [
+      "Count each interrupted recording in the shift tally."
+    ]
+  },
+  {
+    "id": "P02",
+    "title": "Blue divider checkpoint",
+    "sentences": [
+      "To resume an interrupted recording, align the playback marker with the last saved timestamp."
+    ]
+  },
+  {
+    "id": "P03",
+    "title": "Supply survey",
+    "sentences": [
+      "Count each faded label and record whether the crew plans to replace it."
+    ]
+  },
+  {
+    "id": "P04",
+    "title": "Replace a faded label",
+    "sentences": [
+      "Print a label from the tray ledger and attach it over the faded strip."
+    ]
+  },
+  {
+    "id": "P05",
+    "title": "Spare cartridge orders",
+    "sentences": [
+      "Order a reference tone cartridge for each booth that needs to calibrate its meter."
+    ]
+  },
+  {
+    "id": "P06",
+    "title": "Calibrate with the reference tone",
+    "sentences": [
+      "Play the reference tone and adjust the meter until it reads zero."
+    ]
+  },
+  {
+    "id": "P07",
+    "title": "Humidity log",
+    "sentences": [
+      "Log the humidity alarm in the blue incident ledger."
+    ]
+  },
+  {
+    "id": "P08",
+    "title": "Night coordinator",
+    "sentences": [
+      "Notify the night coordinator when a humidity alarm sounds."
+    ]
+  },
+  {
+    "id": "P09",
+    "title": "Ticket review",
+    "sentences": [
+      "File a disputed tray ticket in the white review pocket.",
+      "At close, leave the white pocket in the booth."
+    ]
+  }
+]

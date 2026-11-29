@@ -1,0 +1,22 @@
+{
+  "terraformVersion": "1.6.6",
+  "address": "terraform_data.release",
+  "plans": {
+    "automatic": {
+      "command": "terraform plan",
+      "input": "green"
+    },
+    "explicitFile": {
+      "command": "terraform plan -var-file=release.tfvars",
+      "input": "gold"
+    },
+    "valueLast": {
+      "command": "terraform plan -var-file=release.tfvars -var='label=blue'",
+      "input": "blue"
+    },
+    "fileLast": {
+      "command": "terraform plan -var='label=blue' -var-file=release.tfvars",
+      "input": "gold"
+    }
+  }
+}

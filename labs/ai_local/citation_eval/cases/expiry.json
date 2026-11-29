@@ -1,0 +1,13 @@
+{
+  "id": "expiry",
+  "A": {
+    "claims": {
+      "days": [
+        "R2"
+      ]
+    }
+  },
+  "B": {
+    "abstain": true
+  }
+}

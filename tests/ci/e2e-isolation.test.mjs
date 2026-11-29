@@ -7,6 +7,7 @@ import { join, resolve } from 'node:path';
 import test from 'node:test';
 import { configureBuild, options, prepareWeb, testEnvironment } from '../../scripts/e2e/workspace.mjs';
 import { launch } from './e2e-harness.mjs';
+import { stopGroup } from '../../scripts/test-e2e.mjs';
 
 function scratch(t) {
   const dir = mkdtempSync(join(tmpdir(), 'cf-isolation-check-'));
@@ -82,6 +83,30 @@ test('both frozen rewrite manifests must match before rebinding', t => {
   configureBuild(dir, 'http://127.0.0.1:49000', true);
   for (const name of ['routes-manifest.json', 'required-server-files.json', 'required-server-files.js'])
     assert.match(readFileSync(join(dist, name), 'utf8'), /127\.0\.0\.1:49000\/v1/);
+});
+
+test('cleanup waits through a denied group probe until the child is reaped', async t => {
+  const signals = [];
+  t.mock.method(process, 'kill', (id, signal) => {
+    assert.equal(id, -23456);
+    signals.push(signal);
+    if (signal === 'SIGTERM') return true;
+    assert.equal(signal, 0);
+    const code = signals.length === 2 ? 'EPERM' : 'ESRCH';
+    throw Object.assign(new Error('kill ' + code), { code });
+  });
+  await stopGroup(23456);
+  assert.deepEqual(signals, ['SIGTERM', 0, 0]);
+});
+
+test('cleanup reports a permission failure when the group persists', async t => {
+  const denied = Object.assign(new Error('kill EPERM'), { code: 'EPERM' });
+  t.mock.method(process, 'kill', (id, signal) => {
+    assert.equal(id, -23456);
+    assert.ok(signal === 'SIGTERM' || signal === 0);
+    throw denied;
+  });
+  await assert.rejects(stopGroup(23456), { message: /SIGTERM.*23456.*EPERM/, cause: denied });
 });
 
 test('occupied explicit ports leave the existing listener running and untouched', async t => {
