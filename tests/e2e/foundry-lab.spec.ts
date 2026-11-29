@@ -42,6 +42,13 @@ for (const mobile of [false, true]) {
           await expect(preflight).toContainText('gpt-4.1-mini');
           await expect(preflight).toContainText('$0.00144 USD');
           await expect(preflight).toContainText('Cleanup scope');
+          const setup = page.getByRole('region', { name: 'Set up Azure before starting the timer' });
+          await expect(setup).toContainText('az provider show');
+          await expect(setup).toContainText('az cognitiveservices model list --location eastus2');
+          await expect(setup).toContainText('OpenAI.GlobalStandard.gpt4.1-mini');
+          await expect(setup).toContainText('az cognitiveservices usage list --location eastus2');
+          await setup.getByText('How to register if the result is NotRegistered').click();
+          await expect(setup.getByText('az provider register --namespace Microsoft.CognitiveServices --wait')).toBeVisible();
           const live = page.getByRole('radio', { name: 'Live Azure lab', exact: true });
           await expect(live).not.toBeChecked();
           await live.check();

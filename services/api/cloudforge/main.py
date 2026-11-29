@@ -8,12 +8,13 @@ import time
 import uuid
 from contextlib import contextmanager
 from datetime import datetime, timezone
+from pathlib import Path
 
 from argon2 import PasswordHasher, Type
 from argon2.exceptions import InvalidHashError, VerificationError
 from fastapi import FastAPI, Query, Request, Response
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, PlainTextResponse
 from sqlalchemy import delete, select
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.orm import Session, defer
@@ -461,6 +462,21 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
                     "attempt_count": len(closed), "active_attempt_id": active.id if active else None,
                 })
             return {"lessons": summaries}
+
+    @api.get("/v1/cka/snapshots/{lab_id}/walkthrough", response_class=PlainTextResponse)
+    def snapshot_walkthrough(lab_id: str, request: Request):
+        with Session(api.state.engine) as db:
+            request_cka_enrollment(db, request)
+        if lab_id not in {"third-replica", "pod-startup", "nodeport-local"}:
+            raise APIError(404, "unknown_snapshot", "This snapshot exercise is unavailable.")
+        path = Path(__file__).resolve().parents[3] / "labs/cka-local" / lab_id / "README.md"
+        # Publish only the instructions between these headings. The next section reviews the fixtures.
+        source = path.read_text(encoding="utf-8")
+        _, start, rest = source.partition("\n## Walkthrough\n")
+        instructions, end, _ = rest.partition("\n## Fixture review\n")
+        if not start or not end:
+            raise APIError(404, "missing_walkthrough", "The learner walkthrough is unavailable.")
+        return source.splitlines()[0].removeprefix("# ") + "\n\n" + instructions.strip() + "\n"
 
     @api.get("/v1/lessons/{lesson_id}", response_model=LessonResponse)
     def lesson_detail(lesson_id: str, request: Request):

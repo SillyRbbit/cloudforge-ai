@@ -5,6 +5,7 @@ import { join, resolve } from 'node:path';
 import { expect, test } from './coach-fixture';
 import { learnerDigest } from './doctor-report-fixture';
 import { exerciseIacEvidence, openFreshIacEvidence } from './terraform-iac-evidence';
+import { calendarAction, downloadStudyCalendar } from './terraform-study-calendar';
 import { account, seedPolicyRepair, setupOwner } from './learner-fixture';
 
 const edition = resolve('packages/certifications/hashicorp/terraform-associate/004');
@@ -351,6 +352,195 @@ for (const mobile of [false, true]) {
           expect(await read(planPath)).toEqual(changed);
           expect(frozen(await read(formPath(base, result)))).toEqual(frozen(result));
         });
+
+      test('removes only explicitly selected dates and refreshes a stale removal from a second real tab',
+        { tag: '@restart-web' }, async ({ page, context, coachApp }, info) => {
+          test.setTimeout(120_000);
+          expect(Boolean(process.env.CLOUDFORGE_TEST_BUILT_WEB_DIR), 'Use the isolated production frontend').toBe(true);
+          const { url, databasePath, packageRegistryPath } = coachApp;
+          install(packageRegistryPath);
+          await setupOwner(page, url);
+          await link(page, 'Certification catalog').click();
+          const course = manifest();
+          const base = await enroll(page, course.title);
+          const { read } = account(page, url);
+          const progress = await read(base + '/progress');
+          const lesson = (id: string): Lesson => progress.lessons.find((item: Lesson) => item.id === id);
+          const first = lesson('iac-foundations'), second = lesson('state-model'), domain = lesson('check-iac');
+          const firstDate = '2027-03-14', assessmentDate = '2027-03-20', replacementDate = '2027-11-07';
+          const planPath = base + '/study-plan';
+          const plan = (tab: Page) => tab.getByRole('region', { name: 'Course study plan', exact: true });
+          const selectedDate = (tab: Page) => plan(tab).getByRole('region', { name: 'Selected saved study date', exact: true });
+          const removeButton = (tab: Page) => plan(tab).getByRole('button', { name: 'Remove study date', exact: true });
+          const rows = page.locator('.study-record > li');
+          const row = (item: Lesson) => rows.filter({ has: link(page, item.title) });
+          const entry = link(page, 'My Terraform study record'), overview = link(page, 'Course overview');
+          await expect(plan(page).getByText('No lessons scheduled.', { exact: true })).toBeVisible();
+          await expect(calendarAction(page)).toHaveCount(0);
+          await saveStudyDate(page, base, first.id, firstDate);
+          const initialPlan = await saveStudyDate(page, base, domain.id, assessmentDate);
+          expect(initialPlan.entries).toHaveLength(2);
+          await openLesson(page, url, base, first);
+          await button(page, 'Mark as studied').click();
+          await expect(button(page, 'Mark as unread')).toBeVisible();
+          await openLesson(page, url, base, domain);
+          const result = await submit(page, base, await start(page, base), 0);
+          await openLesson(page, url, base, second);
+          const active = await start(page, base);
+          const chosen = await answer(page, active.questions[0], course, true);
+          await button(page, 'Save answers').click();
+          await expect(page.getByRole('status')).toHaveText('Answers saved to your account.');
+          const partial = await read(formPath(base, active));
+          await overview.click();
+          await expect(plan(page).getByRole('link', { name: first.title, exact: true })).toBeVisible();
+          const originalState = learnerDigest(databasePath);
+          const writes: string[] = [];
+          page.on('request', request => {
+            if (!['GET', 'HEAD'].includes(request.method())) writes.push(request.method() + ' ' + new URL(request.url()).pathname);
+          });
+
+          async function viewRecord(dates: Record<string, string>) {
+            const before = learnerDigest(databasePath);
+            writes.length = 0;
+            await entry.click();
+            await expect(rows).toHaveCount(24);
+            await expect(rows.filter({ hasText: 'Scheduled for' })).toHaveCount(Object.keys(dates).length);
+            for (const item of [first, domain]) {
+              if (dates[item.id]) await expect(row(item).locator(`time[datetime="${dates[item.id]}"]`)).toBeVisible();
+              else await expect(row(item)).not.toContainText('Scheduled for');
+            }
+            await expect(row(first)).toContainText('Marked studied');
+            await expect(row(domain).getByRole('link', { name: 'Attempt 1 · Submitted · 0 / 2' })).toHaveAttribute('href', '#' + formPath(base, result).slice(1));
+            await expect(row(second).getByRole('link', { name: 'Resume practice · Attempt 1' })).toHaveAttribute('href', '#' + formPath(base, active).slice(1));
+            await expect(row(second).locator(`time[datetime="${active.deadline_at}"]`)).toBeVisible();
+            expect(writes).toEqual([]);
+            expect(learnerDigest(databasePath)).toEqual(before);
+          }
+
+          async function remove(tab: Page, id: string, revision: number, status = 200) {
+            await plan(tab).getByLabel('Lesson to schedule').selectOption(id);
+            const pending = tab.waitForResponse(response => new URL(response.url()).pathname === '/api/v1' + planPath + '/lessons/' + id
+              && response.request().method() === 'DELETE');
+            await removeButton(tab).press('Enter');
+            const response = await pending;
+            expect(response.status()).toBe(status);
+            expect(new URL(response.url()).searchParams.get('revision')).toBe(String(revision));
+            return response.json();
+          }
+
+          const scheduled = (firstDay: string | null) => [
+            ...(firstDay ? [{ ...first, date: firstDay }] : []), { ...domain, date: assessmentDate },
+          ];
+          const enrollmentId = base.split('/').at(-1)!;
+          const initialUids = await downloadStudyCalendar(page, info, 'saved-lesson-and-assessment', scheduled(firstDate), enrollmentId);
+          expect(learnerDigest(databasePath)).toEqual(originalState);
+          await plan(page).getByLabel('Lesson to schedule').selectOption(first.id);
+          await plan(page).getByLabel('Study date', { exact: true }).fill(replacementDate);
+          await expect(plan(page).getByRole('button', { name: 'Save study date', exact: true })).toBeEnabled();
+          await downloadStudyCalendar(page, info, 'calendar-excludes-draft', scheduled(firstDate), enrollmentId, initialUids);
+          await expect(plan(page).getByLabel('Study date', { exact: true })).toHaveValue(replacementDate);
+          await expect(plan(page).getByRole('button', { name: 'Save study date', exact: true })).toBeEnabled();
+          await expect(page.getByRole('dialog')).toHaveCount(0);
+          expect(learnerDigest(databasePath)).toEqual(originalState);
+          expect(writes).toEqual([]);
+          const calendarImage = info.outputPath('study-calendar-with-unsaved-draft.png');
+          await plan(page).screenshot({ path: calendarImage });
+          await info.attach('study-calendar-with-unsaved-draft', { path: calendarImage, contentType: 'image/png' });
+          expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+
+          // Editing a field, changing selection and navigating never remove a saved date.
+          await plan(page).getByLabel('Lesson to schedule').selectOption(first.id);
+          await expect(selectedDate(page)).toContainText(first.title);
+          await expect(selectedDate(page).locator('time')).toHaveAttribute('datetime', firstDate);
+          await plan(page).getByLabel('Study date', { exact: true }).fill('');
+          await expect(selectedDate(page).locator('time')).toHaveAttribute('datetime', firstDate);
+          await expect(plan(page).getByRole('button', { name: 'Save study date', exact: true })).toBeDisabled();
+          await plan(page).getByLabel('Lesson to schedule').selectOption('provider-boundaries');
+          await expect(removeButton(page)).toHaveCount(0);
+          await plan(page).getByLabel('Lesson to schedule').selectOption(domain.id);
+          await expect(selectedDate(page).locator('time')).toHaveAttribute('datetime', assessmentDate);
+          await plan(page).getByLabel('Study date', { exact: true }).fill('');
+          expect(writes).toEqual([]);
+          await viewRecord({ [first.id]: firstDate, [domain.id]: assessmentDate });
+          expect(await read(planPath)).toEqual(initialPlan);
+          expect(learnerDigest(databasePath)).toEqual(originalState);
+          await overview.click();
+          await plan(page).getByLabel('Lesson to schedule').selectOption(first.id);
+          const dateInput = plan(page).getByLabel('Study date', { exact: true });
+          await expect(dateInput).toHaveValue(firstDate);
+          await expect(plan(page).getByRole('button', { name: 'Save study date', exact: true })).toBeDisabled();
+          await dateInput.focus();
+          // Chromium may tab through the native date segments/calendar control
+          // before leaving the input. The next outside control must be Remove.
+          const removeFocused = () => removeButton(page).evaluate(element => element === document.activeElement);
+          for (let tab = 0; tab < 5 && !(await removeFocused()); tab++) {
+            await page.keyboard.press('Tab');
+            if (!(await removeFocused())) await expect(dateInput).toBeFocused();
+          }
+          await expect(removeButton(page)).toBeFocused();
+          await expect(removeButton(page)).toHaveAccessibleDescription(`Saved study date for ${first.title}: Mar 14, 2027.`);
+          const removed = await remove(page, first.id, initialPlan.revision);
+          expect(removed).toMatchObject({ revision: initialPlan.revision + 1, entries: [initialPlan.entries.find((item: { lesson_id: string }) => item.lesson_id === domain.id)] });
+          await expect(removeButton(page)).toHaveCount(0);
+          const afterRemoval = learnerDigest(databasePath);
+          await downloadStudyCalendar(page, info, 'calendar-after-removal', scheduled(null), enrollmentId, initialUids);
+          expect(learnerDigest(databasePath)).toEqual(afterRemoval);
+          await viewRecord({ [domain.id]: assessmentDate });
+          await capture(page, info, 'study-record-one-date-removed');
+          await overview.click();
+          const restored = await saveStudyDate(page, base, first.id, firstDate);
+          expect(restored.entries).toEqual(initialPlan.entries);
+
+          const stale = await context.newPage();
+          try {
+            await stale.goto(route(url, base));
+            await plan(stale).getByLabel('Lesson to schedule').selectOption(first.id);
+            await expect(selectedDate(stale).locator('time')).toHaveAttribute('datetime', firstDate);
+            const changed = await saveStudyDate(page, base, first.id, replacementDate);
+            const afterMove = learnerDigest(databasePath);
+            await downloadStudyCalendar(page, info, 'calendar-moved-date-stable-uid', scheduled(replacementDate), enrollmentId, initialUids);
+            expect(learnerDigest(databasePath)).toEqual(afterMove);
+            await expect(selectedDate(stale).locator('time')).toHaveAttribute('datetime', firstDate);
+            const deletes: string[] = [];
+            stale.on('request', request => { if (request.method() === 'DELETE') deletes.push(request.url()); });
+            const refreshed = saved(stale, planPath, 'GET');
+            expect(await remove(stale, first.id, restored.revision, 409)).toMatchObject({ code: 'plan_revision' });
+            expect(await refreshed).toEqual(changed);
+            await expect(plan(stale).getByRole('status')).toHaveText(
+              'Study dates changed. Review the updated saved date and select Remove study date again if you still want to remove it.');
+            await expect(plan(stale).getByLabel('Study date', { exact: true })).toHaveValue(replacementDate);
+            await expect(selectedDate(stale)).toContainText(first.title);
+            await expect(selectedDate(stale).locator('time')).toHaveAttribute('datetime', replacementDate);
+            expect(deletes).toHaveLength(1); // Conflict refresh must not retry deletion automatically.
+            expect(await read(planPath)).toEqual(changed);
+            const imagePath = info.outputPath('refreshed-removal-date.png');
+            await plan(stale).screenshot({ path: imagePath });
+            await info.attach('refreshed-removal-date', { path: imagePath, contentType: 'image/png' });
+            expect(await stale.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+            const afterRetry = await remove(stale, first.id, changed.revision);
+            expect(afterRetry.entries).toEqual(removed.entries);
+            const empty = await remove(stale, domain.id, afterRetry.revision);
+            expect(empty).toMatchObject({ revision: afterRetry.revision + 1, entries: [] });
+            await expect(plan(stale).getByText('No lessons scheduled.', { exact: true })).toBeVisible();
+            await expect(removeButton(stale)).toHaveCount(0);
+            await expect(calendarAction(stale)).toHaveCount(0);
+          } finally {
+            await stale.close();
+          }
+          await page.reload();
+          await expect(plan(page).getByText('No lessons scheduled.', { exact: true })).toBeVisible();
+          await expect(calendarAction(page)).toHaveCount(0);
+          await viewRecord({});
+          expect((await read(planPath)).entries).toEqual([]);
+          expect(frozen(await read(formPath(base, result)))).toEqual(frozen(result));
+          expect(frozen(await read(formPath(base, active)))).toEqual(frozen(partial));
+          const withoutDates = (state: Record<string, string>) => Object.fromEntries(Object.entries(state).filter(([table]) => table !== 'study_plans'));
+          expect(withoutDates(learnerDigest(databasePath))).toEqual(withoutDates(originalState));
+          await capture(page, info, 'study-record-final-dates-empty');
+          await row(second).getByRole('link', { name: 'Resume practice · Attempt 1' }).click();
+          await expect(page.getByRole('radio', { name: chosen, exact: true })).toBeChecked();
+          await expect(page.locator('time')).toHaveAttribute('datetime', active.deadline_at);
+        });
     });
 
     test('study record opens each equal-score result and resumes the original active attempt',
@@ -466,17 +656,42 @@ for (const mobile of [false, true]) {
             attempts: current.attempts.map((a: Form) => a.id === active.id ? { ...a, status: 'expired', score: 1 } : a) };
           await page.route('**/api/v1' + base + '/progress', r => r.fulfill({ json: projected }));
           await link(page, 'Course overview').click();
+          const overviewPlan = page.getByRole('region', { name: 'Course study plan', exact: true });
+          await overviewPlan.getByLabel('Lesson to schedule').selectOption('iac-foundations');
+          await expect(overviewPlan.getByLabel('Study date', { exact: true })).toHaveValue(plan.entries[0].scheduled_date);
+          await expect(overviewPlan.getByRole('region', { name: 'Selected saved study date', exact: true }).locator('time'))
+            .toHaveAttribute('datetime', plan.entries[0].scheduled_date);
+          await expect(overviewPlan.getByRole('button', { name: 'Remove study date', exact: true })).toBeVisible();
+          const originalUids = await downloadStudyCalendar(page, info, 'calendar-with-synthetic-newer-offer',
+            [{ ...lessons.get('iac-foundations')!, date: plan.entries[0].scheduled_date }], base.split('/').at(-1)!);
           await entry.click();
           await expect(row('state-model').getByRole('link', { name: /Attempt 1 · Expired/ })).toHaveAttribute('href',
             '#' + formPath(base, active).slice(1));
           await expect(activeLink).toHaveCount(0);
           await expect(row('iac-foundations').locator('time')).toHaveAttribute('datetime', plan.entries[0].scheduled_date);
+          // Only public syllabus display text is projected; the saved plan and all
+          // assessment records stay real. Long UTF-8 text must unfold losslessly.
+          const syntheticTitle = 'Synthetic title: comma, semicolon; slash\\ and newline\n' + 'é漢字🌱'.repeat(24);
+          projected.lessons = current.lessons.map((lesson: Lesson) => lesson.id === 'iac-foundations' ? { ...lesson, title: syntheticTitle } : lesson);
+          await link(page, 'Course overview').click();
+          await expect(overviewPlan.getByLabel('Study date', { exact: true })).toHaveValue(plan.entries[0].scheduled_date);
+          await downloadStudyCalendar(page, info, 'calendar-synthetic-escaped-unicode-title',
+            [{ id: 'iac-foundations', title: syntheticTitle, date: plan.entries[0].scheduled_date }], base.split('/').at(-1)!, originalUids);
+          await entry.click();
+          projected.lessons = current.lessons;
           projected.course.enrolled_revision = 99;
           await page.reload();
           await expect(page.getByRole('heading', { name: 'Course link unavailable' })).toBeVisible();
           await link(page, 'Course overview').click();
           await expect(page.getByRole('heading', { name: course.title, exact: true })).toBeVisible();
           await expect(entry).toHaveCount(0);
+          await overviewPlan.getByLabel('Lesson to schedule').selectOption('iac-foundations');
+          await expect(overviewPlan.getByLabel('Study date', { exact: true })).toHaveValue(plan.entries[0].scheduled_date);
+          await expect(overviewPlan.getByRole('button', { name: 'Remove study date', exact: true })).toHaveCount(0);
+          await expect(calendarAction(page)).toHaveCount(0);
+          await expect(overviewPlan.getByRole('region', { name: 'Selected saved study date', exact: true })).toHaveCount(0);
+          expect(writes).toEqual([]);
+          expect(learnerDigest(databasePath)).toEqual(before);
         });
       });
 

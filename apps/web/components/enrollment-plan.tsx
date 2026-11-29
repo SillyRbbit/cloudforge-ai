@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { ApiError, request } from "../lib/api";
 import { useCourseDraftSave } from "../lib/course-switch";
+import { buildStudyCalendar } from "../lib/study-calendar";
 import type { EnrollmentStudyPlan } from "../lib/types";
 import { PlannedCoachBlocks } from "./ai103-course-coach";
 import { delayedClaimHref } from "./delayed-claim-review";
@@ -16,18 +17,22 @@ type Props = {
   onOpenLesson: (lessonId: string) => void;
   refreshVersion?: number;
   onDateSaved?: () => void;
+  allowSavedStudyActions?: boolean;
 };
 
 export function EnrollmentPlan(props: Props) {
   return <LessonDates key={props.enrollmentId} {...props} />;
 }
 
-function LessonDates({ enrollmentId, csrf, lessons, onDirty, onOpenLesson, refreshVersion, onDateSaved }: Props) {
+function LessonDates({ enrollmentId, csrf, lessons, onDirty, onOpenLesson, refreshVersion, onDateSaved, allowSavedStudyActions = false }: Props) {
+  const savedDateDescriptionId = useId();
+  const calendarDescriptionId = useId();
   const path = `/enrollments/${encodeURIComponent(enrollmentId)}/study-plan`;
   const [plan, setPlan] = useState<EnrollmentStudyPlan | null>(null);
   const [lessonId, setLessonId] = useState(lessons[0]?.id ?? "");
   const [editedDate, setEditedDate] = useState<string | null>(null);
   const storedDate = plan?.entries.find(entry => entry.lesson_id === lessonId)?.scheduled_date ?? "";
+  const selectedTitle = lessons.find(lesson => lesson.id === lessonId)?.title ?? lessonId;
   const date = editedDate ?? storedDate;
   const dirty = Boolean(editedDate) && editedDate !== storedDate;
   const [busy, setBusy] = useState(false);
@@ -72,6 +77,53 @@ function LessonDates({ enrollmentId, csrf, lessons, onDirty, onOpenLesson, refre
     }
   }
 
+  async function removeDate() {
+    if (!allowSavedStudyActions || !plan || !storedDate || busy) return;
+    setBusy(true);
+    setNotice("");
+    try {
+      setPlan(await request<EnrollmentStudyPlan>(`${path}/lessons/${encodeURIComponent(lessonId)}?revision=${plan.revision}`, {
+        method: "DELETE", csrf,
+      }));
+      setEditedDate(null);
+      setNotice(`Study date removed for ${selectedTitle}.`);
+      onDateSaved?.();
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 409) {
+        setPlan(null);
+        setEditedDate(null);
+        setReload(value => value + 1);
+        setNotice("Study dates changed. Review the updated saved date and select Remove study date again if you still want to remove it.");
+      } else {
+        setNotice(error instanceof Error ? error.message : "Your study date could not be removed.");
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function downloadCalendar() {
+    if (!allowSavedStudyActions || !plan?.entries.length || busy) return;
+    try {
+      const calendar = buildStudyCalendar(plan.entries, lessons);
+      const href = URL.createObjectURL(new Blob([calendar], { type: "text/calendar;charset=utf-8" }));
+      const anchor = document.createElement("a");
+      try {
+        anchor.href = href;
+        anchor.download = "terraform-associate-004-study-plan.ics";
+        anchor.hidden = true;
+        document.body.append(anchor);
+        anchor.click();
+        setNotice("Study calendar download requested.");
+      } finally {
+        anchor.remove();
+        window.setTimeout(() => URL.revokeObjectURL(href), 1000);
+      }
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Your study calendar could not be downloaded.");
+    }
+  }
+
   useCourseDraftSave(dirty && !busy && plan ? save : null);
 
   const claimReviews = plan?.claim_reviews ?? [];
@@ -100,6 +152,10 @@ function LessonDates({ enrollmentId, csrf, lessons, onDirty, onOpenLesson, refre
         </a>{" · "}<time dateTime={entry.scheduled_date}>{calendarDate(entry.scheduled_date)}</time>
       </li>)}
     </ul> : <p>No lessons scheduled.</p>)}
+    {allowSavedStudyActions && plan && plan.entries.length > 0 && <div>
+      <p id={calendarDescriptionId}>This file is a snapshot of your saved study dates. Download it again after you move or remove a date. Manage previously imported events in your calendar app.</p>
+      <button type="button" className="text-button" aria-describedby={calendarDescriptionId} disabled={busy} onClick={downloadCalendar}>Download study calendar (.ics)</button>
+    </div>}
     {claimReviews.length > 0 && <div><h3>Claim reviews</h3><ul>
       {claimReviews.map(review => <li key={review.id}>
         <a href={delayedClaimHref(enrollmentId, review.attempt_id, review.question_id, review.option_id)}>Open delayed claim review</a>
@@ -116,8 +172,12 @@ function LessonDates({ enrollmentId, csrf, lessons, onDirty, onOpenLesson, refre
         }}>{lessons.map(lesson => <option key={lesson.id} value={lesson.id}>{lesson.title}</option>)}</select></label>
         <label>Study date<input required type="date" value={date} onChange={event => { setEditedDate(event.target.value); setNotice(""); }} /></label>
       </fieldset>
-      <button className="button secondary" disabled={busy || !dirty || !plan}>Save study date</button>
+      <button type="submit" className="button secondary" disabled={busy || !dirty || !plan}>Save study date</button>
     </form>
+    {allowSavedStudyActions && plan && storedDate && <section aria-label="Selected saved study date">
+      <p id={savedDateDescriptionId}>Saved study date for <strong>{selectedTitle}</strong>: <time dateTime={storedDate}>{calendarDate(storedDate)}</time>.</p>
+      <button type="button" className="text-button" aria-describedby={savedDateDescriptionId} disabled={busy} onClick={() => void removeDate()}>Remove study date</button>
+    </section>}
     {notice && <p role="status">{notice}</p>}
     {!plan && notice && <button type="button" className="text-button" onClick={() => setReload(value => value + 1)}>Reload study dates</button>}
   </section>;
