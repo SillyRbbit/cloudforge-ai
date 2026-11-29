@@ -1,3 +1,26 @@
+## Offline tool-calling lab
+
+The [walkthrough](labs/ai_local/tool_calling/README.md) replays nine synthetic recording-booth cases with two read-only status tools. The baseline uses only the proposed result. The validated policy resolves the request, checks the allowlist and argument schema, and requires a matching successful receipt with a known status. Separate reference expectations score the completed traces.
+
+```sh
+python3 -m labs.ai_local.tool_calling --compare
+python3 -m labs.ai_local.tool_calling --case booth
+python3 -m labs.ai_local.tool_calling --case failure
+python3 -m labs.ai_local.tool_calling --case unknown-tool
+PYTHONHASHSEED=1 python3 -B -S -m labs.ai_local.tool_calling --compare --json
+PYTHONHASHSEED=2 python3 -B -S -m labs.ai_local.tool_calling --compare --json
+python3 -B -S -m unittest discover -s labs/ai_local/tool_calling -v
+```
+
+| Policy | Correct routing | Supported status claims | Correct missing-evidence handling |
+| --- | --- | --- | --- |
+| Trust proposal | 6/9 | 0/8 | 0/6 |
+| Validate and lookup | 9/9 | 2/2 | 6/6 |
+
+A direct read of the B-17 fixture confirmed `recording`. The baseline repeated the proposed `idle` value without execution. The validated path executed `get_booth_status` with `{"id":"B-17"}` and used the `ok` receipt identifying B-17 as recording. That case's supported-claim score rose from 0/1 to 1/1. For T-42, the validated call returned `unavailable` and made no status claim.
+
+All eight lab tests passed with site packages disabled. Mocked dispatch confirmed that procedure, ambiguous, malformed, wrong-record and disallowed-tool requests never reached the simulator. The two JSON runs were byte-identical across hash seeds, and the input fixture bytes and records stayed unchanged. These results cover prewritten proposals and a synthetic simulator.
+
 ## Offline evaluation release gate
 
 The [walkthrough](labs/ai_local/eval_gate/README.md) validates a single shared runbook comparison report and evaluates exact pooled coverage, per-case coverage, and retained abstention. The standalone fixtures show passing and blocked decisions at the same pooled gain.
