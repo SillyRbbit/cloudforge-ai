@@ -208,7 +208,7 @@ function EnrollmentWorkspace({ route, csrf, onSessionError, onDirty }: Controls 
         </article>)}</div></section>
         {!course.is_cka && <EnrollmentPlan enrollmentId={route.id} csrf={csrf} onDirty={onDirty} onOpenLesson={openLesson}
           refreshVersion={planVersion} onDateSaved={() => setCoachVersion(v => v + 1)} lessons={lessons.filter(l=>!l.practice_only)}
-          allowRemoveStudyDate={terraformRecord} />}
+          allowSavedStudyActions={terraformRecord} />}
         {attempts.length > 0 && <section aria-label="Saved practice" className="course-syllabus"><h2>Saved practice</h2>
           <ul className="cert-attempts">{attempts.map(a=><li key={a.id}><span>{lessons.find(l=>l.id===a.lesson_id)?.title ?? a.lesson_id}
             {" · "}{a.status === "in_progress" ? "In progress" : `${a.score} / ${a.total}`}</span>

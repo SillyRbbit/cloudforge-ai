@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import type { Page, TestInfo } from '@playwright/test';
-import { serializeStudyCalendar } from '../../apps/web/lib/study-calendar';
+import { buildStudyCalendar, serializeStudyCalendar } from '../../apps/web/lib/study-calendar';
 import type { StudyPlan } from '../../apps/web/lib/types';
 import { expect, test } from './coach-fixture';
 import { learnerState } from './learner-database';
@@ -52,6 +52,18 @@ test('calendar encoding preserves titles, UTF-8 boundaries and all-day dates', (
   expect(events.map(event => event.end)).toEqual(['20250101', '20250310', '20240301', '01000101', undefined]);
   expect(events[4].duration).toBe('P1D');
   expect(events.map(event => event.title)).toEqual(dates.map(() => title.replace('\r\n', '\n')));
+});
+
+test('an identical stored ID in CKA and Terraform has a different calendar UID', () => {
+  const id = 'a026c077-ee68-4db8-9d3a-0cfabf9813d9';
+  const scheduled_date = '2025-03-10';
+  const title = 'Shared example';
+  const [cka] = decode(serializeStudyCalendar([{ id, scheduled_date, title }], new Date()));
+  const [terraform] = decode(buildStudyCalendar([{ id, scheduled_date, lesson_id: 'example' }],
+    [{ id: 'example', title }]));
+  expect(cka.uid).toBe(id + '@study.cloudforge.invalid');
+  expect(terraform.uid).toBe('cloudforge-study-' + id + '@cloudforge.local');
+  expect(cka.uid).not.toBe(terraform.uid);
 });
 
 test('calendar downloads keep the saved Monday until Tuesday is saved', async ({ page, coachApp }, info) => {

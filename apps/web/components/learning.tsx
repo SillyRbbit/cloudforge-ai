@@ -2,6 +2,7 @@
 
 import { liveLabEntry, podLabEntry, podLabTitle, rolloutLabEntry, rolloutLabTitle, storageLabEntry, storageLabTitle } from "./live-lab";
 import { evidenceHash, hasObjectiveEvidence } from "./objective-evidence";
+import { SnapshotEntry } from "./cka-snapshot";
 import { overlayLessonId, overlayTitle } from "./overlay";
 
 import { useEffect, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from "react";
@@ -93,6 +94,7 @@ export function ObjectiveMapPanel({ focusObjective, map, lessons, busy, onOpen, 
             data-testid={`objective-evidence-${objective.id}`} href={evidenceHash(objective.id)} onClick={followObjectiveEvidence}>View objective evidence</a>}
           <div className="objective-evidence"><div className="authored-coverage" aria-label="Direct authored content"><span className="evidence-label">Direct authored content</span><p><strong>{objective.lesson_count}</strong> {objective.lesson_count === 1 ? "lesson" : "lessons"}<span aria-hidden="true"> · </span><strong>{objective.question_count}</strong> {objective.question_count === 1 ? "question" : "questions"}</p></div><div className="learner-evidence" aria-label="Your learning progress"><span className="evidence-label">Your learning</span>{objective.total_lessons > 0 ? <><p>{objective.completed_lessons} / {objective.total_lessons} directly mapped lessons studied</p><span className={`learning-status ${objective.status === "studied" ? "teal-text" : ""}`}>{progressLabels[objective.status]}</span></> : <p>No linked lesson to study</p>}</div></div>
           <div className="objective-exercise" aria-label={isCase ? "Troubleshooting case coverage" : "Configuration exercise coverage"}><p><strong>{objective.exercise_count}</strong> {isCase ? "troubleshooting case" : `configuration ${objective.exercise_count === 1 ? "exercise" : "exercises"}`}</p>{objective.exercises.map((exercise) => <button key={exercise.id} className="text-button" data-testid={`objective-exercise-${objective.id}-${exercise.id}`} onClick={() => onExercise(exercise.id)} disabled={busy}>Open {exercise.id === serviceCaseId ? "case" : "exercise"}: {exercise.title} <span aria-hidden="true">→</span></button>)}</div>
+          {map.pack_revision >= 4 && <SnapshotEntry surface="objective" id={objective.id} />}
           {hasOverlay(objective) && <div className="objective-exercise" aria-label="Local render exercise coverage">
             <p><strong>1</strong> local render exercise</p>
             <button className="text-button" onClick={onOverlay} disabled={busy}>{overlayTitle} <span aria-hidden="true">→</span></button>
