@@ -1,0 +1,179 @@
+{
+  "revision": 1,
+  "case": "b",
+  "ticket": "The inventory-data PVC was deleted after its last consumer stopped. Can I close the storage cleanup ticket?",
+  "scope": "Record the original asset disposition. A retained asset goes to its storage owner. This ticket authorizes no storage deletion.",
+  "binding": {
+    "at": "2026-10-02T09:00:00Z",
+    "pvc": {
+      "metadata": {
+        "name": "inventory-data",
+        "namespace": "inventory",
+        "uid": "00000000-0000-4000-8000-000000000202"
+      },
+      "spec": {
+        "volumeName": "pv-inv-202",
+        "storageClassName": "inventory-disk"
+      },
+      "status": {
+        "phase": "Bound"
+      }
+    },
+    "pv": {
+      "metadata": {
+        "name": "pv-inv-202",
+        "uid": "00000000-0000-4000-9000-000000000202"
+      },
+      "spec": {
+        "claimRef": {
+          "name": "inventory-data",
+          "namespace": "inventory",
+          "uid": "00000000-0000-4000-8000-000000000202"
+        },
+        "storageClassName": "inventory-disk",
+        "persistentVolumeReclaimPolicy": "Delete",
+        "csi": {
+          "driver": "disk.csi.example.test",
+          "volumeHandle": "disk-202"
+        }
+      },
+      "status": {
+        "phase": "Bound"
+      }
+    }
+  },
+  "archive": {
+    "at": "2026-09-01T11:00:00Z",
+    "pvc": {
+      "metadata": {
+        "name": "inventory-data",
+        "namespace": "inventory",
+        "uid": "00000000-0000-4000-8000-000000000207"
+      },
+      "spec": {
+        "volumeName": "pv-inv-207",
+        "storageClassName": "inventory-disk"
+      },
+      "status": {
+        "phase": "Bound"
+      }
+    },
+    "pv": {
+      "metadata": {
+        "name": "pv-inv-207",
+        "uid": "00000000-0000-4000-9000-000000000207"
+      },
+      "spec": {
+        "claimRef": {
+          "name": "inventory-data",
+          "namespace": "inventory",
+          "uid": "00000000-0000-4000-8000-000000000207"
+        },
+        "storageClassName": "inventory-disk",
+        "persistentVolumeReclaimPolicy": "Delete",
+        "csi": {
+          "driver": "disk.csi.example.test",
+          "volumeHandle": "disk-207"
+        }
+      },
+      "status": {
+        "phase": "Bound"
+      }
+    }
+  },
+  "storageClass": {
+    "at": "2026-10-02T08:59:00Z",
+    "metadata": {
+      "name": "inventory-disk"
+    },
+    "provisioner": "disk.csi.example.test",
+    "reclaimPolicy": "Delete"
+  },
+  "history": [
+    {
+      "at": "2026-10-02T09:01:00Z",
+      "event": "Last consumer stopped"
+    },
+    {
+      "at": "2026-10-02T09:02:00Z",
+      "event": "PVC deleted",
+      "uid": "00000000-0000-4000-8000-000000000202"
+    }
+  ],
+  "first": {
+    "kubernetes": {
+      "at": "2026-10-02T09:04:00Z",
+      "pvcLookup": {
+        "namespace": "inventory",
+        "name": "inventory-data",
+        "result": "NotFound"
+      },
+      "pvLookup": {
+        "name": "pv-inv-202",
+        "result": "Found",
+        "uid": "00000000-0000-4000-9000-000000000202",
+        "phase": "Released",
+        "deletionTimestamp": "2026-10-02T09:03:00Z",
+        "finalizers": [
+          "external-provisioner.volume.kubernetes.io/finalizer"
+        ]
+      }
+    },
+    "inventory": {
+      "at": "2026-10-02T09:04:00Z",
+      "source": "authoritative CSI asset inventory, exact driver and handle lookups",
+      "authoritative": true,
+      "lookups": [
+        {
+          "driver": "disk.csi.example.test",
+          "volumeHandle": "disk-207",
+          "result": "NotFound"
+        },
+        {
+          "driver": "disk.csi.example.test",
+          "volumeHandle": "disk-202",
+          "result": "Present"
+        }
+      ]
+    }
+  },
+  "later": {
+    "kubernetes": {
+      "at": "2026-10-02T09:10:00Z",
+      "pvcLookup": {
+        "namespace": "inventory",
+        "name": "inventory-data",
+        "result": "NotFound"
+      },
+      "pvLookup": {
+        "name": "pv-inv-202",
+        "result": "NotFound"
+      },
+      "provisionerReceipt": {
+        "driver": "disk.csi.example.test",
+        "volumeHandle": "disk-202",
+        "pvUID": "00000000-0000-4000-9000-000000000202",
+        "at": "2026-10-02T09:08:00Z",
+        "operation": "DeleteVolume",
+        "result": "Completed"
+      }
+    },
+    "inventory": {
+      "at": "2026-10-02T09:10:00Z",
+      "source": "authoritative CSI asset inventory, exact driver and handle lookups",
+      "authoritative": true,
+      "lookups": [
+        {
+          "driver": "disk.csi.example.test",
+          "volumeHandle": "disk-207",
+          "result": "NotFound"
+        },
+        {
+          "driver": "disk.csi.example.test",
+          "volumeHandle": "disk-202",
+          "result": "NotFound"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,106 @@
+{
+  "revision": 1,
+  "case": "b",
+  "ticket": "CPU on the inventory worker rose between two observations. Which workload accounts for the measured increase?",
+  "placement": {
+    "api": {
+      "pod": "inventory-api",
+      "namespace": "inventory",
+      "node": "inventory-worker",
+      "uid": "39802100-0000-4052-8040-000000000201",
+      "container": "api"
+    },
+    "worker": {
+      "pod": "inventory-worker",
+      "namespace": "inventory",
+      "node": "inventory-worker",
+      "uid": "39802100-0000-4052-8040-000000000202",
+      "container": "worker"
+    }
+  },
+  "resources": {
+    "api": {
+      "container": "api",
+      "cpuRequest": "250m",
+      "cpuLimit": "1"
+    },
+    "worker": {
+      "container": "worker",
+      "cpuRequest": "250m",
+      "cpuLimit": "1"
+    }
+  },
+  "nodes": [
+    {
+      "id": "N1",
+      "node": "inventory-worker",
+      "timestamp": "2026-11-02T10:01:00Z",
+      "window": "60s",
+      "usage": "900m"
+    },
+    {
+      "id": "N2",
+      "node": "inventory-worker",
+      "timestamp": "2026-11-02T10:02:00Z",
+      "window": "60s",
+      "usage": "1300m"
+    }
+  ],
+  "containers": [
+    {
+      "id": "A1",
+      "pod": "inventory-api",
+      "namespace": "inventory",
+      "node": "inventory-worker",
+      "uid": "39802100-0000-4052-8040-000000000201",
+      "container": "api",
+      "timestamp": "2026-11-02T10:01:00Z",
+      "window": "60s",
+      "usage": "600m"
+    },
+    {
+      "id": "A2",
+      "pod": "inventory-api",
+      "namespace": "inventory",
+      "node": "inventory-worker",
+      "uid": "39802100-0000-4052-8040-000000000201",
+      "container": "api",
+      "timestamp": "2026-11-02T10:02:00Z",
+      "window": "60s",
+      "usage": "0.6"
+    },
+    {
+      "id": "W1",
+      "pod": "inventory-worker",
+      "namespace": "inventory",
+      "node": "inventory-worker",
+      "uid": "39802100-0000-4052-8040-000000000202",
+      "container": "worker",
+      "timestamp": "2026-11-02T10:01:00Z",
+      "window": "60s",
+      "usage": "100m"
+    },
+    {
+      "id": "W0",
+      "pod": "inventory-worker",
+      "namespace": "inventory",
+      "node": "inventory-worker",
+      "uid": "39802100-0000-4052-8040-000000000202",
+      "container": "worker",
+      "timestamp": "2026-11-02T09:59:00Z",
+      "window": "60s",
+      "usage": "350m"
+    }
+  ],
+  "requestedObservation": {
+    "id": "W2",
+    "pod": "inventory-worker",
+    "namespace": "inventory",
+    "node": "inventory-worker",
+    "uid": "39802100-0000-4052-8040-000000000202",
+    "container": "worker",
+    "timestamp": "2026-11-02T10:02:00Z",
+    "window": "60s",
+    "usage": "500m"
+  }
+}
