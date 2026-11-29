@@ -126,6 +126,11 @@ def timeline(run, jobs, observed):
             span = observed_wait(indexed.get(name, {}), [indexed.get(d, {}) for d in dependencies], bounds, active)
             if span:
                 wait_by_job[name] = span
+    # A measured subset still explains individual gaps, but cannot support an exact total.
+    missing_wait = any(name not in wait_by_job and (job_ran(job) or job.get("status") == "queued")
+                       and not any(indexed.get(dep, {}).get("status") in WAITING | {"in_progress"}
+                                   for dep in graph[name])
+                       for name, job in indexed.items() if name in graph)
     waits = union(span for span in wait_by_job.values() if span[0] < span[1])
     gaps = list(subtract(waits, busy)) if known_bounds and not incomplete else []
     between = None
@@ -146,7 +151,7 @@ def timeline(run, jobs, observed):
         "job_running_seconds": total(busy) if not incomplete else None,
         "two_vps_seconds": total(simultaneous) if not incomplete and all(name for name, _ in spans) else None,
         "between_jobs_seconds": between,
-        "runnable_gap_seconds": total(gaps) if known_bounds and not incomplete and wait_by_job else None,
+        "runnable_gap_seconds": total(gaps) if known_bounds and not incomplete and not missing_wait and wait_by_job else None,
         "browser_gate_wait_seconds": gate["inferred_wait_seconds"],
         "browser_gate_dependency_seconds": gate_dependency(indexed, graph["browser"], bounds, active),
         "browser_gate_state": gate["note"] or gate["conclusion"] or gate["status"],

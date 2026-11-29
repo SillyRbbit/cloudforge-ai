@@ -108,6 +108,7 @@ class ContentionTests(unittest.TestCase):
         jobs[-1]["created_at"] = None
         data, gaps, _ = timeline(run(), jobs, moment(120))
         self.assertIsNone(data["browser_gate_wait_seconds"])
+        self.assertIsNone(data["runnable_gap_seconds"])
         self.assertNotIn((moment(80), moment(90)), gaps)
 
     def test_rerun_history_filters_attempts_and_reuses_job_pages(self):
