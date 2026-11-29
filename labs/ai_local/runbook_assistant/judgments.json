@@ -1,0 +1,89 @@
+{
+  "resume": {
+    "note": "The checkpoint describes how to resume. The tally describes counting interruptions.",
+    "relevant": {
+      "P02": "Gives the action needed to resume the recording."
+    },
+    "required": [
+      "P02.1"
+    ],
+    "support": {
+      "P02.1": {
+        "P02": "Identifies the last saved timestamp as the point to align with."
+      }
+    }
+  },
+  "label": {
+    "note": "A supply survey tracks label replacement demand. The replacement runbook gives the procedure.",
+    "relevant": {
+      "P04": "Explains how to replace the label."
+    },
+    "required": [
+      "P04.1"
+    ],
+    "support": {
+      "P04.1": {
+        "P04": "Gives the source of the label and explains where to put it."
+      }
+    }
+  },
+  "tone": {
+    "note": "The spare cartridge procedure concerns ordering. The calibration procedure gives the meter adjustment.",
+    "relevant": {
+      "P06": "Describes how to calibrate."
+    },
+    "required": [
+      "P06.1"
+    ],
+    "support": {
+      "P06.1": {
+        "P06": "Specifies playback and the zero reading."
+      }
+    }
+  },
+  "alarm": {
+    "note": "The steps are split across the incident ledger and coordinator procedures.",
+    "relevant": {
+      "P07": "Names the incident ledger.",
+      "P08": "Names the person to notify."
+    },
+    "required": [
+      "P07.1",
+      "P08.1"
+    ],
+    "support": {
+      "P07.1": {
+        "P07": "Names the blue incident ledger."
+      },
+      "P08.1": {
+        "P08": "Names the night coordinator."
+      }
+    }
+  },
+  "disposal": {
+    "note": "The runbooks provide no retention period for discarded calibration strips.",
+    "relevant": {},
+    "required": [],
+    "support": {}
+  },
+  "ticket": {
+    "note": "The first sentence identifies the destination. The closing sentence concerns where to leave the pocket later.",
+    "relevant": {
+      "P09": "Names the review pocket for disputed tickets."
+    },
+    "required": [
+      "P09.1"
+    ],
+    "support": {
+      "P09.1": {
+        "P09": "Specifies the white review pocket."
+      }
+    }
+  },
+  "retention": {
+    "note": "Counting interruptions in the tally says nothing about how long to keep it.",
+    "relevant": {},
+    "required": [],
+    "support": {}
+  }
+}
