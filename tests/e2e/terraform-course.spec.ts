@@ -8,6 +8,9 @@ import { exerciseIacEvidence, openFreshIacEvidence } from './terraform-iac-evide
 import { calendarAction, downloadStudyCalendar } from './terraform-study-calendar';
 import { account, seedPolicyRepair, setupOwner } from './learner-fixture';
 
+// Full Chromium supports native focus when the learner switches tabs.
+test.use({ channel: 'chromium' });
+
 const edition = resolve('packages/certifications/hashicorp/terraform-associate/004');
 const release = join(edition, 'r1');
 const aiRelease = resolve('packages/certifications/microsoft/ai-103/2026-04-16/r3');
@@ -270,6 +273,111 @@ for (const mobile of [false, true]) {
           evidenceKind: 'Browser knowledge practice and self-reported reading; no Terraform command execution is asserted here.',
         });
       });
+
+    test.describe('study agenda', () => {
+      test.use({ timezoneId: 'America/Los_Angeles', locale: 'en-US' });
+
+      test('groups saved dates by local day and keeps a draft through the spring clock change',
+        { tag: '@restart-web' }, async ({ page, context, coachApp }, info) => {
+          const { url, databasePath, packageRegistryPath } = coachApp;
+          await page.clock.install();
+          install(packageRegistryPath);
+          await setupOwner(page, url);
+          await link(page, 'Certification catalog').click();
+          const course = manifest();
+          const base = await enroll(page, course.title);
+          const { read } = account(page, url);
+          const progress = await read(base + '/progress');
+          const lesson = (id: string): Lesson => progress.lessons.find((item: Lesson) => item.id === id);
+          const first = lesson('iac-foundations'), domain = lesson('check-iac'), second = lesson('state-model');
+          await openLesson(page, url, base, first);
+          await button(page, 'Mark as studied').click();
+          await expect(button(page, 'Mark as unread')).toBeVisible();
+          await openLesson(page, url, base, domain);
+          const result = await submit(page, base, await start(page, base), 0);
+          await openLesson(page, url, base, second);
+          const active = await start(page, base);
+          await answer(page, active.questions[0], course, true);
+          await button(page, 'Save answers').click();
+          await expect(page.getByRole('status')).toHaveText('Answers saved to your account.');
+          const partial = await read(formPath(base, active));
+
+          // Los Angeles is still on March 13, although the UTC day is already March 14.
+          await page.clock.setSystemTime(new Date('2027-03-13T23:55:00-08:00'));
+          await link(page, 'Course overview').click();
+          const plan = page.getByRole('region', { name: 'Course study plan', exact: true });
+          const group = (name: string) => plan.getByRole('region', { name, exact: true });
+          const headings = plan.getByRole('heading', { level: 3 });
+          await expect(plan.getByText('No lessons scheduled.')).toBeVisible();
+          await expect(headings).toHaveCount(0);
+          const providers = lesson('provider-boundaries'), workflow = lesson('review-workflow'), hcp = lesson('hcp-runs');
+          const entries = [
+            { ...domain, date: '2027-03-13' }, { ...second, date: '2027-03-15' },
+            { ...hcp, date: '2027-03-08' }, { ...first, date: '2027-03-13' },
+            { ...providers, date: '2027-03-14' },
+            { ...workflow, date: '2027-03-12' },
+          ];
+          for (const item of entries) await saveStudyDate(page, base, item.id, item.date);
+          const titles = (name: string) => group(name).getByRole('link');
+          await expect(headings).toHaveText(['Today', 'Upcoming', 'Earlier']);
+          await expect(titles('Today')).toHaveText([first.title, domain.title]);
+          await expect(titles('Upcoming')).toHaveText([providers.title, second.title]);
+          await expect(titles('Earlier')).toHaveText([workflow.title, hcp.title]);
+          await expect(plan.getByRole('link')).toHaveCount(entries.length);
+          await expect(group('Today').getByText('Mar 13, 2027', { exact: true })).toHaveCount(2);
+          expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+          await info.attach('agenda-with-six-saved-dates', { body: await plan.screenshot(), contentType: 'image/png' });
+          await downloadStudyCalendar(page, info, 'three-agenda-groups', entries, base.split('/').at(-1)!);
+
+          const before = learnerDigest(databasePath);
+          const draft = plan.getByLabel('Study date', { exact: true });
+          await draft.fill('2027-03-30');
+          const apiCalls: string[] = [];
+          page.on('request', req => {
+            if (new URL(req.url()).pathname.startsWith('/api/')) apiCalls.push(req.method() + ' ' + new URL(req.url()).pathname);
+          });
+          const otherTab = await context.newPage();
+          // Use native tab focus. Playwright normally emulates focus on every page.
+          for (const tab of [page, otherTab]) {
+            const session = await context.newCDPSession(tab);
+            await session.send('Emulation.setFocusEmulationEnabled', { enabled: false });
+          }
+          await otherTab.bringToFront();
+          await expect.poll(() => page.evaluate(() => document.hasFocus())).toBe(false);
+          await page.clock.setSystemTime(new Date('2027-03-14T00:02:00-08:00'));
+          await page.bringToFront();
+          await expect.poll(() => page.evaluate(() => document.hasFocus())).toBe(true);
+          await expect(titles('Today')).toHaveText([providers.title]);
+          // This local day lasts 23 hours. A fixed 24-hour timer would miss midnight.
+          await page.clock.fastForward(22 * 60 * 60 * 1000 + 59 * 60 * 1000);
+          await expect(titles('Today')).toHaveText([second.title]);
+          await expect(group('Upcoming')).toHaveCount(0);
+          await expect(draft).toHaveValue('2027-03-30');
+          expect(apiCalls).toEqual([]);
+          expect(learnerDigest(databasePath)).toEqual(before);
+          await otherTab.close();
+
+          await saveStudyDate(page, base, domain.id, '2027-03-17');
+          await expect(titles('Upcoming')).toHaveText([domain.title]);
+          // Removing the only Today entry also removes its heading.
+          await plan.getByLabel('Lesson to schedule').selectOption(second.id);
+          const removed = saved(page, base + '/study-plan/lessons/' + second.id, 'DELETE');
+          await plan.getByRole('button', { name: 'Remove study date' }).press('Enter');
+          await removed;
+          await expect(headings).toHaveText(['Upcoming', 'Earlier']);
+          expect(apiCalls).toEqual(['PUT /api/v1' + base + '/study-plan', 'DELETE /api/v1' + base + '/study-plan/lessons/' + second.id]);
+          const assessment = group('Upcoming').getByRole('link', { name: domain.title });
+          await assessment.focus();
+          await page.keyboard.press('Enter');
+          await expect(page).toHaveURL(route(url, base + '/lessons/' + domain.id));
+          await expect(page.getByRole('heading', { level: 1, name: domain.title })).toBeFocused();
+          const after = await read(base + '/progress');
+          expect(after.attempts).toHaveLength(2);
+          expect(after.lessons.find((item: Lesson) => item.id === first.id).completed).toBe(true);
+          expect(frozen(await read(formPath(base, result)))).toEqual(frozen(result));
+          expect(frozen(await read(formPath(base, active)))).toEqual(frozen(partial));
+        });
+    });
 
     test.describe('study record calendar dates', () => {
       test.use({ timezoneId: 'America/Los_Angeles', locale: 'en-US' });
@@ -662,6 +770,7 @@ for (const mobile of [false, true]) {
           await expect(overviewPlan.getByRole('region', { name: 'Selected saved study date', exact: true }).locator('time'))
             .toHaveAttribute('datetime', plan.entries[0].scheduled_date);
           await expect(overviewPlan.getByRole('button', { name: 'Remove study date', exact: true })).toBeVisible();
+          await expect(overviewPlan.getByRole('heading', { level: 3, name: /^(Today|Upcoming|Earlier)$/ })).toHaveCount(1);
           const originalUids = await downloadStudyCalendar(page, info, 'calendar-with-synthetic-newer-offer',
             [{ ...lessons.get('iac-foundations')!, date: plan.entries[0].scheduled_date }], base.split('/').at(-1)!);
           await entry.click();
@@ -689,6 +798,8 @@ for (const mobile of [false, true]) {
           await expect(overviewPlan.getByLabel('Study date', { exact: true })).toHaveValue(plan.entries[0].scheduled_date);
           await expect(overviewPlan.getByRole('button', { name: 'Remove study date', exact: true })).toHaveCount(0);
           await expect(calendarAction(page)).toHaveCount(0);
+          await expect(overviewPlan.getByRole('heading', { level: 3, name: /^(Today|Upcoming|Earlier)$/ })).toHaveCount(0);
+          await expect(overviewPlan.getByRole('link', { name: lessons.get('iac-foundations')!.title })).toBeVisible();
           await expect(overviewPlan.getByRole('region', { name: 'Selected saved study date', exact: true })).toHaveCount(0);
           expect(writes).toEqual([]);
           expect(learnerDigest(databasePath)).toEqual(before);
