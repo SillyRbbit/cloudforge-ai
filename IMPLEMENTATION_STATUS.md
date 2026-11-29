@@ -2336,3 +2336,29 @@ Desktop Chromium and an emulated Pixel 7 used the reviewed package, disposable l
 Release-selection checks used explicitly synthetic newer-offer and future-enrollment projections. The former retained the agenda for the revision 1 learner. The latter showed the ordinary saved schedule link. Clock changes were controlled in the browser, and mobile verification used emulation.
 
 The production build and both application and focused browser TypeScript checks passed. All 38 production browser tests passed across the Terraform course and setup guide, AI-103 coach, criterion evidence and offline Foundry lab, and course switching (2.9 minutes). Screenshots and downloaded calendars are in the local harness output at `work/e2e/run-LVqY1V/diagnostics/`. The deterministic Terraform package and required-review audits passed for manifest `7b8ed497d35585814a1ddfd93b7ee632d3795df0f2850ab1d967abe59e774266`.
+
+## CloudForge CKA mock pilot · local acceptance, 2026-11-29
+
+CKA course → CloudForge CKA mock pilot → Prepare a mock attempt → terminal setup → Refresh attempt → Start 30-minute mock. Four original 25-point tickets have independent workload resources. The local SQLite terminal records setup, closes learner access, samples live objects, and saves one result before the absolute deadline. The web app and enrollment-scoped history also support PostgreSQL. The terminal adapter uses local SQLite. See the [operator workflow and objective mapping](labs/cka-local/mock-pilot/README.md).
+
+**Live observations on the approved local k3d cluster.** These two synthetic learner attempts used a private database and distinct attempt namespaces. The operator ran `.venv/bin/python scripts/cka_mock_terminal.py` with `setup`, `access`, `submit` (twice) and `cleanup` for each UUID. The learner commands used the short-lived, namespaced kubeconfig. The witness was inspected read-only.
+
+| Attempt | Mixing desk | Cue Service | Archive | Level meter | Result |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| b26bbd1a-51f3-4e4f-bd66-cc8bc434c40a | 25 | 0 | 25 | 0 | 50/100 |
+| 9e2c37db-a5a9-40ab-a36f-98e181a61574 | 0 | 0 | 0 | 0 | 0/100 |
+
+On the first attempt, learner `kubectl scale deployment/mixing-desk --replicas=2` and a JSON patch replacing take-reader's scratch volume with marker-claim were followed by `kubectl rollout status` on both Deployments. Two replicas were available, and the updated ready reader mounted the original claim read-only. The second attempt started at one mixer replica and a scratch volume. Both attempts had zero ready cue endpoints and an unready meter. Duplicate submits retained their original timestamps and points. The learner could patch take-reader and could not read Secrets in the witness namespace. Both cleanups finished, including observing the dynamic PV and its backing directory disappear. The witness namespace kept its original UID. Cleanup deliberately retained the two empty workload namespaces.
+
+The first setup refused a network policy after the API server omitted its empty egress array. Retrying the same private create intent succeeded after normalization. Following these two runs we restricted Service registration to the receiver Pod label, allowed same-namespace cue traffic on port 8080, and added an HTTP body check through the ClusterIP. The two attempts above establish live partial credit, isolation and cleanup on the earlier fixture. The positive post-change HTTP path has separate fixture tests covering the receiver identity, response body, missing labels and inconclusive transport.
+
+**Isolated checks.** Production Playwright uses a synthetic terminal receipt in the disposable learner database. It exercises preparation, explicit start, skipping tickets, reload and API restart with the same deadline, sign-out/sign-in and the exact saved 50/100 result. API tests cover idempotent concurrent Start, incomplete and duplicate submission, expired and interrupted attempts, enrollment authentication/CSRF, and schema 29 to 30. The original course final and 20-minute practical keep separate histories.
+
+- `npm run contracts` and `npm run typecheck` passed.
+- `npm run test:live-lab` passed 90 tests, including UID-safe refusal on an object replacement.
+- `PYTHONPATH=services/api .venv/bin/python -m pytest -q services/api/tests/test_mock_exam.py services/api/tests/test_live_practical.py services/api/tests/test_migration.py services/api/tests/test_enrollment_migration.py` passed 31 SQLite cases. The three pilot API/migration cases also passed against a disposable PostgreSQL 16 database.
+
+- `PYTHONPATH=services/api .venv/bin/python -m pytest services/api/tests -q -o addopts='' --disable-warnings` against committed runtime source passed 941 tests with one skip. The earlier pre-commit run exercised the backup tool's clean-source refusal, and sandboxed socket tests could not bind loopback.
+- `npm run test:e2e -- --build tests/e2e/cka-mock-pilot.spec.ts tests/e2e/course.spec.ts tests/e2e/live-lab.spec.ts` passed all 15 production Chromium tests in 39.1 seconds, with 6.4 seconds of startup. These include desktop and mobile course-final and existing practical regressions. PostgreSQL checks used `scripts.recovery_postgres.disposable_server` with cached postgres:16 and `CLOUDFORGE_TEST_DATABASE_URL` pointing to its own database.
+
+**Expansion.** Time the tickets with independent learners and use their observations to calibrate a second original form. Add coverage of the remaining objectives, including cluster architecture and node administration in a separately authorized restorable environment, before piloting a full two-hour form.
