@@ -2379,3 +2379,9 @@ The learner ran `kubectl label pod/cue-receiver cue=on-air --overwrite` and `kub
 The saved result at `2026-11-29T20:43:38.343856Z` was **50/100**. A second terminal submission returned 50/100 and the SQLite result matched byte for byte, including the timestamp and all four findings. Reopening the learner bookmark displayed the same score.
 
 Cleanup confirmed physical backing reclamation. Independent Kubernetes reads confirmed that marker-claim and PV `pvc-9552e462-c277-4476-88d0-f6ca21b35f4b` were absent and the retained attempt namespace had its original UID. The read-only witness namespace had the same UID and resource version (387) before setup and after cleanup. The isolated learner services were stopped and their disposable runtime removed.
+
+### Schema 30 enrollment preflight
+
+PR #127 run 46308233416 exposed a stale schema ceiling in the standalone SQLite comparison. Both the enrollment upgrade comparison and the certification baseline inventory now accept schema 30. The inventory includes the new mock table on schema 30. The comparison still checks historical tables, values, enrollment ownership and deadlines. Tests verify that changing a saved deadline from 900 to 901 fails the comparison and that both readers reject schema 31.
+
+On the isolated pilot checkout, `npm run test:packages` passed all 15 tests and the descriptor checks. `npm run test:content-upgrade` passed on disposable schema-30 SQLite storage across content pack revisions 1 through 4 and API restarts. Its first sandboxed invocation could not bind the loopback listener.
