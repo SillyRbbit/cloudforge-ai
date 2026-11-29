@@ -2151,6 +2151,26 @@ All 78 tests passed with one existing Starlette test-client deprecation warning.
 
 Review verification passed all eleven loopback benchmark tests, including excessive JSON nesting in a generation frame and in the local model inventory.
 
+## Read-only backup inventory · 2026-11-28
+
+The inventory lists direct child backup candidates by manifest date and checks one explicitly named bundle on a private scratch copy. The two commands exercised from the repository root were:
+
+```sh
+.venv/bin/python -m scripts.backup_inventory "$backup_directory"
+.venv/bin/python -m scripts.backup_inventory "$backup_directory" --verify intact --json
+```
+
+Using only synthetic databases and the existing backup CLI, the intact SQLite bundle and a copy with bytes appended to its learner snapshot both listed as **integrity not checked**. Verifying the intact bundle returned `verified` (exit 0). Verifying the damaged copy returned `failed` with a checksum or size mismatch (exit 1). Re-listing produced the original inventory. Tests compared file contents, names, modes and modification times before and after these commands, including a bundled certification registry. A separate genuine disposable PostgreSQL 16 dump verified with its matching client and returned `unavailable` (exit 1) with the client removed from PATH.
+
+```sh
+PYTHONPATH=services/api .venv/bin/python -m pytest -q -o addopts= --tb=short services/api/tests/test_backup_inventory.py services/api/tests/test_backup_recovery.py
+PYTHONPATH=services/api .venv/bin/python -m pytest -q -o addopts= --tb=short tests/recovery/test_postgres_rehearsal.py::test_existing_postgres_roundtrip
+```
+
+The inventory and backup suite passed 37 tests, skipped the opt-in database roundtrip and reported one Starlette test-client deprecation warning. The separate disposable PostgreSQL roundtrip passed. Cases covered mixed directories, timestamp ordering, malformed and oversized manifests, unsupported formats, unsafe names and links, private permissions, missing tools, changes during verification and scratch-space isolation. The initial macOS sandbox run blocked Git's temporary-directory lookup during backup creation. The real-archive checks above ran with normal local Git access. Listing reads metadata only. Integrity verification requires scratch space for one bundle. Application sign-in and saved work are exercised by the separate recovery rehearsal.
+
+Review verification passed all seven inventory tests, including a public application directory with an unrelated manifest and private synthetic bundles.
+
 ### Saved calendar dates in the Terraform study record · November 28, 2026
 
 The enrolled Terraform Associate 004 revision 1 study record reads the enrollment’s study plan when the record opens. Each scheduled lesson shows its saved calendar day alongside its study mark. The overview remains the place to reschedule. A failed date read leaves the syllabus and attempt links available and offers one read-only retry. [Learner demo](docs/TERRAFORM_COURSE.md#my-terraform-study-record)
