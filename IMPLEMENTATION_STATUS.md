@@ -18,7 +18,7 @@ These are synthetic evidence-availability measurements using a whitespace word b
 
 ### Replay verification with site packages disabled
 
-On 2026-11-29, the following checks ran from the repository root after updating against main at `fcf5d37`.
+On 2026-11-29, the following checks ran from the repository root after updating against main at `fcf5d37`. All four commands passed again after updating against `e152138`.
 
 ```sh
 python3 -S -m unittest discover -s labs/ai_local/context_budget -v
@@ -28,6 +28,20 @@ python3 -S -m labs.ai_local.context_budget --compare --budget 88
 ```
 
 All 10 tests passed. Both policies retrieved evidence for 9/10 required facts at both budgets. At 80 words each packed 8/10 facts and fully covered 4/6 questions. At 88 words each packed 9/10 facts and fully covered 5/6 questions. In the 80-word key-handoff trace, rank order packed 65 and 11 words, then skipped the 12-word late-relief passage with four words left. Shortest first packed both handoff passages and retained both facts. The runs used bundled synthetic offline rankings and a whitespace word budget.
+
+## Printable CKA portfolio entry
+
+From Objective evidence, the learner selects a timed miss and its recorded resolution. The portfolio displays the requirement, both dated observations and the provenance recorded for each submission. The authenticated version 1 preview supplies the pair. The print action opens the browser dialog. [Learner instructions](docs/OBJECTIVE_EVIDENCE.md#print-a-portfolio-entry)
+
+```sh
+npm run typecheck
+npm run test:e2e -- --build objective-evidence-export.spec.ts ai103-criterion-export.spec.ts objective-evidence.spec.ts
+env -u CLOUDFORGE_TEST_DATABASE_URL PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=services/api CLOUDFORGE_DATABASE_URL=sqlite:///work/portfolio-api/default.sqlite3 CLOUDFORGE_PACKAGE_REGISTRY=work/portfolio-api/registry.sqlite3 .venv/bin/python -m pytest -q services/api/tests/test_evidence_export.py services/api/tests/test_criterion_export.py
+```
+
+TypeScript and the production frontend build passed. All 15 browser tests passed using isolated servers and synthetic learner records. Coverage included all three CKA requirements, desktop columns and mobile reading order, keyboard opening and dismissal, focus restoration, an incomplete selection, a delayed reply after reselection, missing historical provenance, and the CKA and AI-103 JSON downloads. The recorded learner state matched before and after viewing and printing. Both API export suites passed (16 tests).
+
+The desktop test wrote real Chromium PDFs using Playwright at 100% scale with headers and footers off. US Letter and A4 portrait each contained exactly one page. Both files were rasterized with `pdftoppm -png -scale-to 1080 -singlefile INPUT.pdf OUTPUT` and visually inspected. Each included the objective, full requirement, both findings and the record details in legible grayscale, without clipped text or application chrome. Print inspection covered the synthetic storage pair in Chromium. Physical printer output was outside this check.
 
 ## Structured-output extraction lab
 
