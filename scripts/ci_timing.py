@@ -79,17 +79,7 @@ def seconds(start, end):
     return None
 
 
-def job_row(name, indexed, dependencies, graph_known, active, now):
-    job = indexed.get(name, {})
-    status = job.get("status", "unreported")
-    conclusion = job.get("conclusion")
-    deps = [indexed.get(dep, {}) for dep in dependencies]
-    unfinished = [dep for dep in dependencies if indexed.get(dep, {}).get("status") not in (None, "completed")]
-    finished = [instant(dep.get("completed_at")) for dep in deps]
-    eligible = graph_known and all(dep.get("status") == "completed" for dep in deps)
-    created = instant(job.get("created_at"))
-    boundaries = [created, *finished]
-    ready = max(boundaries) if eligible and all(boundaries) else None
+def job_ran(job):
     # GitHub can give queued, skipped and pre-dispatch cancelled jobs a start timestamp.
     started_steps = any(
         instant(step.get("started_at")) and
@@ -97,8 +87,27 @@ def job_row(name, indexed, dependencies, graph_known, active, now):
         for step in job.get("steps", [])
     )
     assigned = job.get("runner_id") or job.get("runner_name") or started_steps
-    ran = status in ("in_progress", "completed") and conclusion != "skipped" and assigned
-    began = instant(job.get("started_at")) if ran else None
+    return bool(job.get("status") in ("in_progress", "completed")
+                and job.get("conclusion") != "skipped" and assigned)
+
+
+def job_ready(job, dependencies):
+    boundaries = [instant(job.get("created_at")),
+                  *(instant(dep.get("completed_at")) for dep in dependencies)]
+    if all(dep.get("status") == "completed" for dep in dependencies) and all(boundaries):
+        return max(boundaries)
+    return None
+
+
+def job_row(name, indexed, dependencies, graph_known, active, now):
+    job = indexed.get(name, {})
+    status = job.get("status", "unreported")
+    conclusion = job.get("conclusion")
+    deps = [indexed.get(dep, {}) for dep in dependencies]
+    unfinished = [dep for dep in dependencies if indexed.get(dep, {}).get("status") not in (None, "completed")]
+    eligible = graph_known and all(dep.get("status") == "completed" for dep in deps)
+    ready = job_ready(job, deps) if eligible else None
+    began = instant(job.get("started_at")) if job_ran(job) else None
     duration = seconds(began, now if status == "in_progress" else instant(job.get("completed_at")))
     wait = seconds(ready, now if active and status == "queued" else began)
     note = ""
@@ -116,26 +125,36 @@ def job_row(name, indexed, dependencies, graph_known, active, now):
                      inferred_wait_seconds=wait, note=note)
 
 
-def report(run, jobs, now):
-    indexed = {j["name"]: j for j in jobs}
-    if len(indexed) != len(jobs):
-        raise ValueError("Duplicate job names prevent unambiguous timing.")
+def attempt_bounds(run, now):
     first = run["run_attempt"] == 1
-    active = run["status"] != "completed"
     start = instant(run.get("created_at") if first else run.get("run_started_at"))
     if not first and start == instant(run.get("created_at")):
         start = None  # Original creation can predate the rerun by days.
-    end = now if active else instant(run.get("updated_at"))
+    end = now if run["status"] != "completed" else instant(run.get("updated_at"))
+    return start, end
+
+
+def workflow_graph(run, indexed):
     if "browser smoke" in indexed:
         mode, tests = "smoke", ["browser smoke"]
     elif run["event"] == "pull_request" or any(name in indexed for name in SHARDS):
         mode, tests = "full", SHARDS
     else:
         mode, tests = "undetermined", []
-    needs = {"post-merge": [], "verify": ["post-merge"], "browser": ["post-merge", *tests]}
-    needs.update({name: ["post-merge"] for name in tests})
-    rows = [job_row(name, indexed, needs[name], name != "browser" or bool(tests), active, now)
-            for name in ["post-merge", "verify", *tests, "browser"]]
+    needs = {"post-merge": [], "verify": ["post-merge"], **{name: ["post-merge"] for name in tests},
+             "browser": ["post-merge", *tests]}
+    return mode, needs
+
+
+def report(run, jobs, now):
+    indexed = {j["name"]: j for j in jobs}
+    if len(indexed) != len(jobs):
+        raise ValueError("Duplicate job names prevent unambiguous timing.")
+    active = run["status"] != "completed"
+    start, end = attempt_bounds(run, now)
+    mode, needs = workflow_graph(run, indexed)
+    rows = [job_row(name, indexed, needs[name], name != "browser" or len(needs[name]) > 1, active, now)
+            for name in needs]
     return dict(run_id=run["id"], attempt=run["run_attempt"], head_sha=run["head_sha"],
                 url=run["html_url"], mode=mode, status=run["status"], conclusion=run.get("conclusion"),
                 observed_at=now.isoformat(), elapsed_seconds=seconds(start, end), jobs=rows)
