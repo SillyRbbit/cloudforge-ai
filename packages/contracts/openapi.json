@@ -8282,6 +8282,171 @@
         "title": "LoginInput",
         "type": "object"
       },
+      "MockFinding": {
+        "properties": {
+          "explanation": {
+            "title": "Explanation",
+            "type": "string"
+          },
+          "observation": {
+            "title": "Observation",
+            "type": "string"
+          },
+          "points": {
+            "title": "Points",
+            "type": "integer"
+          },
+          "task": {
+            "title": "Task",
+            "type": "string"
+          }
+        },
+        "required": [
+          "task",
+          "points",
+          "observation",
+          "explanation"
+        ],
+        "title": "MockFinding",
+        "type": "object"
+      },
+      "MockResult": {
+        "properties": {
+          "checked_at": {
+            "title": "Checked At",
+            "type": "string"
+          },
+          "findings": {
+            "items": {
+              "$ref": "#/components/schemas/MockFinding"
+            },
+            "title": "Findings",
+            "type": "array"
+          },
+          "points": {
+            "title": "Points",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "checked_at",
+          "points",
+          "total",
+          "findings"
+        ],
+        "title": "MockResult",
+        "type": "object"
+      },
+      "MockTicket": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "points": {
+            "default": 25,
+            "title": "Points",
+            "type": "integer"
+          },
+          "request": {
+            "title": "Request",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "request"
+        ],
+        "title": "MockTicket",
+        "type": "object"
+      },
+      "MockView": {
+        "properties": {
+          "cleaned": {
+            "title": "Cleaned",
+            "type": "boolean"
+          },
+          "deadline": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deadline"
+          },
+          "fixture_revision": {
+            "title": "Fixture Revision",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "namespace": {
+            "title": "Namespace",
+            "type": "string"
+          },
+          "observed_at": {
+            "title": "Observed At",
+            "type": "string"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MockResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state": {
+            "enum": [
+              "preparing",
+              "prepared",
+              "running",
+              "grading",
+              "submitted",
+              "expired",
+              "closed"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/MockTicket"
+            },
+            "title": "Tasks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "state",
+          "namespace",
+          "fixture_revision",
+          "observed_at",
+          "deadline",
+          "cleaned",
+          "tasks",
+          "result"
+        ],
+        "title": "MockView",
+        "type": "object"
+      },
       "MultiSelectAnswer": {
         "additionalProperties": false,
         "properties": {
@@ -13593,6 +13758,113 @@
           }
         },
         "summary": "Checkpoint Result"
+      }
+    },
+    "/v1/cka/mock-exams": {
+      "get": {
+        "operationId": "mock_history_v1_cka_mock_exams_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MockView"
+                  },
+                  "title": "Response Mock History V1 Cka Mock Exams Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Mock History"
+      },
+      "post": {
+        "operationId": "reserve_mock_v1_cka_mock_exams_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmptyInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MockView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reserve Mock"
+      }
+    },
+    "/v1/cka/mock-exams/{attempt_id}/start": {
+      "post": {
+        "operationId": "start_mock_v1_cka_mock_exams__attempt_id__start_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "attempt_id",
+            "required": true,
+            "schema": {
+              "title": "Attempt Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmptyInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MockView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Mock"
       }
     },
     "/v1/cka/snapshots/{lab_id}/walkthrough": {

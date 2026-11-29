@@ -13,6 +13,7 @@ import { CourseDraftContext, SwitchDialog, type SaveCourseDraft } from "../lib/c
 import { CoursePanel, CourseFinalPanel } from "../components/course";
 import { NotesList, NoteDetail, MatchingNote } from "../components/notes";
 import { PolicyPracticePanel, readPolicyPracticeRoute } from "../components/policy-practice";
+import { MockPilot } from "../components/mock-pilot";
 import { PracticalHistory, PracticalPanel } from "../components/live-practical";
 import { LiveLabHistory, LiveLabPanel, liveLabEntry, liveLabLessonIds, podLabEntry, podLabTitle, rolloutLabEntry, rolloutLabTitle, storageLabEntry, storageLabTitle, type LiveLabRoute } from "../components/live-lab";
 import { OverlayPanel, overlayLessonId, overlayTitle, type OverlayRoute } from "../components/overlay";
@@ -28,7 +29,7 @@ import type { CoachBlock, CoachDecision, CoachEvidence, CoachResponse, CoachSess
 type ExerciseRoute = { id: string; resultId: string | null; draft?: "submitted" | "connection" };
 type NoteRoute = { noteId: string };
 type CourseRoute = { courseFinalId: string };
-type View = "live-practical" | "rollout-lab" | "pod-lab" | "storage-lab" | "live-lab" | "overlay" | "course" | "notes" | "dashboard" | "lessons" | "lesson" | "practice" | "objectives" | "plan" | "history" | "review" | "exercise" | "coach" | "coach-review" | "checkpoint" | "coach-block";
+type View = "cka-mock" | "live-practical" | "rollout-lab" | "pod-lab" | "storage-lab" | "live-lab" | "overlay" | "course" | "notes" | "dashboard" | "lessons" | "lesson" | "practice" | "objectives" | "plan" | "history" | "review" | "exercise" | "coach" | "coach-review" | "checkpoint" | "coach-block";
 type Notice = { text: string; error: boolean } | null;
 
 function Icon({ name }: { name: "dashboard" | "lesson" | "practice" | "arrow" | "check" | "objectives" | "plan" | "history" | "notes" }) {
@@ -86,6 +87,7 @@ export default function Home() {
   const [view, setView] = useState<View>("dashboard");
   const [liveLab, setLiveLab] = useState<LiveLabRoute | null>(null);
   const [overlay, setOverlay] = useState<OverlayRoute | null>(null);
+  const [mockRoute, setMockRoute] = useState({ id: "", task: "" });
   const [courseFinalId, setCourseFinalId] = useState<string | null>(null);
   const [courseLinked, setCourseLinked] = useState(false);
   const [coach, setCoach] = useState<CoachSession | null>(null);
@@ -252,6 +254,10 @@ export default function Home() {
           setView(hash);
         } catch { setView("course"); }
       }
+      if (hash === "cka-mock") {
+        setMockRoute({ id: lessonId || "", task: attemptId || "" });
+        setView("cka-mock");
+      }
       if (hash === "overlay") {
         try {
           if (!lessonId) throw new Error("Missing overlay exercise");
@@ -329,7 +335,7 @@ export default function Home() {
       if (event.newURL !== window.location.href) return;
       const route = hash.slice(1).split("/")[0];
       // In-page anchors such as the skip link keep the current workspace.
-      if (!["certifications", "enrollments", "", "dashboard", "course", "lessons", "lesson", "practice", "history", "objectives", "plan", "coach", "exercise", "coach-review", "checkpoint", "coach-block", "notes", "note-practice", "overlay", "live-lab", "storage-lab", "rollout-lab", "pod-lab", "live-practical"].includes(route)) return;
+      if (!["certifications", "enrollments", "", "dashboard", "course", "lessons", "lesson", "practice", "history", "objectives", "plan", "coach", "exercise", "coach-review", "checkpoint", "coach-block", "notes", "note-practice", "overlay", "live-lab", "storage-lab", "rollout-lab", "pod-lab", "live-practical", "cka-mock"].includes(route)) return;
       if (unsavedManifest.current && (courseLocation(hash, window.location.search) || courseLocation(new URL(event.oldURL).hash, new URL(event.oldURL).search))) {
         window.history.replaceState(null, "", event.oldURL);
         setSwitchError("");
@@ -756,7 +762,7 @@ export default function Home() {
       const currentEpoch = ++epoch.current;
       await loadLearning(undefined, currentEpoch);
       if (courseLocation(window.location.hash, window.location.search) || /^#(?:lesson|practice|history)\//.test(window.location.hash)) return;
-      const returningToLab = view === "live-practical" || view === "storage-lab" || view === "rollout-lab" || view === "pod-lab" || view === "live-lab";
+      const returningToLab = view === "cka-mock" || view === "live-practical" || view === "storage-lab" || view === "rollout-lab" || view === "pod-lab" || view === "live-lab";
       if (!evidenceRoute(window.location.hash) && !returnObjective && !returningToLab && view !== "course" && !courseLinked && view !== "notes" && view !== "coach-block" && !new URLSearchParams(window.location.search).has("block") && view !== "coach-review" && view !== "coach" && view !== "checkpoint" && !(view === "exercise" && exerciseRoute) && !new URLSearchParams(window.location.search).has("coach")) navigate("dashboard");
     } catch (error) {
       setNotice({ text: error instanceof Error ? error.message : "Sign-in failed. Please try again.", error: true });
@@ -954,7 +960,7 @@ export default function Home() {
       <div className="sidebar-footer"><span className="badge"><span className="status-dot" /> Personal edition</span><p>A steady learning rhythm.<br />A foundation to build on.</p><span className="version">CLOUDFORGE / 0.3</span></div>
     </aside>
     <div className="workspace">
-      <header className="topbar"><div className="breadcrumb">CKA v1.37 <span>/</span> <strong>{view === "live-practical" ? "Timed live practical" : view === "pod-lab" ? "Pod incident lab" : view === "rollout-lab" ? "Deployment rollout lab" : view === "storage-lab" ? "Live storage lab" : view === "live-lab" ? "Live Kubernetes lab" : view === "overlay" ? "Local render exercise" : view === "dashboard" ? "Overview" : view === "course" ? "CKA course" : view === "checkpoint" ? "Checkpoint" : view === "coach-block" ? "Planned activity" : view === "coach" ? "Learning coach" : view === "coach-review" ? "Coach review" : view === "lesson" || view === "lessons" ? "Learning center" : view === "exercise" ? (exerciseRoute?.id === serviceCaseId ? "Troubleshooting case" : "Configuration exercise") : view === "notes" ? "My notes" : view === "objectives" ? "Objective map" : view === "plan" ? "Study plan" : view === "history" || view === "review" ? "Practice history" : "Concept practice"}</strong></div><div className="user-menu"><a className="text-button catalog-entry" href={catalogHref}>Certification catalog</a><span className="avatar" aria-hidden="true">{session.user.display_name.slice(0, 1).toUpperCase()}</span><span className="user-name">{session.user.display_name}</span><button className="text-button" onClick={() => void logout()} disabled={!!busy}>Sign out</button></div></header>
+      <header className="topbar"><div className="breadcrumb">CKA v1.37 <span>/</span> <strong>{view === "cka-mock" ? "CKA mock pilot" : view === "live-practical" ? "Timed live practical" : view === "pod-lab" ? "Pod incident lab" : view === "rollout-lab" ? "Deployment rollout lab" : view === "storage-lab" ? "Live storage lab" : view === "live-lab" ? "Live Kubernetes lab" : view === "overlay" ? "Local render exercise" : view === "dashboard" ? "Overview" : view === "course" ? "CKA course" : view === "checkpoint" ? "Checkpoint" : view === "coach-block" ? "Planned activity" : view === "coach" ? "Learning coach" : view === "coach-review" ? "Coach review" : view === "lesson" || view === "lessons" ? "Learning center" : view === "exercise" ? (exerciseRoute?.id === serviceCaseId ? "Troubleshooting case" : "Configuration exercise") : view === "notes" ? "My notes" : view === "objectives" ? "Objective map" : view === "plan" ? "Study plan" : view === "history" || view === "review" ? "Practice history" : "Concept practice"}</strong></div><div className="user-menu"><a className="text-button catalog-entry" href={catalogHref}>Certification catalog</a><span className="avatar" aria-hidden="true">{session.user.display_name.slice(0, 1).toUpperCase()}</span><span className="user-name">{session.user.display_name}</span><button className="text-button" onClick={() => void logout()} disabled={!!busy}>Sign out</button></div></header>
       {!evidenceId && <div className="release-strip"><span>{courseAvailable ? "CKA COURSE" : "CKA LEARNING STARTER"}</span><p>{progress && <>{progress.total_lessons} lessons and {progress.available_questions} concept questions. </>}{courseAvailable ? "Local manifest checks and troubleshooting snapshots." : "Partial curriculum."}</p></div>}
       <main id="main-content" ref={mainRef} tabIndex={-1} className="main-content">
         {noticeElement}
@@ -1007,6 +1013,7 @@ export default function Home() {
           {view === "coach" && coachAvailable && <CoachFollowups surface="coach" scope={coach?.scope} coachRevision={coach?.revision} {...followupProps}
             onScheduleChanged={() => { void refreshReservedMinutes(); if (coach?.status === "active") void coachCommand({ command: "refresh" }); }} />}
           {courseLinked && <button className="text-button back-link" disabled={!!busy} onClick={() => navigate("course")}>← Back to CKA course</button>}
+          {view === "cka-mock" && <MockPilot key={mockRoute.id} {...mockRoute} csrf={session.csrf_token} onSessionError={recoverSession} />}
           {view === "course" && objectives && (courseFinalId
             ? <CourseFinalPanel key={courseFinalId} id={courseFinalId} csrf={session.csrf_token} objectives={objectives} onDirty={recordDraftChange}
                 onSessionError={recoverSession} onBack={() => navigate("course")} onOpenFinal={(id) => navigate({ courseFinalId: id })}

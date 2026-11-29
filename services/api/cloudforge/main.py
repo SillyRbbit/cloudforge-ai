@@ -24,6 +24,7 @@ from . import service_practice, policy_practice, storage_practice, practical_coa
 from .enrollment_scope import cka_edition_filter
 from .exercise_registry import COACH_EXERCISE_IDS, GRADERS, load_exercises
 from .catalog import CURRICULUM, DEFAULT_LESSON_ID, LESSONS, LESSON_BY_ID, get_pack, historical_lesson_title, objective_projection, snapshot_questions, answer_is_correct
+from . import mock_exam
 from .database import SCHEMA_VERSION, lock_owner, make_engine, write_session
 from .models import Enrollment, CourseFinal, PolicyConnectionComparison, CoachBlock, CoachSession, FollowupReview, OutageReview, ExerciseDraft, ExerciseResult, Attempt, AuthSession, Completion, IdempotencyRecord, LoginLimit, SchemaVersion, StudyPlan, User, SelectorNote, NoteSuggestionDismissal, ServiceCaseProgress, NotePractice, NotePracticeResult
 from .planning import generate_entries, plan_view
@@ -305,6 +306,8 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
     api.state.engine = make_engine(url or config.database_url())
     api.state.allowed_origins = origins if origins is not None else config.allowed_origins()
     api.state.cookie_secure = os.getenv("CLOUDFORGE_COOKIE_SECURE", "false").lower() == "true"
+
+    mock_exam.register(api, request_cka_enrollment, APIError)
 
     def coach_transaction():
         # Coaches must only offer cases installed in this app's published catalog.
