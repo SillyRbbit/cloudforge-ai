@@ -1,3 +1,16 @@
+## Second local CKA mock form
+
+Open **CKA course → CloudForge CKA mock pilot → Mock form → Form B → Prepare a mock attempt**. Form B revision 3 has four original 25-point tickets on rolling-update limits, named Service ports, shared Pod-local scratch and an unschedulable worker. Form A revisions 1 and 2 retain their original identities. Both forms use the existing 1,800-second timer, credential cutoff, one outstanding reservation and operator cleanup. The existing revision column pins the form without a storage migration. The [pilot guide](labs/cka-local/mock-pilot/README.md) includes the coverage gaps and a blank independent-learner timing sheet.
+
+Local verification on the Mac against implementation commit `50ca07a85cc03cc0a7fdb203df547acd3a8da77e` used disposable data.
+
+- `env -u CLOUDFORGE_TEST_DATABASE_URL CLOUDFORGE_DATABASE_URL=sqlite:///:memory: PYTHONPATH=services/api .venv/bin/python -m pytest -o addopts= -q services/api/tests` passed 946 tests with one optional PostgreSQL backup roundtrip skipped. Eight mock API tests covered both forms, competing reservations, unavailable evidence, retry, expiry, revision 1 history and restart. The full suite's backup checks require committed application source. The first pre-commit run could not archive the edited tree.
+- `PYTHONPATH=services/api npm run test:live-lab` passed all 97 offline terminal tests. Synthetic B observations went from all four unmet, to all four met, to an independent mixed case: changeover passed, talkback unavailable after an EndpointSlice owner mismatch, handoff unmet after losing the read-only mount, and dispatch passed. Cleanup halted at a replacement UID, then removed only the journaled roots on retry with the original UID and preserved an unrelated object. Form A fixture manifests were also compared directly against `git show origin/main:scripts/cka_mock_fixture.py`: 13/13 identical in revision 1 and 14/14 identical in revision 2, in original order.
+- `npm run test:e2e -- --build tests/e2e/cka-mock-pilot.spec.ts` passed all three production Chromium cases. On each form the learner chose a form, skipped to another ticket, restarted the API, recovered the same deadline, and reopened the original 50/100 bookmark after signing out and in. Operator preparation and scores were synthetic. The third case verified the file-backed SQLite requirement before reservation.
+- `npm run contracts`, `git diff --exit-code -- packages/contracts` after generation, `npm run typecheck` and `git diff --check` passed.
+
+No live cluster attempt or human timing was recorded for Form B. Next evidence is a separately authorized live grading/cleanup run and supervised independent timing on both forms. Cluster architecture requires a separately scoped task before extending the mock to two hours.
+
 ## Read-only CloudForge CI watcher
 
 The release chat can run `python3 -m scripts.watch_ci` on an open same-repository PR with its expected head and main SHAs, then on the exact merge commit. The terminal process keeps queued and running polls silent and returns one JSON event with the attempt and relevant SHAs. It follows current PR run evidence, rejects mismatched or incomplete receipts, and detects a stale base before a full run finishes when a shard has recorded the tested commit. The existing pre-merge gate still applies.
