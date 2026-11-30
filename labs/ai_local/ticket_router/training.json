@@ -1,0 +1,14 @@
+{
+  "Q101": {"team": "Audio", "text": "Headphone cable buzzes during playback."},
+  "Q105": {"team": "Audio", "text": "Microphone signal clips on peaks."},
+  "Q109": {"team": "Audio", "text": "Playback hum follows monitor cable."},
+  "Q114": {"team": "Audio", "text": "Headphone signal fades between takes."},
+  "Q121": {"team": "Audio", "text": "Monitor hum persists during silence."},
+  "Q128": {"team": "Audio", "text": "Microphone cable drops signal intermittently."},
+  "Q132": {"team": "Booth hardware", "text": "Door latch catches on frame."},
+  "Q139": {"team": "Booth hardware", "text": "Cabinet latch spring slips loose."},
+  "Q147": {"team": "Booth hardware", "text": "Latch pin rattles inside handle."},
+  "Q152": {"team": "Session software", "text": "Timeline export loses cue markers."},
+  "Q165": {"team": "Session software", "text": "Export dialog repeats blank filename."},
+  "Q171": {"team": "Session software", "text": "Session import scrambles timeline markers."}
+}
