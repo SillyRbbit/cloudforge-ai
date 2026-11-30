@@ -16,7 +16,7 @@ from .schemas import (CertificationCatalog, CompetencyConnections, CompletionInp
 
 
 @contextmanager
-def scoped_session(request, enrollment_id, *, mutate=False, require_csrf=False):
+def scoped_session(request, enrollment_id, *, mutate=False, require_csrf=False, operator=False):
     from . import main as legacy
     engine = request.app.state.engine
     with (write_session(engine) if mutate else Session(engine)) as db:
@@ -25,6 +25,8 @@ def scoped_session(request, enrollment_id, *, mutate=False, require_csrf=False):
         enrollment = db.scalar(query.with_for_update() if mutate else query)
         if enrollment is None:
             raise legacy.APIError(404, "enrollment_not_found", "Course enrollment not found.")
+        if operator:
+            legacy.require_operator_account(db, auth.user_id)
         yield db, enrollment
 
 

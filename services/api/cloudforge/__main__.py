@@ -1,14 +1,17 @@
 """Run `python -m cloudforge init-db` before starting the API."""
 
 import argparse
+import time
 
-from .config import database_url
-from .database import SCHEMA_VERSION, initialize, make_engine
+from sqlalchemy.exc import SQLAlchemyError
+
+from .config import beta_invites_enabled, database_url
+from .database import SCHEMA_VERSION, initialize, make_engine, write_session
 
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("command", choices=["init-db", "validate-content", "publish-content"])
+    parser.add_argument("command", choices=["init-db", "validate-content", "publish-content", "issue-beta-invite", "cancel-beta-invite"])
     parser.add_argument("candidate", nargs="?")
     args = parser.parse_args()
     if args.command == "validate-content":
@@ -46,6 +49,33 @@ def main():
         from .content_registry import publish_pack
         revision = publish_pack(args.candidate)
         print(f"Published content pack revision {revision}; restart the API to activate it.")
+        return
+    if args.command in ("issue-beta-invite", "cancel-beta-invite"):
+        from . import beta_access
+
+        if args.candidate:
+            parser.error("Enter the learner's email at the terminal prompt.")
+        if not beta_invites_enabled():
+            parser.error("Enable beta invitations for this installation first.")
+        engine = make_engine(database_url())
+        try:
+            if args.command == "issue-beta-invite":
+                email = input("Learner email: ")
+                with write_session(engine) as db:
+                    code = beta_access.issue(db, email, time.time())
+                print("Invitation code (expires in 24 hours): " + code)
+            else:
+                with write_session(engine) as db:
+                    canceled = beta_access.cancel(db)
+                print("Invitation canceled." if canceled else "No unclaimed invitation to cancel.")
+        except EOFError:
+            parser.error("Enter a learner email.")
+        except ValueError as exc:
+            parser.error(str(exc))
+        except SQLAlchemyError:
+            parser.error("Could not manage the invitation. Check the database and schema.")
+        finally:
+            engine.dispose()
         return
     engine = make_engine(database_url())
     initialize(engine)

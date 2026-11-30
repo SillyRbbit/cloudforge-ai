@@ -24,8 +24,8 @@ function startFinal(previous: string | null, csrf: string, signal: AbortSignal) 
   return request<CourseFinal>("/course/finals", { method: "POST", csrf, signal, body: { previous_attempt_id: previous } });
 }
 
-export function CoursePanel({ csrf, objectives, busy, onSessionError, onLesson, onExercise, onOpenFinal, onPlan, onCoach, onLiveLab, onStorageLab, onPractical }: CourseActions & {
-  busy: boolean; onExercise: (id: string) => void; onPlan: () => void; onCoach: () => void; onLiveLab: () => void; onStorageLab: () => void; onPractical: () => void;
+export function CoursePanel({ csrf, objectives, busy, operatorLabs, onSessionError, onLesson, onExercise, onOpenFinal, onPlan, onCoach, onLiveLab, onStorageLab, onPractical }: CourseActions & {
+  busy: boolean; operatorLabs: boolean; onExercise: (id: string) => void; onPlan: () => void; onCoach: () => void; onLiveLab: () => void; onStorageLab: () => void; onPractical: () => void;
 }) {
   const saved = useSavedRecord<Course>("/course", onSessionError);
   const mutation = useNoteMutation(onSessionError);
@@ -67,6 +67,7 @@ export function CoursePanel({ csrf, objectives, busy, onSessionError, onLesson, 
     </section>
     <nav className="button-row course-tools" aria-label="Study tools"><button className="text-button" disabled={disabled} onClick={onPlan}>Open study plan</button>
       <button className="text-button" disabled={disabled} onClick={onCoach}>Coach my next 15 minutes</button></nav>
+    {operatorLabs && <>
     <section className="course-entry" aria-label="Live Kubernetes training">
       <div><h2>Repair the reporting Service</h2><p>Inspect live endpoints, fix a selector, and verify which Pods can reach the Service on an approved disposable cluster.</p></div>
       <button className="button secondary" disabled={disabled} onClick={onLiveLab}>{liveLabEntry}</button>
@@ -80,6 +81,7 @@ export function CoursePanel({ csrf, objectives, busy, onSessionError, onLesson, 
       <a className="button secondary" href="#cka-mock">CloudForge CKA mock pilot</a>
       <button className="button secondary" disabled={disabled} onClick={onPractical}>Open timed live practical</button>
     </section>
+    </>}
     <section className="course-syllabus" aria-labelledby="course-syllabus-heading"><div className="section-title"><h2 id="course-syllabus-heading">Course syllabus</h2>
       {source && <a href={source} target="_blank" rel="noopener noreferrer">Pinned CNCF curriculum ↗</a>}</div>
       {course.domains.map(domain => {

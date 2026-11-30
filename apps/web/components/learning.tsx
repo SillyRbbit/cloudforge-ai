@@ -77,8 +77,8 @@ function followObjectiveEvidence(event: MouseEvent<HTMLAnchorElement>) {
   window.dispatchEvent(new HashChangeEvent("hashchange", { oldURL, newURL }));
 }
 
-export function ObjectiveMapPanel({ focusObjective, map, lessons, busy, onOpen, onExercise, onOverlay, onCoach, onLiveLab, onStorageLab, onRolloutLab, onPodLab }: {
-  focusObjective: string | null; map: ObjectiveMap; lessons: LessonSummary[]; busy: boolean; onOpen: (id: string, practice?: boolean) => void; onExercise: (id: string) => void; onOverlay: () => void; onLiveLab: () => void; onStorageLab: () => void; onRolloutLab: () => void; onPodLab: () => void; onCoach?: (objective: CoachObjective) => void;
+export function ObjectiveMapPanel({ focusObjective, map, lessons, busy, operatorLabs, onOpen, onExercise, onOverlay, onCoach, onLiveLab, onStorageLab, onRolloutLab, onPodLab }: {
+  focusObjective: string | null; map: ObjectiveMap; lessons: LessonSummary[]; busy: boolean; operatorLabs: boolean; onOpen: (id: string, practice?: boolean) => void; onExercise: (id: string) => void; onOverlay: () => void; onLiveLab: () => void; onStorageLab: () => void; onRolloutLab: () => void; onPodLab: () => void; onCoach?: (objective: CoachObjective) => void;
 }) {
   const returnEntry = useRef<HTMLAnchorElement>(null);
   useEffect(() => { if (focusObjective) returnEntry.current?.focus(); }, [focusObjective]);
@@ -122,16 +122,16 @@ export function ObjectiveMapPanel({ focusObjective, map, lessons, busy, onOpen, 
             <p><strong>1</strong> local render exercise</p>
             <button className="text-button" onClick={onOverlay} disabled={busy}>{overlayTitle} <span aria-hidden="true">→</span></button>
           </div>}
-          {map.pack_revision >= 4 && ["workloads-02", "networking-02", "troubleshooting-05"].includes(objective.id) && <div className="objective-exercise" aria-label="Live cluster lab">
+          {operatorLabs && map.pack_revision >= 4 && ["workloads-02", "networking-02", "troubleshooting-05"].includes(objective.id) && <div className="objective-exercise" aria-label="Live cluster lab">
             <p>Live lab · Repair the reporting Service</p><button className="text-button" onClick={onLiveLab} disabled={busy}>{liveLabEntry}</button>
           </div>}
-          {map.pack_revision >= 4 && objective.id === "workloads-04" && <div className="objective-exercise" aria-label="Pod incident lab coverage">
+          {operatorLabs && map.pack_revision >= 4 && objective.id === "workloads-04" && <div className="objective-exercise" aria-label="Pod incident lab coverage">
             <p>Guided lab · {podLabTitle}</p><button className="text-button" onClick={onPodLab} disabled={busy}>{podLabEntry}</button>
           </div>}
-          {map.pack_revision >= 4 && objective.id === "workloads-01" && <div className="objective-exercise" aria-label="Deployment rollout lab coverage">
+          {operatorLabs && map.pack_revision >= 4 && objective.id === "workloads-01" && <div className="objective-exercise" aria-label="Deployment rollout lab coverage">
             <p>Guided lab · {rolloutLabTitle}</p><button className="text-button" onClick={onRolloutLab} disabled={busy}>{rolloutLabEntry}</button>
           </div>}
-          {map.pack_revision >= 4 && objective.id === "storage-03" && <div className="objective-exercise" aria-label="Live storage lab coverage">
+          {operatorLabs && map.pack_revision >= 4 && objective.id === "storage-03" && <div className="objective-exercise" aria-label="Live storage lab coverage">
             <p>Live lab · {storageLabTitle}</p><button className="text-button" onClick={onStorageLab} disabled={busy}>{storageLabEntry}</button>
           </div>}
           {objective.coverage === "gap" && <p className="uncovered-note">No authored lesson or practice question is directly mapped to this objective yet.</p>}
