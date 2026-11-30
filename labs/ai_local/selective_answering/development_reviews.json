@@ -1,0 +1,10 @@
+{
+  "pickup-slip": {"correct": true, "rationale": "The slip is signed, so the dispatch glass is the destination."},
+  "click-track": {"correct": true, "rationale": "The patch assigns the click specifically to output three."},
+  "clean-covers": {"correct": false, "rationale": "The basket is for used covers. Unused covers are in the drawer."},
+  "mic-case": {"correct": true, "rationale": "The overnight instruction names the velvet case."},
+  "session-stamp": {"correct": true, "rationale": "A crescent records approval."},
+  "bench-lead": {"correct": false, "rationale": "The hook is the former location. The lead is inside the patch cupboard."},
+  "guest-card": {"correct": true, "rationale": "Collecting the card is assigned to the floor coordinator."},
+  "take-clock": {"correct": false, "rationale": "Take sheets use the rack clock."}
+}
