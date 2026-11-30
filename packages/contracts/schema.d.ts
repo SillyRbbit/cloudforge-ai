@@ -89,6 +89,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/auth/beta-invitations/redeem": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Redeem Beta Invitation */
+        post: operations["redeem_beta_invitation_v1_auth_beta_invitations_redeem_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/login": {
         parameters: {
             query?: never;
@@ -5719,6 +5736,17 @@ export interface components {
             /** Selected Option Id */
             selected_option_id: string | null;
         };
+        /** RedeemBetaInvitation */
+        RedeemBetaInvitation: {
+            /** Code */
+            code: string;
+            /** Display Name */
+            display_name: string;
+            /** Email */
+            email: string;
+            /** Password */
+            password: string;
+        };
         /** RequestCaseHint */
         RequestCaseHint: {
             /** Exercise Revision */
@@ -6016,6 +6044,8 @@ export interface components {
         };
         /** SessionResponse */
         SessionResponse: {
+            /** Beta Invites Enabled */
+            beta_invites_enabled?: boolean | null;
             /** Csrf Token */
             csrf_token: string;
             /** Setup Required */
@@ -6096,6 +6126,8 @@ export interface components {
         };
         /** UserView */
         UserView: {
+            /** Beta Learner */
+            beta_learner?: boolean | null;
             /** Display Name */
             display_name: string;
             /** Email */
@@ -6268,6 +6300,37 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AttemptResponse"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    redeem_beta_invitation_v1_auth_beta_invitations_redeem_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RedeemBetaInvitation"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

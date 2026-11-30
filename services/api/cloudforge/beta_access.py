@@ -1,0 +1,106 @@
+"""The private beta's single invitation and its enrolled account."""
+
+import hashlib
+import secrets
+import uuid
+
+from sqlalchemy import select
+
+from .database import SCHEMA_VERSION
+from .models import BetaInvitation, LoginLimit, SchemaVersion, User
+
+INVITE_TTL = 86400
+BETA_SLOT = 2
+INVITE_ID = 1
+LIMIT_WINDOW = 60
+MAX_FAILURES = 5
+
+
+def _digest(value: str) -> str:
+    return hashlib.sha256(value.encode()).hexdigest()
+
+
+def is_beta_learner(db, user_id: str) -> bool:
+    invitation = db.get(BetaInvitation, INVITE_ID)
+    return invitation is not None and invitation.redeemed_user_id == user_id
+
+
+def lock_invitation(db):
+    # The schema row exists before an invitation does. Setup and sign-in use the
+    # same lock on PostgreSQL. SQLite write_session already serializes writers.
+    version = db.scalar(select(SchemaVersion.version).where(SchemaVersion.id == 1).with_for_update())
+    if version != SCHEMA_VERSION:
+        raise ValueError("Initialize the supported database schema before managing invitations.")
+    return db.get(BetaInvitation, INVITE_ID)
+
+
+def issue(db, email: str, timestamp: float) -> str:
+    from .schemas import LoginInput
+
+    email = LoginInput.email_format(email)
+    if len(email) > 254:
+        raise ValueError("Enter a valid email address.")
+    invitation = lock_invitation(db)
+    if not db.scalar(select(User.id).where(User.owner_slot == 1)):
+        raise ValueError("Create the owner account before issuing an invitation.")
+    if db.scalar(select(User.id).where(User.owner_slot == BETA_SLOT)) or (invitation and invitation.redeemed_user_id):
+        raise ValueError("The beta seat already belongs to a learner.")
+    if db.scalar(select(User.id).where(User.email == email)):
+        raise ValueError("That email already belongs to an account.")
+    code = secrets.token_urlsafe(32)
+    if invitation is None:
+        invitation = BetaInvitation(id=INVITE_ID)
+        db.add(invitation)
+    invitation.email = email
+    invitation.code_hash = _digest(code)
+    invitation.expires_at = timestamp + INVITE_TTL
+    return code
+
+
+def cancel(db) -> bool:
+    invitation = lock_invitation(db)
+    if not invitation or invitation.redeemed_user_id or not invitation.code_hash:
+        return False
+    invitation.code_hash = None
+    return True
+
+
+def _limit(db, kind: str, value: str, timestamp: float) -> LoginLimit:
+    key = f"beta-invite:{kind}:" + _digest(value)
+    limit = db.get(LoginLimit, key)
+    if limit is None:
+        return LoginLimit(key=key, failures=0, window_started=timestamp, blocked_until=0)
+    if timestamp >= limit.blocked_until and timestamp - limit.window_started >= LIMIT_WINDOW:
+        limit.failures, limit.window_started, limit.blocked_until = 0, timestamp, 0
+    return limit
+
+
+def redeem(db, payload, client: str, *, clock, pack_revision: int, hash_password) -> str:
+    invitation = lock_invitation(db)
+    timestamp = clock()
+    client_limit = _limit(db, "client", client, timestamp)
+    if client_limit.blocked_until > timestamp:
+        return "limited"
+    email_limit = _limit(db, "email", payload.email, timestamp)
+    if email_limit.blocked_until > timestamp:
+        return "limited"
+    if (invitation is None or invitation.redeemed_user_id or not invitation.code_hash
+            or invitation.expires_at <= timestamp or invitation.email != payload.email
+            or not payload.code.isascii() or not secrets.compare_digest(invitation.code_hash, _digest(payload.code))
+            or not db.scalar(select(User.id).where(User.owner_slot == 1))
+            or db.scalar(select(User.id).where((User.owner_slot == BETA_SLOT) | (User.email == payload.email)))):
+        for limit in (client_limit, email_limit):
+            db.add(limit)
+            limit.failures += 1
+            if limit.failures >= MAX_FAILURES:
+                limit.blocked_until = timestamp + LIMIT_WINDOW
+        return "invalid"
+    learner = User(id=str(uuid.uuid4()), owner_slot=BETA_SLOT, email=payload.email,
+                   display_name=payload.display_name, password_hash=hash_password(payload.password))
+    learner._cka_package_revision = pack_revision
+    db.add(learner)
+    # Creating the account also creates its native CKA enrollment.
+    db.flush()
+    invitation.redeemed_user_id = learner.id
+    invitation.code_hash = None
+    return "redeemed"
