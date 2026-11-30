@@ -24,7 +24,7 @@ from cka_storage_lab import StorageExercise
 from cloudforge.config import database_url
 from cloudforge.database import make_engine, write_session
 from cloudforge.live_lab import canonical_uid, managed_namespace
-from cloudforge.mock_exam import REVISION, finish, state
+from cloudforge.mock_exam import CURRENT, FORM_B_REVISION, finish, state
 from cloudforge.models import MockExam
 from live_lab_profile import load_operator_profile, verify_practical_grant
 
@@ -64,8 +64,8 @@ def token_for_deadline(token, started, received, deadline):
 
 class Pilot(StorageExercise, Target):
     def read_fixture(self):
-        self.class_name = os.environ["LAB_STORAGE_CLASS"]
-        self.class_uid = os.environ["LAB_STORAGE_CLASS_UID"]
+        self.class_name = os.getenv("LAB_STORAGE_CLASS", "")
+        self.class_uid = os.getenv("LAB_STORAGE_CLASS_UID", "")
         docs = fixtures(self.namespace, self.class_name, self.revision)
         self.resource_types = {d["kind"] + "/" + d["metadata"]["name"]:
                                (("/api/" if d["apiVersion"] == "v1" else "/apis/") + d["apiVersion"], PLURAL[d["kind"]]) for d in docs}
@@ -125,8 +125,9 @@ class Pilot(StorageExercise, Target):
         witness = Target(self.run_id, namespace=self.namespace, preparation=self.log)
         witness.check_cluster()
         witness.prerequisites()
-        require(self.storage_class()["reclaim_policy"] == "Delete", "prerequisites")
-        self.check_provisioning_candidates()
+        if "PersistentVolumeClaim/marker-claim" in self.fixture:
+            require(self.storage_class()["reclaim_policy"] == "Delete", "prerequisites")
+            self.check_provisioning_candidates()
         ns = self.get("namespace", self.namespace)
         if not self.log.get("token"):
             require(ns is None, "ownership")
@@ -145,19 +146,19 @@ class Pilot(StorageExercise, Target):
             self.save(namespace_uid=self.namespace_uid)
         for key in self.fixture:
             self.install(key)
-        info = observe(self.backing, seconds=90)
-        self.save(backing=info)
-
-        def baseline():
-            require(available(self.bound("Deployment/mixing-desk"), 1) and available(self.bound("Deployment/take-reader"), 1))
-            meter = self.bound("Pod/level-meter")
-            require(meter.get("status", {}).get("phase") == "Running" and not ready(meter))
-            for key in ("Pod/cue-receiver", "Pod/archive-binder", "Pod/cue-probe"):
-                pod = self.bound(key)
-                require(pod and ready(pod))
-        observe(baseline, seconds=90)
+        if "PersistentVolumeClaim/marker-claim" in self.fixture:
+            self.save(backing=observe(self.backing, seconds=90))
+        observe(self.baseline, seconds=90)
         with write_session(self.engine) as db:
             db.get(MockExam, self.run_id).prepared_at = time.time()
+
+    def baseline(self):
+        require(available(self.bound("Deployment/mixing-desk"), 1) and available(self.bound("Deployment/take-reader"), 1))
+        meter = self.bound("Pod/level-meter")
+        require(meter and meter.get("status", {}).get("phase") == "Running" and not ready(meter))
+        for key in ("Pod/cue-receiver", "Pod/archive-binder", "Pod/cue-probe"):
+            pod = self.bound(key)
+            require(pod and ready(pod))
 
     def access(self, output, deadline):
         self.identity()
@@ -241,11 +242,14 @@ class Pilot(StorageExercise, Target):
         meter_ready = bool(meter and ready(meter))
         return mode and meter_ready, f"Original Pod Ready: {meter_ready}. Projected input setting matched: {mode}."
 
+    def checks(self):
+        return (("capacity", self.capacity_observation), ("route", self.route_observation),
+                ("archive", self.archive_observation), ("meter", self.meter_observation))
+
     def observations(self):
         self.identity()
         observations = {}
-        for task, check in (("capacity", self.capacity_observation), ("route", self.route_observation),
-                            ("archive", self.archive_observation), ("meter", self.meter_observation)):
+        for task, check in self.checks():
             try:
                 observations[task] = check()
             except Blocked:
@@ -292,6 +296,86 @@ class Pilot(StorageExercise, Target):
             db.get(MockExam, self.run_id).cleaned_at = time.time()
 
 
+class FormBPilot(Pilot):
+    def pods_for(self, deploy):
+        if not deploy:
+            return []
+        sets = {uid(rs) for rs in self.get("replicasets", ns=self.namespace)["items"]
+                if controller(rs, "Deployment", {uid(deploy)})}
+        return [pod for pod in self.get("pods", ns=self.namespace)["items"]
+                if controller(pod, "ReplicaSet", sets) and not pod["metadata"].get("deletionTimestamp")]
+
+    def baseline(self):
+        for name in ("continuity", "talkback-server", "handoff"):
+            require(available(self.bound("Deployment/" + name), 1))
+        pending = self.pods_for(self.bound("Deployment/dispatch-worker"))
+        require(len(pending) == 1 and any(c.get("type") == "PodScheduled" and c.get("status") == "False"
+                and c.get("reason") == "Unschedulable" for c in pending[0].get("status", {}).get("conditions", [])))
+        # Start only once each ticket is demonstrably unmet on this target.
+        for _, check in self.checks():
+            passed, _ = check()
+            require(not passed)
+
+    def changeover(self):
+        deploy = self.bound("Deployment/continuity")
+        strategy = (deploy or {}).get("spec", {}).get("strategy", {})
+        rolling = strategy.get("rollingUpdate", {})
+        match = (strategy.get("type") == "RollingUpdate" and rolling.get("maxUnavailable") == 0
+                 and rolling.get("maxSurge") == 1)
+        current = available(deploy, 1)
+        return match and current, f"Requested rolling-update limits: {match}. One current available replica: {current}."
+
+    def talkback(self):
+        def advertises_target(spec):
+            return any(port.get("name") == "talkback" and port.get("containerPort") == 8080
+                       and port.get("protocol", "TCP") == "TCP"
+                       for container in spec["containers"] if container["name"] == "server"
+                       for port in container.get("ports", []))
+
+        deploy = self.bound("Deployment/talkback-server")
+        svc = self.bound("Service/talkback")
+        pods = self.pods_for(deploy)
+        targets = []
+        for item in self.get("endpointslices.discovery.k8s.io", ns=self.namespace, selector="kubernetes.io/service-name=talkback")["items"]:
+            require(svc and controller(item, "Service", {uid(svc)}), "ownership")
+            tcp = any(p.get("port") == 8080 and p.get("protocol") == "TCP" for p in item.get("ports") or [])
+            targets.extend((ep.get("targetRef", {}).get("uid"), tcp) for ep in item.get("endpoints") or []
+                           if ep.get("conditions", {}).get("ready") is True)
+        named = any(p.get("targetPort") == "talkback" and p.get("port") == 80 and p.get("protocol", "TCP") == "TCP"
+                    for p in (svc or {}).get("spec", {}).get("ports", []))
+        match = (named and available(deploy, 1) and advertises_target(deploy["spec"]["template"]["spec"])
+                 and len(pods) == 1 and ready(pods[0]) and advertises_target(pods[0]["spec"])
+                 and targets == [(uid(pods[0]), True)])
+        return match, f"Deployment template, ready server Pod and intended TCP endpoint matched: {match}. Ready endpoints: {len(targets)}."
+
+    def handoff(self):
+        def shared(spec):
+            scratch = {v["name"] for v in spec.get("volumes", []) if "emptyDir" in v and not v["emptyDir"].get("medium")}
+            mounts = {c["name"]: m["name"] for c in spec["containers"] for m in c.get("volumeMounts", [])
+                      if m["mountPath"] == "/handoff" and m["name"] in scratch and not m.get("subPath") and not m.get("subPathExpr")
+                      and m.get("readOnly", False) == (c["name"] == "reader")}
+            return "writer" in mounts and mounts["writer"] == mounts.get("reader")
+        deploy = self.bound("Deployment/handoff")
+        pods = self.pods_for(deploy)
+        match = (available(deploy, 1) and shared(deploy["spec"]["template"]["spec"]) and len(pods) == 1
+                 and ready(pods[0]) and shared(pods[0]["spec"]))
+        return match, f"Current ready writer and reader share a whole disk-backed scratch volume with the requested access: {match}."
+
+    def dispatch(self):
+        deploy = self.bound("Deployment/dispatch-worker")
+        spec = (deploy or {}).get("spec", {}).get("template", {}).get("spec", {})
+        pods = self.pods_for(deploy)
+        match = (available(deploy, 1) and "cloudforge.ai/booth" not in spec.get("nodeSelector", {})
+                 and not spec.get("nodeName") and spec.get("schedulerName", "default-scheduler") == "default-scheduler"
+                 and len(pods) == 1 and ready(pods[0]) and bool(pods[0]["spec"].get("nodeName"))
+                 and any(c.get("type") == "PodScheduled" and c.get("status") == "True"
+                         for c in pods[0].get("status", {}).get("conditions", [])))
+        return match, f"Obsolete placement removed and one current worker scheduled and Ready: {match}."
+
+    def checks(self):
+        return (("changeover", self.changeover), ("talkback", self.talkback), ("handoff", self.handoff), ("dispatch", self.dispatch))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=("setup", "access", "submit", "cleanup"))
@@ -319,12 +403,13 @@ def main():
             if args.action == "cleanup" and row.cleaned_at:
                 print("Already cleaned.")
                 return
-            require(row.fixture_revision == REVISION or (args.action == "cleanup" and row.fixture_revision == 1),
+            require(row.fixture_revision in CURRENT.values() or (args.action == "cleanup" and row.fixture_revision == 1),
                     "prerequisites", "This fixture revision is retired. Clean it up when eligible to start a new attempt.")
             allowed = {"setup": {"preparing"}, "access": {"running"}, "submit": {"running", "grading"},
                        "cleanup": {"preparing", "prepared", "expired", "submitted", "closed"}}
             require(phase in allowed[args.action], "prerequisites", f"{args.action} is unavailable while {phase}.")
-            pilot = Pilot(engine, row)
+            pilot_type = FormBPilot if row.fixture_revision == FORM_B_REVISION else Pilot
+            pilot = pilot_type(engine, row)
             deadline = row.deadline_at
         if args.action == "access":
             pilot.access(args.output, deadline)

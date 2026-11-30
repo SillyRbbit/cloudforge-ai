@@ -1,3 +1,48 @@
+## Second local CKA mock form
+
+Open **CKA course → CloudForge CKA mock pilot → Mock form → Form B → Prepare a mock attempt**. Form B revision 3 has four original 25-point tickets on rolling-update limits, named Service ports, shared Pod-local scratch and an unschedulable worker. Form A revisions 1 and 2 retain their original identities. Both forms use the existing 1,800-second timer, credential cutoff, one outstanding reservation and operator cleanup. The existing revision column pins the form without a storage migration. The [pilot guide](labs/cka-local/mock-pilot/README.md) includes the coverage gaps and a blank independent-learner timing sheet.
+
+Local verification on the Mac against implementation commit `50ca07a85cc03cc0a7fdb203df547acd3a8da77e` used disposable data.
+
+- `env -u CLOUDFORGE_TEST_DATABASE_URL CLOUDFORGE_DATABASE_URL=sqlite:///:memory: PYTHONPATH=services/api .venv/bin/python -m pytest -o addopts= -q services/api/tests` passed 946 tests with one optional PostgreSQL backup roundtrip skipped. Eight mock API tests covered both forms, competing reservations, unavailable evidence, retry, expiry, revision 1 history and restart. The full suite's backup checks require committed application source. The first pre-commit run could not archive the edited tree.
+- `PYTHONPATH=services/api npm run test:live-lab` passed all 97 offline terminal tests. Synthetic B observations went from all four unmet, to all four met, to an independent mixed case: changeover passed, talkback unavailable after an EndpointSlice owner mismatch, handoff unmet after losing the read-only mount, and dispatch passed. Cleanup halted at a replacement UID, then removed only the journaled roots on retry with the original UID and preserved an unrelated object. Form A fixture manifests were also compared directly against `git show origin/main:scripts/cka_mock_fixture.py`: 13/13 identical in revision 1 and 14/14 identical in revision 2, in original order.
+- `npm run test:e2e -- --build tests/e2e/cka-mock-pilot.spec.ts` passed all three production Chromium cases. On each form the learner chose a form, skipped to another ticket, restarted the API, recovered the same deadline, and reopened the original 50/100 bookmark after signing out and in. Operator preparation and scores were synthetic. The third case verified the file-backed SQLite requirement before reservation.
+- `npm run contracts`, `git diff --exit-code -- packages/contracts` after generation, `npm run typecheck` and `git diff --check` passed.
+
+### PR #131 release-review regressions
+
+Two synthetic regressions failed on `7644d05a90315fb85febfe5effb73d75180ff1ad` before the fixes. With a ready Pod and an owned EndpointSlice at TCP 8080, a Deployment template that still advertised `legacy` earned 25/25. Concurrent A and B reservations both returned HTTP 200 when a cleaned historical attempt had a creation date one day ahead of the clock.
+
+The grader now awards 0/25 for that template mismatch, 25/25 when all three observations agree, and 0/25 with status `unavailable` for a foreign EndpointSlice. The reservation lookup filters for an uncleaned attempt under the existing owner lock. The same SQLite fixture produced one HTTP 200, one HTTP 409, and exactly one uncleaned attempt. An explicit request for the winning form and a request with the form omitted reopened the same ID. The cleaned attempt retained its original deadline and complete result.
+
+Commands run in the isolated Mac checkout with disposable data:
+
+```sh
+env -u CLOUDFORGE_TEST_DATABASE_URL CLOUDFORGE_DATABASE_URL=sqlite:///:memory: KUBECONFIG=/dev/null PYTHONPATH=services/api .venv/bin/python -m pytest -o addopts= -q tests/live_lab/test_mock_form_b.py::FormBTests::test_talkback_points_require_template_pod_and_endpoint_agreement 'services/api/tests/test_mock_exam.py::test_competing_forms_share_one_reservation[future-cleaned]'
+env -u CLOUDFORGE_TEST_DATABASE_URL CLOUDFORGE_DATABASE_URL=sqlite:///:memory: KUBECONFIG=/dev/null PYTHONPATH=services/api .venv/bin/python -m pytest -o addopts= -q services/api/tests/test_mock_exam.py tests/live_lab/test_mock_form_b.py tests/live_lab/test_mock_pilot.py
+KUBECONFIG=/dev/null PYTHONPATH=services/api npm run test:live-lab
+npm run test:e2e -- --build tests/e2e/cka-mock-pilot.spec.ts
+```
+
+The first command reproduced both failures. The second passed all 23 tests and 7 subtests after the fixes, including those two regressions. All 98 offline terminal tests passed. All three production Chromium journeys passed, covering ticket navigation, deadline and bookmarked result recovery on both forms, and the SQLite prerequisite. Kubernetes observations in these checks were fixtures. The earlier live acceptance below applies to `c6018a4`.
+
+### Form B revision 3 live acceptance · 2026-11-30
+
+One authorized attempt ran against PR #131 commit `c6018a4cab21afbc93dc842ee55c424773f24f13` on `k3d-cloudforge-cka` (cluster UID `3262c42b-d408-4a44-8eb6-6f59832b4dfd`). A synthetic learner used a disposable file-backed SQLite database. In the production UI the learner selected Form B, reserved once, refreshed after operator setup, and explicitly started the 30-minute mock. The saved bookmark path was `/#cka-mock/f620120d-c72f-45e4-b7bb-ac644dba9943`. The server deadline was `2026-11-30T14:36:50.545429Z` and grading completed at `2026-11-30T14:07:06.602827Z`.
+
+| Ticket | Live points | Recorded finding |
+| --- | ---: | --- |
+| Changeover | 0/25 | One current replica was available. The requested rolling-update limits were absent. |
+| Talkback | 25/25 | One ready target matched the named server port. The independent learner read found Pod UID `e28b46bd-46e1-4105-b37e-c94eeea13bb4` in the Service-owned EndpointSlice at TCP 8080. |
+| Handoff | 0/25 | The ready writer and reader lacked a shared whole scratch volume with the requested access. |
+| Dispatch | 25/25 | The original Pending Pod reported `Unschedulable` because the node did not match its selector. After removal of `cloudforge.ai/booth=retired`, replacement Pod `f0f0f6d8-5a3b-45be-a09a-338d4770a2f8` reported PodScheduled and Ready on `k3d-cloudforge-cka-server-0`. |
+
+The operator used `.venv/bin/python scripts/cka_mock_terminal.py` for setup, access, submit twice and cleanup on the same attempt ID. The only learner writes were two guarded `kubectl patch deployment --type=json` operations. One renamed the talkback port from `legacy` to `talkback`. The other removed the obsolete dispatch placement selector. Read-only Pod, Service, Deployment and EndpointSlice checks used the scoped learner kubeconfig. Continuity and handoff retained their original UIDs and generations.
+
+The observed 50/100 matched all four predictions. After repeat submission, a fresh browser context signed in at the original bookmark and displayed all four findings. The saved attempt ID, form, revision, checked time, score, findings, explanations and deadline matched the first result exactly. The acceptance driver initially queried the authenticated API before sign-in completed. Waiting for the visible saved-result heading resolved the driver race on the same attempt.
+
+Cleanup retained the ownership namespace `cloudforge-cka-f620120d-c72f-45e4-b7bb-ac644dba9943`. The final inventory of workloads, Pods, ReplicaSets, Services, EndpointSlices, grants, quota, policies, claims and ConfigMaps contained only the default ServiceAccount and `kube-root-ca.crt` ConfigMap. No PVC was requested. The read-only witness namespace and its seven observed Pods, Deployment, Service and NetworkPolicy objects retained the same names, UIDs and resource versions. Independent learner pacing remains unmeasured. Supervised timing on both forms and a separately scoped cluster architecture task remain before a two-hour mock.
+
 ## Read-only CloudForge CI watcher
 
 The release chat can run `python3 -m scripts.watch_ci` on an open same-repository PR with its expected head and main SHAs, then on the exact merge commit. The terminal process keeps queued and running polls silent and returns one JSON event with the attempt and relevant SHAs. It follows current PR run evidence, rejects mismatched or incomplete receipts, and detects a stale base before a full run finishes when a shard has recorded the tested commit. The existing pre-merge gate still applies.

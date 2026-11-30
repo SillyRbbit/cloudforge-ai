@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from .database import lock_owner, write_session
 from .live_lab import managed_namespace, timestamp
 from .models import MockExam
-from .schemas import EmptyInput
+from .schemas import EmptyInput, StrictInput
 
 REVISION = 2
 DURATION = 1800
@@ -38,6 +38,36 @@ EXPLANATIONS = [
 ]
 
 
+# Revisions are immutable across forms. Rows written before form selection used 1 or 2.
+FormId = Literal["A", "B"]
+FORM_B_REVISION = 3
+CURRENT = {"A": REVISION, "B": FORM_B_REVISION}
+FORM_BY_REVISION = {1: "A", REVISION: "A", FORM_B_REVISION: "B"}
+
+B_TICKETS = [
+    MockTicket(id="changeover", title="Plan a seamless changeover", request="The continuity Deployment must keep its one replica available during updates. Use absolute replica counts to configure rolling updates with zero unavailable and one extra replica. Leave one updated replica available."),
+    MockTicket(id="talkback", title="Register the talkback port", request="The fixed talkback Service sends to a named target port. Update the talkback-server Deployment so its server container advertises the matching TCP port on 8080. Leave the Service with one ready endpoint for that port."),
+    MockTicket(id="handoff", title="Share a scratch handoff", request="The writer and reader in the handoff Deployment need the same Pod-local scratch directory at /handoff. Give the writer a writable mount and the reader a read-only mount of the same whole disk-backed emptyDir. Leave one updated replica ready."),
+    MockTicket(id="dispatch", title="Recover the dispatch worker", request="The dispatch-worker Deployment has a Pod waiting for a node. Inspect the Pod conditions and scheduling constraints. Remove its obsolete booth placement requirement and let the default scheduler place one ready worker. Keep cluster nodes unchanged."),
+]
+B_EXPLANATIONS = [
+    "The verifier checks the current Deployment policy and replica availability. Zero unavailable and one surge allow a replacement to become available before the old replica is removed.",
+    "For this named target to resolve, the ready server Pod must advertise the expected name and its Service-owned EndpointSlice must record TCP 8080.",
+    "Separate emptyDir volumes cannot exchange files. The writer and reader need mounts of one volume with the requested access. That volume has the lifetime of the Pod.",
+    "The obsolete selector prevents placement on this cluster. Recovery requires a current Ready Pod placed by the default scheduler after the constraint is removed.",
+]
+RUBRICS = {1: (TICKETS, EXPLANATIONS), REVISION: (TICKETS, EXPLANATIONS), FORM_B_REVISION: (B_TICKETS, B_EXPLANATIONS)}
+
+
+class Reservation(StrictInput):
+    form: FormId = "A"
+
+
+class FormOption(BaseModel):
+    form: FormId
+    fixture_revision: int
+
+
 class MockFinding(BaseModel):
     task: str
     points: int
@@ -54,11 +84,13 @@ class MockResult(BaseModel):
 
 
 class MockAvailability(BaseModel):
+    forms: list[FormOption]
     terminal_available: bool
     fixture_revision: int
 
 
 class MockView(BaseModel):
+    form: FormId | None
     id: str
     state: Literal["preparing", "prepared", "running", "grading", "submitted", "expired", "closed"]
     namespace: str
@@ -83,18 +115,23 @@ def state(row, now):
 
 
 def view(row):
-    return MockView(observed_at=timestamp(time.time()), id=row.id, state=state(row, time.time()), namespace=managed_namespace(row.id),
+    form = FORM_BY_REVISION.get(row.fixture_revision)
+    return MockView(form=form, observed_at=timestamp(time.time()), id=row.id, state=state(row, time.time()), namespace=managed_namespace(row.id),
                 fixture_revision=row.fixture_revision, deadline=timestamp(row.deadline_at) if row.deadline_at else None,
-                cleaned=row.cleaned_at is not None, tasks=TICKETS if row.fixture_revision in {1, REVISION} else [], result=row.result)
+                cleaned=row.cleaned_at is not None, tasks=RUBRICS[row.fixture_revision][0] if form else [], result=row.result)
 
 
 def finish(row, observations, now):
     if row.result is not None:
         return row.result
-    if row.fixture_revision != REVISION or state(row, now) not in {"running", "grading"} or set(observations) != {t.id for t in TICKETS}:
+    form = FORM_BY_REVISION.get(row.fixture_revision)
+    if form is None or CURRENT[form] != row.fixture_revision:
+        raise ValueError("Unknown or retired mock revision.")
+    tickets, explanations = RUBRICS[row.fixture_revision]
+    if state(row, now) not in {"running", "grading"} or set(observations) != {t.id for t in tickets}:
         raise ValueError("The observations must belong to an open attempt at the current fixture revision.")
     findings = []
-    for ticket, explanation in zip(TICKETS, EXPLANATIONS, strict=True):
+    for ticket, explanation in zip(tickets, explanations, strict=True):
         passed, observation = observations[ticket.id]
         if (passed is not None and type(passed) is not bool) or not observation:
             raise ValueError("Incomplete mock observation.")
@@ -104,7 +141,7 @@ def finish(row, observations, now):
     if all(f.status == "unavailable" for f in findings):
         raise ValueError("Grading is unavailable for every ticket. Retry before the deadline.")
     row.result = MockResult(checked_at=timestamp(now), points=sum(f.points for f in findings),
-                        total=sum(t.points for t in TICKETS), findings=findings).model_dump()
+                        total=sum(t.points for t in tickets), findings=findings).model_dump()
     return row.result
 
 
@@ -114,7 +151,8 @@ def register(api, enrollment, error):
     def availability():
         url = api.state.engine.url
         local_file = url.get_backend_name() == "sqlite" and url.database not in (None, "", ":memory:")
-        return MockAvailability(terminal_available=local_file, fixture_revision=REVISION)
+        return MockAvailability(terminal_available=local_file, fixture_revision=REVISION,
+                                forms=[FormOption(form=f, fixture_revision=r) for f, r in CURRENT.items()])
 
     def require_local_terminal():
         if not availability().terminal_available:
@@ -134,16 +172,20 @@ def register(api, enrollment, error):
             return [view(row) for row in rows]
 
     @api.post(path, response_model=MockView)
-    def reserve_mock(request: Request, payload: EmptyInput):
+    def reserve_mock(request: Request, payload: Reservation):
         with write_session(api.state.engine) as db:
             owner = enrollment(db, request, mutate=True)
             require_local_terminal()
             lock_owner(db, owner)
-            row = db.scalar(select(MockExam).where(MockExam.enrollment_id == owner).order_by(MockExam.created_at.desc()).limit(1))
-            if row is None or row.cleaned_at is not None:
-                row = MockExam(id=str(uuid4()), enrollment_id=owner, fixture_revision=REVISION, created_at=time.time())
+            row = db.scalar(select(MockExam).where(
+                MockExam.enrollment_id == owner, MockExam.cleaned_at.is_(None)
+            ).order_by(MockExam.created_at.desc(), MockExam.id).limit(1))
+            if row is None:
+                row = MockExam(id=str(uuid4()), enrollment_id=owner, fixture_revision=CURRENT[payload.form], created_at=time.time())
                 db.add(row)
                 db.flush()
+            elif "form" in payload.model_fields_set and FORM_BY_REVISION.get(row.fixture_revision) != payload.form:
+                raise error(409, "mock_in_use", "Open your current mock attempt and complete cleanup before choosing another form.")
             return view(row)
 
     @api.post(path + "/{attempt_id}/start", response_model=MockView)
@@ -155,7 +197,7 @@ def register(api, enrollment, error):
             if row is None:
                 raise error(404, "mock_missing", "Mock attempt not found.")
             now = time.time()
-            if row.fixture_revision != REVISION or state(row, now) not in {"prepared", "running"}:
+            if row.fixture_revision not in CURRENT.values() or state(row, now) not in {"prepared", "running"}:
                 raise error(409, "mock_unavailable", "Confirm terminal setup before starting an unused attempt.")
             if row.deadline_at is None:
                 row.deadline_at = now + DURATION
