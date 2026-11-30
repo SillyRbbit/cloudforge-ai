@@ -58,6 +58,8 @@ The learner may update four named Deployments inside the attempt namespace. The 
 
 ### Supervised calibration
 
+For timestamped observations from a separate facilitator terminal, use the [local timing console and report](FACILITATOR.md).
+
 Use an unfamiliar learner and a fresh, separately approved attempt. Give the ordinary setup instructions, record the form and revision, and start timing at **Start 30-minute mock**. Record interruptions and prior exposure. Avoid showing the rubric during the attempt. Use one row per visit so a skipped ticket can be resumed without counting the intervening work twice.
 
 | Ticket | Entry and exit time relative to Start | Skipped or resumed | Help given and when | Wording the learner found ambiguous |

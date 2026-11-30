@@ -1,3 +1,13 @@
+## CKA mock facilitator timing log
+
+The local [facilitator console and report](labs/cka-local/mock-pilot/FACILITATOR.md) use the application deadline and the mock's 1,800-second duration to anchor observations. Each event is saved immediately. After an interrupted console, the interval from the last saved event to resumption is unknown. The Markdown report separates ticket visits, confirmed work, environment waits and gaps, with optional anonymous debrief categories.
+
+Verified on macOS with Python 3.12.1 against main `d84f722`:
+
+- `python3 -m unittest discover -s labs/cka-local/mock-pilot -p 'test_*.py' -v` passed seven tests, including a console replay into a disposable file, restart after abrupt exit, clean pause and reopen, conflicting anchors, duplicate and out-of-order input, waits spanning visits, expiry with no observed submission, file locking and rejection of a partial record.
+- `python3 labs/cka-local/mock-pilot/facilitator.py report labs/cka-local/mock-pilot/synthetic-five-minutes.jsonl` rendered the synthetic 10:00:00–10:05:00 UTC example. Ticket 1 had two 1:30 visits. Ticket 2 had one 1:30 visit. The gap from 3:00 to 3:30 was unknown. Confirmed work (3:12), waits (0:48), other observed time (0:30) and unknown time (0:30) summed to 5:00. The 0:28 to terminal readiness was part of the first wait.
+- `git diff --cached --check` passed. All timing evidence here is synthetic. No learner, application service or live cluster participated. One-second precision depends on the observer's clock and timely input. Independent learner pacing still requires a supervised session.
+
 ## Opt-in invitations for one private beta learner
 
 November 30, 2026. A dedicated local installation can enable invitations with `CLOUDFORGE_BETA_INVITES=true`. The host terminal issues or cancels one unclaimed invitation. Codes expire after 24 hours, store only a digest, and are bound to the normalized email. Issuing a fresh code replaces any prior one. Redemption requires a signed-out session with the usual CSRF and Origin checks, limits repeated failures, and creates the account and its own native CKA enrollment in one transaction. The invited learner chooses a password and then signs in through the existing form. The first-owner flow remains available by default. Beta learners can enroll separately in AI-103 and Terraform. The browser and API gate live labs and timed mock reservations. [Local operator instructions](README.md#invite-a-second-learner-locally)
