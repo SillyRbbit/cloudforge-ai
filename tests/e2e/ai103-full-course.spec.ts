@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { expect, test } from './coach-fixture';
 import { account, setupOwner } from './learner-fixture';
-import { fixtureSql } from './learner-database';
+import { fixtureSql, learnerState } from './learner-database';
 
 const release = resolve('packages/certifications/microsoft/ai-103/2026-04-16/r3');
 const checks = ['check-plan', 'check-gen', 'check-vision', 'check-text', 'check-extract', 'cumulative-check', 'integrated-capstone'];
@@ -91,6 +91,96 @@ for (const mobile of [false, true]) {
   test.describe((mobile ? 'emulated Pixel 7' : 'desktop') + ' AI-103 full course', () => {
     test.use(mobile ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, userAgent: devices['Pixel 7'].userAgent }
       : { viewport: { width: 1440, height: 900 } });
+
+    test('offers the current next activity beside submitted scores without starting or changing saved work',
+      async ({ page, coachApp }) => {
+        const { url, packageRegistryPath, databasePath } = coachApp;
+        const { read, save } = account(page, url);
+        const course = manifest();
+        install(packageRegistryPath, 3);
+        await setupOwner(page, url);
+        await link(page, 'Certification catalog').click();
+        const base = await enroll(page, course.title);
+        const root = '#' + base.slice(1);
+        const coachPath = base + '/coach';
+        const open = (lesson: string) => page.goto(url + '/' + root + '/lessons/' + lesson);
+        const action = page.getByRole('navigation', { name: 'Recommended next activity' }).getByRole('link');
+
+        async function followRecommendation(kind: string) {
+          const before = learnerState(databasePath);
+          const { recommendation } = await read(coachPath);
+          expect(recommendation.kind).toBe(kind);
+          await expect(action).toHaveText(recommendation.title);
+          await expect(action).toHaveAttribute('href', recommendation.href);
+          await expect(action).toBeInViewport();
+          expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+          await action.click();
+          await expect(page).toHaveURL(url + '/' + recommendation.href);
+          expect(learnerState(databasePath)).toBe(before);
+          return recommendation;
+        }
+
+        const progress = await read(base + '/progress');
+        const beforeFirstCheck: string[] = progress.study_path.slice(0, progress.study_path.indexOf('check-plan'));
+        expect(beforeFirstCheck).toEqual(['group-01', 'group-02', 'group-03', 'group-04']);
+        for (const lesson of beforeFirstCheck) {
+          await save('put', base + '/lessons/' + lesson + '/completion', { completed: true });
+        }
+
+        const pass = await test.step('submit a pass and open the next unstudied lesson', async () => {
+          await open('check-plan');
+          const form = await startCheck(page, base);
+          for (const question of form.questions) await answer(page, question, course.activities, true);
+          const result = await submit(page, base, form, form.total);
+          await expect(page).toHaveURL(formUrl(url, base, result));
+          const next = await followRecommendation('study_lesson');
+          expect(next.href).toBe(root + '/lessons/group-05');
+          await expect(button(page, 'Start practice')).toBeVisible();
+          await expect(page.locator('time[datetime]')).toHaveCount(0);
+          return result;
+        });
+
+        const miss = await test.step('submit one miss and open its reviewed remediation lesson', async () => {
+          await open('check-gen');
+          const form = await startCheck(page, base);
+          for (const [index, question] of form.questions.entries()) {
+            await answer(page, question, course.activities, index !== 0);
+          }
+          const result = await submit(page, base, form, form.total - 1);
+          await expect(page).toHaveURL(formUrl(url, base, result));
+          const next = await followRecommendation('review_lesson');
+          expect(next.evidence_href).toBe(root + '/attempts/' + form.id + '/findings/' + form.questions[0].id);
+          await expect(button(page, 'Start practice')).toBeVisible();
+          await expect(page.locator('time[datetime]')).toHaveCount(0);
+          return result;
+        });
+
+        await test.step('reopen the older pass and resume the newer saved draft', async () => {
+          const { recommendation, decision_key, session_revision } = await read(coachPath);
+          const session = await save('post', coachPath, { command: 'start', decision_key, session_revision });
+          expect(session.active).toEqual(recommendation);
+
+          await open('check-vision');
+          const draft = await startCheck(page, base);
+          const selected = await answer(page, draft.questions[0], course.activities, false);
+          await button(page, 'Save answers').click();
+          await expect(page.getByRole('status')).toHaveText('Answers saved to your account.');
+          const draftPath = base + '/attempts/' + draft.id;
+          const savedDraft = await read(draftPath);
+          const unchanged = learnerState(databasePath);
+
+          await page.goto(formUrl(url, base, pass));
+          await expect(page.getByRole('heading', { name: pass.score + ' / ' + pass.total })).toBeVisible();
+          const next = await followRecommendation('resume_assessment');
+          expect(next.href).toBe(root + '/attempts/' + draft.id);
+          await expect(page.locator('time')).toHaveAttribute('datetime', draft.deadline_at);
+          await expect(page.getByRole('radio', { name: selected, exact: true })).toBeChecked();
+          expect(frozen(await read(draftPath))).toEqual(frozen(savedDraft));
+          expect(frozen(await read(base + '/attempts/' + pass.id))).toEqual(frozen(pass));
+          expect(frozen(await read(base + '/attempts/' + miss.id))).toEqual(frozen(miss));
+          expect(learnerState(databasePath)).toBe(unchanged);
+        });
+      });
 
     test('studies all five domains, resumes a saved answer and verifies the cumulative and capstone results',
       { tag: '@restart-web' }, async ({ page, coachApp }, testInfo) => {
