@@ -2521,3 +2521,69 @@ The production build and both application and focused browser TypeScript checks 
 While clearing the PR queue, the [VPS browser shard](https://github.com/SillyRbbit/cloudforge-ai/actions/runs/46338505585/job/141584337150) failed after Back returned to the library. Its trace shows that the heading held focus while the catalog still displayed its loading status. Tab ran before the search box entered the tab order. The test now waits for the real search box to be visible, verifies the heading still holds focus, and presses Tab to verify focus reaches search.
 
 The original production test reproduced the same Tab assertion failure in 3 of 24 runs on the interactive Mac. After the correction, all 48 checks passed across eight repeats of the Certification Library spec, including desktop and emulated mobile. The focused browser TypeScript check and the 11 offline runbook revision tests also passed. The change is confined to the test and its verification record.
+
+## CloudForge CKA mock pilot · local acceptance, 2026-11-29
+
+CKA course → CloudForge CKA mock pilot → Prepare a mock attempt → terminal setup → Refresh attempt → Start 30-minute mock. Four original 25-point tickets have independent workload resources. The local SQLite terminal records setup, closes learner access, samples live objects, and saves one result before the absolute deadline. The web app and enrollment-scoped history also support PostgreSQL. The terminal adapter uses local SQLite. See the [operator workflow and objective mapping](labs/cka-local/mock-pilot/README.md).
+
+**Live observations on the approved local k3d cluster.** These two synthetic learner attempts used a private database and distinct attempt namespaces. The operator ran `.venv/bin/python scripts/cka_mock_terminal.py` with `setup`, `access`, `submit` (twice) and `cleanup` for each UUID. The learner commands used the short-lived, namespaced kubeconfig. The witness was inspected read-only.
+
+| Attempt | Mixing desk | Cue Service | Archive | Level meter | Result |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| b26bbd1a-51f3-4e4f-bd66-cc8bc434c40a | 25 | 0 | 25 | 0 | 50/100 |
+| 9e2c37db-a5a9-40ab-a36f-98e181a61574 | 0 | 0 | 0 | 0 | 0/100 |
+
+On the first attempt, learner `kubectl scale deployment/mixing-desk --replicas=2` and a JSON patch replacing take-reader's scratch volume with marker-claim were followed by `kubectl rollout status` on both Deployments. Two replicas were available, and the updated ready reader mounted the original claim read-only. The second attempt started at one mixer replica and a scratch volume. Both attempts had zero ready cue endpoints and an unready meter. Duplicate submits retained their original timestamps and points. The learner could patch take-reader and could not read Secrets in the witness namespace. Both cleanups finished, including observing the dynamic PV and its backing directory disappear. The witness namespace kept its original UID. Cleanup deliberately retained the two empty workload namespaces.
+
+The first setup refused a network policy after the API server omitted its empty egress array. Retrying the same private create intent succeeded after normalization. Following these two runs we restricted Service registration to the receiver Pod label, allowed same-namespace cue traffic on port 8080, and added an HTTP body check through the ClusterIP. The two attempts above establish live partial credit, isolation and cleanup on the earlier fixture. The positive post-change HTTP path has separate fixture tests covering the receiver identity, response body, missing labels and inconclusive transport.
+
+**Isolated checks.** Production Playwright uses a synthetic terminal receipt in the disposable learner database. It exercises preparation, explicit start, skipping tickets, reload and API restart with the same deadline, sign-out/sign-in and the exact saved 50/100 result. API tests cover idempotent concurrent Start, incomplete and duplicate submission, expired and interrupted attempts, enrollment authentication/CSRF, and schema 29 to 30. The original course final and 20-minute practical keep separate histories.
+
+- `npm run contracts` and `npm run typecheck` passed.
+- `npm run test:live-lab` passed 90 tests, including UID-safe refusal on an object replacement.
+- `PYTHONPATH=services/api .venv/bin/python -m pytest -q services/api/tests/test_mock_exam.py services/api/tests/test_live_practical.py services/api/tests/test_migration.py services/api/tests/test_enrollment_migration.py` passed 31 SQLite cases. The three pilot API/migration cases also passed against a disposable PostgreSQL 16 database.
+
+- `PYTHONPATH=services/api .venv/bin/python -m pytest services/api/tests -q -o addopts='' --disable-warnings` against committed runtime source passed 941 tests with one skip. The earlier pre-commit run exercised the backup tool's clean-source refusal, and sandboxed socket tests could not bind loopback.
+- `npm run test:e2e -- --build tests/e2e/cka-mock-pilot.spec.ts tests/e2e/course.spec.ts tests/e2e/live-lab.spec.ts` passed all 15 production Chromium tests in 39.1 seconds, with 6.4 seconds of startup. These include desktop and mobile course-final and existing practical regressions. PostgreSQL checks used `scripts.recovery_postgres.disposable_server` with cached postgres:16 and `CLOUDFORGE_TEST_DATABASE_URL` pointing to its own database.
+
+**Expansion.** Time the tickets with independent learners and use their observations to calibrate a second original form. Add coverage of the remaining objectives, including cluster architecture and node administration in a separately authorized restorable environment, before piloting a full two-hour form.
+
+### Revised cue path and meter recovery · live acceptance, 2026-11-29
+
+Tested PR #127 head `fed5345cc40122d5512fb0adb78c8228ff94581f` on the approved local k3d cluster. Chromium used the isolated production learner UI to reserve and explicitly start attempt `df78bb51-0cdc-48a9-9c7a-7705265b8194` against a fresh SQLite database. The UI displayed the deadline `2026-11-29T21:12:12.060382Z`. The operator ran `.venv/bin/python scripts/cka_mock_terminal.py` for setup, scoped access, submission (twice) and cleanup on that attempt.
+
+The learner ran `kubectl label pod/cue-receiver cue=on-air --overwrite` and `kubectl patch configmap/meter-settings --type=merge -p '{"data":{"input":"studio"}}'` using the scoped kubeconfig. After `kubectl wait --for=condition=Ready pod/level-meter --timeout=180s`, the original meter Pod was Ready. EndpointSlice `cue-cfcwt` listed the ready receiver Pod UID `39357e2e-6d3a-450c-8382-ed9df54197be` on TCP 8080.
+
+| Ticket | Predicted | Observed | Terminal grading evidence |
+| --- | ---: | ---: | --- |
+| Mixing desk | 0/25 | 0/25 | One replica desired and one available. |
+| Cue Service | 25/25 | 25/25 | One ready intended target. The probe from archive-binder through ClusterIP 10.43.242.74 on port 80 returned the expected cue body. |
+| Archive | 0/25 | 0/25 | Original 1 MiB claim bound. The reader kept its scratch volume. |
+| Level meter | 25/25 | 25/25 | The input setting matched and the original Pod, UID `8c2b049c-a872-4ca5-9c67-31b2105ffc65`, changed from unready to Ready. |
+
+The saved result at `2026-11-29T20:43:38.343856Z` was **50/100**. A second terminal submission returned 50/100 and the SQLite result matched byte for byte, including the timestamp and all four findings. Reopening the learner bookmark displayed the same score.
+
+Cleanup confirmed physical backing reclamation. Independent Kubernetes reads confirmed that marker-claim and PV `pvc-9552e462-c277-4476-88d0-f6ca21b35f4b` were absent and the retained attempt namespace had its original UID. The read-only witness namespace had the same UID and resource version (387) before setup and after cleanup. The isolated learner services were stopped and their disposable runtime removed.
+
+### Schema 30 enrollment preflight
+
+PR #127 run 46308233416 exposed a stale schema ceiling in the standalone SQLite comparison. Both the enrollment upgrade comparison and the certification baseline inventory now accept schema 30. The inventory includes the new mock table on schema 30. The comparison still checks historical tables, values, enrollment ownership and deadlines. Tests verify that changing a saved deadline from 900 to 901 fails the comparison and that both readers reject schema 31.
+
+On the isolated pilot checkout, `npm run test:packages` passed all 15 tests and the descriptor checks. `npm run test:content-upgrade` passed on disposable schema-30 SQLite storage across content pack revisions 1 through 4 and API restarts. Its first sandboxed invocation could not bind the loopback listener.
+
+### PR #127 review fixes for mock fixture revision 2
+
+Learner kubeconfigs are issued only when the API-issued credential can expire within the server-owned deadline. The terminal reserves Kubernetes' one-minute authentication leeway and checks the returned lifetime. It declines late access requests that cannot meet the minimum token duration. Existing revision 1 results retain their original evidence, and unfinished revision 1 fixtures can be retired by their scoped cleanup.
+
+A dedicated cue probe has no dependency on the archive claim. Unavailable evidence is recorded on its own ticket and the other observations can still earn credit. When every ticket is unavailable, submission stays ungraded. The app displays the file-backed SQLite prerequisite before reservation and rejects unsupported reservations and starts at the API. Existing mock history remains readable.
+
+Local verification passed 14 focused API, terminal and preflight cases, all 92 terminal tests, 15 package tests and the package descriptor audit. Two targeted tests passed on an isolated PostgreSQL 16 database, covering the reservation guard and migration from schema 29. Contract generation, TypeScript and four isolated production browser tests passed. The production tests covered the SQLite preflight and the existing mock and course-final journeys. A sandboxed terminal test initially could not bind its disposable listener and passed outside the sandbox. The revision 2 credential and per-ticket evidence paths used synthetic receipts. The separately approved live results above cover revision 1.
+
+
+### Learner credential cutoff including authentication caching
+
+The pinned disposable cluster reported `v1.34.13+k3s1`. Its release uses the K3s Kubernetes fork of the same patch version. The service account validator uses go-jose v2.6.3, with 60 seconds of JWT expiry leeway. The API server caches successful token authentication for 10 seconds. The terminal reserves those 70 seconds plus 2 seconds for clock tolerance when requesting a credential and checking its signed expiry. The request reserves 10 further seconds for delivery. The application deadline remains 1,800 seconds. [K3s source pin](https://github.com/k3s-io/k3s/blob/v1.34.13%2Bk3s1/go.mod) · [Authentication cache default](https://github.com/k3s-io/kubernetes/blob/v1.34.13-k3s1/pkg/kubeapiserver/options/authentication.go) · [JWT leeway](https://github.com/go-jose/go-jose/blob/v2.6.3/jwt/validation.go)
+
+Verification on `3108751a360b106c34c57e50d4d6632a6ceccf62` passed all 94 terminal tests, 27 mock and live-practical API regressions, and two production browser mock tests. Focused tests covered the 600-second request boundary, strict signed-expiry cutoff, and withholding a returned credential that exceeded it. [Fresh CI attempt 1](https://github.com/SillyRbbit/cloudforge-ai/actions/runs/46373729764) passed verification on Hostinger, browser shards 1 and 3 on Mac, shard 2 on the HP Slice, shard 4 on the regular VPS, and the dedicated browser gate. GitHub tested that head against main `ea72726ab0b2694b0200463e42d411262f3b428c`.
+
+The authorized live attempt used a fresh SQLite database, new namespace, and normal 30-minute deadline at `2026-11-30T01:56:24.422075-06:00`. The learner credential worked after issuance. The issued expiry plus the 72-second authentication budget was **10.422 seconds** before the deadline. This is a calculated margin. The Mac's power log recorded clamshell and maintenance sleep across the sampling window, so this run did not measure the actual cutoff. At `2026-11-30T02:27:00.613634-06:00`, the original learner credential was denied while the operator could still read the same Pod. Both grant UIDs matched the original journal. The attempt had no saved score. Scoped cleanup passed and removed the credentials. The witness UID matched its original identity and its resource version was unchanged across cleanup.

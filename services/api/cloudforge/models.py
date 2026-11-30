@@ -588,3 +588,16 @@ def _bind_quiz_release(_mapper, connection, row):
 def _bind_final_release(_mapper, _connection, row):
     from .enrollment_provenance import final_release
     row.package_revision = final_release(row.snapshot)
+
+
+class MockExam(Base):
+    __tablename__ = "cka_mock_exams"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    enrollment_id: Mapped[str] = mapped_column(ForeignKey("enrollments.id"), index=True)
+    fixture_revision: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[float] = mapped_column(Float)
+    prepared_at: Mapped[float | None] = mapped_column(Float)
+    deadline_at: Mapped[float | None] = mapped_column(Float)
+    cleaned_at: Mapped[float | None] = mapped_column(Float)
+    journal: Mapped[dict] = mapped_column(JSON, default=dict)
+    result: Mapped[dict | None] = mapped_column(JSON(none_as_null=True))

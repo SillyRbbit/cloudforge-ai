@@ -327,6 +327,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/cka/mock-exams": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Mock History */
+        get: operations["mock_history_v1_cka_mock_exams_get"];
+        put?: never;
+        /** Reserve Mock */
+        post: operations["reserve_mock_v1_cka_mock_exams_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/cka/mock-exams/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Mock Availability */
+        get: operations["mock_availability_v1_cka_mock_exams_availability_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/cka/mock-exams/{attempt_id}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start Mock */
+        post: operations["start_mock_v1_cka_mock_exams__attempt_id__start_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/cka/snapshots/{lab_id}/walkthrough": {
         parameters: {
             query?: never;
@@ -4492,6 +4544,74 @@ export interface components {
             /** Password */
             password: string;
         };
+        /** MockAvailability */
+        MockAvailability: {
+            /** Fixture Revision */
+            fixture_revision: number;
+            /** Terminal Available */
+            terminal_available: boolean;
+        };
+        /** MockFinding */
+        MockFinding: {
+            /** Explanation */
+            explanation: string;
+            /** Observation */
+            observation: string;
+            /** Points */
+            points: number;
+            /** Status */
+            status?: ("passed" | "unmet" | "unavailable") | null;
+            /** Task */
+            task: string;
+        };
+        /** MockResult */
+        MockResult: {
+            /** Checked At */
+            checked_at: string;
+            /** Findings */
+            findings: components["schemas"]["MockFinding"][];
+            /** Points */
+            points: number;
+            /** Total */
+            total: number;
+        };
+        /** MockTicket */
+        MockTicket: {
+            /** Id */
+            id: string;
+            /**
+             * Points
+             * @default 25
+             */
+            points: number;
+            /** Request */
+            request: string;
+            /** Title */
+            title: string;
+        };
+        /** MockView */
+        MockView: {
+            /** Cleaned */
+            cleaned: boolean;
+            /** Deadline */
+            deadline: string | null;
+            /** Fixture Revision */
+            fixture_revision: number;
+            /** Id */
+            id: string;
+            /** Namespace */
+            namespace: string;
+            /** Observed At */
+            observed_at: string;
+            result: components["schemas"]["MockResult"] | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "preparing" | "prepared" | "running" | "grading" | "submitted" | "expired" | "closed";
+            /** Tasks */
+            tasks: components["schemas"]["MockTicket"][];
+        };
         /** MultiSelectAnswer */
         MultiSelectAnswer: {
             /** Option Ids */
@@ -6526,6 +6646,114 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OutageResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mock_history_v1_cka_mock_exams_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MockView"][];
+                };
+            };
+        };
+    };
+    reserve_mock_v1_cka_mock_exams_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmptyInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MockView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mock_availability_v1_cka_mock_exams_availability_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MockAvailability"];
+                };
+            };
+        };
+    };
+    start_mock_v1_cka_mock_exams__attempt_id__start_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attempt_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmptyInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MockView"];
                 };
             };
             /** @description Validation Error */

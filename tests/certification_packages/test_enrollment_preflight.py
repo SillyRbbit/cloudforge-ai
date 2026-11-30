@@ -45,5 +45,14 @@ def test_comparison_checks_original_deadlines_and_inventory_filters_the_edition(
             VALUES ('other-attempt','second','in_progress',0,100,900,?,'{}')""",
                    (json.dumps([{"pack_id": "other"}]),))
     report = inventory(after, {})
+    assert report["rows"]["cka_mock_exams"] == 0
     assert report["rows"]["attempts"] == 2
     assert report["saved_quiz_release_bindings"] == {"incomplete": 1}
+
+    # Both standalone readers must refuse a later, unreviewed schema.
+    with sqlite3.connect(after) as db:
+        db.execute("UPDATE schema_version SET version=31 WHERE id=1")
+    with pytest.raises(ValueError, match="through schema-30"):
+        verify(before, after)
+    with pytest.raises(ValueError, match="through schema-30"):
+        inventory(after, {})

@@ -77,6 +77,7 @@ export function CoursePanel({ csrf, objectives, busy, onSessionError, onLesson, 
     </section>
     <section className="course-entry" aria-label="Optional timed live practical">
       <div><h2>Timed live practical</h2><p>Restore a reporting workload on the disposable cluster and prove its data survives a Pod replacement. This optional assessment has a separate result in History.</p></div>
+      <a className="button secondary" href="#cka-mock">CloudForge CKA mock pilot</a>
       <button className="button secondary" disabled={disabled} onClick={onPractical}>Open timed live practical</button>
     </section>
     <section className="course-syllabus" aria-labelledby="course-syllabus-heading"><div className="section-title"><h2 id="course-syllabus-heading">Course syllabus</h2>
