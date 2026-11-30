@@ -36,14 +36,18 @@ PLURAL = {"ResourceQuota": "resourcequotas", "Service": "services", "ConfigMap":
           "Pod": "pods", "Deployment": "deployments", "PersistentVolumeClaim": "persistentvolumeclaims",
           "NetworkPolicy": "networkpolicies", "Role": "roles", "RoleBinding": "rolebindings", "ServiceAccount": "serviceaccounts"}
 MIN_TOKEN_TTL = 600
+# K3s v1.34.13+k3s1 uses go-jose's expiry leeway and caches successful
+# token authentications for a further ten seconds.
 TOKEN_EXPIRY_LEEWAY = 60
+TOKEN_SUCCESS_CACHE_TTL = 10
 CLOCK_TOLERANCE = 2
+AUTHENTICATION_CUTOFF_BUFFER = TOKEN_EXPIRY_LEEWAY + TOKEN_SUCCESS_CACHE_TTL + CLOCK_TOLERANCE
 TOKEN_REQUEST_MARGIN = 10
 
 
 def token_for_deadline(token, started, received, deadline):
     # The token comes directly from the TLS-verified API server. Read its actual
-    # claims to bound validity, including the authenticator's default leeway.
+    # claims to bound validity on the reviewed local server.
     try:
         _, payload, signature = token.split(".")
         claims = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
@@ -53,7 +57,7 @@ def token_for_deadline(token, started, received, deadline):
         raise Blocked("unavailable", message="Could not verify the issued learner credential's lifetime.") from None
     require(signature and type(issued) is int and type(expires) is int
             and started - CLOCK_TOLERANCE <= issued <= received + CLOCK_TOLERANCE
-            and received < expires < deadline - TOKEN_EXPIRY_LEEWAY - CLOCK_TOLERANCE,
+            and received < expires and expires + AUTHENTICATION_CUTOFF_BUFFER < deadline,
             "unavailable", "The issued learner credential does not fit the mock deadline.")
     return token
 
@@ -165,7 +169,7 @@ class Pilot(StorageExercise, Target):
                           "-o", "jsonpath={.clusters[0].cluster.certificate-authority-data}"]).stdout
         require(ca, "prerequisites")
         started = time.time()
-        duration = int(deadline - started) - TOKEN_EXPIRY_LEEWAY - TOKEN_REQUEST_MARGIN
+        duration = int(deadline - started) - AUTHENTICATION_CUTOFF_BUFFER - TOKEN_REQUEST_MARGIN
         require(duration >= MIN_TOKEN_TTL, "prerequisites",
                 "Too little time remains to issue a new credential that expires within the mock.")
         token = self.cli("create", "token", "desk-operator", "--duration", f"{duration}s",

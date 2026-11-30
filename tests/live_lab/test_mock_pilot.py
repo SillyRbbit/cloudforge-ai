@@ -3,6 +3,7 @@ import base64
 import json
 from copy import deepcopy
 from pathlib import Path
+from tempfile import TemporaryDirectory
 import sys
 import unittest
 from types import SimpleNamespace
@@ -14,6 +15,11 @@ from cka_lab_common import Blocked
 from cka_mock_fixture import archive_mount, available, fixtures
 from cka_mock_terminal import Pilot, token_for_deadline
 from cloudforge.mock_exam import REVISION
+
+
+def synthetic_token(issued, expires):
+    payload = base64.urlsafe_b64encode(json.dumps({"iat": issued, "exp": expires}).encode()).decode().rstrip("=")
+    return f"header.{payload}.signature"
 
 
 class MockPilotTests(unittest.TestCase):
@@ -109,25 +115,45 @@ class MockPilotTests(unittest.TestCase):
         pilot.cli.assert_not_called()
 
 
-    def test_refuses_to_issue_a_new_credential_late_in_the_exam(self):
+    def configure_access(self):
         self.pilot.identity = Mock()
         self.pilot.bound = self.docs.get
         self.pilot.context = "approved"
+        self.pilot.namespace = "ns-test"
+        self.pilot.server = "https://127.0.0.1:16443"
         self.pilot.invoke = Mock(return_value=SimpleNamespace(stdout="test-ca"))
         self.pilot.cli = Mock()
+
+    def test_refuses_to_issue_a_new_credential_below_the_minimum_duration(self):
+        self.configure_access()
         with patch("cka_mock_terminal.time.time", return_value=1000):
             with self.assertRaisesRegex(Blocked, "Too little time"):
-                self.pilot.access(None, deadline=1650)
+                self.pilot.access(None, deadline=1681.99)
         self.pilot.cli.assert_not_called()
 
-    def test_issued_credential_must_expire_by_the_deadline_with_authentication_leeway(self):
-        def token(issued, expires):
-            payload = base64.urlsafe_b64encode(json.dumps({"iat": issued, "exp": expires}).encode()).decode().rstrip("=")
-            return f"header.{payload}.signature"
+    def test_requests_the_minimum_duration_at_the_issuance_boundary(self):
+        self.configure_access()
+        self.pilot.cli.return_value = SimpleNamespace(stdout=synthetic_token(1000, 1600))
+        with TemporaryDirectory() as directory, patch("cka_mock_terminal.time.time", return_value=1000):
+            path = Path(directory) / "learner.kubeconfig"
+            self.pilot.access(path, deadline=1682)
+            self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+        self.pilot.cli.assert_called_once_with("create", "token", "desk-operator", "--duration", "600s", ns="ns-test")
 
-        good = token(1000, 1737)
+    def test_issued_expiration_must_leave_room_for_leeway_cache_and_clock_tolerance(self):
+        good = synthetic_token(1000, 1727)
         self.assertEqual(token_for_deadline(good, 1000, 1002, 1800), good)
-        for unfit in (token(1000, 1738), token(1000, 1800), token(998 - 1, 1737),
-                      token(1000, 999), token(1000, "1730"), "malformed"):
+        for unfit in (synthetic_token(1000, 1728), synthetic_token(1000, 1729), synthetic_token(1000, 1800),
+                      synthetic_token(997, 1727), synthetic_token(1000, 999), synthetic_token(1000, "1727"), "malformed"):
             with self.subTest(unfit=unfit), self.assertRaises(Blocked):
                 token_for_deadline(unfit, 1000, 1002, 1800)
+
+    def test_does_not_write_a_server_returned_token_that_exceeds_the_cutoff(self):
+        self.configure_access()
+        self.pilot.cli.return_value = SimpleNamespace(stdout=synthetic_token(1000, 1729))
+        with TemporaryDirectory() as directory, patch("cka_mock_terminal.time.time", return_value=1000):
+            path = Path(directory) / "learner.kubeconfig"
+            with self.assertRaisesRegex(Blocked, "does not fit the mock deadline"):
+                self.pilot.access(path, deadline=1800)
+            self.assertFalse(path.exists())
+        self.pilot.cli.assert_called_once_with("create", "token", "desk-operator", "--duration", "718s", ns="ns-test")
