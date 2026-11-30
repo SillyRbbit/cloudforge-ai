@@ -278,6 +278,32 @@ The planner reads the latest CI run for each PR head. An executing or executed f
 
 The default view lists every non-draft choice that passes the existing guard in the snapshot. Each scenario lists other runs whose current-base evidence would become stale and those with an unknown base. An already older base stays older. The report rechecks open PRs and main at the end of collection. Its predictions assume the selected PR lands next.
 
+### Watch one CI result
+
+From the repository root, use authenticated GitHub CLI read access. Set the PR number, full expected PR head, and full expected current main SHA from the release handoff.
+
+```sh
+python3 -m scripts.watch_ci --pr "$pr" --head "$head_sha" --base "$base_sha"
+```
+
+After the merge, use its exact SHA to watch the push workflow. This continues watching the selected commit if main advances again.
+
+```sh
+python3 -m scripts.watch_ci --post-merge "$merge_sha"
+```
+
+Use one watcher in the release chat. The command polls inside the terminal every 45 seconds by default and prints one JSON line when it finishes. It includes the observed SHAs and the run ID, URL and attempt when available. A PR watcher checks live main while the run queues and compares the tested parents as soon as a shard records its checkout. It follows the newest run for the exact head. After dispatching a rerun of a failed head, confirm the new attempt is visible before starting the watcher.
+
+| Event | Exit code |
+| --- | --- |
+| `passed` | 0 |
+| `failed` | 1 |
+| `head_changed` or `base_changed` | 2 |
+| `unavailable` or `timeout` | 3 |
+| `interrupted` | 130 |
+
+Use `--poll-seconds` and `--timeout-seconds` to change the interval and two-hour default limit. The watcher retries transient GitHub read errors and reports `unavailable` after three consecutive errors. Its pass is a CI observation. Run the merge guard immediately before any authorized merge.
+
 Before an authorized merge, use the read-only guard with the PR number and its full expected head SHA:
 
 ```sh
