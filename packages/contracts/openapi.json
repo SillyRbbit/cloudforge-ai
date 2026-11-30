@@ -8282,6 +8282,24 @@
         "title": "LoginInput",
         "type": "object"
       },
+      "MockAvailability": {
+        "properties": {
+          "fixture_revision": {
+            "title": "Fixture Revision",
+            "type": "integer"
+          },
+          "terminal_available": {
+            "title": "Terminal Available",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "terminal_available",
+          "fixture_revision"
+        ],
+        "title": "MockAvailability",
+        "type": "object"
+      },
       "MockFinding": {
         "properties": {
           "explanation": {
@@ -8295,6 +8313,22 @@
           "points": {
             "title": "Points",
             "type": "integer"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "passed",
+                  "unmet",
+                  "unavailable"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
           },
           "task": {
             "title": "Task",
@@ -13816,6 +13850,24 @@
           }
         },
         "summary": "Reserve Mock"
+      }
+    },
+    "/v1/cka/mock-exams/availability": {
+      "get": {
+        "operationId": "mock_availability_v1_cka_mock_exams_availability_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MockAvailability"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Mock Availability"
       }
     },
     "/v1/cka/mock-exams/{attempt_id}/start": {

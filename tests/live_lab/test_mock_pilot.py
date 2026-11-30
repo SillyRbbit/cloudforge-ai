@@ -1,20 +1,24 @@
 """Offline checks of the mock's evidence and terminal grants."""
+import base64
+import json
 from copy import deepcopy
 from pathlib import Path
 import sys
 import unittest
-from unittest.mock import Mock
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
 from uuid import uuid4
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
 from cka_lab_common import Blocked
 from cka_mock_fixture import archive_mount, available, fixtures
-from cka_mock_terminal import Pilot
+from cka_mock_terminal import Pilot, token_for_deadline
+from cloudforge.mock_exam import REVISION
 
 
 class MockPilotTests(unittest.TestCase):
     def setUp(self):
-        self.docs = {doc["kind"] + "/" + doc["metadata"]["name"]: doc for doc in fixtures("ns-test", "approved")}
+        self.docs = {doc["kind"] + "/" + doc["metadata"]["name"]: doc for doc in fixtures("ns-test", "approved", REVISION)}
         self.pilot = object.__new__(Pilot)
         self.pilot.log = {}
         self.pilot.fixture = self.docs
@@ -67,7 +71,6 @@ class MockPilotTests(unittest.TestCase):
         self.pilot.save.assert_called_once_with(sealed=True)
 
     def test_routing_requires_owned_endpoint_and_the_real_http_body(self):
-        from types import SimpleNamespace
         pilot = self.pilot
         pilot.identity = Mock()
         pilot.backing = Mock()
@@ -79,7 +82,7 @@ class MockPilotTests(unittest.TestCase):
         receiver["metadata"]["labels"]["cue"] = "on-air"
         condition = {"conditions": [{"type": "Ready", "status": "True"}]}
         receiver["status"] = condition
-        roots["Pod/archive-binder"]["status"] = condition
+        roots["Pod/cue-probe"]["status"] = condition
         cue = roots["Service/cue"]
         cue["spec"].update(type="ClusterIP", clusterIP="10.0.0.8")
         cue["spec"]["ports"][0]["protocol"] = "TCP"
@@ -89,13 +92,42 @@ class MockPilotTests(unittest.TestCase):
         pilot.bound = roots.get
         pilot.get = lambda resource, **kwargs: {"items": [slice_] if resource.startswith("endpointslices") else []}
         pilot.cli = Mock(return_value=SimpleNamespace(returncode=0, stdout=b"cue accepted\n", stderr=b""))
-        self.assertTrue(pilot.observations()["route"][0])
+        pilot.backing.side_effect = Blocked("unavailable")
+        observations = pilot.observations()
+        self.assertTrue(observations["route"][0])
+        self.assertIsNone(observations["archive"][0])
+        self.assertEqual(pilot.cli.call_args.args[:4], ("exec", "cue-probe", "-c", "probe"))
+        self.assertNotIn("volumes", roots["Pod/cue-probe"]["spec"])
+        self.assertNotIn("cue-probe", {doc["metadata"]["name"] for doc in fixtures("ns-test", "approved", 1)})
         pilot.cli.return_value.stdout = b"other\n"
         self.assertFalse(pilot.observations()["route"][0])
         pilot.cli.return_value = SimpleNamespace(returncode=1, stdout=b"", stderr=b"API unavailable")
-        with self.assertRaisesRegex(Blocked, "unavailable"):
-            pilot.observations()
+        self.assertIsNone(pilot.observations()["route"][0])
         del receiver["metadata"]["labels"]
         pilot.cli.reset_mock()
         self.assertFalse(pilot.observations()["route"][0])
         pilot.cli.assert_not_called()
+
+
+    def test_refuses_to_issue_a_new_credential_late_in_the_exam(self):
+        self.pilot.identity = Mock()
+        self.pilot.bound = self.docs.get
+        self.pilot.context = "approved"
+        self.pilot.invoke = Mock(return_value=SimpleNamespace(stdout="test-ca"))
+        self.pilot.cli = Mock()
+        with patch("cka_mock_terminal.time.time", return_value=1000):
+            with self.assertRaisesRegex(Blocked, "Too little time"):
+                self.pilot.access(None, deadline=1650)
+        self.pilot.cli.assert_not_called()
+
+    def test_issued_credential_must_expire_by_the_deadline_with_authentication_leeway(self):
+        def token(issued, expires):
+            payload = base64.urlsafe_b64encode(json.dumps({"iat": issued, "exp": expires}).encode()).decode().rstrip("=")
+            return f"header.{payload}.signature"
+
+        good = token(1000, 1737)
+        self.assertEqual(token_for_deadline(good, 1000, 1002, 1800), good)
+        for unfit in (token(1000, 1738), token(1000, 1800), token(998 - 1, 1737),
+                      token(1000, 999), token(1000, "1730"), "malformed"):
+            with self.subTest(unfit=unfit), self.assertRaises(Blocked):
+                token_for_deadline(unfit, 1000, 1002, 1800)

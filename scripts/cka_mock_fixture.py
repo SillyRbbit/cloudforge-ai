@@ -1,4 +1,4 @@
-"""Original recording-studio mock, revision 1. All writable objects live in one attempt."""
+"""Original recording-studio mock fixtures. All writable objects live in one attempt."""
 import copy
 
 IMAGE = "busybox:1.36.1"
@@ -23,7 +23,7 @@ def deployment(name, container):
                     "template": {"metadata": {"labels": labels}, "spec": pod_spec(container)}})
 
 
-def fixtures(namespace, storage_class):
+def fixtures(namespace, storage_class, revision):
     capacity = deployment("mixing-desk", "mixer")
     receiver = resource("Pod", "cue-receiver", spec=pod_spec("receiver"))
     receiver["metadata"]["labels"] = {"cue": "receiver"}
@@ -61,7 +61,10 @@ def fixtures(namespace, storage_class):
     policy = resource("NetworkPolicy", "local-only", "networking.k8s.io/v1", spec={"podSelector": {},
                       "policyTypes": ["Ingress", "Egress"], "ingress": [{"from": [{"podSelector": {}}]}],
                       "egress": [{"to": [{"podSelector": {}}], "ports": [{"protocol": "TCP", "port": 8080}]}]})
-    return [quota, policy, capacity, receiver, route, claim, binder, reader, config, meter, role, account, binding]
+    resources = [quota, policy, capacity, receiver, route, claim, binder, reader, config, meter]
+    if revision >= 2:
+        resources.append(resource("Pod", "cue-probe", spec=pod_spec("probe")))
+    return resources + [role, account, binding]
 
 
 def available(deploy, replicas):

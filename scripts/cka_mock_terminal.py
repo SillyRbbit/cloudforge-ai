@@ -1,5 +1,6 @@
 """Terminal-only lifecycle for the CloudForge CKA mock pilot (local SQLite operator)."""
 import argparse
+import base64
 import fcntl
 import json
 import ipaddress
@@ -34,19 +35,41 @@ ACCOUNT = "ServiceAccount/desk-operator"
 PLURAL = {"ResourceQuota": "resourcequotas", "Service": "services", "ConfigMap": "configmaps",
           "Pod": "pods", "Deployment": "deployments", "PersistentVolumeClaim": "persistentvolumeclaims",
           "NetworkPolicy": "networkpolicies", "Role": "roles", "RoleBinding": "rolebindings", "ServiceAccount": "serviceaccounts"}
+MIN_TOKEN_TTL = 600
+TOKEN_EXPIRY_LEEWAY = 60
+CLOCK_TOLERANCE = 2
+TOKEN_REQUEST_MARGIN = 10
+
+
+def token_for_deadline(token, started, received, deadline):
+    # The token comes directly from the TLS-verified API server. Read its actual
+    # claims to bound validity, including the authenticator's default leeway.
+    try:
+        _, payload, signature = token.split(".")
+        claims = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
+        issued = claims["iat"]
+        expires = claims["exp"]
+    except (AttributeError, KeyError, TypeError, ValueError):
+        raise Blocked("unavailable", message="Could not verify the issued learner credential's lifetime.") from None
+    require(signature and type(issued) is int and type(expires) is int
+            and started - CLOCK_TOLERANCE <= issued <= received + CLOCK_TOLERANCE
+            and received < expires < deadline - TOKEN_EXPIRY_LEEWAY - CLOCK_TOLERANCE,
+            "unavailable", "The issued learner credential does not fit the mock deadline.")
+    return token
 
 
 class Pilot(StorageExercise, Target):
     def read_fixture(self):
         self.class_name = os.environ["LAB_STORAGE_CLASS"]
         self.class_uid = os.environ["LAB_STORAGE_CLASS_UID"]
-        docs = fixtures(self.namespace, self.class_name)
+        docs = fixtures(self.namespace, self.class_name, self.revision)
         self.resource_types = {d["kind"] + "/" + d["metadata"]["name"]:
                                (("/api/" if d["apiVersion"] == "v1" else "/apis/") + d["apiVersion"], PLURAL[d["kind"]]) for d in docs}
         return {d["kind"] + "/" + d["metadata"]["name"]: d for d in docs}
 
     def __init__(self, engine, row):
         self.engine = engine
+        self.revision = row.fixture_revision
         self.log = dict(row.journal)
         super().__init__(row.id, namespace=managed_namespace(row.id), preparation=self.log)
 
@@ -125,7 +148,9 @@ class Pilot(StorageExercise, Target):
             require(available(self.bound("Deployment/mixing-desk"), 1) and available(self.bound("Deployment/take-reader"), 1))
             meter = self.bound("Pod/level-meter")
             require(meter.get("status", {}).get("phase") == "Running" and not ready(meter))
-            require(ready(self.bound("Pod/cue-receiver")) and ready(self.bound("Pod/archive-binder")))
+            for key in ("Pod/cue-receiver", "Pod/archive-binder", "Pod/cue-probe"):
+                pod = self.bound(key)
+                require(pod and ready(pod))
         observe(baseline, seconds=90)
         with write_session(self.engine) as db:
             db.get(MockExam, self.run_id).prepared_at = time.time()
@@ -138,10 +163,14 @@ class Pilot(StorageExercise, Target):
         # Extract only the approved cluster CA. Never serialize an operator user or context.
         ca = self.invoke(["--context", self.context, "config", "view", "--minify", "--flatten", "--raw",
                           "-o", "jsonpath={.clusters[0].cluster.certificate-authority-data}"]).stdout
-        require(ca and time.time() < deadline, "prerequisites")
-        token = self.cli("create", "token", "desk-operator", "--duration", f"{max(600, int(deadline-time.time()))}s",
+        require(ca, "prerequisites")
+        started = time.time()
+        duration = int(deadline - started) - TOKEN_EXPIRY_LEEWAY - TOKEN_REQUEST_MARGIN
+        require(duration >= MIN_TOKEN_TTL, "prerequisites",
+                "Too little time remains to issue a new credential that expires within the mock.")
+        token = self.cli("create", "token", "desk-operator", "--duration", f"{duration}s",
                          ns=self.namespace).stdout.strip()
-        require(token and time.time() < deadline, "prerequisites")
+        token = token_for_deadline(token, started, time.time(), deadline)
         config = {"apiVersion": "v1", "kind": "Config", "current-context": "mock",
                   "clusters": [{"name": "mock", "cluster": {"server": self.server, "certificate-authority-data": ca}}],
                   "contexts": [{"name": "mock", "context": {"cluster": "mock", "user": "learner", "namespace": self.namespace}}],
@@ -158,10 +187,13 @@ class Pilot(StorageExercise, Target):
                 require(not self.bound(key))
             observe(absent, seconds=60)
 
-    def observations(self):
-        self.identity()
-        self.backing()
+    def capacity_observation(self):
         mix = self.bound("Deployment/mixing-desk")
+        desired = mix["spec"].get("replicas") if mix else "absent"
+        replicas = (mix or {}).get("status", {}).get("availableReplicas", 0)
+        return available(mix, 2), f"Desired {desired}, available {replicas}."
+
+    def route_observation(self):
         receiver = self.bound("Pod/cue-receiver")
         service = self.bound("Service/cue")
         spec = service["spec"] if service else {}
@@ -179,29 +211,42 @@ class Pilot(StorageExercise, Target):
         if route:
             address = ipaddress.ip_address(spec["clusterIP"])
             host = f"[{address}]" if address.version == 6 else str(address)
-            binder = self.bound("Pod/archive-binder")
-            require(binder and ready(binder), "unavailable")
-            response = self.cli("exec", "archive-binder", "-c", "binder", "--", "wget", "-T", "3", "-t", "1",
+            probe = self.bound("Pod/cue-probe")
+            require(probe and ready(probe), "unavailable")
+            response = self.cli("exec", "cue-probe", "-c", "probe", "--", "wget", "-T", "3", "-t", "1",
                                 "-O", "-", f"http://{host}/", ns=self.namespace, check=False, binary_output=True)
             if response.returncode:
                 require(re.search(rb"command terminated with exit code [1-9]", response.stderr) and b"wget:" in response.stderr,
                         "unavailable", "Could not establish the outcome of the in-namespace HTTP check.")
             route = response.returncode == 0 and response.stdout == b"cue accepted\n"
+        return route, f"Ready endpoint entries: {len(targets)}. Intended Service routing and HTTP response confirmed: {route}."
+
+    def archive_observation(self):
+        self.backing()
         reader = self.bound("Deployment/take-reader")
         sets = {uid(rs) for rs in self.get("replicasets", ns=self.namespace)["items"] if reader and controller(rs, "Deployment", {uid(reader)})}
         readers = [p for p in self.get("pods", ns=self.namespace)["items"] if ready(p) and controller(p, "ReplicaSet", sets)]
         archive = (available(reader, 1) and archive_mount(reader["spec"]["template"]["spec"])
                    and len(readers) == 1 and archive_mount(readers[0]["spec"]))
+        return archive, f"Original claim and backing bound. Ready reader with requested mount: {archive}."
+
+    def meter_observation(self):
         config = self.bound("ConfigMap/meter-settings")
         meter = self.bound("Pod/level-meter")
         mode = (config or {}).get("data", {}).get("input") == "studio"
         meter_ready = bool(meter and ready(meter))
-        desired = mix["spec"].get("replicas") if mix else "absent"
-        replicas = (mix or {}).get("status", {}).get("availableReplicas", 0)
-        return {"capacity": (available(mix, 2), f"Desired {desired}, available {replicas}."),
-                "route": (route, f"Ready endpoint entries: {len(targets)}. Intended Service routing and HTTP response confirmed: {route}."),
-                "archive": (archive, f"Original claim and backing bound. Ready reader with requested mount: {archive}."),
-                "meter": (mode and meter_ready, f"Original Pod Ready: {meter_ready}. Projected input setting matched: {mode}.")}
+        return mode and meter_ready, f"Original Pod Ready: {meter_ready}. Projected input setting matched: {mode}."
+
+    def observations(self):
+        self.identity()
+        observations = {}
+        for task, check in (("capacity", self.capacity_observation), ("route", self.route_observation),
+                            ("archive", self.archive_observation), ("meter", self.meter_observation)):
+            try:
+                observations[task] = check()
+            except Blocked:
+                observations[task] = (None, "Could not verify this ticket's required evidence.")
+        return observations
 
     def submit(self):
         self.identity()
@@ -253,7 +298,7 @@ def main():
     load_operator_profile(ROOT)
     verify_practical_grant(ROOT)
     url = make_url(database_url())
-    require(url.drivername == "sqlite" and url.database and Path(url.database).is_absolute() and Path(url.database).is_file(), "prerequisites")
+    require(url.get_backend_name() == "sqlite" and url.database and Path(url.database).is_absolute() and Path(url.database).is_file(), "prerequisites")
     engine = make_engine(url.render_as_string(hide_password=False))
     with Session(engine) as db:
         require(db.get(MockExam, args.attempt), "identity", "Attempt missing from the selected learner database.")
@@ -263,7 +308,6 @@ def main():
         fcntl.flock(guard, fcntl.LOCK_EX | fcntl.LOCK_NB)
         with Session(engine) as db:
             row = db.get(MockExam, args.attempt)
-            require(row.fixture_revision == REVISION, "identity")
             phase = state(row, time.time())
             if args.action == "submit" and row.result is not None:
                 print(f"Saved {row.result['points']}/{row.result['total']}.")
@@ -271,6 +315,8 @@ def main():
             if args.action == "cleanup" and row.cleaned_at:
                 print("Already cleaned.")
                 return
+            require(row.fixture_revision == REVISION or (args.action == "cleanup" and row.fixture_revision == 1),
+                    "prerequisites", "This fixture revision is retired. Clean it up when eligible to start a new attempt.")
             allowed = {"setup": {"preparing"}, "access": {"running"}, "submit": {"running", "grading"},
                        "cleanup": {"preparing", "prepared", "expired", "submitted", "closed"}}
             require(phase in allowed[args.action], "prerequisites", f"{args.action} is unavailable while {phase}.")

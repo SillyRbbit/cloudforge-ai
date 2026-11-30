@@ -6,9 +6,9 @@ Open **CKA course → CloudForge CKA mock pilot → Prepare a mock attempt**. Th
 
 1. In the **operator terminal**, use the existing [approved disposable target profile](../runtime/README.md#configure-the-operator-terminal-once) with both [storage pins](../storage/README.md#operator-prerequisites). The local operator uses the same existing SQLite file as the learning app. Obtain authorization for this attempt and target before setup. The pilot uses the approved local k3d node, preloaded BusyBox, network-policy witness, reviewed local-path provisioner and Delete reclaim policy. It needs namespaced RBAC and ServiceAccount TokenRequest support.
 2. Run the setup command shown for your attempt. It verifies the target, creates a dedicated restricted namespace, applies its fixtures, and confirms baseline readiness and a bound 1 MiB claim. Refresh the attempt and select **Start 30-minute mock**. Setup time is outside the timer.
-3. Follow **Open your learner terminal**. Run the access command in the operator terminal. In a **separate learner shell**, set KUBECONFIG to that newly created private file before issuing kubectl commands. The context is named `mock`, and its default namespace matches the attempt. Keep the operator terminal on its original profile throughout. Access uses a short-lived service-account token. Choose a new file path if a previous one exists.
+3. Follow **Open your learner terminal**. Run the access command in the operator terminal. In a **separate learner shell**, set KUBECONFIG to that newly created private file before issuing kubectl commands. The context is named `mock`, and its default namespace matches the attempt. Keep the operator terminal on its original profile throughout. Request access as soon as you start. The terminal checks the actual token lifetime against the deadline, allowing for Kubernetes authentication leeway. Kubernetes requires at least 10 minutes in a token request, so a new or replacement kubeconfig may be unavailable near the end. Choose a new path if a previous file exists.
 4. Open tickets in any order. Bookmark the URL of a ticket to return after reload or sign-in. Use kubectl in the learner shell to inspect the live objects and make changes. Allow time for the controllers and the kubelet's projected ConfigMap to converge.
-5. Open **Submit for grading** and run its command in the operator terminal **before the deadline**. This withdraws the learner role binding and service account before the read-only grading probes. Refresh to see one saved result and feedback. Rerunning submit reopens the original score. If the terminal stops, run submit again before the original deadline. If the deadline passes without complete observations, the attempt expires ungraded.
+5. Open **Submit for grading** and run its command in the operator terminal **before the deadline**. This withdraws the learner role binding and service account before the read-only grading probes. Refresh to see one saved result and feedback. Unavailable evidence is marked per ticket and earns zero points. If all ticket observations are unavailable, retry before the original deadline. Rerunning submit reopens the original score. If the terminal stops, run submit again before the original deadline. If the deadline passes without complete observations, the attempt expires ungraded.
 6. Use **Clean up this attempt** after submission or expiry. An unstarted setup can also be retired. Keep the operator profile and backing available through cleanup. The command removes UID-bound resources, verifies volume and directory reclamation, and retains the attempt namespace as an ownership record. An unfamiliar replacement halts cleanup. Delete your generated learner kubeconfig after use. A new attempt gets a fresh namespace and clean fixtures.
 
 Operator commands from the repository root (replace ATTEMPT with the displayed UUID):
@@ -20,12 +20,14 @@ Operator commands from the repository root (replace ATTEMPT with the displayed U
 .venv/bin/python scripts/cka_mock_terminal.py cleanup ATTEMPT
 ```
 
-## Fixture revision 1
+## Fixture revision 2
+
+Revision 1 results remain readable. Retire an unfinished revision 1 attempt with the usual cleanup command once eligible, then reserve a new attempt. The app checks the file-backed SQLite requirement before allowing new reservations or starts.
 
 | Ticket | Course objective | One observable requirement worth 25 points |
 | --- | --- | --- |
 | Bring the mixing desk online | workloads-01, Deployment management | The current Deployment generation requests two replicas and reports two updated, available replicas. |
-| Route cue requests | networking-03, Service endpoints | The internal cue Service exposes TCP 80, selects the ready cue-receiver on TCP 8080, and returns the expected HTTP body through its ClusterIP from the owned binder Pod. |
+| Route cue requests | networking-03, Service endpoints | The internal cue Service exposes TCP 80, selects the ready cue-receiver on TCP 8080, and returns the expected HTTP body through its ClusterIP from the owned and storage-independent cue probe Pod. |
 | Mount the take archive | storage-03, persistent volumes and claims | The original claim retains its verified provisioner backing. The current take-reader template and its single ready updated replica mount that claim at /archive read-only. This measures a configured mount on a ready replica. |
 | Recover the level meter | workloads-02 and workloads-04, configuration and resilient workloads | The input setting matches the probe's requirement and the original meter Pod reports Ready. This is workload troubleshooting practice. |
 

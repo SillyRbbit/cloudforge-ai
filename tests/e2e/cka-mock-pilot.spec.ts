@@ -54,3 +54,22 @@ test('local CKA pilot preserves skipped tickets, the deadline and the exact save
   await expect(page.getByRole('heading', { name: 'Mount the take archive · 25 points' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Route cue requests · 0 points' })).toBeVisible();
 });
+
+test('the CKA pilot shows the SQLite requirement before reservation', async ({ page, coachApp }) => {
+  let reservations = 0;
+  page.on('request', request => {
+    if (new URL(request.url()).pathname === '/api/v1/cka/mock-exams' && request.method() === 'POST') reservations++;
+  });
+  await page.route('**/api/v1/cka/mock-exams/availability', route =>
+    route.fulfill({ json: { terminal_available: false, fixture_revision: 2 } }));
+  await page.goto(coachApp.url);
+  await page.getByLabel('Display name', { exact: true }).fill('Synthetic mock learner');
+  await page.getByLabel('Email', { exact: true }).fill('pilot-unavailable@example.test');
+  await page.getByLabel('Password', { exact: true }).fill('disposable-pilot-password');
+  await page.getByRole('button', { name: 'Create account' }).click();
+  await expect(page.getByTestId('dashboard-coach')).toBeVisible();
+  await page.goto(coachApp.url + '/#cka-mock');
+  await expect(page.getByText('The local mock requires a file-backed SQLite learner database.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Prepare a mock attempt' })).toHaveCount(0);
+  expect(reservations).toBe(0);
+});
