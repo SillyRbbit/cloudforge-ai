@@ -1,0 +1,8 @@
+{
+  "Q203": {"team": "Booth hardware", "reason": "The booth technician realigned the catch."},
+  "Q215": {"team": "Booth hardware", "reason": "The door handle needed a new spindle."},
+  "Q227": {"team": "Audio", "reason": "The audio engineer isolated a noisy headphone feed."},
+  "Q234": {"team": "Audio", "reason": "A failing microphone lead caused the level drop."},
+  "Q246": {"team": "Session software", "reason": "The export routine wrote each marker twice."},
+  "Q258": {"team": "Session software", "reason": "The recording was intact. The session application's meter display was dropping updates."}
+}

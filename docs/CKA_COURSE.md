@@ -6,6 +6,12 @@ Use the **Objective map** to find lessons and exercises by skill. Use the **Stud
 
 On troubleshooting-05, networking-02 or storage-03, choose **View objective evidence**. Open a saved finding to see its original result, a linked practice run or the later submission that resolved it. [Evidence guide](OBJECTIVE_EVIDENCE.md)
 
+## Take your study dates to a calendar
+
+Open **Study plan → Download study calendar (.ics)** to save `cloudforge-cka-study-plan.ics`. Import it into your calendar as all-day events. The count beside the button includes saved lessons and reviews, even overdue ones, and excludes skipped and completed entries. Save any date edits you want included. If CloudForge reports a plan conflict, refresh the plan first.
+
+Each download is a snapshot. A rescheduled entry keeps its event UID. Your calendar app decides how it handles a second import.
+
 ## Evidence you can produce on this Mac
 
 | Activity | What the result establishes |

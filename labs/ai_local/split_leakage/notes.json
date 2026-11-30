@@ -1,0 +1,20 @@
+{
+  "N01": {"incident": "B104", "text": "Amber lamp flickers during bass takes."},
+  "N02": {"incident": "B117", "text": "Slate counter freezes after midnight."},
+  "N03": {"incident": "B122", "text": "Headphones crackle when plug turns."},
+  "N04": {"incident": "B136", "text": "Door latch sticks after paint."},
+  "N05": {"incident": "B148", "text": "Export omits second take marker."},
+  "N06": {"incident": "B150", "text": "Guest badge printer smears visitor names."},
+
+  "N11": {"incident": "B104", "text": "Bass takes make amber lamp flicker."},
+  "N12": {"incident": "B117", "text": "Midnight rollover freezes slate counter."},
+
+  "N21": {"incident": "B202", "text": "Monitor cable hums near speaker."},
+  "N22": {"incident": "B208", "text": "Timeline loses annotations on import."},
+
+  "N31": {"incident": "B301", "text": "Amber lamp flickers before warmup."},
+  "N32": {"incident": "B303", "text": "Slate counter resets after battery replacement."},
+  "N33": {"incident": "B310", "text": "Headphones crackle with bent plug."},
+  "N34": {"incident": "B319", "text": "Door latch sticks in damp weather."},
+  "N35": {"incident": "B326", "text": "Export drops take marker."}
+}
