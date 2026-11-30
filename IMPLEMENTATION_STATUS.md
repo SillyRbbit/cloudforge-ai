@@ -13,6 +13,14 @@ All eight focused tests passed. The note-level split represented 2/6 test incide
 
 Hand check for N01: its six words are amber, lamp, flickers, during, bass and takes. N11 shares amber, bass, lamp and takes and adds make and flicker, giving 4/8. N31 shares amber, flickers and lamp and adds before and warmup, giving 3/8. All other references in either pool share zero words with N01. Removing the B104 paraphrase switched its prediction from Audio (reviewed team) to Booth hardware. The two-correct-route difference is specific to these synthetic notes and label-matched replacements.
 
+## Shared Mac and Linux CI routing
+
+Verification and browser shards request `cloudforge-ci` on same-repository PRs by default. The live runner inventory showed that label on the Mac, HP Elite Slice and both VPS workers. `CLOUDFORGE_LINUX_ONLY_PR` sends the selected PR's verification and shards to `cloudforge-linux`. Main pushes, including browser smoke, also use `cloudforge-linux`. Fork PRs and the dedicated browser gate retain their existing routing.
+
+[PR #112, attempt 2](https://github.com/SillyRbbit/cloudforge-ai/actions/runs/46287527841/attempts/2) recorded successful verification and shards 1, 2 and 3 on the Mac. [The initial PR #128 run](https://github.com/SillyRbbit/cloudforge-ai/actions/runs/46340868063) passed verification and shards 2 and 3 on the Mac, shard 1 on cloudforge-vps, shard 4 on Hostinger and the dedicated final gate. That run leaves Mac shard 4 unverified and predates the Linux override and restored main-push routing.
+
+Local validation passed all 52 tests in `python3 -m unittest discover -s tests/ci` and `git diff --check`. Selector checks covered shared PR eligibility, the selected Linux-only PR, a different PR, fork PRs, main pushes and the final gate. GitHub records the actual assigned runner on each job.
+
 ## Offline answer-or-abstain lab
 
 Eight synthetic development cases and eight distinct held-out cases replay fixed proposals for a recording-booth assistant. Commands verified from the repository root:
