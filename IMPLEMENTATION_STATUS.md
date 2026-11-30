@@ -1,3 +1,11 @@
+## Read-only CloudForge CI watcher
+
+The release chat can run `python3 -m scripts.watch_ci` on an open same-repository PR with its expected head and main SHAs, then on the exact merge commit. The terminal process keeps queued and running polls silent and returns one JSON event with the attempt and relevant SHAs. It follows current PR run evidence, rejects mismatched or incomplete receipts, and detects a stale base before a full run finishes when a shard has recorded the tested commit. The existing pre-merge gate still applies.
+
+Verification passed all 66 CI unit tests, including 14 new synthetic watcher tests for silence, pass, failure, cancellation, head and base changes, retry, timeout, and both post-merge paths. Read-only GitHub verification reported head and base changes against the open mock pilot using deliberately stale expected SHAs. Historical runs 46360217001 and 46342385166 returned one passing event each for smoke and full post-merge CI, respectively. A missing-run probe stayed silent while waiting and returned exactly one timeout event. The live checks made only GitHub read requests.
+
+During PR #130 CI, the watcher emitted one failed event for run 46362699164 and reported the expected and tested SHAs. Verification and three browser shards passed. The Mac shard 4 failed while opening or closing Chromium contexts, reproducing the earlier runner failure. The release used the documented per-PR Linux selector for a fresh full run.
+
 ## GitHub Actions commit pinning
 
 The CI workflow pins all nine external action references to full commit SHAs. The pins resolve the existing checkout, setup-node, setup-python and upload-artifact v7 tags from their respective official repositories. The tags remain in comments for future upgrades.
