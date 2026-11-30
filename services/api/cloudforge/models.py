@@ -31,6 +31,7 @@ class BetaInvitation(Base):
     code_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
     expires_at: Mapped[float] = mapped_column(Float)
     redeemed_user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    revoked_at: Mapped[float | None] = mapped_column(Float, nullable=True)
 
 
 class AuthSession(Base):

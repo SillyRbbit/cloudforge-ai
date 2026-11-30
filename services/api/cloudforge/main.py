@@ -73,13 +73,16 @@ def token_hash(value: str) -> str:
 def session_from_request(db, request: Request, required=False):
     value = request.cookies.get(COOKIE, "")
     record = db.get(AuthSession, token_hash(value)) if value and len(value) < 256 else None
-    if (record is None or record.expires_at <= now()
-            or (record.user_id and not request.app.state.beta_invites_enabled and beta_access.is_beta_learner(db, record.user_id))):
+    if record and record.user_id and record.expires_at > now():
+        # Hold the invitation lock through any learner mutation, including
+        # legacy GETs that settle timed work. Auth transitions lock separately.
+        invitation = beta_access.learner_invitation(db, record.user_id, lock=required and db.info.get("write_transaction", False))
+        if invitation and (invitation.revoked_at is not None or not request.app.state.beta_invites_enabled):
+            record = None
+    if record is None or record.expires_at <= now() or (required and not record.user_id):
         if required:
             raise APIError(401, "authentication_required", "Sign in to continue.")
         return None
-    if required and not record.user_id:
-        raise APIError(401, "authentication_required", "Sign in to continue.")
     return record
 
 
@@ -448,8 +451,10 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
                 if timestamp - limit.window_started >= 60:
                     limit.failures, limit.window_started, limit.blocked_until = 0, timestamp, 0
                 user = db.scalar(select(User).where(User.email == payload.email))
-                if user and not api.state.beta_invites_enabled and beta_access.is_beta_learner(db, user.id):
-                    user = None
+                if user:
+                    invitation = beta_access.learner_invitation(db, user.id, lock=True)
+                    if invitation and (invitation.revoked_at is not None or not api.state.beta_invites_enabled):
+                        user = None
                 try:
                     valid = HASHER.verify(user.password_hash if user else DUMMY_HASH, payload.password)
                 except (VerificationError, InvalidHashError):
