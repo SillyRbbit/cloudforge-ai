@@ -7,6 +7,7 @@ import { CriterionEvidence } from "./criterion-evidence";
 import { isTerraformPracticeRelease } from "../lib/certification-library";
 import { terraformExercise } from "./terraform-lesson-exercises";
 import { CourseCatalog } from "./certification-library";
+import { StudyAgenda, studyAgendaHref } from "./study-agenda";
 import { ArchivedCheckpoint } from "./checkpoint";
 import { CompetencyConnections } from "./competency-connections";
 import { FoundryEntry, FoundryLab } from "./foundry-lab";
@@ -29,7 +30,7 @@ type FoundryLocation = { page: "foundry-lab"; id: string; target: string; cleanu
 
 type SourceResultLocation = { page: "source-result"; id: string; runId: string; resultId: string };
 
-export function courseLocation(hash: string, search: string): "catalog" | "invalid" | CourseLocation | SourceResultLocation | FoundryLocation | ClaimCoachLocation | null {
+export function courseLocation(hash: string, search: string): "catalog" | "agenda" | "invalid" | CourseLocation | SourceResultLocation | FoundryLocation | ClaimCoachLocation | null {
   const referringEnrollment = new URLSearchParams(search).get("fromEnrollment");
   if (referringEnrollment && hash.startsWith("#checkpoint/")) {
     const source = /^#checkpoint\/([^/]+)\/result\/([^/]+)$/.exec(hash);
@@ -37,6 +38,7 @@ export function courseLocation(hash: string, search: string): "catalog" | "inval
     return { page: "source-result", id: referringEnrollment, runId: source[1], resultId: source[2] };
   }
   if (hash === catalogHref) return "catalog";
+  if (hash === studyAgendaHref.slice(1)) return "agenda";
   if (!/^#enrollments(?:\/|$)/.test(hash)) return null;
   try {
     const [, id, page, target, ...more] = hash.slice(1).split("/").map(decodeURIComponent);
@@ -320,6 +322,7 @@ export function CertificationPanel({ location, ...controls }: Controls & {
 }) {
   if (location === "invalid") return <><h1>Course link unavailable</h1><a href={catalogHref}>Certification catalog</a></>;
   if (location === "catalog") return <CourseCatalog {...controls} />;
+  if (location === "agenda") return <StudyAgenda onSessionError={controls.onSessionError} />;
   if (location.page === "claim-coach") return <ClaimPracticeCoach location={location} csrf={controls.csrf} onSessionError={controls.onSessionError} />;
   if (location.page === "foundry-lab") return <FoundryLab enrollmentId={location.id} attemptId={location.target}
     cleanup={location.cleanup} claim={location.claim} csrf={controls.csrf} onSessionError={controls.onSessionError} />;

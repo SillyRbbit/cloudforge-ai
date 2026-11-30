@@ -9,6 +9,7 @@ import { ObjectiveEvidencePanel, evidenceRoute, evidenceHash, hasObjectiveEviden
 import { PracticeHistoryPanel, SavedResultPanel } from "../components/history";
 
 import { CertificationPanel, catalogHref, courseLocation } from "../components/certifications";
+import { studyAgendaHref } from "../components/study-agenda";
 import { CourseDraftContext, SwitchDialog, type SaveCourseDraft } from "../lib/course-switch";
 import { CoursePanel, CourseFinalPanel } from "../components/course";
 import { NotesList, NoteDetail, MatchingNote } from "../components/notes";
@@ -335,7 +336,7 @@ export default function Home() {
       if (event.newURL !== window.location.href) return;
       const route = hash.slice(1).split("/")[0];
       // In-page anchors such as the skip link keep the current workspace.
-      if (!["certifications", "enrollments", "", "dashboard", "course", "lessons", "lesson", "practice", "history", "objectives", "plan", "coach", "exercise", "coach-review", "checkpoint", "coach-block", "notes", "note-practice", "overlay", "live-lab", "storage-lab", "rollout-lab", "pod-lab", "live-practical", "cka-mock"].includes(route)) return;
+      if (!["certifications", "enrollments", "study-agenda", "", "dashboard", "course", "lessons", "lesson", "practice", "history", "objectives", "plan", "coach", "exercise", "coach-review", "checkpoint", "coach-block", "notes", "note-practice", "overlay", "live-lab", "storage-lab", "rollout-lab", "pod-lab", "live-practical", "cka-mock"].includes(route)) return;
       if (unsavedManifest.current && (courseLocation(hash, window.location.search) || courseLocation(new URL(event.oldURL).hash, new URL(event.oldURL).search))) {
         window.history.replaceState(null, "", event.oldURL);
         setSwitchError("");
@@ -946,7 +947,7 @@ export default function Home() {
   if (enrollmentRoute) return <CourseDraftContext.Provider value={courseDraftSave}>
     <div className="cert-shell">
       {skipLink}
-      <header className="cert-topbar"><Brand /><div className="user-menu"><span className="user-name">{session.user.display_name}</span>
+      <header className="cert-topbar"><Brand /><div className="user-menu">{enrollmentRoute !== "agenda" && <a className="text-button" href={studyAgendaHref}>Study agenda</a>}<span className="user-name">{session.user.display_name}</span>
         <button className="text-button" onClick={()=>void logout()} disabled={!!busy}>Sign out</button></div></header>
       <main id="main-content" tabIndex={-1} ref={mainRef} className="cert-main">
         {noticeElement}<CertificationPanel key={typeof enrollmentRoute === "string" ? enrollmentRoute : JSON.stringify(enrollmentRoute)}
@@ -1026,7 +1027,7 @@ export default function Home() {
                 onOpenFinal={(id) => navigate({ courseFinalId: id })} onPlan={() => navigate("plan")}
                 onCoach={() => void coachCommand({ command: "start", scope: "dashboard" })} />)}
           {view === "dashboard" && <>
-            <div className="page-heading"><div><p className="eyebrow">YOUR LEARNING WORKSPACE</p><h1>Keep building, {firstName}.</h1><p className="lead">Small steps. Clear understanding. A plan you can return to.</p></div><span className="badge">{courseAvailable ? "CKA learning path" : "CKA · Starter curriculum"}</span></div>
+            <div className="page-heading"><div><p className="eyebrow">YOUR LEARNING WORKSPACE</p><h1>Keep building, {firstName}.</h1><p className="lead">Small steps. Clear understanding. A plan you can return to.</p></div><div className="button-row"><span className="badge">{courseAvailable ? "CKA learning path" : "CKA · Starter curriculum"}</span><a className="button secondary" href={studyAgendaHref}>Study agenda</a></div></div>
             <div className="stats-row" aria-label="Saved progress">
               <div className="stat"><span>LESSONS STUDIED</span><strong>{progress.completed_lessons}<small> / {progress.total_lessons}</small></strong><p>Self-reported lesson completion</p></div>
               <div className="stat"><span>CONCEPT PRACTICE</span><strong>{progress.attempt_count}<small> attempts</small></strong><p>{progress.available_questions} questions across the learning pack</p></div>

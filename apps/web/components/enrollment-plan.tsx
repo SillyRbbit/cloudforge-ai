@@ -7,7 +7,7 @@ import { buildStudyCalendar } from "../lib/study-calendar";
 import type { EnrollmentStudyPlan } from "../lib/types";
 import { PlannedCoachBlocks } from "./ai103-course-coach";
 import { delayedClaimHref } from "./delayed-claim-review";
-import { calendarDate, localToday } from "./learning";
+import { calendarDate, useLocalStudyDay } from "./learning";
 
 type Props = {
   enrollmentId: string;
@@ -27,26 +27,7 @@ function StudyAgenda({ entries, lessons, renderEntry }: {
   lessons: Props["lessons"];
   renderEntry: (entry: StudyDate) => ReactNode;
 }) {
-  const [today, setToday] = useState(localToday);
-  useEffect(() => {
-    let timer: number;
-    function updateDay() {
-      const now = new Date();
-      setToday(localToday());
-      window.clearTimeout(timer);
-      const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-      timer = window.setTimeout(updateDay, midnight.getTime() - now.getTime());
-    }
-    updateDay();
-    window.addEventListener("focus", updateDay);
-    document.addEventListener("visibilitychange", updateDay);
-    return () => {
-      window.clearTimeout(timer);
-      window.removeEventListener("focus", updateDay);
-      document.removeEventListener("visibilitychange", updateDay);
-    };
-  }, []);
-
+  const today = useLocalStudyDay();
   const order = new Map(lessons.map((lesson, index) => [lesson.id, index]));
   const groups: Record<"Today" | "Upcoming" | "Earlier", StudyDate[]> = { Today: [], Upcoming: [], Earlier: [] };
   for (const entry of entries) {

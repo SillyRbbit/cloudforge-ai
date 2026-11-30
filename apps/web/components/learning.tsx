@@ -20,6 +20,29 @@ export function localToday() {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
 
+export function useLocalStudyDay() {
+  const [today, setToday] = useState(localToday);
+  useEffect(() => {
+    let timer: number;
+    function updateDay() {
+      const now = new Date();
+      setToday(localToday());
+      window.clearTimeout(timer);
+      const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+      timer = window.setTimeout(updateDay, midnight.getTime() - now.getTime());
+    }
+    updateDay();
+    window.addEventListener("focus", updateDay);
+    document.addEventListener("visibilitychange", updateDay);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("focus", updateDay);
+      document.removeEventListener("visibilitychange", updateDay);
+    };
+  }, []);
+  return today;
+}
+
 export function calendarDate(value: string) {
   // A plan date is a local calendar date, not a UTC timestamp.
   const [year, month, day] = value.split("-").map(Number);
