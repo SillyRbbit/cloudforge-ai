@@ -6,6 +6,8 @@ Verification passed 46 targeted SQLite API tests and 11 targeted API tests on a 
 
 The invite path was tested with disposable loopback data. Permanent account revocation, password recovery and independent network access remain future work. Turning off the feature blocks beta requests while disabled. It leaves existing session expiration and invitation cancellation to their respective mechanisms.
 
+The exact invitation head’s [full PR CI attempt](https://github.com/SillyRbbit/cloudforge-ai/actions/runs/46520329757/attempts/1) passed all four browser shards but failed `npm run test:packages`. The enrollment-upgrade verifier rejected the actual schema-31 migration because its supported range still ended at schema 30. The two read-only SQLite tools now accept schema 31 and still reject the unreviewed schema 32. The full package command passed locally with 15 tests, including the synthetic legacy migration, retained deadline and unsupported-version checks. `git diff --check` passed. The correction still requires fresh full GitHub CI on its new head.
+
 ## Private beta access design
 
 November 30, 2026. The [proposed access design](docs/PRIVATE_BETA_ACCESS.md) covers a dedicated beta installation, a single invitation-operated learner seat, verified password recovery, session revocation, and preservation of account-scoped records. Its acceptance matrix specifies concurrent credential and write cases, desktop and mobile journeys, SQLite and PostgreSQL verification, and restore with revoked access preserved. The design leaves runtime and deployment work for separate implementation.
