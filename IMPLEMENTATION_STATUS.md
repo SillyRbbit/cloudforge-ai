@@ -1,3 +1,9 @@
+## Private beta access design
+
+November 30, 2026. The [proposed access design](docs/PRIVATE_BETA_ACCESS.md) covers a dedicated beta installation, a single invitation-operated learner seat, verified password recovery, session revocation, and preservation of account-scoped records. Its acceptance matrix specifies concurrent credential and write cases, desktop and mobile journeys, SQLite and PostgreSQL verification, and restore with revoked access preserved. The design leaves runtime and deployment work for separate implementation.
+
+Baseline verification passed 23 existing synthetic SQLite API tests across CKA enrollment scope, portable course enrollment, AI-103 criterion recheck coaching, and CKA Service practice. The run reported one Starlette TestClient deprecation warning. These checks exercise existing behavior. Invitation, recovery, revocation, end-to-end beta isolation, and an independent network path remain proposed.
+
 ## Cross-course study agenda
 
 November 30, 2026. **Study agenda** opens from the dashboard and the certification workspace at `/#study-agenda`. The signed-in learner sees pending saved dates from their CKA, AI-103 and Terraform enrollments under **Due today**, **Upcoming** and **Overdue**. The browser's local calendar determines the groups. Each entry names its course and links to the saved lesson, result, delayed review or coaching activity. A failed course read is reported alongside the courses that loaded, with a refresh action. The agenda reads the existing account-scoped plan, progress and coach endpoints. Viewing it requires no scheduling, coaching or assessment commands.
