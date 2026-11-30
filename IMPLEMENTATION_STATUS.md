@@ -1,3 +1,174 @@
+## GitHub Actions commit pinning
+
+The CI workflow pins all nine external action references to full commit SHAs. The pins resolve the existing checkout, setup-node, setup-python and upload-artifact v7 tags from their respective official repositories. The tags remain in comments for future upgrades.
+
+Local verification passed `python3 -m unittest discover -s tests/ci` (52 tests), actionlint 1.7.12 with the repository's self-hosted labels, and `git diff --check`.
+
+## Offline weight-quantization lab
+
+The standalone lab compares the original two-output linear classifier with reconstructed symmetric INT8 weights on seven synthetic inputs. Verification ran from the repository root:
+
+```sh
+python3 -m labs.ai_local.weight_quantization --compare
+python3 -m labs.ai_local.weight_quantization --compare --case balanced
+python3 -m unittest discover -s labs/ai_local/weight_quantization -v
+```
+
+One shared scale preserved 5/7 original predictions, with a maximum absolute output-score error of 1. Two per-row scales preserved 7/7, with maximum error 0 on this fixture. All six tests passed, covering signed codes, rounding exact halves to even, zero groups, ties, the acceptance decisions and suite reporting.
+
+An independent exact-fraction calculation read the fixture values for input [1, 1]. With shared scale 100/127, the small weight 1/4 is 127/400 of a step and rounds to zero. With row scale 1/508 it maps to code 127 and reconstructs exactly. Original scores were [1/4, 1/2], shared-scale scores [1/4, 0], and per-row scores [1/4, 1/2]. The winners were outputs 2, 1 and 2 respectively. Agreement measures preservation of the original decision on unlabeled inputs. The lab exercises weight reconstruction in Python and supplies no measurements of packed storage or inference speed.
+
+## Offline inference-batching lab
+
+One simulated FIFO worker serves identical burst, sparse and mixed workloads under immediate single dispatch and bounded batching. Service costs 4 ms of setup plus the largest work value in the batch. Commands exercised from the repository root:
+
+```sh
+python3 -m labs.ai_local.inference_batching --compare
+python3 -m labs.ai_local.inference_batching --compare --scenario sparse --window-ms 0
+python3 -m unittest discover -s labs/ai_local/inference_batching -v
+```
+
+In the 5 ms burst run, each single dispatch takes 8 ms, giving finish times of 8, 16, 24 and 32 ms. Four arrivals fill the batch at 3 ms, then 4 ms setup plus 4 ms work finishes it at 11 ms. B1 finishes 3 ms later. B4 arrives at 3 ms and its latency drops from 29 to 8 ms. Simulated throughput rises from 125.00 to 363.64 requests/s. An independent millisecond-by-millisecond queue replay matched every burst start, finish and member ID.
+
+On the sparse run S1 arrived at 10 ms, started at 15 and finished alone at 23. Reducing the window to zero moved its start to 10 and finish to 18. In the mixed scenario the four-request batch kept the worker busy until 23 ms. M5's deadline expired at 15 ms and its batch dispatched at 23 without a fresh wait.
+
+All nine focused tests passed, including deadline and worker-release arrivals, partial and overflowing queues, zero-window FIFO order and exactly-once, nonoverlapping service across all three fixtures and multiple windows. These results use synthetic arrivals and modeled service times. No hardware or model runtime was benchmarked.
+
+## Offline trainable ticket router
+
+A standard-library multinomial Naive Bayes lab fits 12 fictional incident notes in memory and evaluates six other incidents. Commands run from the repository root:
+
+```sh
+python3 -m labs.ai_local.ticket_router --compare
+python3 -m labs.ai_local.ticket_router --compare --case Q203
+python3 -m labs.ai_local.ticket_router --compare --case Q258
+python3 -m unittest discover -s labs/ai_local/ticket_router -v
+```
+
+The training-majority Audio baseline matched 2/6 reviewed routes and the learned router matched 5/6. Learned recall was 2/2 for Audio, 2/2 for Booth hardware and 1/2 for Session software. On Q258 the router favored Audio from words including signal and microphone. The reviewed cause was the meter display in the session application.
+
+An independent count from the fixture files gave 44 vocabulary words. Audio had 6/12 documents, 30 tokens and no occurrences of latch. Booth hardware had 3/12 documents, 15 tokens and three occurrences. Session software had 3/12 documents, 15 tokens and no occurrences. On Q203 only latch was known and it appeared twice. Exact prior-times-likelihood products were 4/3481 for hardware, 1/10952 for Audio and 1/13924 for software. The hardware-versus-Audio margin was -0.693147 from the priors plus 3.225644 from latch, or +2.532497.
+
+All seven focused tests passed. Rotating only the held-out review labels changed learned accuracy from 5/6 to 1/6 while preserving fitted counts and both policies’ predictions. The six synthetic test incidents support an instructional comparison only.
+
+## Offline incident-level split leakage lab
+
+Six frozen fictional booth notes were routed using two pools of seven references. Both had two Audio, three Booth hardware and two Session software notes. The pools shared five references. The two replacements each preserved the original reference's team.
+
+```sh
+python3 -m labs.ai_local.split_leakage --compare
+python3 -m labs.ai_local.split_leakage --compare --case N01
+python3 -m labs.ai_local.split_leakage --compare --case N06
+python3 -m unittest discover -s labs/ai_local/split_leakage -v
+```
+
+All eight focused tests passed. The note-level split represented 2/6 test incidents and routed 5/6 correctly. The incident-level split represented 0/6 and routed 3/6 correctly. N01 and N02 changed teams. N06 abstained in both runs and remained in the denominator. Predictions stayed identical after all test labels were changed, and after test labels and incident IDs were withheld from prediction entirely.
+
+Hand check for N01: its six words are amber, lamp, flickers, during, bass and takes. N11 shares amber, bass, lamp and takes and adds make and flicker, giving 4/8. N31 shares amber, flickers and lamp and adds before and warmup, giving 3/8. All other references in either pool share zero words with N01. Removing the B104 paraphrase switched its prediction from Audio (reviewed team) to Booth hardware. The two-correct-route difference is specific to these synthetic notes and label-matched replacements.
+
+## Shared Mac and Linux CI routing
+
+Verification and browser shards request `cloudforge-ci` on same-repository PRs by default. The live runner inventory showed that label on the Mac, HP Elite Slice and both VPS workers. `CLOUDFORGE_LINUX_ONLY_PR` sends the selected PR's verification and shards to `cloudforge-linux`. Main pushes, including browser smoke, also use `cloudforge-linux`. Fork PRs and the dedicated browser gate retain their existing routing.
+
+[PR #112, attempt 2](https://github.com/SillyRbbit/cloudforge-ai/actions/runs/46287527841/attempts/2) recorded successful verification and shards 1, 2 and 3 on the Mac. [The initial PR #128 run](https://github.com/SillyRbbit/cloudforge-ai/actions/runs/46340868063) passed verification and shards 2 and 3 on the Mac, shard 1 on cloudforge-vps, shard 4 on Hostinger and the dedicated final gate. That run leaves Mac shard 4 unverified and predates the Linux override and restored main-push routing.
+
+Local validation passed all 52 tests in `python3 -m unittest discover -s tests/ci` and `git diff --check`. Selector checks covered shared PR eligibility, the selected Linux-only PR, a different PR, fork PRs, main pushes and the final gate. GitHub records the actual assigned runner on each job.
+
+## Offline answer-or-abstain lab
+
+Eight synthetic development cases and eight distinct held-out cases replay fixed proposals for a recording-booth assistant. Commands verified from the repository root:
+
+```sh
+python3 -m labs.ai_local.selective_answering --compare --development-only
+python3 -m labs.ai_local.selective_answering --compare
+python3 -m labs.ai_local.selective_answering --compare --threshold 83 --case foldback-return
+python3 -m labs.ai_local.selective_answering --compare --case booth-map
+python3 -m unittest discover -s labs/ai_local/selective_answering -v
+```
+
+The frozen cutoff of 70 had development coverage 5/8 and error 1/5. In a separate hand tally from the test fixtures, always answering emitted all eight proposals. Three were wrong: foldback-return, loan-stand and splice-roll. At 70 the four emitted answers were foldback-return, quiet-light, cue-pencil and backup-disc. Only foldback-return was wrong. Held-out coverage fell from 8/8 to 4/8 and selective error from 3/8 to 1/4. The 25% held-out error exceeded the development limit of 20%. The score-95 answer directed a rental to Bay A after its handover had moved to Bay C. The correct score-12 map location was withheld.
+
+All nine focused tests passed, including exact-fraction qualification, tied scores, empty-answer denominators, no qualifying cutoff and split isolation. Inverting every held-out label preserved the entire development table and cutoff, while changing tuned test error from 1/4 to 3/4. Trying a separate learner cutoff of 83 yielded coverage 2/8 and error 1/2. These small, hand-authored splits exercise threshold selection and evaluation. The scores have no claimed probability calibration or live-model performance.
+
+
+### Synthetic replay verification with site packages disabled
+
+On 2026-11-29, the following commands passed from the repository root on main base `55259af`. All checks passed again after updating against `8e1e6dc`.
+
+```sh
+python3 -S -m unittest discover -s labs/ai_local/selective_answering -v
+python3 -S -m labs.ai_local.selective_answering --compare --development-only
+python3 -S -m labs.ai_local.selective_answering --compare
+python3 -S -m labs.ai_local.selective_answering --compare --threshold 83
+python3 -S -m labs.ai_local.selective_answering --compare --case foldback-return
+python3 -S -m labs.ai_local.selective_answering --compare --case booth-map
+```
+
+All nine tests passed. The development sweep selected cutoff 70 with 5/8 coverage and 1/5 selective error. The held-out replay reduced coverage from 8/8 to 4/8 and selective error from 3/8 to 1/4. The held-out error of 25% exceeded the development limit of 20%. Cutoff 83 gave 2/8 coverage and 1/2 error. The case views confirmed that cutoff 70 emitted the incorrect Bay A answer and withheld the correct map location. The evidence comes from synthetic scores and fixed proposals.
+
+## Offline incident-date revision selection
+
+Seven synthetic recording-booth cases use fixed incident dates and procedure-scoped candidates. The comparison and traces ran from the repository root:
+
+```sh
+python3 -m labs.ai_local.revision_selection --compare
+python3 -m labs.ai_local.revision_selection --compare --case key-eve
+python3 -m labs.ai_local.revision_selection --compare --case key-change
+python3 -m labs.ai_local.revision_selection --compare --case cue-gap
+python3 -m unittest discover -s labs/ai_local/revision_selection -v
+```
+
+Latest start matched 3/7 reviewed decisions, emitted 4/7 out-of-period citations, and abstained on 0/2 required cases. Incident-date selection matched 7/7, emitted 0/5 out-of-period citations, and abstained on 2/2 required cases. All 11 focused tests passed.
+
+An independent in-memory SQLite query over the source fixture selected the booth-key row satisfying `start <= incident AND (finish IS NULL OR incident < finish)`. On 2025-06-30 it returned KEY-01, which sends the key to the sound desk and requires a signature in the blue ledger. On 2025-07-01 it returned KEY-02, which sends the sealed numbered pouch to the wall safe. Latest start quoted KEY-02 on both dates. The scores cover deterministic selection among supplied revisions. Retrieval performance, source authenticity in real deployments, and generated answer quality are outside this exercise.
+
+## CKA study calendar download
+
+The CKA Study plan exports its saved, dated lessons and reviews as all-day events. Each event uses the plan entry’s opaque UUID, so saving a new date preserves its identity. [Learner instructions](docs/CKA_COURSE.md#take-your-study-dates-to-a-calendar)
+
+```sh
+npm run typecheck
+npm run test:e2e -- --build cka-study-calendar.spec.ts first-slice.spec.ts
+env -u CLOUDFORGE_TEST_DATABASE_URL PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=services/api CLOUDFORGE_DATABASE_URL=sqlite:///work/calendar-api/default.sqlite3 CLOUDFORGE_PACKAGE_REGISTRY=work/calendar-api/registry.sqlite3 .venv/bin/python -m pytest -q services/api/tests/test_curriculum_plan.py
+```
+
+TypeScript and the isolated production build passed. All 20 Playwright checks and 38 curriculum/plan API tests passed. Chromium downloaded two calendars from a disposable learner account using Enter on the export button, including at a 390px viewport. The browser tests decoded and compared every title and date with the saved plan, checked the mutation requests and learner database contents, and covered absent, empty, saving and conflicted plans. The serializer check exercised punctuation, newlines, UTF-8 folding, UTC timestamps, leap day, daylight-saving and year boundaries. For the last representable iCalendar date (9999-12-31), the event specifies a duration of one day since the following year exceeds four digits.
+
+A separate Python read of the two downloaded files found 23 distinct UIDs in each (22 lessons and one review). “Prepare nodes for a kubeadm installation” still occupied Monday, March 10, 2025 while Tuesday was in the edit field. After Save date, its start was March 11 and its exclusive end was March 12. Both files carried UID `f2892efb-8a77-5831-83bf-920a9a7a9302@study.cloudforge.invalid`. “Review: Reason about access with Roles and bindings” retained its own UID on Monday. The skipped and completed entries were absent. Verification covered local file generation and decoding. Third-party calendar import behavior was untested.
+
+### Certification Library keyboard focus on PR #123
+
+In the [failed Mac job](https://github.com/SillyRbbit/cloudforge-ai/actions/runs/46271710644/job/141376424199), both device traces show a same-document `page.goto` from `#dashboard` to `#certifications`. The library heading rendered, but Playwright reported it inactive for ten seconds. The retained snapshots identify the assertion target and omit the active element. GitHub tested merge commit `d35b097`, whose parents were main `019a827` and PR head `620a74f`. The catalog, shell routing and failing spec were identical on those two parents.
+
+Both original cases passed locally at each parent. Twelve additional instrumented cases on the PR head passed under ordinary scheduling. Holding the sign-in dashboard’s pending animation frame until the library mounted reproduced the same focus failure on both parents. The active element changed from `h1#certification-library-title` to `main#main-content` while the document retained focus. The dashboard callback used the shared main ref after navigation. This establishes an application race independent of the calendar feature. The CI trace does not establish the exact frame timing or the historical active element. The CI Mac used the dedicated runner account and the full first shard; local runs used isolated production Chromium under the interactive account.
+
+The hash navigation handler now cancels the outgoing view’s pending focus frame when accepting a new route. The regression opens the catalog with Enter, advances the controlled browser clock, verifies heading focus, opens a course, returns with Back and checks that Tab reaches search. The original desktop/mobile focus assertion remains and records the actual element and document focus on a future failure.
+
+```sh
+npm run test:e2e -- --build certification-library.spec.ts -g 'search and provider filters'
+npm run test:e2e -- --build certification-library.spec.ts -g 'pending dashboard frame'
+npm run test:e2e -- --build certification-library.spec.ts -g 'pending dashboard frame|search and provider filters' --repeat-each=3
+npm run test:e2e -- --build certification-library.spec.ts cka-study-calendar.spec.ts
+npm run typecheck
+```
+
+The keyboard regression failed at the post-frame focus assertion before the correction. Against integrated main `f64e5d2`, all nine repeated cases passed and the heading kept focus. All eight tests across the complete two specs passed, as did the production build and TypeScript. An independent read of the two downloaded files found the same 23 event UIDs. The kubeadm lesson exported March 10, 2025 with the Tuesday edit unsaved and March 11 after Save date. Its UID was `81629ec6-fae1-58e5-ba87-a594de90cbca@study.cloudforge.invalid` in both synthetic downloads.
+
+### Shared calendar serializer reconciliation
+
+The CKA and Terraform exports share date validation, escaping, UTF-8 folding, UTC timestamps and calendar serialization. CKA emits an exclusive next-day end or a one-day duration at the year limit. Terraform retains its shipped date-only event fields and `cloudforge-study-<entry ID>@cloudforge.local` identity. CKA uses `<entry ID>@study.cloudforge.invalid`. A fixture using the same entry UUID in both exports produced distinct UIDs.
+
+```sh
+npm run typecheck
+npm run test:e2e -- --build cka-study-calendar.spec.ts certification-library.spec.ts first-slice.spec.ts terraform-course.spec.ts
+```
+
+TypeScript and all 43 Playwright checks passed against main `e152138` on the interactive arm64 Mac with Node 26.3.0, Python 3.12.1, Next.js 16.4.6 and Playwright 1.61.0. The launcher built an isolated production frontend, assigned separate loopback ports and used disposable learner and registry databases. The Certification Library desktop and emulated-mobile heading assertions passed, as did the held-frame and keyboard-return regression. These results are from local Chromium.
+
+An independent Python read of the actual CKA downloads found 23 unique all-day events in each. The kubeadm lesson still exported Monday, March 10, 2025 with Tuesday unsaved. After Save date it exported Tuesday, March 11 with exclusive end March 12 and the same UID, `29576d4d-e7bd-5768-90b6-e1c358fe38f5@study.cloudforge.invalid`. The browser check confirmed that skipped and completed items were excluded, two eligible entries on Monday remained distinct, and the download disclosed no account, attempt, session-token or local URL values.
+
+The Terraform browser regression compared each downloaded UID to the shipped format applied to the server's saved entry ID. An independent read of both device runs found two scheduled events, with the moved event retaining its UID from March 14 to November 7, 2027. Each export matched the saved dates while edits were pending. The downloads made no HTTP requests and preserved the synthetic learner state. Verification exercised file creation and decoding in Chromium. Calendar-client import was outside these checks.
+
 ## Offline RAG context-budget lab
 
 The lab replays six synthetic recording-booth rankings and compares whole-passage packing at a fixed word budget. Verification from the repository root:
@@ -2336,6 +2507,12 @@ Desktop Chromium and an emulated Pixel 7 used the reviewed package, disposable l
 Release-selection checks used explicitly synthetic newer-offer and future-enrollment projections. The former retained the agenda for the revision 1 learner. The latter showed the ordinary saved schedule link. Clock changes were controlled in the browser, and mobile verification used emulation.
 
 The production build and both application and focused browser TypeScript checks passed. All 38 production browser tests passed across the Terraform course and setup guide, AI-103 coach, criterion evidence and offline Foundry lab, and course switching (2.9 minutes). Screenshots and downloaded calendars are in the local harness output at `work/e2e/run-LVqY1V/diagnostics/`. The deterministic Terraform package and required-review audits passed for manifest `7b8ed497d35585814a1ddfd93b7ee632d3795df0f2850ab1d967abe59e774266`.
+
+### Certification Library keyboard regression synchronization · November 29, 2026
+
+While clearing the PR queue, the [VPS browser shard](https://github.com/SillyRbbit/cloudforge-ai/actions/runs/46338505585/job/141584337150) failed after Back returned to the library. Its trace shows that the heading held focus while the catalog still displayed its loading status. Tab ran before the search box entered the tab order. The test now waits for the real search box to be visible, verifies the heading still holds focus, and presses Tab to verify focus reaches search.
+
+The original production test reproduced the same Tab assertion failure in 3 of 24 runs on the interactive Mac. After the correction, all 48 checks passed across eight repeats of the Certification Library spec, including desktop and emulated mobile. The focused browser TypeScript check and the 11 offline runbook revision tests also passed. The change is confined to the test and its verification record.
 
 ## CloudForge CKA mock pilot · local acceptance, 2026-11-29
 

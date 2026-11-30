@@ -349,6 +349,9 @@ export default function Home() {
       controller.abort();
       controller = new AbortController();
       selectionEpoch.current += 1;
+      // The new route owns focus, even if the previous view still has a frame pending.
+      if (navigationFocusFrame.current !== null) window.cancelAnimationFrame(navigationFocusFrame.current);
+      navigationFocusFrame.current = null;
       restoreLocation();
     }
     restoreLocation();

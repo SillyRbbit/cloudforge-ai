@@ -1,0 +1,8 @@
+{
+  "N01": "Audio", "N02": "Session software", "N03": "Audio",
+  "N04": "Booth hardware", "N05": "Session software", "N06": "Booth hardware",
+  "N11": "Audio", "N12": "Session software",
+  "N21": "Audio", "N22": "Session software",
+  "N31": "Booth hardware", "N32": "Booth hardware", "N33": "Audio",
+  "N34": "Booth hardware", "N35": "Session software"
+}
