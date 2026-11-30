@@ -2383,3 +2383,9 @@ Desktop Chromium and an emulated Pixel 7 used the reviewed package, disposable l
 Release-selection checks used explicitly synthetic newer-offer and future-enrollment projections. The former retained the agenda for the revision 1 learner. The latter showed the ordinary saved schedule link. Clock changes were controlled in the browser, and mobile verification used emulation.
 
 The production build and both application and focused browser TypeScript checks passed. All 38 production browser tests passed across the Terraform course and setup guide, AI-103 coach, criterion evidence and offline Foundry lab, and course switching (2.9 minutes). Screenshots and downloaded calendars are in the local harness output at `work/e2e/run-LVqY1V/diagnostics/`. The deterministic Terraform package and required-review audits passed for manifest `7b8ed497d35585814a1ddfd93b7ee632d3795df0f2850ab1d967abe59e774266`.
+
+## Shared Mac and Linux CI routing
+
+Verification, full browser shards and post-merge browser smoke request the shared `cloudforge-ci` label for same-repository PRs and main pushes. The live runner inventory showed that label on the Mac, HP Elite Slice and both VPS workers. [PR #112, attempt 2](https://github.com/SillyRbbit/cloudforge-ai/actions/runs/46287527841/attempts/2) previously recorded successful verification and shards 1, 2 and 3 on the Mac.
+
+Local validation passed all 52 tests in `python3 -m unittest discover -s tests/ci` and `git diff --check`. Parsing the workflow with Ruby YAML and evaluating its runner selectors against same-repository PR, fork PR and main-push fixtures passed ten routing assertions, including the separate browser gate and Linux post-merge decision. These local checks cover eligibility. GitHub records the actual assigned runner on each job.
