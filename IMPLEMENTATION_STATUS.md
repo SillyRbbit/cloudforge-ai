@@ -1,3 +1,27 @@
+## Shared Mac and Linux CI routing
+
+Verification, full browser shards and post-merge browser smoke request the shared `cloudforge-ci` label for same-repository PRs and main pushes. The live runner inventory showed that label on the Mac, HP Elite Slice and both VPS workers. [PR #112, attempt 2](https://github.com/SillyRbbit/cloudforge-ai/actions/runs/46287527841/attempts/2) previously recorded successful verification and shards 1, 2 and 3 on the Mac.
+
+Local validation passed all 52 tests in `python3 -m unittest discover -s tests/ci` and `git diff --check`. Parsing the workflow with Ruby YAML and evaluating its runner selectors against same-repository PR, fork PR and main-push fixtures passed ten routing assertions, including the separate browser gate and Linux post-merge decision. These local checks cover eligibility. GitHub records the actual assigned runner on each job.
+
+[PR #128, attempt 1](https://github.com/SillyRbbit/cloudforge-ai/actions/runs/46340868063) passed verification and shards 2 and 3 on the Mac, shard 1 on cloudforge-vps, shard 4 on Hostinger and the dedicated final gate. Mac shard 4 was not exercised in that run.
+
+## Offline incident-date revision selection
+
+Seven synthetic recording-booth cases use fixed incident dates and procedure-scoped candidates. The comparison and traces ran from the repository root:
+
+```sh
+python3 -m labs.ai_local.revision_selection --compare
+python3 -m labs.ai_local.revision_selection --compare --case key-eve
+python3 -m labs.ai_local.revision_selection --compare --case key-change
+python3 -m labs.ai_local.revision_selection --compare --case cue-gap
+python3 -m unittest discover -s labs/ai_local/revision_selection -v
+```
+
+Latest start matched 3/7 reviewed decisions, emitted 4/7 out-of-period citations, and abstained on 0/2 required cases. Incident-date selection matched 7/7, emitted 0/5 out-of-period citations, and abstained on 2/2 required cases. All 11 focused tests passed.
+
+An independent in-memory SQLite query over the source fixture selected the booth-key row satisfying `start <= incident AND (finish IS NULL OR incident < finish)`. On 2025-06-30 it returned KEY-01, which sends the key to the sound desk and requires a signature in the blue ledger. On 2025-07-01 it returned KEY-02, which sends the sealed numbered pouch to the wall safe. Latest start quoted KEY-02 on both dates. The scores cover deterministic selection among supplied revisions. Retrieval performance, source authenticity in real deployments, and generated answer quality are outside this exercise.
+
 ## CKA study calendar download
 
 The CKA Study plan exports its saved, dated lessons and reviews as all-day events. Each event uses the plan entry’s opaque UUID, so saving a new date preserves its identity. [Learner instructions](docs/CKA_COURSE.md#take-your-study-dates-to-a-calendar)
@@ -2384,8 +2408,8 @@ Release-selection checks used explicitly synthetic newer-offer and future-enroll
 
 The production build and both application and focused browser TypeScript checks passed. All 38 production browser tests passed across the Terraform course and setup guide, AI-103 coach, criterion evidence and offline Foundry lab, and course switching (2.9 minutes). Screenshots and downloaded calendars are in the local harness output at `work/e2e/run-LVqY1V/diagnostics/`. The deterministic Terraform package and required-review audits passed for manifest `7b8ed497d35585814a1ddfd93b7ee632d3795df0f2850ab1d967abe59e774266`.
 
-## Shared Mac and Linux CI routing
+### Certification Library keyboard regression synchronization · November 29, 2026
 
-Verification, full browser shards and post-merge browser smoke request the shared `cloudforge-ci` label for same-repository PRs and main pushes. The live runner inventory showed that label on the Mac, HP Elite Slice and both VPS workers. [PR #112, attempt 2](https://github.com/SillyRbbit/cloudforge-ai/actions/runs/46287527841/attempts/2) previously recorded successful verification and shards 1, 2 and 3 on the Mac.
+While clearing the PR queue, the [VPS browser shard](https://github.com/SillyRbbit/cloudforge-ai/actions/runs/46338505585/job/141584337150) failed after Back returned to the library. Its trace shows that the heading held focus while the catalog still displayed its loading status. Tab ran before the search box entered the tab order. The test now waits for the real search box to be visible, verifies the heading still holds focus, and presses Tab to verify focus reaches search.
 
-Local validation passed all 52 tests in `python3 -m unittest discover -s tests/ci` and `git diff --check`. Parsing the workflow with Ruby YAML and evaluating its runner selectors against same-repository PR, fork PR and main-push fixtures passed ten routing assertions, including the separate browser gate and Linux post-merge decision. These local checks cover eligibility. GitHub records the actual assigned runner on each job.
+The original production test reproduced the same Tab assertion failure in 3 of 24 runs on the interactive Mac. After the correction, all 48 checks passed across eight repeats of the Certification Library spec, including desktop and emulated mobile. The focused browser TypeScript check and the 11 offline runbook revision tests also passed. The change is confined to the test and its verification record.

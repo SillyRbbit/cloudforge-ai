@@ -1,0 +1,9 @@
+{
+  "key-eve": {"question": "Where should I return the booth key after the session?", "procedure": "booth-key", "incident": "2025-06-30", "candidates": ["KEY-02", "KEY-01"]},
+  "key-change": {"question": "Where should I return the booth key after the session?", "procedure": "booth-key", "incident": "2025-07-01", "candidates": ["KEY-02", "KEY-01"]},
+  "key-later": {"question": "Where should I return the booth key after the session?", "procedure": "booth-key", "incident": "2027-02-11", "candidates": ["KEY-01", "KEY-02"]},
+  "cue-last-shift": {"question": "Where do I record the cue lamp check?", "procedure": "cue-check", "incident": "2025-04-09", "candidates": ["CUE-01", "CUE-02"]},
+  "cue-gap": {"question": "Where do I record the cue lamp check?", "procedure": "cue-check", "incident": "2025-04-10", "candidates": ["CUE-01", "CUE-02"]},
+  "cue-restart": {"question": "Where do I record the cue lamp check?", "procedure": "cue-check", "incident": "2025-04-14", "candidates": ["CUE-01", "CUE-02"]},
+  "reel-retired": {"question": "Where should I leave the reference reel?", "procedure": "reel-return", "incident": "2025-05-02", "candidates": ["REEL-01"]}
+}
