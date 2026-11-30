@@ -26,8 +26,13 @@ test('library heading keeps focus across a pending dashboard frame and a return 
   await expect(page).toHaveURL(/#enrollments\//);
   await page.goBack();
   await expect(heading(page)).toBeFocused();
+  // The heading is focusable while the catalog loads. Wait for the search
+  // box to be in the tab order before checking keyboard navigation.
+  const search = page.getByRole('searchbox', { name: 'Search certifications' });
+  await expect(search).toBeVisible();
+  await expect(heading(page)).toBeFocused();
   await page.keyboard.press('Tab');
-  await expect(page.getByRole('searchbox', { name: 'Search certifications' })).toBeFocused();
+  await expect(search).toBeFocused();
 });
 
 for (const mobile of [false, true]) {

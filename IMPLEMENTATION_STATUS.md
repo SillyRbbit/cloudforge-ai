@@ -2399,3 +2399,9 @@ Desktop Chromium and an emulated Pixel 7 used the reviewed package, disposable l
 Release-selection checks used explicitly synthetic newer-offer and future-enrollment projections. The former retained the agenda for the revision 1 learner. The latter showed the ordinary saved schedule link. Clock changes were controlled in the browser, and mobile verification used emulation.
 
 The production build and both application and focused browser TypeScript checks passed. All 38 production browser tests passed across the Terraform course and setup guide, AI-103 coach, criterion evidence and offline Foundry lab, and course switching (2.9 minutes). Screenshots and downloaded calendars are in the local harness output at `work/e2e/run-LVqY1V/diagnostics/`. The deterministic Terraform package and required-review audits passed for manifest `7b8ed497d35585814a1ddfd93b7ee632d3795df0f2850ab1d967abe59e774266`.
+
+### Certification Library keyboard regression synchronization · November 29, 2026
+
+While clearing the PR queue, the [VPS browser shard](https://github.com/SillyRbbit/cloudforge-ai/actions/runs/46338505585/job/141584337150) failed after Back returned to the library. Its trace shows that the heading held focus while the catalog still displayed its loading status. Tab ran before the search box entered the tab order. The test now waits for the real search box to be visible, verifies the heading still holds focus, and presses Tab to verify focus reaches search.
+
+The original production test reproduced the same Tab assertion failure in 3 of 24 runs on the interactive Mac. After the correction, all 48 checks passed across eight repeats of the Certification Library spec, including desktop and emulated mobile. The focused browser TypeScript check and the 11 offline runbook revision tests also passed. The change is confined to the test and its verification record.
