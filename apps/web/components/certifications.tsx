@@ -182,7 +182,8 @@ function EnrollmentWorkspace({ route, csrf, onSessionError, onDirty }: Controls 
       : route.page === "completion" ? <CourseRecord progress={state.data} root={root} />
       : route.page === "lessons" ? <PortableLesson terraformPractice={terraformRecord} id={route.target} nextLesson={nextLesson} openLesson={openLesson} api={api} root={root} courseTitle={course.title} csrf={csrf} onSessionError={onSessionError} />
       : route.page === "attempts" ? <EnrollmentPractice root={root} path={api + "/attempts/" + encode(route.target)} finding={route.finding} selectedQuestion={route.selectedQuestion}
-        criterionPhase={route.criterionPhase} checkNumber={route.checkNumber} courseTitle={course.title} csrf={csrf} onDirty={onDirty} onSessionError={onSessionError} />
+        criterionPhase={route.criterionPhase} checkNumber={route.checkNumber} courseTitle={course.title} csrf={csrf} onDirty={onDirty} onSessionError={onSessionError}
+        coachPath={hasCoach ? api + "/coach" : undefined} />
       : <>
         <CourseHeading title={course.title} context={context} />
         <section className="course-start" aria-label="Course progress"><h2>Your progress</h2>

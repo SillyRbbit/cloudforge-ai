@@ -10,10 +10,10 @@ import { criterionEvidencePath } from "./criterion-evidence";
 import { CriterionPractice, type CriterionPhase } from "./criterion-practice";
 import { useCourseDraftSave } from "../lib/course-switch";
 import { useSavedMutation, useSavedRecord } from "../lib/use-saved-record";
-import type { EnrollmentAttempt } from "../lib/types";
+import type { AI103CoachView, EnrollmentAttempt } from "../lib/types";
 
 type Props = {
-  root: string; path: string; csrf: string; courseTitle: string;
+  root: string; path: string; csrf: string; courseTitle: string; coachPath?: string;
   selectedQuestion?: string; finding?: string; criterionPhase?: CriterionPhase; checkNumber?: number;
   onSessionError: (error: unknown) => Promise<boolean>; onDirty: (dirty: boolean) => void;
 };
@@ -153,7 +153,19 @@ function AssessmentFinding({ attempt, finding, root }: { attempt: EnrollmentAtte
   </section>;
 }
 
-function PracticeEditor({ root, path, csrf, selectedQuestion, onDirty, onSessionError, courseTitle, initial, reload }: Props & { initial: EnrollmentAttempt; reload: () => void }) {
+function RecommendedNextActivity({ root, coachPath, onSessionError }: Pick<Props, "root" | "onSessionError"> & { coachPath: string }) {
+  const coach = useSavedRecord<AI103CoachView>(coachPath, onSessionError);
+  const recommendation = coach.data?.recommendation;
+  if (!recommendation && !coach.error) return <p role="status">Finding your next activity…</p>;
+  return <nav className="button-row" aria-label="Recommended next activity">
+    <span className="small-note">Recommended next activity</span>
+    <a className="button primary" href={recommendation?.href ?? root + "/coach/course"}>
+      {recommendation?.title ?? "Open course coach"}
+    </a>
+  </nav>;
+}
+
+function PracticeEditor({ root, path, csrf, selectedQuestion, onDirty, onSessionError, courseTitle, coachPath, initial, reload }: Props & { initial: EnrollmentAttempt; reload: () => void }) {
   const [attempt, setAttempt] = useState(initial);
   const [edits, setEdits] = useState<Record<string, Selection>>({});
   const [status, setStatus] = useState("");
@@ -205,7 +217,12 @@ function PracticeEditor({ root, path, csrf, selectedQuestion, onDirty, onSession
   return <section aria-label="Course practice"><div className="page-heading"><div><p className="eyebrow">{courseTitle} · {attempt.lesson_title} · Release {attempt.pack_revision}</p>
     <h1>{active ? "Knowledge practice" : "Practice result"}</h1></div></div>
     {active ? <p>Deadline <time dateTime={attempt.deadline_at}>{new Date(attempt.deadline_at).toLocaleString()}</time></p>
-      : <div className="course-start"><h2>{attempt.score} / {attempt.total}</h2><p>{attempt.status === "expired" ? "Time expired" : "Submitted"} · Knowledge check</p></div>}
+      : <div className="course-start">
+        <h2>{attempt.score} / {attempt.total}</h2>
+        <p>{attempt.status === "expired" ? "Time expired" : "Submitted"} · Knowledge check</p>
+        {coachPath && attempt.pack_revision === 3 && attempt.status === "submitted" &&
+          <RecommendedNextActivity root={root} coachPath={coachPath} onSessionError={onSessionError} />}
+      </div>}
     {selected && returnHref && <nav className="button-row" aria-label="Selected criterion">
       {attempt.status === "submitted" && <a href={root + "/attempts/" + encodeURIComponent(attempt.id) + "/findings/" + encodeURIComponent(selected.id)}>Open my scored finding</a>}
       <a href={returnHref}>Return to selected criterion</a>
