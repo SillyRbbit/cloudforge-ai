@@ -147,12 +147,30 @@ def test_revision_one_results_are_still_readable(app, client):
     assert item["result"]["findings"][0]["observation"] == "Saved evidence."
 
 
-def test_competing_forms_share_one_reservation(app, client):
+@pytest.mark.parametrize("future_history", [False, True], ids=["empty", "future-cleaned"])
+def test_competing_forms_share_one_reservation(app, client, future_history):
     if app.state.engine.dialect.name != "sqlite":
         pytest.skip("Local reservations require file-backed SQLite.")
+    if future_history:
+        old_id = client.post(PATH, json={"form": "A"}).raise_for_status().json()["id"]
+        future = time.time() + 86400
+        with write_session(app.state.engine) as db:
+            row = db.get(MockExam, old_id)
+            row.created_at = future
+            row.prepared_at = future + 1
+            row.deadline_at = future + 1802
+            finish(row, {t.id: (i == 0, "Historical observation.") for i, t in enumerate(TICKETS)}, future + 60)
+            row.cleaned_at = future + 61
+        previous, = client.get(PATH).raise_for_status().json()
     with ThreadPoolExecutor(2) as pool:
         responses = list(pool.map(lambda form: client.post(PATH, json={"form": form}), ("A", "B")))
     assert sorted(r.status_code for r in responses) == [200, 409]
-    current, = client.get(PATH).json()
+    history = client.get(PATH).raise_for_status().json()
+    current, = [item for item in history if not item["cleaned"]]
     winner = next(r.json() for r in responses if r.is_success)
     assert (current["id"], current["form"]) == (winner["id"], winner["form"])
+    for payload in ({"form": winner["form"]}, {}):
+        assert client.post(PATH, json=payload).raise_for_status().json()["id"] == winner["id"]
+    if future_history:
+        old, = [item for item in history if item["cleaned"]]
+        assert (old["id"], old["deadline"], old["result"]) == (old_id, previous["deadline"], previous["result"])

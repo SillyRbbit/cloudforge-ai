@@ -9,6 +9,23 @@ Local verification on the Mac against implementation commit `50ca07a85cc03cc0a7f
 - `npm run test:e2e -- --build tests/e2e/cka-mock-pilot.spec.ts` passed all three production Chromium cases. On each form the learner chose a form, skipped to another ticket, restarted the API, recovered the same deadline, and reopened the original 50/100 bookmark after signing out and in. Operator preparation and scores were synthetic. The third case verified the file-backed SQLite requirement before reservation.
 - `npm run contracts`, `git diff --exit-code -- packages/contracts` after generation, `npm run typecheck` and `git diff --check` passed.
 
+### PR #131 release-review regressions
+
+Two synthetic regressions failed on `7644d05a90315fb85febfe5effb73d75180ff1ad` before the fixes. With a ready Pod and an owned EndpointSlice at TCP 8080, a Deployment template that still advertised `legacy` earned 25/25. Concurrent A and B reservations both returned HTTP 200 when a cleaned historical attempt had a creation date one day ahead of the clock.
+
+The grader now awards 0/25 for that template mismatch, 25/25 when all three observations agree, and 0/25 with status `unavailable` for a foreign EndpointSlice. The reservation lookup filters for an uncleaned attempt under the existing owner lock. The same SQLite fixture produced one HTTP 200, one HTTP 409, and exactly one uncleaned attempt. An explicit request for the winning form and a request with the form omitted reopened the same ID. The cleaned attempt retained its original deadline and complete result.
+
+Commands run in the isolated Mac checkout with disposable data:
+
+```sh
+env -u CLOUDFORGE_TEST_DATABASE_URL CLOUDFORGE_DATABASE_URL=sqlite:///:memory: KUBECONFIG=/dev/null PYTHONPATH=services/api .venv/bin/python -m pytest -o addopts= -q tests/live_lab/test_mock_form_b.py::FormBTests::test_talkback_points_require_template_pod_and_endpoint_agreement 'services/api/tests/test_mock_exam.py::test_competing_forms_share_one_reservation[future-cleaned]'
+env -u CLOUDFORGE_TEST_DATABASE_URL CLOUDFORGE_DATABASE_URL=sqlite:///:memory: KUBECONFIG=/dev/null PYTHONPATH=services/api .venv/bin/python -m pytest -o addopts= -q services/api/tests/test_mock_exam.py tests/live_lab/test_mock_form_b.py tests/live_lab/test_mock_pilot.py
+KUBECONFIG=/dev/null PYTHONPATH=services/api npm run test:live-lab
+npm run test:e2e -- --build tests/e2e/cka-mock-pilot.spec.ts
+```
+
+The first command reproduced both failures. The second passed all 23 tests and 7 subtests after the fixes, including those two regressions. All 98 offline terminal tests passed. All three production Chromium journeys passed, covering ticket navigation, deadline and bookmarked result recovery on both forms, and the SQLite prerequisite. Kubernetes observations in these checks were fixtures. The earlier live acceptance below applies to `c6018a4`.
+
 ### Form B revision 3 live acceptance · 2026-11-30
 
 One authorized attempt ran against PR #131 commit `c6018a4cab21afbc93dc842ee55c424773f24f13` on `k3d-cloudforge-cka` (cluster UID `3262c42b-d408-4a44-8eb6-6f59832b4dfd`). A synthetic learner used a disposable file-backed SQLite database. In the production UI the learner selected Form B, reserved once, refreshed after operator setup, and explicitly started the 30-minute mock. The saved bookmark path was `/#cka-mock/f620120d-c72f-45e4-b7bb-ac644dba9943`. The server deadline was `2026-11-30T14:36:50.545429Z` and grading completed at `2026-11-30T14:07:06.602827Z`.

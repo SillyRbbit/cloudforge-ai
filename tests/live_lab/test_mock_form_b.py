@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
 from cka_lab_common import Blocked
 from cka_mock_fixture import fixtures
 from cka_mock_terminal import FormBPilot
-from cloudforge.mock_exam import B_TICKETS, FORM_B_REVISION
+from cloudforge.mock_exam import B_TICKETS, FORM_B_REVISION, finish
 
 
 def owner(obj):
@@ -49,6 +49,14 @@ def cluster():
     return pilot, roots, {p["metadata"]["name"]: p for p in pods}, slices
 
 
+def add_ready_talkback_endpoint(roots, pods, slices):
+    pod = pods["talkback-server"]
+    pod["spec"]["containers"][0]["ports"][0]["name"] = "talkback"
+    slices.append({"metadata": {"ownerReferences": owner(roots["Service/talkback"])},
+                   "ports": [{"port": 8080, "protocol": "TCP"}],
+                   "endpoints": [{"conditions": {"ready": True}, "targetRef": {"uid": pod["metadata"]["uid"]}}]})
+
+
 class FormBTests(unittest.TestCase):
     def test_separate_roots_and_bounded_grants(self):
         pilot, roots, _, _ = cluster()
@@ -60,15 +68,31 @@ class FormBTests(unittest.TestCase):
         assert roots["ResourceQuota/desk-limits"]["spec"]["hard"]["persistentvolumeclaims"] == "0"
         assert not any(key.startswith("PersistentVolumeClaim/") for key in roots)
 
+    def test_talkback_points_require_template_pod_and_endpoint_agreement(self):
+        pilot, roots, pods, slices = cluster()
+        add_ready_talkback_endpoint(roots, pods, slices)
+        template = roots["Deployment/talkback-server"]["spec"]["template"]["spec"]
+        port = template["containers"][0]["ports"][0]
+
+        def grade():
+            attempt = SimpleNamespace(fixture_revision=FORM_B_REVISION, deadline_at=2800, journal={}, result=None)
+            result = finish(attempt, pilot.observations(), 1000)
+            finding = next(f for f in result["findings"] if f["task"] == "talkback")
+            return finding["points"], finding["status"]
+
+        self.assertEqual(port["name"], "legacy")
+        self.assertEqual(grade(), (0, "unmet"))
+        port["name"] = "talkback"
+        self.assertEqual(grade(), (25, "passed"))
+        slices[0]["metadata"]["ownerReferences"][0]["uid"] = str(uuid4())
+        self.assertEqual(grade(), (0, "unavailable"))
+
     def test_each_ticket_requires_its_own_live_evidence(self):
         pilot, roots, pods, slices = cluster()
         continuity = roots["Deployment/continuity"]
         continuity["spec"]["strategy"] = {"type": "RollingUpdate", "rollingUpdate": {"maxUnavailable": 0, "maxSurge": 1}}
-        pod = pods["talkback-server"]
-        pod["spec"]["containers"][0]["ports"][0]["name"] = "talkback"
-        slices.append({"metadata": {"ownerReferences": owner(roots["Service/talkback"])},
-                       "ports": [{"port": 8080, "protocol": "TCP"}],
-                       "endpoints": [{"conditions": {"ready": True}, "targetRef": {"uid": pod["metadata"]["uid"]}}]})
+        roots["Deployment/talkback-server"]["spec"]["template"]["spec"]["containers"][0]["ports"][0]["name"] = "talkback"
+        add_ready_talkback_endpoint(roots, pods, slices)
         handoff = roots["Deployment/handoff"]["spec"]["template"]["spec"]
         handoff["containers"][1]["volumeMounts"][0]["name"] = "writer-scratch"
         pods["handoff"]["spec"] = deepcopy(handoff)

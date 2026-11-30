@@ -177,8 +177,10 @@ def register(api, enrollment, error):
             owner = enrollment(db, request, mutate=True)
             require_local_terminal()
             lock_owner(db, owner)
-            row = db.scalar(select(MockExam).where(MockExam.enrollment_id == owner).order_by(MockExam.created_at.desc()).limit(1))
-            if row is None or row.cleaned_at is not None:
+            row = db.scalar(select(MockExam).where(
+                MockExam.enrollment_id == owner, MockExam.cleaned_at.is_(None)
+            ).order_by(MockExam.created_at.desc(), MockExam.id).limit(1))
+            if row is None:
                 row = MockExam(id=str(uuid4()), enrollment_id=owner, fixture_revision=CURRENT[payload.form], created_at=time.time())
                 db.add(row)
                 db.flush()

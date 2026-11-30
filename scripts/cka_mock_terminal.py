@@ -326,21 +326,27 @@ class FormBPilot(Pilot):
         return match and current, f"Requested rolling-update limits: {match}. One current available replica: {current}."
 
     def talkback(self):
+        def advertises_target(spec):
+            return any(port.get("name") == "talkback" and port.get("containerPort") == 8080
+                       and port.get("protocol", "TCP") == "TCP"
+                       for container in spec["containers"] if container["name"] == "server"
+                       for port in container.get("ports", []))
+
         deploy = self.bound("Deployment/talkback-server")
         svc = self.bound("Service/talkback")
         pods = self.pods_for(deploy)
-        server_ports = [port for pod in pods if ready(pod) for c in pod["spec"]["containers"] if c["name"] == "server"
-                        for port in c.get("ports", []) if port.get("name") == "talkback" and
-                        port.get("containerPort") == 8080 and port.get("protocol", "TCP") == "TCP"]
         targets = []
         for item in self.get("endpointslices.discovery.k8s.io", ns=self.namespace, selector="kubernetes.io/service-name=talkback")["items"]:
             require(svc and controller(item, "Service", {uid(svc)}), "ownership")
             tcp = any(p.get("port") == 8080 and p.get("protocol") == "TCP" for p in item.get("ports") or [])
             targets.extend((ep.get("targetRef", {}).get("uid"), tcp) for ep in item.get("endpoints") or []
                            if ep.get("conditions", {}).get("ready") is True)
-        named = any(p.get("targetPort") == "talkback" and p.get("port") == 80 for p in (svc or {}).get("spec", {}).get("ports", []))
-        match = bool(named and available(deploy, 1) and len(pods) == 1 and server_ports and targets == [(uid(pods[0]), True)])
-        return match, f"Named server port and intended ready endpoint matched: {match}. Ready endpoints: {len(targets)}."
+        named = any(p.get("targetPort") == "talkback" and p.get("port") == 80 and p.get("protocol", "TCP") == "TCP"
+                    for p in (svc or {}).get("spec", {}).get("ports", []))
+        match = (named and available(deploy, 1) and advertises_target(deploy["spec"]["template"]["spec"])
+                 and len(pods) == 1 and ready(pods[0]) and advertises_target(pods[0]["spec"])
+                 and targets == [(uid(pods[0]), True)])
+        return match, f"Deployment template, ready server Pod and intended TCP endpoint matched: {match}. Ready endpoints: {len(targets)}."
 
     def handoff(self):
         def shared(spec):
