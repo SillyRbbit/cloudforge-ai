@@ -4,6 +4,36 @@ The CI workflow pins all nine external action references to full commit SHAs. Th
 
 Local verification passed `python3 -m unittest discover -s tests/ci` (52 tests), actionlint 1.7.12 with the repository's self-hosted labels, and `git diff --check`.
 
+## Offline weight-quantization lab
+
+The standalone lab compares the original two-output linear classifier with reconstructed symmetric INT8 weights on seven synthetic inputs. Verification ran from the repository root:
+
+```sh
+python3 -m labs.ai_local.weight_quantization --compare
+python3 -m labs.ai_local.weight_quantization --compare --case balanced
+python3 -m unittest discover -s labs/ai_local/weight_quantization -v
+```
+
+One shared scale preserved 5/7 original predictions, with a maximum absolute output-score error of 1. Two per-row scales preserved 7/7, with maximum error 0 on this fixture. All six tests passed, covering signed codes, rounding exact halves to even, zero groups, ties, the acceptance decisions and suite reporting.
+
+An independent exact-fraction calculation read the fixture values for input [1, 1]. With shared scale 100/127, the small weight 1/4 is 127/400 of a step and rounds to zero. With row scale 1/508 it maps to code 127 and reconstructs exactly. Original scores were [1/4, 1/2], shared-scale scores [1/4, 0], and per-row scores [1/4, 1/2]. The winners were outputs 2, 1 and 2 respectively. Agreement measures preservation of the original decision on unlabeled inputs. The lab exercises weight reconstruction in Python and supplies no measurements of packed storage or inference speed.
+
+## Offline inference-batching lab
+
+One simulated FIFO worker serves identical burst, sparse and mixed workloads under immediate single dispatch and bounded batching. Service costs 4 ms of setup plus the largest work value in the batch. Commands exercised from the repository root:
+
+```sh
+python3 -m labs.ai_local.inference_batching --compare
+python3 -m labs.ai_local.inference_batching --compare --scenario sparse --window-ms 0
+python3 -m unittest discover -s labs/ai_local/inference_batching -v
+```
+
+In the 5 ms burst run, each single dispatch takes 8 ms, giving finish times of 8, 16, 24 and 32 ms. Four arrivals fill the batch at 3 ms, then 4 ms setup plus 4 ms work finishes it at 11 ms. B1 finishes 3 ms later. B4 arrives at 3 ms and its latency drops from 29 to 8 ms. Simulated throughput rises from 125.00 to 363.64 requests/s. An independent millisecond-by-millisecond queue replay matched every burst start, finish and member ID.
+
+On the sparse run S1 arrived at 10 ms, started at 15 and finished alone at 23. Reducing the window to zero moved its start to 10 and finish to 18. In the mixed scenario the four-request batch kept the worker busy until 23 ms. M5's deadline expired at 15 ms and its batch dispatched at 23 without a fresh wait.
+
+All nine focused tests passed, including deadline and worker-release arrivals, partial and overflowing queues, zero-window FIFO order and exactly-once, nonoverlapping service across all three fixtures and multiple windows. These results use synthetic arrivals and modeled service times. No hardware or model runtime was benchmarked.
+
 ## Offline trainable ticket router
 
 A standard-library multinomial Naive Bayes lab fits 12 fictional incident notes in memory and evaluates six other incidents. Commands run from the repository root:

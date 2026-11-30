@@ -1,0 +1,22 @@
+{
+  "burst": [
+    {"id": "B1", "arrival": 0, "work": 4},
+    {"id": "B2", "arrival": 1, "work": 4},
+    {"id": "B3", "arrival": 2, "work": 4},
+    {"id": "B4", "arrival": 3, "work": 4}
+  ],
+  "sparse": [
+    {"id": "S1", "arrival": 10, "work": 4},
+    {"id": "S2", "arrival": 40, "work": 4},
+    {"id": "S3", "arrival": 70, "work": 4}
+  ],
+  "mixed": [
+    {"id": "M1", "arrival": 2, "work": 2},
+    {"id": "M2", "arrival": 2, "work": 12},
+    {"id": "M3", "arrival": 5, "work": 3},
+    {"id": "M4", "arrival": 7, "work": 1},
+    {"id": "M5", "arrival": 10, "work": 8},
+    {"id": "M6", "arrival": 12, "work": 2},
+    {"id": "M7", "arrival": 24, "work": 3}
+  ]
+}
