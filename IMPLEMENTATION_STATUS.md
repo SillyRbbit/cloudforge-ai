@@ -1,10 +1,10 @@
 ## Shared Mac and Linux CI routing
 
-Verification, full browser shards and post-merge browser smoke request the shared `cloudforge-ci` label for same-repository PRs and main pushes. The live runner inventory showed that label on the Mac, HP Elite Slice and both VPS workers. [PR #112, attempt 2](https://github.com/SillyRbbit/cloudforge-ai/actions/runs/46287527841/attempts/2) previously recorded successful verification and shards 1, 2 and 3 on the Mac.
+Verification and browser shards request `cloudforge-ci` on same-repository PRs by default. The live runner inventory showed that label on the Mac, HP Elite Slice and both VPS workers. `CLOUDFORGE_LINUX_ONLY_PR` sends the selected PR's verification and shards to `cloudforge-linux`. Main pushes, including browser smoke, also use `cloudforge-linux`. Fork PRs and the dedicated browser gate retain their existing routing.
 
-Local validation passed all 52 tests in `python3 -m unittest discover -s tests/ci` and `git diff --check`. Parsing the workflow with Ruby YAML and evaluating its runner selectors against same-repository PR, fork PR and main-push fixtures passed ten routing assertions, including the separate browser gate and Linux post-merge decision. These local checks cover eligibility. GitHub records the actual assigned runner on each job.
+[PR #112, attempt 2](https://github.com/SillyRbbit/cloudforge-ai/actions/runs/46287527841/attempts/2) recorded successful verification and shards 1, 2 and 3 on the Mac. [The initial PR #128 run](https://github.com/SillyRbbit/cloudforge-ai/actions/runs/46340868063) passed verification and shards 2 and 3 on the Mac, shard 1 on cloudforge-vps, shard 4 on Hostinger and the dedicated final gate. That run leaves Mac shard 4 unverified and predates the Linux override and restored main-push routing.
 
-[PR #128, attempt 1](https://github.com/SillyRbbit/cloudforge-ai/actions/runs/46340868063) passed verification and shards 2 and 3 on the Mac, shard 1 on cloudforge-vps, shard 4 on Hostinger and the dedicated final gate. Mac shard 4 was not exercised in that run.
+Local validation passed all 52 tests in `python3 -m unittest discover -s tests/ci` and `git diff --check`. Selector checks covered shared PR eligibility, the selected Linux-only PR, a different PR, fork PRs, main pushes and the final gate. GitHub records the actual assigned runner on each job.
 
 ## Offline incident-date revision selection
 
