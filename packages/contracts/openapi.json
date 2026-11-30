@@ -5364,6 +5364,28 @@
         "title": "FollowupView",
         "type": "object"
       },
+      "FormOption": {
+        "properties": {
+          "fixture_revision": {
+            "title": "Fixture Revision",
+            "type": "integer"
+          },
+          "form": {
+            "enum": [
+              "A",
+              "B"
+            ],
+            "title": "Form",
+            "type": "string"
+          }
+        },
+        "required": [
+          "form",
+          "fixture_revision"
+        ],
+        "title": "FormOption",
+        "type": "object"
+      },
       "FoundryAnswer": {
         "properties": {
           "answer": {
@@ -8288,12 +8310,20 @@
             "title": "Fixture Revision",
             "type": "integer"
           },
+          "forms": {
+            "items": {
+              "$ref": "#/components/schemas/FormOption"
+            },
+            "title": "Forms",
+            "type": "array"
+          },
           "terminal_available": {
             "title": "Terminal Available",
             "type": "boolean"
           }
         },
         "required": [
+          "forms",
           "terminal_available",
           "fixture_revision"
         ],
@@ -8424,6 +8454,21 @@
             "title": "Fixture Revision",
             "type": "integer"
           },
+          "form": {
+            "anyOf": [
+              {
+                "enum": [
+                  "A",
+                  "B"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Form"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -8468,6 +8513,7 @@
           }
         },
         "required": [
+          "form",
           "id",
           "state",
           "namespace",
@@ -11871,6 +11917,22 @@
         "title": "RequestCaseHint",
         "type": "object"
       },
+      "Reservation": {
+        "additionalProperties": false,
+        "properties": {
+          "form": {
+            "default": "A",
+            "enum": [
+              "A",
+              "B"
+            ],
+            "title": "Form",
+            "type": "string"
+          }
+        },
+        "title": "Reservation",
+        "type": "object"
+      },
       "ResponseInput": {
         "additionalProperties": false,
         "properties": {
@@ -13821,7 +13883,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/EmptyInput"
+                "$ref": "#/components/schemas/Reservation"
               }
             }
           },

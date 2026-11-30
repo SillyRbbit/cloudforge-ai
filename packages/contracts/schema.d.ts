@@ -3771,6 +3771,16 @@ export interface components {
             /** Suggested Date */
             suggested_date: string;
         };
+        /** FormOption */
+        FormOption: {
+            /** Fixture Revision */
+            fixture_revision: number;
+            /**
+             * Form
+             * @enum {string}
+             */
+            form: "A" | "B";
+        };
         /** FoundryAnswer */
         FoundryAnswer: {
             /** Answer */
@@ -4548,6 +4558,8 @@ export interface components {
         MockAvailability: {
             /** Fixture Revision */
             fixture_revision: number;
+            /** Forms */
+            forms: components["schemas"]["FormOption"][];
             /** Terminal Available */
             terminal_available: boolean;
         };
@@ -4597,6 +4609,8 @@ export interface components {
             deadline: string | null;
             /** Fixture Revision */
             fixture_revision: number;
+            /** Form */
+            form: ("A" | "B") | null;
             /** Id */
             id: string;
             /** Namespace */
@@ -5712,6 +5726,15 @@ export interface components {
             /** Result Id */
             result_id: string;
         };
+        /** Reservation */
+        Reservation: {
+            /**
+             * Form
+             * @default A
+             * @enum {string}
+             */
+            form: "A" | "B";
+        };
         /** ResponseInput */
         ResponseInput: {
             /** Option Id */
@@ -6688,7 +6711,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["EmptyInput"];
+                "application/json": components["schemas"]["Reservation"];
             };
         };
         responses: {

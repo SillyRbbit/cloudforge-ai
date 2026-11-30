@@ -29,14 +29,16 @@ export function MockPilot({ id, task, csrf, onSessionError }: {
   const terminalAvailable = availability.data?.terminal_available === true;
   const mutation = useSavedMutation(onSessionError);
   const run = saved.data?.find(item => item.id === id);
-  const currentFixture = run?.fixture_revision === availability.data?.fixture_revision;
+  const [form, setForm] = useState<"A" | "B">("A");
+  const current = saved.data?.find(item => !item.cleaned);
+  const currentFixture = availability.data?.forms?.some(option => option.fixture_revision === run?.fixture_revision);
   const canOperate = terminalAvailable && currentFixture;
   const link = "#cka-mock/" + id;
   const active = run?.tasks.find(item => item.id === task) ?? run?.tasks[0];
   const cmd = (action: string) => `.venv/bin/python scripts/cka_mock_terminal.py ${action} ${id}`;
   function action(start: boolean) {
     void mutation.run(async signal => {
-      const item = await request<Attempt>(start ? path + "/" + id + "/start" : path, { method: "POST", csrf, body: {}, signal });
+      const item = await request<Attempt>(start ? path + "/" + id + "/start" : path, { method: "POST", csrf, body: start ? {} : { form }, signal });
       if (signal.aborted) return;
       if (id === item.id) saved.retry();
       else window.location.hash = "cka-mock/" + item.id;
@@ -58,14 +60,18 @@ export function MockPilot({ id, task, csrf, onSessionError }: {
     {!saved.data && !saved.error && <p role="status">Opening saved attempts…</p>}
     {saved.data && !id && <>
       <p>Four tasks · 100 points · 30 minutes. Prepare a disposable cluster, then start the timer when you are ready.</p>
-      {terminalAvailable && <button className="button primary" disabled={mutation.pending} onClick={() => action(false)}>
-        {saved.data[0] && !saved.data[0].cleaned ? "Open current attempt" : "Prepare a mock attempt"}</button>}
+      {terminalAvailable && (current
+        ? <a className="button primary" href={"#cka-mock/" + current.id}>Open current attempt</a>
+        : <><label>Mock form <select value={form} onChange={event => setForm(event.target.value as "A" | "B")}>
+          {availability.data?.forms.map(option => <option key={option.form} value={option.form}>Form {option.form}</option>)}
+        </select></label>{" "}
+          <button className="button primary" disabled={mutation.pending} onClick={() => action(false)}>Prepare a mock attempt</button></>)}
       {saved.data.length > 0 && <><h2>Saved attempts</h2><ul>{saved.data.map(item =>
-        <li key={item.id}><a href={"#cka-mock/" + item.id}>{item.state} · {item.id}</a></li>)}</ul></>}
+        <li key={item.id}><a href={"#cka-mock/" + item.id}>{item.form ? "Form " + item.form : "Unknown form"} · {item.state} · {item.id}</a></li>)}</ul></>}
     </>}
     {id && saved.data && !run && <p role="alert">This attempt could not be found. <a href="#cka-mock">Open saved attempts</a></p>}
     {run && <>
-      <p>Attempt <code>{run.id}</code> · Fixture {run.fixture_revision} · {run.state}</p>
+      <p>{run.form ? "Form " + run.form : "Unknown form"} · Attempt <code>{run.id}</code> · Fixture {run.fixture_revision} · {run.state}</p>
       {terminalAvailable && !currentFixture && !run.cleaned && !run.result && run.state !== "expired" &&
         <p>This fixture revision has been retired. Clean up when the attempt is eligible to start a new mock.</p>}
       {canOperate && run.state === "preparing" && <><h2>Prepare the environment</h2><p>In the approved operator terminal, run setup and refresh this attempt. The timer starts when you select Start.</p><code>{cmd("setup")}</code></>}
