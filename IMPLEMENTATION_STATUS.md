@@ -1,3 +1,12 @@
+## CKA mock course entry, form selection and ticket navigation
+
+The CKA course has separate cards for the timed practical and the four-ticket, 30-minute mock. An explicit radio selection enables reservation. Running attempts label the current ticket and bring its instructions into view when a ticket bookmark opens. The countdown stays visible while the learner scrolls through the mock.
+
+Local verification from base `9986f51d5b036ff593224398dfe7cfd22a6307b5`:
+
+- `npm run test:e2e -- --build tests/e2e/cka-mock-pilot.spec.ts` passed all three production Chromium tests in 9.0 seconds. Form A ran at 1440 × 1000 and Form B at 390 × 844. Both exercised the separate course destinations, keyboard form selection, reopening the reservation, pointer and keyboard ticket changes, the visible current marker, heading focus, instruction visibility, stable focus and scroll across a countdown tick, history navigation, reload, API restart and the original saved result. The third case checked the SQLite availability message.
+- `npm run typecheck` and `git diff --check` passed. The browser journeys used disposable SQLite data and synthetic operator receipts. Mobile verification used a Chromium viewport. No live cluster was used.
+
 ## Private beta access design
 
 November 30, 2026. The [proposed access design](docs/PRIVATE_BETA_ACCESS.md) covers a dedicated beta installation, a single invitation-operated learner seat, verified password recovery, session revocation, and preservation of account-scoped records. Its acceptance matrix specifies concurrent credential and write cases, desktop and mobile journeys, SQLite and PostgreSQL verification, and restore with revoked access preserved. The design leaves runtime and deployment work for separate implementation.

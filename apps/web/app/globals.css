@@ -431,3 +431,24 @@ select{font:inherit;color:var(--text);background:var(--side);border:1px solid va
 .foundry-reminder { font-weight: 600; }
 .foundry-answer { padding: .5rem 0; border-bottom: 1px solid var(--line); }
 @media (max-width:650px) { .foundry-fields div { grid-template-columns: 1fr; gap: .2rem; } }
+
+.mock-course-entry a { flex-shrink: 0; text-decoration: none; }
+.mock-pilot .mock-forms { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 12px; padding: 0; }
+.mock-forms legend { margin-bottom: 8px; }
+.mock-forms label { padding: 8px 16px; border: 1px solid var(--line); border-radius: 6px; }
+.mock-forms label:has(:checked) { border-color: var(--teal); background: var(--panel-alt); }
+.mock-clock { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 18px; padding: 10px 0; border-bottom: 1px solid var(--line); background: var(--bg); }
+.mock-clock p { margin: 0; }
+.mock-clock [role=timer] { font-weight: 700; font-variant-numeric: tabular-nums; }
+.mock-clock time { color: var(--muted); }
+.mock-workspace { display: grid; grid-template-columns: minmax(190px, 1fr) minmax(0, 2fr); gap: 16px; margin: 18px 0; align-items: start; }
+.mock-workspace ol { display: grid; gap: 4px; padding: 0; margin: 0; list-style: none; }
+.mock-workspace li { margin: 0; }
+.mock-workspace a { display: grid; padding: 10px 12px; border: 1px solid transparent; border-radius: 6px; }
+.mock-workspace a[aria-current=step] { border-color: var(--teal); background: var(--panel-alt); color: var(--text); text-decoration: none; }
+.mock-workspace a strong { font-size: 12px; color: var(--teal); }
+.mock-instructions { padding: 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); scroll-margin: 5rem 0 1rem; }
+.mock-instructions h2:focus-visible { outline: 2px solid var(--teal); outline-offset: 3px; }
+.mock-instructions p:first-child, .mock-instructions p:last-child { color: var(--muted); font-size: 13px; }
+.mock-instructions p:last-child { margin-bottom: 0; }
+@media (max-width: 760px) { .mock-workspace { grid-template-columns: 1fr; } }
