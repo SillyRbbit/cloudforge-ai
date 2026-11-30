@@ -1,3 +1,35 @@
+## Offline answer-or-abstain lab
+
+Eight synthetic development cases and eight distinct held-out cases replay fixed proposals for a recording-booth assistant. Commands verified from the repository root:
+
+```sh
+python3 -m labs.ai_local.selective_answering --compare --development-only
+python3 -m labs.ai_local.selective_answering --compare
+python3 -m labs.ai_local.selective_answering --compare --threshold 83 --case foldback-return
+python3 -m labs.ai_local.selective_answering --compare --case booth-map
+python3 -m unittest discover -s labs/ai_local/selective_answering -v
+```
+
+The frozen cutoff of 70 had development coverage 5/8 and error 1/5. In a separate hand tally from the test fixtures, always answering emitted all eight proposals. Three were wrong: foldback-return, loan-stand and splice-roll. At 70 the four emitted answers were foldback-return, quiet-light, cue-pencil and backup-disc. Only foldback-return was wrong. Held-out coverage fell from 8/8 to 4/8 and selective error from 3/8 to 1/4. The 25% held-out error exceeded the development limit of 20%. The score-95 answer directed a rental to Bay A after its handover had moved to Bay C. The correct score-12 map location was withheld.
+
+All nine focused tests passed, including exact-fraction qualification, tied scores, empty-answer denominators, no qualifying cutoff and split isolation. Inverting every held-out label preserved the entire development table and cutoff, while changing tuned test error from 1/4 to 3/4. Trying a separate learner cutoff of 83 yielded coverage 2/8 and error 1/2. These small, hand-authored splits exercise threshold selection and evaluation. The scores have no claimed probability calibration or live-model performance.
+
+
+### Synthetic replay verification with site packages disabled
+
+On 2026-11-29, the following commands passed from the repository root on main base `55259af`. All checks passed again after updating against `8e1e6dc`.
+
+```sh
+python3 -S -m unittest discover -s labs/ai_local/selective_answering -v
+python3 -S -m labs.ai_local.selective_answering --compare --development-only
+python3 -S -m labs.ai_local.selective_answering --compare
+python3 -S -m labs.ai_local.selective_answering --compare --threshold 83
+python3 -S -m labs.ai_local.selective_answering --compare --case foldback-return
+python3 -S -m labs.ai_local.selective_answering --compare --case booth-map
+```
+
+All nine tests passed. The development sweep selected cutoff 70 with 5/8 coverage and 1/5 selective error. The held-out replay reduced coverage from 8/8 to 4/8 and selective error from 3/8 to 1/4. The held-out error of 25% exceeded the development limit of 20%. Cutoff 83 gave 2/8 coverage and 1/2 error. The case views confirmed that cutoff 70 emitted the incorrect Bay A answer and withheld the correct map location. The evidence comes from synthetic scores and fixed proposals.
+
 ## Offline incident-date revision selection
 
 Seven synthetic recording-booth cases use fixed incident dates and procedure-scoped candidates. The comparison and traces ran from the repository root:

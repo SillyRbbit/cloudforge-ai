@@ -1,0 +1,50 @@
+{
+  "pickup-slip": {
+    "score": 96,
+    "question": "Where does the signed pickup slip go?",
+    "passage": "Slide signed pickup slips under the glass at the dispatch desk. Blank slips stay on the printer.",
+    "answer": "Under the glass at the dispatch desk."
+  },
+  "click-track": {
+    "score": 90,
+    "question": "Which output carries the click track during rehearsal?",
+    "passage": "The rehearsal patch sends speech to output one and the click track to output three.",
+    "answer": "Output three."
+  },
+  "clean-covers": {
+    "score": 82,
+    "question": "Where are unused headphone covers kept?",
+    "passage": "Used covers go in the wash basket. The drawer below the mirror holds the unused covers.",
+    "answer": "In the wash basket."
+  },
+  "mic-case": {
+    "score": 74,
+    "question": "Which case holds the ribbon microphone overnight?",
+    "passage": "At close, lower the ribbon microphone into the velvet case. The travel tube is for the talkback microphone.",
+    "answer": "The velvet case."
+  },
+  "session-stamp": {
+    "score": 70,
+    "question": "Which stamp marks a take approved for editing?",
+    "passage": "The producer stamps an approved take with a crescent. A circle marks a take awaiting review.",
+    "answer": "The crescent stamp."
+  },
+  "bench-lead": {
+    "score": 69,
+    "question": "Where can I borrow the spare bench lead?",
+    "passage": "The empty hook beside the console marks the former storage spot. Spare bench leads now hang inside the patch cupboard.",
+    "answer": "On the hook beside the console."
+  },
+  "guest-card": {
+    "score": 45,
+    "question": "Who collects the guest card after a session?",
+    "passage": "The floor coordinator collects the guest card while the booth engineer closes the session log.",
+    "answer": "The floor coordinator."
+  },
+  "take-clock": {
+    "score": 30,
+    "question": "Which clock sets the timestamp on a take sheet?",
+    "passage": "Use the rack clock for take sheets. The wall clock shows visitor time.",
+    "answer": "The wall clock."
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "foldback-return": {"correct": false, "rationale": "The final handover sends the rental to Bay C. The answer repeats the superseded Bay A destination."},
+  "quiet-light": {"correct": true, "rationale": "The hallway quiet signal is the violet door light."},
+  "cue-pencil": {"correct": true, "rationale": "The stated groove is on the tray's left edge."},
+  "backup-disc": {"correct": true, "rationale": "The transfer operator signs the sleeve."},
+  "loan-stand": {"correct": false, "rationale": "The borrowed stand is collected at the loading hatch. The piano location is for resident stands."},
+  "splice-roll": {"correct": false, "rationale": "A sealed roll belongs in the dry locker."},
+  "slate-bell": {"correct": true, "rationale": "Twice means two strikes."},
+  "booth-map": {"correct": true, "rationale": "The guest binder has the pocket holding the map."}
+}
