@@ -17,7 +17,7 @@ All nine focused tests passed, including exact-fraction qualification, tied scor
 
 ### Synthetic replay verification with site packages disabled
 
-On 2026-11-29, the following commands passed from the repository root on main base `55259af`.
+On 2026-11-29, the following commands passed from the repository root on main base `55259af`. All checks passed again after updating against `8e1e6dc`.
 
 ```sh
 python3 -S -m unittest discover -s labs/ai_local/selective_answering -v
@@ -29,6 +29,69 @@ python3 -S -m labs.ai_local.selective_answering --compare --case booth-map
 ```
 
 All nine tests passed. The development sweep selected cutoff 70 with 5/8 coverage and 1/5 selective error. The held-out replay reduced coverage from 8/8 to 4/8 and selective error from 3/8 to 1/4. The held-out error of 25% exceeded the development limit of 20%. Cutoff 83 gave 2/8 coverage and 1/2 error. The case views confirmed that cutoff 70 emitted the incorrect Bay A answer and withheld the correct map location. The evidence comes from synthetic scores and fixed proposals.
+
+## Offline incident-date revision selection
+
+Seven synthetic recording-booth cases use fixed incident dates and procedure-scoped candidates. The comparison and traces ran from the repository root:
+
+```sh
+python3 -m labs.ai_local.revision_selection --compare
+python3 -m labs.ai_local.revision_selection --compare --case key-eve
+python3 -m labs.ai_local.revision_selection --compare --case key-change
+python3 -m labs.ai_local.revision_selection --compare --case cue-gap
+python3 -m unittest discover -s labs/ai_local/revision_selection -v
+```
+
+Latest start matched 3/7 reviewed decisions, emitted 4/7 out-of-period citations, and abstained on 0/2 required cases. Incident-date selection matched 7/7, emitted 0/5 out-of-period citations, and abstained on 2/2 required cases. All 11 focused tests passed.
+
+An independent in-memory SQLite query over the source fixture selected the booth-key row satisfying `start <= incident AND (finish IS NULL OR incident < finish)`. On 2025-06-30 it returned KEY-01, which sends the key to the sound desk and requires a signature in the blue ledger. On 2025-07-01 it returned KEY-02, which sends the sealed numbered pouch to the wall safe. Latest start quoted KEY-02 on both dates. The scores cover deterministic selection among supplied revisions. Retrieval performance, source authenticity in real deployments, and generated answer quality are outside this exercise.
+
+## CKA study calendar download
+
+The CKA Study plan exports its saved, dated lessons and reviews as all-day events. Each event uses the plan entry’s opaque UUID, so saving a new date preserves its identity. [Learner instructions](docs/CKA_COURSE.md#take-your-study-dates-to-a-calendar)
+
+```sh
+npm run typecheck
+npm run test:e2e -- --build cka-study-calendar.spec.ts first-slice.spec.ts
+env -u CLOUDFORGE_TEST_DATABASE_URL PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=services/api CLOUDFORGE_DATABASE_URL=sqlite:///work/calendar-api/default.sqlite3 CLOUDFORGE_PACKAGE_REGISTRY=work/calendar-api/registry.sqlite3 .venv/bin/python -m pytest -q services/api/tests/test_curriculum_plan.py
+```
+
+TypeScript and the isolated production build passed. All 20 Playwright checks and 38 curriculum/plan API tests passed. Chromium downloaded two calendars from a disposable learner account using Enter on the export button, including at a 390px viewport. The browser tests decoded and compared every title and date with the saved plan, checked the mutation requests and learner database contents, and covered absent, empty, saving and conflicted plans. The serializer check exercised punctuation, newlines, UTF-8 folding, UTC timestamps, leap day, daylight-saving and year boundaries. For the last representable iCalendar date (9999-12-31), the event specifies a duration of one day since the following year exceeds four digits.
+
+A separate Python read of the two downloaded files found 23 distinct UIDs in each (22 lessons and one review). “Prepare nodes for a kubeadm installation” still occupied Monday, March 10, 2025 while Tuesday was in the edit field. After Save date, its start was March 11 and its exclusive end was March 12. Both files carried UID `f2892efb-8a77-5831-83bf-920a9a7a9302@study.cloudforge.invalid`. “Review: Reason about access with Roles and bindings” retained its own UID on Monday. The skipped and completed entries were absent. Verification covered local file generation and decoding. Third-party calendar import behavior was untested.
+
+### Certification Library keyboard focus on PR #123
+
+In the [failed Mac job](https://github.com/SillyRbbit/cloudforge-ai/actions/runs/46271710644/job/141376424199), both device traces show a same-document `page.goto` from `#dashboard` to `#certifications`. The library heading rendered, but Playwright reported it inactive for ten seconds. The retained snapshots identify the assertion target and omit the active element. GitHub tested merge commit `d35b097`, whose parents were main `019a827` and PR head `620a74f`. The catalog, shell routing and failing spec were identical on those two parents.
+
+Both original cases passed locally at each parent. Twelve additional instrumented cases on the PR head passed under ordinary scheduling. Holding the sign-in dashboard’s pending animation frame until the library mounted reproduced the same focus failure on both parents. The active element changed from `h1#certification-library-title` to `main#main-content` while the document retained focus. The dashboard callback used the shared main ref after navigation. This establishes an application race independent of the calendar feature. The CI trace does not establish the exact frame timing or the historical active element. The CI Mac used the dedicated runner account and the full first shard; local runs used isolated production Chromium under the interactive account.
+
+The hash navigation handler now cancels the outgoing view’s pending focus frame when accepting a new route. The regression opens the catalog with Enter, advances the controlled browser clock, verifies heading focus, opens a course, returns with Back and checks that Tab reaches search. The original desktop/mobile focus assertion remains and records the actual element and document focus on a future failure.
+
+```sh
+npm run test:e2e -- --build certification-library.spec.ts -g 'search and provider filters'
+npm run test:e2e -- --build certification-library.spec.ts -g 'pending dashboard frame'
+npm run test:e2e -- --build certification-library.spec.ts -g 'pending dashboard frame|search and provider filters' --repeat-each=3
+npm run test:e2e -- --build certification-library.spec.ts cka-study-calendar.spec.ts
+npm run typecheck
+```
+
+The keyboard regression failed at the post-frame focus assertion before the correction. Against integrated main `f64e5d2`, all nine repeated cases passed and the heading kept focus. All eight tests across the complete two specs passed, as did the production build and TypeScript. An independent read of the two downloaded files found the same 23 event UIDs. The kubeadm lesson exported March 10, 2025 with the Tuesday edit unsaved and March 11 after Save date. Its UID was `81629ec6-fae1-58e5-ba87-a594de90cbca@study.cloudforge.invalid` in both synthetic downloads.
+
+### Shared calendar serializer reconciliation
+
+The CKA and Terraform exports share date validation, escaping, UTF-8 folding, UTC timestamps and calendar serialization. CKA emits an exclusive next-day end or a one-day duration at the year limit. Terraform retains its shipped date-only event fields and `cloudforge-study-<entry ID>@cloudforge.local` identity. CKA uses `<entry ID>@study.cloudforge.invalid`. A fixture using the same entry UUID in both exports produced distinct UIDs.
+
+```sh
+npm run typecheck
+npm run test:e2e -- --build cka-study-calendar.spec.ts certification-library.spec.ts first-slice.spec.ts terraform-course.spec.ts
+```
+
+TypeScript and all 43 Playwright checks passed against main `e152138` on the interactive arm64 Mac with Node 26.3.0, Python 3.12.1, Next.js 16.4.6 and Playwright 1.61.0. The launcher built an isolated production frontend, assigned separate loopback ports and used disposable learner and registry databases. The Certification Library desktop and emulated-mobile heading assertions passed, as did the held-frame and keyboard-return regression. These results are from local Chromium.
+
+An independent Python read of the actual CKA downloads found 23 unique all-day events in each. The kubeadm lesson still exported Monday, March 10, 2025 with Tuesday unsaved. After Save date it exported Tuesday, March 11 with exclusive end March 12 and the same UID, `29576d4d-e7bd-5768-90b6-e1c358fe38f5@study.cloudforge.invalid`. The browser check confirmed that skipped and completed items were excluded, two eligible entries on Monday remained distinct, and the download disclosed no account, attempt, session-token or local URL values.
+
+The Terraform browser regression compared each downloaded UID to the shipped format applied to the server's saved entry ID. An independent read of both device runs found two scheduled events, with the moved event retaining its UID from March 14 to November 7, 2027. Each export matched the saved dates while edits were pending. The downloads made no HTTP requests and preserved the synthetic learner state. Verification exercised file creation and decoding in Chromium. Calendar-client import was outside these checks.
 
 ## Offline RAG context-budget lab
 
@@ -2368,3 +2431,9 @@ Desktop Chromium and an emulated Pixel 7 used the reviewed package, disposable l
 Release-selection checks used explicitly synthetic newer-offer and future-enrollment projections. The former retained the agenda for the revision 1 learner. The latter showed the ordinary saved schedule link. Clock changes were controlled in the browser, and mobile verification used emulation.
 
 The production build and both application and focused browser TypeScript checks passed. All 38 production browser tests passed across the Terraform course and setup guide, AI-103 coach, criterion evidence and offline Foundry lab, and course switching (2.9 minutes). Screenshots and downloaded calendars are in the local harness output at `work/e2e/run-LVqY1V/diagnostics/`. The deterministic Terraform package and required-review audits passed for manifest `7b8ed497d35585814a1ddfd93b7ee632d3795df0f2850ab1d967abe59e774266`.
+
+### Certification Library keyboard regression synchronization · November 29, 2026
+
+While clearing the PR queue, the [VPS browser shard](https://github.com/SillyRbbit/cloudforge-ai/actions/runs/46338505585/job/141584337150) failed after Back returned to the library. Its trace shows that the heading held focus while the catalog still displayed its loading status. Tab ran before the search box entered the tab order. The test now waits for the real search box to be visible, verifies the heading still holds focus, and presses Tab to verify focus reaches search.
+
+The original production test reproduced the same Tab assertion failure in 3 of 24 runs on the interactive Mac. After the correction, all 48 checks passed across eight repeats of the Certification Library spec, including desktop and emulated mobile. The focused browser TypeScript check and the 11 offline runbook revision tests also passed. The change is confined to the test and its verification record.
