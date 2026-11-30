@@ -1,3 +1,9 @@
+## GitHub Actions commit pinning
+
+The CI workflow pins all nine external action references to full commit SHAs. The pins resolve the existing checkout, setup-node, setup-python and upload-artifact v7 tags from their respective official repositories. The tags remain in comments for future upgrades.
+
+Local verification passed `python3 -m unittest discover -s tests/ci` (52 tests), actionlint 1.7.12 with the repository's self-hosted labels, and `git diff --check`.
+
 ## Offline weight-quantization lab
 
 The standalone lab compares the original two-output linear classifier with reconstructed symmetric INT8 weights on seven synthetic inputs. Verification ran from the repository root:
