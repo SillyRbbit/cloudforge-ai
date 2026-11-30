@@ -1,0 +1,62 @@
+.agenda {
+  max-width: 48rem;
+  margin-inline: auto;
+  overflow-wrap: anywhere;
+}
+
+.heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-block: 0 24px;
+}
+
+.heading h1 {
+  margin: 0;
+}
+
+.group {
+  padding: clamp(14px, 3vw, 24px);
+  margin-block: 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+}
+
+.group h2 {
+  font-size: 1.25rem;
+  margin: 0 0 12px;
+}
+
+.group ul {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.group li {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  padding-block: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.group li > div {
+  flex: 1 1 18rem;
+  min-width: 0;
+}
+
+.group li:last-child {
+  padding-bottom: 0;
+}
+
+.group p,
+.group time {
+  margin: 0;
+  color: var(--muted);
+  font-size: .875rem;
+}
