@@ -1,3 +1,19 @@
+## Invalidate restored sessions from the terminal
+
+December 1, 2026. The operator can run `python -m cloudforge invalidate-restored-sessions TARGET` while the restored API is stopped. The command requires an explicit `CLOUDFORGE_DATABASE_URL` and matching destination. It deletes stored session rows in one transaction and prints the count after commit. The restored database retains its accounts, credentials, invitation and revocation state, and learner records. [Restore commands and sequence](docs/BACKUP_RECOVERY.md#invalidate-restored-sessions-before-starting-the-api)
+
+- `.venv/bin/python -m pytest -o addopts= -q tests/recovery/test_restored_sessions.py` passed six tests on disposable SQLite 3.43.1 and PostgreSQL 16.14. Four cases used actual backup and restore bundles with synthetic owner and beta accounts. Both engines rejected restored cookies after restart, allowed fresh owner sign-in and access to the original CKA result, and preserved the beta draft. An active beta learner could sign in afresh. A restored revocation still blocked beta sign-in with beta enabled. A repeat invocation removed zero rows.
+- The tests rejected a mismatched target on both engines, a redirected PostgreSQL connection, an unset database URL, an absent SQLite file, and a future schema. A forced SQLite delete failure retained both session rows and suppressed the underlying diagnostic. A legacy SQLite schema 19 retained its schema version when its sessions were cleared.
+- The existing beta invitation, revocation, and SQLite recovery regressions passed 24 tests with the existing Starlette TestClient deprecation warning. `git diff --check` passed.
+
+```sh
+env -u CLOUDFORGE_TEST_DATABASE_URL CLOUDFORGE_DATABASE_URL=sqlite:///:memory: PYTHONPATH=services/api \
+  .venv/bin/python -m pytest -o addopts= -q services/api/tests/test_beta_access.py \
+  services/api/tests/test_beta_revocation.py services/api/tests/test_recovery_rehearsal.py
+```
+
+The operator is responsible for stopping the API and reconciling access decisions made after the backup. Verification used the terminal, API, and database. Browser sign-in rendering and password-recovery codes remain separate checks.
+
 ## Durable private beta learner revocation
 
 November 30, 2026. The beta host operator can run `revoke-beta-learner` and enter the invited learner's email. The schema 32 transaction persists the revocation timestamp, removes all of that learner's sessions, and clears the invitation digest. Repeating revocation preserves the timestamp. The original owner, learner identity, enrollments, drafts, grades, dates, and bookmarks retain their stored records. The command works with invitations disabled. Password sign-in and protected requests enforce the saved state across service restarts. [Operator instructions](README.md#revoke-the-beta-learners-access)
