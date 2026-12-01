@@ -27,7 +27,7 @@ Type a key and press Enter as the event happens. Each accepted event is flushed 
 | x | The app showed expiry. Records the end at the original deadline. |
 | q / ? | Save a pause and quit / show keys. |
 
-Reopen with the same console command and log path. Following an abrupt interruption, time since the last durable event becomes unknown. During a normal exit, q records the observation boundary. After a gap, a second visit to a ticket means it was observed again. The learner's actions during the gap remain unknown.
+Reopen with the same console command and log path. Following an abrupt interruption, time since the last durable event becomes unknown. During a normal exit, q records the observation boundary, capped at 30:00. Use x to confirm expiry separately. After a gap, a second visit to a ticket means it was observed again. The learner's actions during the gap remain unknown.
 
 After finishing, ask “Which instruction did you reread?” and “Where did you spend time deciding what to do?” Record a ticket and a category, for example `r1 wording` and `d2 approach`. Available categories are shown in the console. Unanswered fields remain unrecorded. The log accepts fixed codes and contains no free-text debrief, learner identifier, shell history or grading details. Close with q.
 

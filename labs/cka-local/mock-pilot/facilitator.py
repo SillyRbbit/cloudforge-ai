@@ -55,7 +55,7 @@ def transition(state, second, key):
         raise ValueError("Timestamp outside the session or earlier than the last event.")
     if state.outcome:
         raise ValueError("The session already ended.")
-    if second == DURATION and key not in ("open", "x"):
+    if second == DURATION and key not in ("open", "g", "x"):
         raise ValueError("Deadline reached. Use x only if expiry was confirmed.")
     state = replace(state, second=second)
     if key == "open":
@@ -180,7 +180,7 @@ def console(stream, form, deadline, *, clock=utc_now, read=input):
             return
         second = offset(clock(), end)
         if key == "q":
-            if state.observing and not state.outcome and second < DURATION:
+            if state.observing and not state.outcome and state.second < DURATION:
                 paused = transition(state, second, "g")
                 save(stream, [paused.second, "g"])
             return

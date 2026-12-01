@@ -100,6 +100,25 @@ class TimingTest(unittest.TestCase):
         self.assertIn("| 1 | 0:00 | 0:15 | 0:15 | 0:10 | 0:05 |", report)
         self.assertIn("| 2 | 0:15 | 0:25 | 0:10 | 0:00 | 0:05 |", report)
 
+    def test_clean_quit_caps_observed_work_at_deadline(self):
+        for quit_at in (1800, 1801):
+            with self.subTest(quit_at=quit_at):
+                self.file = self.file.with_name(f"quit-{quit_at}.jsonl")
+                self.run_console(0, [(0, "1"), (60, "+"), (quit_at, "q")], "B", DEADLINE)
+                report = self.report(1900)
+                self.assertIn("| Confirmed work | 29:00 |", report)
+                self.assertIn("| Other observed | 1:00 |", report)
+                self.assertIn("| Unknown | 0:00 |", report)
+                self.assertIn("Session elapsed: 30:00", report)
+                self.assertIn("| 1 | 0:00 | 30:00 | 30:00 | 29:00 | 0:00 |", report)
+                self.assertIn("Outcome: Deadline reached without an observed submission", report)
+
+                self.run_console(1900, [(1900, "x")])
+                reopened = self.report(2000)
+                self.assertIn("Outcome: Confirmed expiry", reopened)
+                self.assertIn("| Confirmed work | 29:00 |", reopened)
+                self.assertIn("| Unknown | 0:00 |", reopened)
+
     def test_deadline_with_no_observed_submission(self):
         self.run_console(0, [(10, "4"), (30, "+")], "B", DEADLINE)
         before = self.file.read_bytes()
