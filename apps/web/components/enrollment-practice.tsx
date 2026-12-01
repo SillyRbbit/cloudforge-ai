@@ -182,7 +182,15 @@ function PracticeEditor({ root, path, csrf, attemptNumber, selectedQuestion, onD
   const dirty = Object.keys(edits).length > 0;
   const active = attempt.status === "in_progress";
   const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => { heading.current?.focus({ preventScroll: true }); }, [attempt.id]);
+  useEffect(() => {
+    const title = heading.current;
+    if (!title) return;
+    const focused = document.activeElement;
+    // A saved result can arrive after the learner has moved to a course shortcut.
+    if (focused === document.body || focused === title.closest("main")) {
+      title.focus({ preventScroll: true });
+    }
+  }, [attempt.id]);
   useRestoreQuestion(attempt.id);
   const wasActive = useRef(active);
   const navigation = isTerraformPracticePackage(attempt.pack_id, attempt.pack_revision) ? studyNavigation : undefined;

@@ -118,10 +118,27 @@ for (const mobile of [false, true]) {
       expect(retryUrl).not.toBe(originalUrl);
       await home.press('Enter');
       await expect(aiResume).toContainText('Attempt 2');
-      await aiResume.getByRole('link', {name: 'Review result'}).press('Enter');
-      await expect(page).toHaveURL(retryUrl);
-      await showCourseMenu(page);
-      await page.getByRole('link', {name: 'Study record', exact: true}).press('Enter');
+      let releaseResult!: () => void;
+      const holdResult = new Promise<void>(resolve => { releaseResult = resolve; });
+      await page.route(url + '/api/v1/' + new URL(retryUrl).hash.slice(1), async route => {
+        await holdResult;
+        await route.continue();
+      }, { times: 1 });
+      const studyRecord = shortcuts.getByRole('link', {name: 'Study record', exact: true});
+      try {
+        await aiResume.getByRole('link', {name: 'Review result'}).press('Enter');
+        await expect(page).toHaveURL(retryUrl);
+        await expect(page.getByText('Opening saved practice…')).toBeVisible();
+        await showCourseMenu(page);
+        await studyRecord.focus();
+        releaseResult();
+        await expect(page.getByRole('navigation', {name: 'Recommended next activity'}).getByRole('link')).toBeVisible();
+        await expect(studyRecord).toBeFocused();
+        await page.keyboard.press('Enter');
+      } finally {
+        releaseResult();
+      }
+      await expect(page).toHaveURL(url + '/#' + aiBase.slice(1) + '/completion');
       await page.locator('main a').filter({hasText: 'Submitted'}).and(page.locator('[href="' + new URL(originalUrl).hash + '"]')).press('Enter');
       await expect(page).toHaveURL(originalUrl);
       await expect(page.getByRole('heading', {name: '0 / ' + original.total, exact: true})).toBeVisible();
@@ -133,6 +150,7 @@ for (const mobile of [false, true]) {
       await expect(ckaMenu.getByRole('link')).toHaveText(labels);
       await expect(ckaMenu.getByRole('link', {name:'CKA course', exact:true})).toHaveAttribute('aria-current', 'location');
       await ckaMenu.getByRole('link', {name:'Objective map'}).press('Enter');
+      await expect(page.getByRole('heading', {name: 'CKA objective coverage', exact: true})).toBeVisible();
       await showCourseMenu(page);
       await expect(ckaMenu.getByRole('button')).toHaveText(labels);
       await page.getByRole('button', {name: 'Objective map', exact: true}).press('Enter');

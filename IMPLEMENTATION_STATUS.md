@@ -6,7 +6,11 @@ Agent-run checks used disposable accounts, databases, registries and loopback po
 
 Production builds, TypeScript, contract regeneration and whitespace checks passed. The API suite of the committed candidate passed 959 tests and skipped the optional PostgreSQL backup round trip. An earlier run started with staged runtime changes and was stopped after the backup guard rejected that state. The existing main and personal-alpha checkouts retained their prior HEADs and pending documentation edits. The combined app used no personal learner database.
 
-Ready for local review of the tested journeys. Full hosted browser CI, the optional PostgreSQL backup round trip and live infrastructure execution remain outside this verification. The integration branch is local, unmerged and unpushed.
+Ready for local review of the tested journeys. Full hosted browser CI, the optional PostgreSQL backup round trip and live infrastructure execution remain outside this verification. At the time of this local verification the integration branch had not been pushed or merged.
+
+The [first hosted candidate run](https://github.com/SillyRbbit/cloudforge-ai/actions/runs/46677691404/job/142750020360) timed out in the desktop shared-dashboard test. The trace kept the retry result URL when the test pressed Enter on Study record. Holding the saved-attempt response reproduced the focus loss locally: the result heading took focus after the learner moved to the shortcut. The heading now takes focus on load when focus is still at the document or main region. The dashboard test opens the exact older result after releasing the delayed response. The mobile CKA menu test also waits for the Objective map heading before reopening the menu after navigation.
+
+All six repeated desktop and emulated mobile shared-dashboard cases passed on the production build, with disposable SQLite data. Type checking and `git diff --check` passed. A broader two-pass run passed 16 of 18 cases, including all dashboard and review-place cases. Two lesson-resume repeats failed at sign-in with HTTP 403 after overlapping logout and session refresh responses issued cookies. That separate race occurred before the focused result loaded.
 
 ## Durable private beta learner revocation
 
