@@ -33,7 +33,7 @@ npm run demo
 
 Open [CloudForge AI](http://127.0.0.1:3000). On the first visit, choose your owner display name, email and password. There is no default account or password, no email is sent, and setup closes after the first owner is created. Later visits use Sign in. Keep your password safely; account recovery is not included yet.
 
-The launcher initializes schema version 31 or transactionally upgrades earlier supported versions without deleting existing data, then starts the API on port 8000 and web app on port 3000. Both bind to `127.0.0.1`. Stop both with Ctrl+C. If a port is already occupied, set `CLOUDFORGE_WEB_PORT` / `CLOUDFORGE_API_PORT` before starting. Use the same hostname consistently so your browser uses the same session cookie.
+The launcher initializes schema version 32 or transactionally upgrades earlier supported versions without deleting existing data, then starts the API on port 8000 and web app on port 3000. Both bind to `127.0.0.1`. Stop both with Ctrl+C. If a port is already occupied, set `CLOUDFORGE_WEB_PORT` / `CLOUDFORGE_API_PORT` before starting. Use the same hostname consistently so your browser uses the same session cookie.
 
 ### Invite a second learner locally
 
@@ -54,7 +54,17 @@ PYTHONPATH=services/api .venv/bin/python -m cloudforge issue-beta-invite
 
 Enter the learner’s email at the terminal prompt. Send the code privately to the verified recipient. They choose **Use an invitation** on the sign-in screen, enter that email and the code, choose their own password, and sign in. The code expires after 24 hours. Issuing a fresh code replaces the previous one. To cancel an unclaimed invitation, run `PYTHONPATH=services/api .venv/bin/python -m cloudforge cancel-beta-invite`.
 
-The learner joins with independent CKA records and can enroll in AI-103 and Terraform when those releases are available. Live labs and timed mock reservations are reserved for the operator. Recovery, account revocation, and independent network access are future work. Turning off the flag blocks beta sign-in and authenticated requests while it is off. Existing sessions retain their original expiry. Cancel unused codes explicitly before a pause.
+The learner joins with independent CKA records and can enroll in AI-103 and Terraform when those releases are available. Live labs and timed mock reservations are reserved for the operator. Turning off the flag blocks beta sign-in and authenticated requests while it is off. Existing sessions retain their original expiry. Cancel unused codes explicitly before a pause.
+
+### Revoke the beta learner's access
+
+In the operator terminal configured for the beta database, run the following command and enter the invited learner's exact email address. The command works while invitations are disabled.
+
+```sh
+PYTHONPATH=services/api .venv/bin/python -m cloudforge revoke-beta-learner
+```
+
+Revocation closes all of the learner's sessions, clears the invitation code, and blocks sign-in after restart. It retains the account, enrollments, drafts, grades, dates, and links. Repeating the command keeps the original revocation timestamp. A browser already showing a page loses access on its next protected request or reload. Password recovery, reinstatement, and independent network access remain future work.
 
 ## What works
 

@@ -11,7 +11,7 @@ from .database import SCHEMA_VERSION, initialize, make_engine, write_session
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("command", choices=["init-db", "validate-content", "publish-content", "issue-beta-invite", "cancel-beta-invite"])
+    parser.add_argument("command", choices=["init-db", "validate-content", "publish-content", "issue-beta-invite", "cancel-beta-invite", "revoke-beta-learner"])
     parser.add_argument("candidate", nargs="?")
     args = parser.parse_args()
     if args.command == "validate-content":
@@ -50,12 +50,12 @@ def main():
         revision = publish_pack(args.candidate)
         print(f"Published content pack revision {revision}; restart the API to activate it.")
         return
-    if args.command in ("issue-beta-invite", "cancel-beta-invite"):
+    if args.command in ("issue-beta-invite", "cancel-beta-invite", "revoke-beta-learner"):
         from . import beta_access
 
         if args.candidate:
             parser.error("Enter the learner's email at the terminal prompt.")
-        if not beta_invites_enabled():
+        if args.command != "revoke-beta-learner" and not beta_invites_enabled():
             parser.error("Enable beta invitations for this installation first.")
         engine = make_engine(database_url())
         try:
@@ -64,16 +64,21 @@ def main():
                 with write_session(engine) as db:
                     code = beta_access.issue(db, email, time.time())
                 print("Invitation code (expires in 24 hours): " + code)
-            else:
+            elif args.command == "cancel-beta-invite":
                 with write_session(engine) as db:
                     canceled = beta_access.cancel(db)
                 print("Invitation canceled." if canceled else "No unclaimed invitation to cancel.")
+            else:
+                email = input("Beta learner email to revoke: ")
+                with write_session(engine) as db:
+                    revoked = beta_access.revoke(db, email, clock=time.time)
+                print("Beta access revoked." if revoked else "Beta access was already revoked.")
         except EOFError:
             parser.error("Enter a learner email.")
         except ValueError as exc:
             parser.error(str(exc))
         except SQLAlchemyError:
-            parser.error("Could not manage the invitation. Check the database and schema.")
+            parser.error("Could not manage beta access. Check the database and schema.")
         finally:
             engine.dispose()
         return

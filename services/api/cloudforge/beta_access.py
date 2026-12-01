@@ -4,10 +4,10 @@ import hashlib
 import secrets
 import uuid
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 
 from .database import SCHEMA_VERSION
-from .models import BetaInvitation, LoginLimit, SchemaVersion, User
+from .models import AuthSession, BetaInvitation, LoginLimit, SchemaVersion, User
 
 INVITE_TTL = 86400
 BETA_SLOT = 2
@@ -20,9 +20,17 @@ def _digest(value: str) -> str:
     return hashlib.sha256(value.encode()).hexdigest()
 
 
+def learner_invitation(db, user_id: str, *, lock=False) -> BetaInvitation | None:
+    query = select(BetaInvitation).where(BetaInvitation.id == INVITE_ID, BetaInvitation.redeemed_user_id == user_id)
+    if lock:
+        # The operator writes access state on this same row. Refresh after
+        # acquiring the lock, including when this session already saw it.
+        query = query.with_for_update().execution_options(populate_existing=True)
+    return db.scalar(query)
+
+
 def is_beta_learner(db, user_id: str) -> bool:
-    invitation = db.get(BetaInvitation, INVITE_ID)
-    return invitation is not None and invitation.redeemed_user_id == user_id
+    return learner_invitation(db, user_id) is not None
 
 
 def lock_invitation(db):
@@ -31,7 +39,7 @@ def lock_invitation(db):
     version = db.scalar(select(SchemaVersion.version).where(SchemaVersion.id == 1).with_for_update())
     if version != SCHEMA_VERSION:
         raise ValueError("Initialize the supported database schema before managing invitations.")
-    return db.get(BetaInvitation, INVITE_ID)
+    return db.get(BetaInvitation, INVITE_ID, with_for_update=True, populate_existing=True)
 
 
 def issue(db, email: str, timestamp: float) -> str:
@@ -65,6 +73,22 @@ def cancel(db) -> bool:
     return True
 
 
+def revoke(db, email: str, *, clock) -> bool:
+    from .schemas import LoginInput
+
+    email = LoginInput.email_format(email)
+    invitation = lock_invitation(db)
+    learner = db.get(User, invitation.redeemed_user_id) if invitation and invitation.redeemed_user_id else None
+    if learner is None or learner.owner_slot != BETA_SLOT or learner.email != email:
+        raise ValueError("That email does not match the invited beta learner.")
+    newly_revoked = invitation.revoked_at is None
+    if newly_revoked:
+        invitation.revoked_at = clock()
+    invitation.code_hash = None
+    db.execute(delete(AuthSession).where(AuthSession.user_id == learner.id))
+    return newly_revoked
+
+
 def _limit(db, kind: str, value: str, timestamp: float) -> LoginLimit:
     key = f"beta-invite:{kind}:" + _digest(value)
     limit = db.get(LoginLimit, key)
@@ -84,7 +108,7 @@ def redeem(db, payload, client: str, *, clock, pack_revision: int, hash_password
     email_limit = _limit(db, "email", payload.email, timestamp)
     if email_limit.blocked_until > timestamp:
         return "limited"
-    if (invitation is None or invitation.redeemed_user_id or not invitation.code_hash
+    if (invitation is None or invitation.redeemed_user_id or invitation.revoked_at is not None or not invitation.code_hash
             or invitation.expires_at <= timestamp or invitation.email != payload.email
             or not payload.code.isascii() or not secrets.compare_digest(invitation.code_hash, _digest(payload.code))
             or not db.scalar(select(User.id).where(User.owner_slot == 1))
