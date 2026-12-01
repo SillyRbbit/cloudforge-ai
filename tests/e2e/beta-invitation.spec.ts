@@ -7,9 +7,33 @@ import { account, setupOwner } from './learner-fixture';
 const email = 'beta-learner@cloudforge.test';
 type Account = ReturnType<typeof account>;
 type Attempt = {
-  id: string; revision: number; deadline_at: string; score: number | null; status: string; lesson_id: string;
-  questions: { id: string; options: { id: string }[]; selected_option_id: string | null }[];
+  id: string; revision: number; server_now: string; deadline_at: string; score: number | null; total: number; status: string; lesson_id: string;
+  questions: { id: string; prompt: string; options: { id: string; text: string }[]; selected_option_id: string | null }[];
 };
+
+async function redeemAndSignIn(learner: Page, url: string, token: string) {
+  await learner.goto(url);
+  await learner.getByRole('button', { name: 'Use an invitation' }).click();
+  await expect(learner.getByRole('heading', { name: 'Redeem your invitation' })).toBeVisible();
+  expect(await learner.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  expect(learner.url()).toBe(url + '/');
+  await learner.getByLabel('Display name').fill('Beta Learner');
+  await learner.getByLabel('Email').fill(email);
+  await learner.getByLabel('Invitation code').fill(token);
+  const password = crypto.randomUUID();
+  await learner.getByLabel('Password', { exact: true }).fill(password);
+  await learner.getByRole('button', { name: 'Redeem invitation', exact: true }).click();
+  await expect(learner.getByText('Your learner account is ready.', { exact: false })).toBeVisible();
+  const learnerAccount = account(learner, url);
+  expect((await learnerAccount.read('/auth/session')).user).toBeNull();
+  await learner.getByLabel('Email').fill(email);
+  await learner.getByLabel('Password', { exact: true }).fill(password);
+  await learner.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(learner.getByTestId('dashboard-coach')).toBeEnabled();
+  const learnerSession = await learnerAccount.read('/auth/session');
+  expect(learnerSession.user.beta_learner).toBe(true);
+  return { learnerAccount, learnerSession };
+}
 
 function day(offset: number) {
   const today = new Date();
@@ -64,21 +88,14 @@ for (const mobile of [false, true]) {
     test.use(viewport);
     test('redeems an operator invitation and keeps all three course records private', { tag: '@beta-invites' },
       async ({ page: owner, browser, coachApp }) => {
-        const { url, databasePath, packageRegistryPath } = coachApp;
+        const { url, packageRegistryPath } = coachApp;
         execFileSync('.venv/bin/python', ['scripts/install-ai103-pilot.py', '--registry', packageRegistryPath, '--revision', '3']);
         execFileSync('.venv/bin/python', ['scripts/install-terraform-course.py', '--registry', packageRegistryPath, '--activate']);
         await setupOwner(owner, url);
         const ownerAccount = account(owner, url);
         const ownerSession = await ownerAccount.read('/auth/session');
 
-        const invitation = execFileSync('.venv/bin/python', ['-m', 'cloudforge', 'issue-beta-invite'], {
-          encoding: 'utf8', input: email + '\n', env: {
-            ...process.env, PYTHONPATH: 'services/api', CLOUDFORGE_BETA_INVITES: 'true',
-            CLOUDFORGE_DATABASE_URL: 'sqlite:///' + databasePath,
-          },
-        });
-        const token = invitation.match(/Invitation code \(expires in 24 hours\): ([A-Za-z0-9_-]{43})/)?.[1];
-        if (!token) throw new Error('The terminal did not issue a disposable invitation.');
+        const token = coachApp.issueBetaInvite(email);
 
         const ownerCatalog: CertificationCatalog = await ownerAccount.read('/certifications');
         const ckaLesson = 'cka-service-selectors';
@@ -99,27 +116,8 @@ for (const mobile of [false, true]) {
         const context = await browser.newContext(viewport);
         try {
           const learner = await context.newPage();
-          await learner.goto(url);
-          await learner.getByRole('button', { name: 'Use an invitation' }).click();
-          await expect(learner.getByRole('heading', { name: 'Redeem your invitation' })).toBeVisible();
-          expect(await learner.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-          expect(learner.url()).toBe(url + '/');
-          await learner.getByLabel('Display name').fill('Beta Learner');
-          await learner.getByLabel('Email').fill(email);
-          await learner.getByLabel('Invitation code').fill(token);
-          const password = crypto.randomUUID();
-          await learner.getByLabel('Password', { exact: true }).fill(password);
-          await learner.getByRole('button', { name: 'Redeem invitation', exact: true }).click();
-          await expect(learner.getByText('Your learner account is ready.', { exact: false })).toBeVisible();
-          const learnerAccount = account(learner, url);
-          expect((await learnerAccount.read('/auth/session')).user).toBeNull();
-          await learner.getByLabel('Email').fill(email);
-          await learner.getByLabel('Password', { exact: true }).fill(password);
-          await learner.getByRole('button', { name: 'Sign in', exact: true }).click();
-          await expect(learner.getByTestId('dashboard-coach')).toBeEnabled();
-          const learnerSession = await learnerAccount.read('/auth/session');
+          const { learnerAccount, learnerSession } = await redeemAndSignIn(learner, url, token);
           expect(learnerSession.user.id).not.toBe(ownerSession.user.id);
-          expect(learnerSession.user.beta_learner).toBe(true);
           expect((await learnerAccount.read('/practice-history')).attempts).toEqual([]);
           expect((await learnerAccount.read('/study-plan')).plan).toBeNull();
 
@@ -192,3 +190,123 @@ test('personal mode offers first-owner setup then ordinary sign-in', async ({ pa
   await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Use an invitation' })).toHaveCount(0);
 });
+
+async function captureBookmarks(page: Page, url: string, ckaLesson: string, aiCheck: string) {
+  const signedIn = account(page, url);
+  const catalog: CertificationCatalog = await signedIn.read('/certifications');
+  const ai103 = catalog.courses.find(course => course.certification_id === 'ai-103')!;
+  const base = await enroll(signedIn, ai103);
+  const cka = await recordAttempt(signedIn, '', ckaLesson, 0, true);
+  const ai = await recordAttempt(signedIn, base, aiCheck, 1, false);
+
+  await page.goto(url + '/#history');
+  await page.getByTestId('history-attempt-' + cka.attempt.id).getByRole('button', { name: 'Open result', exact: true }).click();
+  await expect(page.getByTestId('archived-attempt-' + cka.attempt.id)).toBeVisible();
+  const result = page.url();
+  // The trailing lesson is the learner's navigation context. The result ID identifies the saved record.
+  expect(new URL(result).hash.split('/').slice(0, 2)).toEqual(['#history', cka.attempt.id]);
+
+  await page.goto(url + '/#' + base.slice(1));
+  const resume = page.getByRole('region', { name: 'Saved practice' }).getByRole('link', { name: 'Resume practice', exact: true });
+  await expect(resume).toHaveAttribute('href', '#' + ai.path.slice(1));
+  await resume.click();
+  await expect(page.getByRole('heading', { name: 'Knowledge practice', exact: true })).toBeVisible();
+  const draft = page.url();
+  await expect(page).toHaveURL(url + '/#' + ai.path.slice(1));
+  return { cka: { ...cka, bookmark: result }, ai: { ...ai, bookmark: draft } };
+}
+
+type Bookmarks = Awaited<ReturnType<typeof captureBookmarks>>;
+
+function savedAnswer(attempt: Attempt) {
+  const question = attempt.questions[0];
+  return question.options.find(option => option.id === question.selected_option_id)!.text;
+}
+
+function visibleScore(attempt: Attempt) {
+  return `Score: ${attempt.score} out of ${attempt.total}`;
+}
+
+async function checkOwnBookmarks(page: Page, { cka, ai }: Bookmarks) {
+  await page.goto(cka.bookmark);
+  const result = page.getByTestId('archived-attempt-' + cka.attempt.id);
+  for (const reload of [false, true]) {
+    if (reload) await page.reload();
+    await expect(page).toHaveURL(cka.bookmark);
+    await expect(result.getByLabel(visibleScore(cka.attempt), { exact: true })).toBeVisible();
+    const question = result.getByTestId('saved-question-' + cka.attempt.questions[0].id);
+    await expect(question.getByRole('definition').first()).toHaveText(savedAnswer(cka.attempt));
+  }
+
+  await page.goto(ai.bookmark);
+  const practice = page.getByRole('region', { name: 'Course practice', exact: true });
+  for (const reload of [false, true]) {
+    if (reload) await page.reload();
+    await expect(page).toHaveURL(ai.bookmark);
+    await expect(practice.getByRole('heading', { name: 'Knowledge practice', exact: true })).toBeVisible();
+    const question = practice.getByRole('group', { name: ai.attempt.questions[0].prompt, exact: true });
+    await expect(question.getByRole('radio', { name: savedAnswer(ai.attempt), exact: true })).toBeChecked();
+    await expect(practice.locator('time')).toHaveAttribute('datetime', ai.attempt.deadline_at);
+  }
+}
+
+async function checkForeignBookmarks(page: Page, { cka, ai }: Bookmarks) {
+  for (const navigate of [() => page.goto(cka.bookmark), () => page.reload()]) {
+    const read = page.waitForResponse(response => new URL(response.url()).pathname === '/api/v1' + cka.path);
+    await navigate();
+    expect((await read).status()).toBe(404);
+    await expect(page.getByRole('heading', { name: 'Saved result unavailable', exact: true })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Saved answer review' })).toHaveCount(0);
+    await expect(page.getByLabel(visibleScore(cka.attempt), { exact: true })).toHaveCount(0);
+    await expect(page.getByText(savedAnswer(cka.attempt), { exact: true })).toHaveCount(0);
+  }
+
+  const progressPath = '/api/v1' + ai.path.split('/attempts/')[0] + '/progress';
+  for (const navigate of [() => page.goto(ai.bookmark), () => page.reload()]) {
+    const read = page.waitForResponse(response => new URL(response.url()).pathname === progressPath);
+    await navigate();
+    expect((await read).status()).toBe(404);
+    await expect(page.getByRole('main').getByRole('alert')).toContainText('Course enrollment not found.');
+    await expect(page.getByRole('region', { name: 'Course practice', exact: true })).toHaveCount(0);
+    await expect(page.getByText(ai.attempt.questions[0].prompt, { exact: true })).toHaveCount(0);
+    await expect(page.getByRole('radio', { name: savedAnswer(ai.attempt), exact: true })).toHaveCount(0);
+  }
+}
+
+test('reopens private CKA result and AI-103 draft bookmarks in both accounts',
+  { tag: ['@beta-invites', '@beta-bookmarks'] }, async ({ page: owner, browser, coachApp, viewport }) => {
+    const { url, packageRegistryPath } = coachApp;
+    execFileSync('.venv/bin/python', ['scripts/install-ai103-pilot.py', '--registry', packageRegistryPath, '--revision', '3']);
+    await setupOwner(owner, url);
+    const token = coachApp.issueBetaInvite(email);
+    const context = await browser.newContext({ viewport });
+    try {
+      const beta = await context.newPage();
+      const { learnerAccount, learnerSession } = await redeemAndSignIn(beta, url, token);
+      const ownerAccount = account(owner, url);
+      expect(learnerSession.user.id).not.toBe((await ownerAccount.read('/auth/session')).user.id);
+      const ownerBookmarks = await captureBookmarks(owner, url, 'cka-service-selectors', 'check-plan');
+      const betaBookmarks = await captureBookmarks(beta, url, 'cka-network-policy', 'check-vision');
+      expect(ownerBookmarks.cka.bookmark).not.toBe(betaBookmarks.cka.bookmark);
+      expect(ownerBookmarks.ai.bookmark).not.toBe(betaBookmarks.ai.bookmark);
+      expect(savedAnswer(ownerBookmarks.cka.attempt)).not.toBe(savedAnswer(betaBookmarks.cka.attempt));
+      expect(savedAnswer(ownerBookmarks.ai.attempt)).not.toBe(savedAnswer(betaBookmarks.ai.attempt));
+
+      await checkOwnBookmarks(owner, ownerBookmarks);
+      await checkOwnBookmarks(beta, betaBookmarks);
+      await checkForeignBookmarks(owner, betaBookmarks);
+      await checkForeignBookmarks(beta, ownerBookmarks);
+      await checkOwnBookmarks(owner, ownerBookmarks);
+      await checkOwnBookmarks(beta, betaBookmarks);
+
+      for (const [signedIn, bookmarks] of [[ownerAccount, ownerBookmarks], [learnerAccount, betaBookmarks]] as const) {
+        for (const { path, attempt } of [bookmarks.cka, bookmarks.ai]) {
+          const { server_now: _previousClock, ...saved } = attempt;
+          const { server_now: _currentClock, ...reopened } = await signedIn.read(path);
+          expect(reopened).toEqual(saved);
+        }
+      }
+    } finally {
+      await context.close();
+    }
+  });

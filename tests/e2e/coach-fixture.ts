@@ -13,6 +13,7 @@ type LocalCoachApp = {
   url: string;
   databasePath: string;
   packageRegistryPath: string;
+  issueBetaInvite: (email: string) => string;
   restart: (daysLater?: number) => Promise<void>;
   restartApp: (whileStopped?: () => void) => Promise<void>;
   seedSecondOwner: () => { email: string; password: string };
@@ -27,6 +28,10 @@ export const test = base.extend<{ coachApp: LocalCoachApp }>({
     let web: ChildProcess | undefined;
     if (frontend.protocol !== 'http:' || !['127.0.0.1', 'localhost', '[::1]'].includes(frontend.hostname)) {
       throw new Error('The coach fixture requires a loopback HTTP frontend.');
+    }
+    const postgres = testInfo.tags.includes('@beta-bookmarks') ? process.env.CLOUDFORGE_E2E_BOOKMARK_POSTGRES : undefined;
+    if (postgres && (!build || !/^postgresql\+psycopg:\/\/postgres@127\.0\.0\.1:\d+\/cloudforge_test_backup_[0-9a-f]{32}$/.test(postgres))) {
+      throw new Error('Bookmark PostgreSQL tests require a production build and a disposable loopback database.');
     }
     const directory = await mkdtemp(join(tmpdir(), 'cloudforge-coach-e2e-'));
     const python = resolve('.venv/bin/python');
@@ -84,7 +89,7 @@ export const test = base.extend<{ coachApp: LocalCoachApp }>({
       ...(testInfo.tags.includes('@missing-kubectl')
         ? { CLOUDFORGE_KUBECTL: join(directory, 'kubectl-unavailable') } : {}),
       PYTHONPATH: resolve('services/api'),
-      CLOUDFORGE_DATABASE_URL: 'sqlite:///' + join(directory, 'account.sqlite3'),
+      CLOUDFORGE_DATABASE_URL: postgres ?? 'sqlite:///' + join(directory, 'account.sqlite3'),
       CLOUDFORGE_ALLOWED_ORIGINS: url,
       CLOUDFORGE_PACKAGE_REGISTRY: join(directory, 'certifications.sqlite3'),
       ...(testInfo.tags.includes('@beta-invites') ? { CLOUDFORGE_BETA_INVITES: 'true' } : {}),
@@ -115,30 +120,48 @@ export const test = base.extend<{ coachApp: LocalCoachApp }>({
       // moves forward, so the scheduled return also exercises session expiry.
       const launch = [
         'import sys, time, uvicorn',
+        'from sqlalchemy import inspect',
         'from cloudforge import live_practical, main',
         'seconds = int(sys.argv[1]) * 86400',
         'main.now = lambda: time.time() + seconds',
         'live_practical.now = main.now',
+        'if sys.argv[2] == "postgres":',
+        '    from cloudforge.database import initialize',
+        '    engine = main.app.state.engine',
+        '    with engine.connect() as db:',
+        '        if db.exec_driver_sql("SELECT current_database()").scalar_one() != engine.url.database or inspect(db).get_table_names():',
+        '            raise RuntimeError("Expected an empty disposable PostgreSQL database")',
+        '        print("Bookmark API verified PostgreSQL " + db.exec_driver_sql("SHOW server_version").scalar_one(), file=sys.stderr, flush=True)',
+        '    initialize(engine)',
         'uvicorn.run(main.app, host="127.0.0.1", port=0)',
       ].join('\n');
-      child = spawn(python, ['-c', launch, String(offsetDays)], { env, stdio: ['ignore', 'ignore', 'pipe'] });
+      child = spawn(python, ['-c', launch, String(offsetDays), postgres ? 'postgres' : 'sqlite'], { env, stdio: ['ignore', 'ignore', 'pipe'] });
       const lines = createInterface({ input: child.stderr! });
       const messages: string[] = [];
       for await (const line of lines) {
         messages.push(line);
+        if (line.startsWith('Bookmark API verified PostgreSQL ')) console.log(line);
         const ready = line.match(/Uvicorn running on (http:\/\/127\.0\.0\.1:\d+)/);
         if (ready) { apiURL = ready[1]; return; }
       }
       throw new Error('Temporary API did not start. ' + messages.join('\n'));
     }
     try {
-      execFileSync(python, ['-m', 'cloudforge', 'init-db'], { env, stdio: 'pipe' });
+      if (!postgres) execFileSync(python, ['-m', 'cloudforge', 'init-db'], { env, stdio: 'pipe' });
       await start();
       if (testInfo.tags.includes('@restart-web')) await startWeb();
       await use({
         url,
         databasePath: join(directory, 'account.sqlite3'),
         packageRegistryPath: env.CLOUDFORGE_PACKAGE_REGISTRY,
+        issueBetaInvite: email => {
+          const output = execFileSync(python, ['-m', 'cloudforge', 'issue-beta-invite'], {
+            env, input: email + '\n', encoding: 'utf8',
+          });
+          const code = output.match(/Invitation code \(expires in 24 hours\): ([A-Za-z0-9_-]{43})/)?.[1];
+          if (!code) throw new Error('The terminal did not issue a disposable invitation.');
+          return code;
+        },
         // Setup intentionally permits a single owner. Seed a second identity only
         // inside this test's temporary database to exercise signed-in isolation.
         seedSecondOwner: () => {
