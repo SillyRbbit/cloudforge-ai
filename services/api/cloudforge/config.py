@@ -9,6 +9,10 @@ def database_url() -> str:
     return os.getenv("CLOUDFORGE_DATABASE_URL", f"sqlite:///{default_path}")
 
 
+def beta_invites_enabled() -> bool:
+    return os.getenv("CLOUDFORGE_BETA_INVITES", "").lower() == "true"
+
+
 def allowed_origins() -> set[str]:
     return {
         origin.strip().rstrip("/")

@@ -18,27 +18,27 @@ def attach_foundry_routes(api, review_sources):
 
     @api.get(base, response_model=FoundryLabCollection)
     def list_foundry_attempts(enrollment_id: str, request: Request):
-        with scoped_session(request, enrollment_id) as (db, enrollment):
+        with scoped_session(request, enrollment_id, operator=True) as (db, enrollment):
             return lab.collection(db, enrollment)
 
     @api.post(base, response_model=FoundryLabAttempt)
     def start_foundry_attempt(enrollment_id: str, payload: FoundryLabStart, request: Request):
-        with scoped_session(request, enrollment_id, mutate=True) as (db, enrollment):
+        with scoped_session(request, enrollment_id, mutate=True, operator=True) as (db, enrollment):
             return lab.start(db, enrollment, payload)
 
     @api.get(base + "/{attempt_id}", response_model=FoundryLabAttempt)
     def read_foundry_attempt(enrollment_id: str, attempt_id: str, request: Request):
-        with scoped_session(request, enrollment_id) as (db, enrollment):
+        with scoped_session(request, enrollment_id, operator=True) as (db, enrollment):
             return lab.view(lab.owned(db, enrollment, attempt_id))
 
     @api.post(base + "/{attempt_id}/review", response_model=FoundryLabAttempt)
     def review_foundry_attempt(enrollment_id: str, attempt_id: str, payload: FoundryLabReview, request: Request):
-        with scoped_session(request, enrollment_id, mutate=True) as (db, enrollment):
+        with scoped_session(request, enrollment_id, mutate=True, operator=True) as (db, enrollment):
             return lab.review(lab.owned(db, enrollment, attempt_id, lock=True), payload)
 
     @api.post(base + "/{attempt_id}/cancel", response_model=FoundryLabAttempt)
     def cancel_foundry_attempt(enrollment_id: str, attempt_id: str, _payload: EmptyInput, request: Request):
-        with scoped_session(request, enrollment_id, mutate=True) as (db, enrollment):
+        with scoped_session(request, enrollment_id, mutate=True, operator=True) as (db, enrollment):
             return lab.cancel(lab.owned(db, enrollment, attempt_id, lock=True))
 
 
@@ -46,13 +46,13 @@ def attach_foundry_routes(api, review_sources):
 
     @api.get(practice, response_model=FoundryClaimPracticeView)
     def read_foundry_claim_practice(enrollment_id: str, attempt_id: str, question_id: str, request: Request):
-        with scoped_session(request, enrollment_id) as (db, enrollment):
+        with scoped_session(request, enrollment_id, operator=True) as (db, enrollment):
             return foundry_claim_practice.practice(db, enrollment, attempt_id, question_id)
 
     @api.post(practice, response_model=FoundryClaimPracticeView)
     def accept_foundry_claim_practice(enrollment_id: str, attempt_id: str, question_id: str,
                                       payload: FoundryClaimPracticeAccept, request: Request):
-        with scoped_session(request, enrollment_id, mutate=True) as (db, enrollment):
+        with scoped_session(request, enrollment_id, mutate=True, operator=True) as (db, enrollment):
             return foundry_claim_practice.practice(db, enrollment, attempt_id, question_id, accept=payload)
 
 

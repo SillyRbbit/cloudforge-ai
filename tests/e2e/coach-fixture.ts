@@ -87,6 +87,7 @@ export const test = base.extend<{ coachApp: LocalCoachApp }>({
       CLOUDFORGE_DATABASE_URL: 'sqlite:///' + join(directory, 'account.sqlite3'),
       CLOUDFORGE_ALLOWED_ORIGINS: url,
       CLOUDFORGE_PACKAGE_REGISTRY: join(directory, 'certifications.sqlite3'),
+      ...(testInfo.tags.includes('@beta-invites') ? { CLOUDFORGE_BETA_INVITES: 'true' } : {}),
     };
     async function stop(process: ChildProcess | undefined) {
       if (process && process.exitCode === null && process.signalCode === null) {

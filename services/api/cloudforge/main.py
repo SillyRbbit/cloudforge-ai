@@ -24,7 +24,7 @@ from . import service_practice, policy_practice, storage_practice, practical_coa
 from .enrollment_scope import cka_edition_filter
 from .exercise_registry import COACH_EXERCISE_IDS, GRADERS, load_exercises
 from .catalog import CURRICULUM, DEFAULT_LESSON_ID, LESSONS, LESSON_BY_ID, get_pack, historical_lesson_title, objective_projection, snapshot_questions, answer_is_correct
-from . import mock_exam
+from . import beta_access, mock_exam
 from .database import SCHEMA_VERSION, lock_owner, make_engine, write_session
 from .models import Enrollment, CourseFinal, PolicyConnectionComparison, CoachBlock, CoachSession, FollowupReview, OutageReview, ExerciseDraft, ExerciseResult, Attempt, AuthSession, Completion, IdempotencyRecord, LoginLimit, SchemaVersion, StudyPlan, User, SelectorNote, NoteSuggestionDismissal, ServiceCaseProgress, NotePractice, NotePracticeResult
 from .planning import generate_entries, plan_view
@@ -35,7 +35,7 @@ from .schemas import (
     CoachBlockAccept, CoachBlockAttempt, CoachBlockList, CoachBlockProposal, CoachBlockRevision, CoachBlockSwitch, CoachBlockView,
     FollowupCommand, FollowupList, FollowupView, CoachResponse, CoachCommand, CoachStart, CoachScope, AttemptResponse, CompletionInput, CompletionResponse, EmptyInput,
     HealthResponse, LessonResponse, LoginInput, MultiSelectAnswer, ProgressResponse, ResponseInput,
-    SessionResponse, SetupInput, CreateAttemptInput, LessonCatalogResponse,
+    SessionResponse, SetupInput, RedeemBetaInvitation, CreateAttemptInput, LessonCatalogResponse,
     CertificationReleaseCatalog, ObjectiveEvidenceView, ObjectiveMapResponse, PlanInput, PlanEntryInput, StudyPlanResponse,
     ObjectiveExportSelection, ObjectiveExportDownload, ObjectiveExportPreview, ObjectiveExportDocument,
     PracticeHistoryResponse, ScheduleReviewInput,
@@ -73,12 +73,16 @@ def token_hash(value: str) -> str:
 def session_from_request(db, request: Request, required=False):
     value = request.cookies.get(COOKIE, "")
     record = db.get(AuthSession, token_hash(value)) if value and len(value) < 256 else None
-    if record is None or record.expires_at <= now():
+    if record and record.user_id and record.expires_at > now():
+        # Hold the invitation lock through any learner mutation, including
+        # legacy GETs that settle timed work. Auth transitions lock separately.
+        invitation = beta_access.learner_invitation(db, record.user_id, lock=required and db.info.get("write_transaction", False))
+        if invitation and (invitation.revoked_at is not None or not request.app.state.beta_invites_enabled):
+            record = None
+    if record is None or record.expires_at <= now() or (required and not record.user_id):
         if required:
             raise APIError(401, "authentication_required", "Sign in to continue.")
         return None
-    if required and not record.user_id:
-        raise APIError(401, "authentication_required", "Sign in to continue.")
     return record
 
 
@@ -93,8 +97,15 @@ def mutation_session(db, request: Request, required=True):
     return record
 
 
-def request_cka_enrollment(db, request: Request, *, mutate=False) -> str:
+def require_operator_account(db, user_id):
+    if beta_access.is_beta_learner(db, user_id):
+        raise APIError(403, "operator_access_required", "Live lab and mock reservations are reserved for the operator.")
+
+
+def request_cka_enrollment(db, request: Request, *, mutate=False, operator=False) -> str:
     session = mutation_session(db, request) if mutate else session_from_request(db, request, required=True)
+    if operator:
+        require_operator_account(db, session.user_id)
     enrollment_id = db.scalar(select(Enrollment.id).where(
         Enrollment.owner_id == session.user_id, *cka_edition_filter(),
     ))
@@ -122,12 +133,15 @@ def new_session(db, request: Request, response: Response, user_id=None, previous
     return record
 
 
-def session_view(db, record):
+def session_view(db, record, *, beta_enabled):
     user = db.get(User, record.user_id) if record.user_id else None
+    setup_required = db.scalar(select(User.id).limit(1)) is None
     return {
-        "user": {"id": user.id, "email": user.email, "display_name": user.display_name} if user else None,
+        "user": {"id": user.id, "email": user.email, "display_name": user.display_name,
+                 "beta_learner": beta_access.is_beta_learner(db, user.id) or None} if user else None,
         "csrf_token": record.csrf_token,
-        "setup_required": db.scalar(select(User.id).limit(1)) is None,
+        "setup_required": setup_required,
+        "beta_invites_enabled": True if beta_enabled and user is None and not setup_required else None,
     }
 
 
@@ -305,9 +319,13 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
     api.state.content_pack = selected_pack
     api.state.engine = make_engine(url or config.database_url())
     api.state.allowed_origins = origins if origins is not None else config.allowed_origins()
+    api.state.beta_invites_enabled = config.beta_invites_enabled()
     api.state.cookie_secure = os.getenv("CLOUDFORGE_COOKIE_SECURE", "false").lower() == "true"
 
-    mock_exam.register(api, request_cka_enrollment, APIError)
+    def request_cka_operator_enrollment(db, request, *, mutate=False):
+        return request_cka_enrollment(db, request, mutate=mutate, operator=True)
+
+    mock_exam.register(api, request_cka_operator_enrollment, APIError)
 
     def coach_transaction():
         # Coaches must only offer cases installed in this app's published catalog.
@@ -377,7 +395,7 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
             record = session_from_request(db, request)
             if record is None:
                 record = new_session(db, request, response)
-            return session_view(db, record)
+            return session_view(db, record, beta_enabled=api.state.beta_invites_enabled)
 
     @api.post("/v1/auth/setup", response_model=SessionResponse)
     def setup(payload: SetupInput, request: Request, response: Response):
@@ -395,7 +413,24 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
             db.add(user)
             db.flush()
             record = new_session(db, request, response, user.id, record)
-            return session_view(db, record)
+            return session_view(db, record, beta_enabled=api.state.beta_invites_enabled)
+
+    @api.post("/v1/auth/beta-invitations/redeem", status_code=204)
+    def redeem_beta_invitation(payload: RedeemBetaInvitation, request: Request):
+        if not api.state.beta_invites_enabled:
+            raise APIError(404, "beta_unavailable", "Beta invitations are unavailable.")
+        with write_session(api.state.engine) as db:
+            visitor = mutation_session(db, request, required=False)
+            if visitor.user_id:
+                raise APIError(409, "sign_out_required", "Sign out before redeeming an invitation.")
+            client = request.client.host if request.client else "local"
+            outcome = beta_access.redeem(db, payload, client, clock=now, pack_revision=selected_pack["revision"],
+                                         hash_password=HASHER.hash)
+        if outcome == "limited":
+            raise APIError(429, "invitation_limited", "Too many invitation attempts. Try again in a minute.")
+        if outcome != "redeemed":
+            raise APIError(400, "invitation_invalid", "This invitation could not be used. Check the email and code or contact the operator.")
+        return Response(status_code=204)
 
     @api.post("/v1/auth/login", response_model=SessionResponse)
     def login(payload: LoginInput, request: Request, response: Response):
@@ -416,6 +451,10 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
                 if timestamp - limit.window_started >= 60:
                     limit.failures, limit.window_started, limit.blocked_until = 0, timestamp, 0
                 user = db.scalar(select(User).where(User.email == payload.email))
+                if user:
+                    invitation = beta_access.learner_invitation(db, user.id, lock=True)
+                    if invitation and (invitation.revoked_at is not None or not api.state.beta_invites_enabled):
+                        user = None
                 try:
                     valid = HASHER.verify(user.password_hash if user else DUMMY_HASH, payload.password)
                 except (VerificationError, InvalidHashError):
@@ -430,7 +469,7 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
                     if HASHER.check_needs_rehash(user.password_hash):
                         user.password_hash = HASHER.hash(payload.password)
                     record = new_session(db, request, response, user.id, record)
-                    result = session_view(db, record)
+                    result = session_view(db, record, beta_enabled=api.state.beta_invites_enabled)
         if denied:
             raise denied
         return result
@@ -439,7 +478,8 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
     def logout(request: Request, response: Response):
         with write_session(api.state.engine) as db:
             record = mutation_session(db, request, required=False)
-            return session_view(db, new_session(db, request, response, previous=record))
+            return session_view(db, new_session(db, request, response, previous=record),
+                                beta_enabled=api.state.beta_invites_enabled)
 
     @api.get("/v1/lesson", response_model=LessonResponse)
     def lesson(request: Request):
@@ -573,27 +613,27 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
     @api.get("/v1/live-lab/runs", response_model=LiveLabList, response_model_exclude_unset=True)
     def list_live_labs(request: Request, lab_type: LiveLabType = "service"):
         with write_session(api.state.engine) as db:
-            enrollment_id = request_cka_enrollment(db, request)
+            enrollment_id = request_cka_operator_enrollment(db, request)
             lock_owner(db, enrollment_id)
             return {"runs": [live_lab.current_view(db, row) for row in live_lab.runs(db, enrollment_id, lab_type)]}
 
     @api.post("/v1/live-lab/runs", response_model=LiveLabView, response_model_exclude_unset=True)
     def start_live_lab(payload: LiveLabStart, request: Request):
         with write_session(api.state.engine) as db:
-            enrollment_id = request_cka_enrollment(db, request, mutate=True)
+            enrollment_id = request_cka_operator_enrollment(db, request, mutate=True)
             return live_lab.current_view(db, live_lab.start(db, enrollment_id, payload.previous_run_id, payload.lab_type))
 
     @api.get("/v1/live-lab/runs/{run_id}", response_model=LiveLabView, response_model_exclude_unset=True)
     def get_live_lab(run_id: str, request: Request):
         with write_session(api.state.engine) as db:
-            enrollment_id = request_cka_enrollment(db, request)
+            enrollment_id = request_cka_operator_enrollment(db, request)
             lock_owner(db, enrollment_id)
             return live_lab.current_view(db, live_lab.owned(db, enrollment_id, run_id))
 
     @api.get("/v1/live-lab/runs/{run_id}/coach", response_model=PracticalCoachView)
     def coach_live_practical(run_id: str, request: Request):
         with Session(api.state.engine) as db:
-            enrollment_id = request_cka_enrollment(db, request)
+            enrollment_id = request_cka_operator_enrollment(db, request)
             return practical_coach.recommendation(db, enrollment_id, run_id)
 
     practice_path = "/v1/live-lab/runs/{run_id}/results/{event_id}/storage-practice"
@@ -601,13 +641,13 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
     @api.get(practice_path, response_model=StoragePracticeView)
     def get_storage_practice(run_id: str, event_id: str, request: Request):
         with Session(api.state.engine) as db:
-            enrollment_id = request_cka_enrollment(db, request)
+            enrollment_id = request_cka_operator_enrollment(db, request)
             return storage_practice.view(db, enrollment_id, run_id, event_id)
 
     @api.post(practice_path, response_model=StoragePracticeView)
     def link_storage_practice(run_id: str, event_id: str, payload: StoragePracticeAccept, request: Request):
         with write_session(api.state.engine) as db:
-            enrollment_id = request_cka_enrollment(db, request, mutate=True)
+            enrollment_id = request_cka_operator_enrollment(db, request, mutate=True)
             return storage_practice.accept(db, enrollment_id, run_id, event_id, payload.expected_storage_run_id)
 
     service_path = "/v1/live-lab/runs/{run_id}/results/{event_id}/service-practice"
@@ -615,13 +655,13 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
     @api.get(service_path, response_model=ServicePracticeView)
     def get_service_practice(run_id: str, event_id: str, request: Request):
         with Session(api.state.engine) as db:
-            enrollment_id = request_cka_enrollment(db, request)
+            enrollment_id = request_cka_operator_enrollment(db, request)
             return service_practice.view(db, enrollment_id, run_id, event_id)
 
     @api.post(service_path, response_model=ServicePracticeView)
     def accept_service_practice(run_id: str, event_id: str, payload: ServicePracticeAccept, request: Request):
         with write_session(api.state.engine) as db:
-            enrollment_id = request_cka_enrollment(db, request, mutate=True)
+            enrollment_id = request_cka_operator_enrollment(db, request, mutate=True)
             return service_practice.accept(db, enrollment_id, run_id, event_id, payload)
 
     policy_path = "/v1/live-lab/runs/{run_id}/results/{event_id}/policy-practice"
@@ -629,32 +669,32 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
     @api.get(policy_path, response_model=PolicyPracticeView)
     def get_policy_practice(run_id: str, event_id: str, request: Request):
         with Session(api.state.engine) as db:
-            enrollment_id = request_cka_enrollment(db, request)
+            enrollment_id = request_cka_operator_enrollment(db, request)
             return policy_practice.view(db, enrollment_id, run_id, event_id, exercise_summary)
 
     @api.post(policy_path, response_model=PolicyPracticeView)
     def accept_policy_practice(run_id: str, event_id: str, _payload: EmptyInput, request: Request):
         with write_session(api.state.engine) as db:
-            enrollment_id = request_cka_enrollment(db, request, mutate=True)
+            enrollment_id = request_cka_operator_enrollment(db, request, mutate=True)
             lock_owner(db, enrollment_id)
             return policy_practice.view(db, enrollment_id, run_id, event_id, exercise_summary, accept_at=now())
 
     @api.post("/v1/live-lab/runs/{run_id}/hint", response_model=LiveLabView, response_model_exclude_unset=True)
     def hint_live_practical(run_id: str, _payload: EmptyInput, request: Request):
         with write_session(api.state.engine) as db:
-            enrollment_id = request_cka_enrollment(db, request, mutate=True)
+            enrollment_id = request_cka_operator_enrollment(db, request, mutate=True)
             return live_lab.hint(db, enrollment_id, run_id)
 
     @api.post("/v1/live-lab/runs/{run_id}/prediction", response_model=LiveLabView, response_model_exclude_unset=True)
     def predict_pod_incident(run_id: str, payload: LiveLabPrediction, request: Request):
         with write_session(api.state.engine) as db:
-            enrollment_id = request_cka_enrollment(db, request, mutate=True)
+            enrollment_id = request_cka_operator_enrollment(db, request, mutate=True)
             return live_lab.predict(db, enrollment_id, run_id, payload)
 
     @api.post("/v1/live-lab/runs/{run_id}/diagnosis", response_model=LiveLabView, response_model_exclude_unset=True)
     def diagnose_live_lab(run_id: str, payload: LiveLabDiagnosis, request: Request):
         with write_session(api.state.engine) as db:
-            enrollment_id = request_cka_enrollment(db, request, mutate=True)
+            enrollment_id = request_cka_operator_enrollment(db, request, mutate=True)
             return live_lab.view(db, live_lab.diagnose(db, enrollment_id, run_id, payload))
 
     @api.post("/v1/overlay/runs", response_model=OverlayView)

@@ -11895,6 +11895,43 @@
         "title": "QuestionView",
         "type": "object"
       },
+      "RedeemBetaInvitation": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Code",
+            "type": "string"
+          },
+          "display_name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Display Name",
+            "type": "string"
+          },
+          "email": {
+            "maxLength": 254,
+            "minLength": 3,
+            "title": "Email",
+            "type": "string"
+          },
+          "password": {
+            "maxLength": 128,
+            "minLength": 12,
+            "title": "Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "password",
+          "display_name",
+          "code"
+        ],
+        "title": "RedeemBetaInvitation",
+        "type": "object"
+      },
       "RequestCaseHint": {
         "additionalProperties": false,
         "properties": {
@@ -12814,6 +12851,17 @@
       },
       "SessionResponse": {
         "properties": {
+          "beta_invites_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Beta Invites Enabled"
+          },
           "csrf_token": {
             "title": "Csrf Token",
             "type": "string"
@@ -13098,6 +13146,17 @@
       },
       "UserView": {
         "properties": {
+          "beta_learner": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Beta Learner"
+          },
           "display_name": {
             "title": "Display Name",
             "type": "string"
@@ -13367,6 +13426,37 @@
           }
         },
         "summary": "Submit"
+      }
+    },
+    "/v1/auth/beta-invitations/redeem": {
+      "post": {
+        "operationId": "redeem_beta_invitation_v1_auth_beta_invitations_redeem_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RedeemBetaInvitation"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Redeem Beta Invitation"
       }
     },
     "/v1/auth/login": {

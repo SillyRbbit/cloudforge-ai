@@ -43,16 +43,22 @@ class SetupInput(LoginInput):
         return value
 
 
+class RedeemBetaInvitation(SetupInput):
+    code: str = Field(min_length=1, max_length=128)
+
+
 class UserView(BaseModel):
     id: str
     email: str
     display_name: str
+    beta_learner: bool | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class SessionResponse(BaseModel):
     user: UserView | None
     csrf_token: str
     setup_required: bool
+    beta_invites_enabled: bool | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class CompletionInput(StrictInput):

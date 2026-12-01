@@ -33,7 +33,38 @@ npm run demo
 
 Open [CloudForge AI](http://127.0.0.1:3000). On the first visit, choose your owner display name, email and password. There is no default account or password, no email is sent, and setup closes after the first owner is created. Later visits use Sign in. Keep your password safely; account recovery is not included yet.
 
-The launcher initializes schema version 20 or transactionally upgrades versions 1–19 without deleting existing data, then starts the API on port 8000 and web app on port 3000. Both bind to `127.0.0.1`. Stop both with Ctrl+C. If a port is already occupied, set `CLOUDFORGE_WEB_PORT` / `CLOUDFORGE_API_PORT` before starting. Use the same hostname consistently so your browser uses the same session cookie.
+The launcher initializes schema version 32 or transactionally upgrades earlier supported versions without deleting existing data, then starts the API on port 8000 and web app on port 3000. Both bind to `127.0.0.1`. Stop both with Ctrl+C. If a port is already occupied, set `CLOUDFORGE_WEB_PORT` / `CLOUDFORGE_API_PORT` before starting. Use the same hostname consistently so your browser uses the same session cookie.
+
+### Invite a second learner locally
+
+From the repository root, select an independent beta database and registry and start the loopback app. Pick free ports if the personal app is running. Use these same settings in the operator terminal.
+
+```sh
+export CLOUDFORGE_BETA_INVITES=true
+export CLOUDFORGE_DATABASE_URL="sqlite:///$PWD/.data/private-beta/learner.sqlite3"
+export CLOUDFORGE_PACKAGE_REGISTRY="$PWD/.data/private-beta/registry.sqlite3"
+npm run dev
+```
+
+Create the beta installation's owner in the browser. Then issue an invitation from the operator terminal.
+
+```sh
+PYTHONPATH=services/api .venv/bin/python -m cloudforge issue-beta-invite
+```
+
+Enter the learner’s email at the terminal prompt. Send the code privately to the verified recipient. They choose **Use an invitation** on the sign-in screen, enter that email and the code, choose their own password, and sign in. The code expires after 24 hours. Issuing a fresh code replaces the previous one. To cancel an unclaimed invitation, run `PYTHONPATH=services/api .venv/bin/python -m cloudforge cancel-beta-invite`.
+
+The learner joins with independent CKA records and can enroll in AI-103 and Terraform when those releases are available. Live labs and timed mock reservations are reserved for the operator. Turning off the flag blocks beta sign-in and authenticated requests while it is off. Existing sessions retain their original expiry. Cancel unused codes explicitly before a pause.
+
+### Revoke the beta learner's access
+
+In the operator terminal configured for the beta database, run the following command and enter the invited learner's exact email address. The command works while invitations are disabled.
+
+```sh
+PYTHONPATH=services/api .venv/bin/python -m cloudforge revoke-beta-learner
+```
+
+Revocation closes all of the learner's sessions, clears the invitation code, and blocks sign-in after restart. It retains the account, enrollments, drafts, grades, dates, and links. Repeating the command keeps the original revocation timestamp. A browser already showing a page loses access on its next protected request or reload. Password recovery, reinstatement, and independent network access remain future work.
 
 ## What works
 
@@ -167,7 +198,7 @@ The default database is `.data/cloudforge.sqlite3`, ignored by Git. It contains 
 
 The supported version 1 → 2 upgrade adds lesson identity to existing attempts and creates the study-plan table. The version 2 → 3 upgrade adds storage for exercise drafts and checked results. Version 3 → 4 adds owner-scoped coaching sessions. Version 4 → 5 adds delayed exercise reviews. Versions 6 and 7 add Service case progress and outage checkpoint history. Version 8 links outage rechecks to their original and delayed results. Version 9 adds account-saved coach study blocks. Version 10 adds private selector notes and remembers which note suggestions the learner dismissed. Version 11 saves Pod-selection practice, draft predictions and checked results. Version 12 saves NetworkPolicy connection comparisons and their assistance attribution. Version 13 adds course resume positions and immutable final results with saved drafts. Version 14 adds overlay predictions, version 15 adds live lab history, and version 16 adds a private preparation record for each new live run. Version 17 distinguishes Service and storage lab runs and records the identity of storage bound to each run. Version 18 adds separate timed live practical attempts with saved deadlines and requirement-level grades. Version 19 links an exact timed storage miss to its guided storage run when the learner accepts. Version 20 transfers CKA learner records to enrollment scope and binds frozen assessment releases where the saved evidence is complete. [Upgrade and recovery guide](docs/ENROLLMENT_MIGRATION.md). [Optional timed assessment](labs/cka-local/practical/README.md). [Guided storage lab](labs/cka-local/storage/README.md). Old attempts retain their original Service lesson, revision, answers, score and deadline. Migration is repeatable and rejects unknown future schema versions before changing tables. The explicit [backup and recovery tool](docs/BACKUP_RECOVERY.md) preserves the learner database, certification registry and matching committed source in a private bundle, with restoration into a separate destination. Scheduled backups, a general migration framework and cross-database data transfer are future work.
 
-The browser receives an opaque HttpOnly SameSite=Strict cookie. Cookies are not marked Secure for local HTTP; set `CLOUDFORGE_COOKIE_SECURE=true` only when a future HTTPS deployment is configured. This profile is for local use and is not ready for public internet deployment. OIDC, account recovery, public registration and multi-user operations are not implemented.
+The browser receives an opaque HttpOnly SameSite=Strict cookie. Cookies are not marked Secure for local HTTP; set `CLOUDFORGE_COOKIE_SECURE=true` only when a future HTTPS deployment is configured. This profile is for local use and is not ready for public internet deployment. OIDC, account recovery and public registration remain future work. A single invitation-only learner seat is available on an explicitly enabled local beta installation.
 
 There is no AI provider connection, analytics service, paid resource, lab runner or Cortexa dependency. Clicking an official documentation link opens that external website. Next.js telemetry is disabled by the launcher and CI configuration.
 

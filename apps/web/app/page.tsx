@@ -59,6 +59,7 @@ function dateLabel(value: string | null) {
 
 export default function Home() {
   const [session, setSession] = useState<Session | null>(null);
+  const [inviteMode, setInviteMode] = useState(false);
   const sessionRef = useRef<Session | null>(null);
   const [loading, setLoading] = useState(true);
   const [lesson, setLesson] = useState<Lesson | null>(null);
@@ -756,8 +757,19 @@ export default function Home() {
     if (busyRef.current || !sessionRef.current?.csrf_token) return;
     const fields = new FormData(event.currentTarget);
     const setup = sessionRef.current.setup_required;
+    const redeem = inviteMode && sessionRef.current.beta_invites_enabled;
     busyRef.current = true; setBusy("auth"); setNotice(null);
     try {
+      if (redeem) {
+        await request<void>("/auth/beta-invitations/redeem", {
+          method: "POST", csrf: sessionRef.current.csrf_token,
+          body: { email: fields.get("email"), password: fields.get("password"),
+            display_name: fields.get("display_name"), code: fields.get("code") },
+        });
+        setInviteMode(false);
+        setNotice({ text: "Your learner account is ready. Sign in with the password you just chose.", error: false });
+        return;
+      }
       const next = await request<Session>(setup ? "/auth/setup" : "/auth/login", {
         method: "POST", csrf: sessionRef.current.csrf_token,
         body: { email: fields.get("email"), password: fields.get("password"), ...(setup ? { display_name: fields.get("display_name") } : {}) },
@@ -885,20 +897,28 @@ export default function Home() {
 
   if (loading || (busy === "auth" && session?.user)) return <div className="boot-screen"><Brand /><main id="main-content"><div className="loading-line" aria-hidden="true" /><h1>Opening your workspace</h1><p role="status">Connecting to your saved learning progress…</p></main></div>;
 
+  const redeemInvitation = inviteMode && session?.beta_invites_enabled;
+  const choosePassword = session?.setup_required || redeemInvitation;
   if (!session || !session.user) return <div className="auth-shell">
     {skipLink}
     <aside className="auth-story"><Brand /><div><span className="eyebrow">YOUR PERSONAL CLOUD WORKBENCH</span><h1>Understand it.<br />Put it to practice.</h1><p>A focused place to learn cloud concepts, check your understanding, and keep a record of your progress.</p><div className="auth-path"><span>01 <strong>Learn a concept</strong></span><span>02 <strong>Test your understanding</strong></span><span>03 <strong>See what to revisit</strong></span></div></div><small>CloudForge AI · Personal learning</small></aside>
     <main id="main-content" ref={mainRef} tabIndex={-1} className="auth-main">
       <div className="auth-form-wrap"><span className="badge"><span className="status-dot" /> Personal workspace</span>
-        <h2>{session?.setup_required ? "Make this workspace yours." : "Welcome back."}</h2>
-        <p className="muted">{session?.setup_required ? "Create the owner account to begin. This installation has one personal account." : "Sign in to continue your lesson and saved practice."}</p>
+        <h2>{redeemInvitation ? "Redeem your invitation" : session?.setup_required ? "Make this workspace yours." : "Welcome back."}</h2>
+        <p className="muted">{redeemInvitation ? "Use the email and single-use code your operator gave you." :
+          session?.setup_required ? "Create the owner account to begin." : "Sign in to continue your lesson and saved practice."}</p>
         {noticeElement}
-        {session?.csrf_token ? <form onSubmit={authenticate} className="auth-form">
-          {session.setup_required && <label>Display name<input name="display_name" autoComplete="name" required maxLength={80} disabled={!!busy} /></label>}
+        {session?.csrf_token ? <form key={redeemInvitation ? "invitation" : "account"} onSubmit={authenticate} className="auth-form">
+          {choosePassword && <label>Display name<input name="display_name" autoComplete="name" required maxLength={80} disabled={!!busy} /></label>}
           <label>Email<input name="email" type="email" autoComplete="username" required maxLength={254} disabled={!!busy} /></label>
-          <label>Password<input name="password" type="password" autoComplete={session.setup_required ? "new-password" : "current-password"} minLength={session.setup_required ? 12 : undefined} maxLength={128} required disabled={!!busy} aria-describedby={session.setup_required ? "password-help" : undefined} /></label>
-          {session.setup_required && <p id="password-help" className="field-help">Use 12–128 characters. Keep this password somewhere safe.</p>}
-          <button type="submit" className="button primary full-width" disabled={!!busy}>{busy === "auth" ? "Opening workspace…" : session.setup_required ? "Create account" : "Sign in"}<Icon name="arrow" /></button>
+          {redeemInvitation && <label>Invitation code<input name="code" autoComplete="off" spellCheck={false} required maxLength={128} disabled={!!busy} /></label>}
+          <label>Password<input name="password" type="password" autoComplete={choosePassword ? "new-password" : "current-password"} minLength={choosePassword ? 12 : undefined} maxLength={128} required disabled={!!busy} aria-describedby={choosePassword ? "password-help" : undefined} /></label>
+          {choosePassword && <p id="password-help" className="field-help">Use 12–128 characters. Keep this password somewhere safe.</p>}
+          <button type="submit" className="button primary full-width" disabled={!!busy}>{busy === "auth" ? (redeemInvitation ? "Redeeming invitation…" : "Opening workspace…") : redeemInvitation ? "Redeem invitation" : session.setup_required ? "Create account" : "Sign in"}<Icon name="arrow" /></button>
+          {session.beta_invites_enabled && <button type="button" className="text-button" disabled={!!busy}
+            onClick={() => { setNotice(null); setInviteMode(!redeemInvitation); }}>
+            {redeemInvitation ? "Back to sign in" : "Use an invitation"}
+          </button>}
         </form> : <button className="button primary" onClick={() => void bootstrap()}>Retry connection</button>}
         {notice?.error && session?.csrf_token && <button className="text-button" disabled={!!busy} onClick={() => void bootstrap()}>Refresh connection</button>}
         <p className="auth-footnote">Your lessons and results stay in this installation. AI tutoring and hands-on labs are not connected in this release.</p>
@@ -944,6 +964,7 @@ export default function Home() {
       }).catch(() => setSwitchError("The save could not be confirmed. Stay here to review your draft."))
         .finally(() => setSwitchSaving(false));
     }} />;
+  const operatorLabs = !session.user.beta_learner;
   if (enrollmentRoute) return <CourseDraftContext.Provider value={courseDraftSave}>
     <div className="cert-shell">
       {skipLink}
@@ -951,7 +972,7 @@ export default function Home() {
         <button className="text-button" onClick={()=>void logout()} disabled={!!busy}>Sign out</button></div></header>
       <main id="main-content" tabIndex={-1} ref={mainRef} className="cert-main">
         {noticeElement}<CertificationPanel key={typeof enrollmentRoute === "string" ? enrollmentRoute : JSON.stringify(enrollmentRoute)}
-          location={enrollmentRoute} onDirty={recordDraftChange} csrf={session.csrf_token} onSessionError={recoverSession} />
+          location={enrollmentRoute} operatorLabs={operatorLabs} onDirty={recordDraftChange} csrf={session.csrf_token} onSessionError={recoverSession} />
       </main>{switchPrompt}
     </div></CourseDraftContext.Provider>;
   return <CourseDraftContext.Provider value={courseDraftSave}><div className="app-shell">
@@ -1017,12 +1038,15 @@ export default function Home() {
           {view === "coach" && coachAvailable && <CoachFollowups surface="coach" scope={coach?.scope} coachRevision={coach?.revision} {...followupProps}
             onScheduleChanged={() => { void refreshReservedMinutes(); if (coach?.status === "active") void coachCommand({ command: "refresh" }); }} />}
           {courseLinked && <button className="text-button back-link" disabled={!!busy} onClick={() => navigate("course")}>← Back to CKA course</button>}
-          {view === "cka-mock" && <MockPilot key={mockRoute.id} {...mockRoute} csrf={session.csrf_token} onSessionError={recoverSession} />}
+          {!operatorLabs && ["cka-mock", "live-practical", "live-lab", "storage-lab", "rollout-lab", "pod-lab"].includes(view) &&
+            <section className="empty-state"><h1>Operator access required</h1><p>This activity is reserved for the operator.</p>
+              <button className="button secondary" onClick={() => navigate("course")}>Back to CKA course</button></section>}
+          {operatorLabs && view === "cka-mock" && <MockPilot key={mockRoute.id} {...mockRoute} csrf={session.csrf_token} onSessionError={recoverSession} />}
           {view === "course" && objectives && (courseFinalId
             ? <CourseFinalPanel key={courseFinalId} id={courseFinalId} csrf={session.csrf_token} objectives={objectives} onDirty={recordDraftChange}
                 onSessionError={recoverSession} onBack={() => navigate("course")} onOpenFinal={(id) => navigate({ courseFinalId: id })}
                 onLesson={(id) => void openLesson(id)} lessons={catalog} />
-            : <CoursePanel onPractical={() => navigate("live-practical")} onStorageLab={() => navigate("storage-lab")} onLiveLab={() => navigate("live-lab")} csrf={session.csrf_token} objectives={objectives} busy={!!busy} onSessionError={recoverSession}
+            : <CoursePanel operatorLabs={operatorLabs} onPractical={() => navigate("live-practical")} onStorageLab={() => navigate("storage-lab")} onLiveLab={() => navigate("live-lab")} csrf={session.csrf_token} objectives={objectives} busy={!!busy} onSessionError={recoverSession}
                 onLesson={(id, practice) => void openLesson(id, practice)} onExercise={openExercise}
                 onOpenFinal={(id) => navigate({ courseFinalId: id })} onPlan={() => navigate("plan")}
                 onCoach={() => void coachCommand({ command: "start", scope: "dashboard" })} />)}
@@ -1047,18 +1071,18 @@ export default function Home() {
             <div className="dashboard-bottom"><section><div className="section-title"><h2>Your study rhythm</h2><button className="text-button" disabled={!!busy} onClick={() => navigate("plan")}>{plan ? "Open study plan" : "Create a study plan"} →</button></div>{plan ? <><div className="plan-dashboard-stat"><strong>{plan.remaining_minutes}</strong><span>minutes remaining in your plan</span></div><p className="muted">{plan.weekly_minutes} minutes per week, starting {calendarDate(plan.start_date)}. Your dates and skipped activities stay as you set them.</p>{plan.warnings.length > 0 && <p className="small-note">Your plan has {plan.warnings.length} schedule {plan.warnings.length === 1 ? "warning" : "warnings"} to review.</p>}</> : <><p className="muted">Choose your weekly study time and a start date. Build a schedule for the {catalog.length} lessons, then adjust it as life changes.</p><button className="button secondary" disabled={!!busy} onClick={() => navigate("plan")}>Set your study rhythm<Icon name="arrow" /></button></>}<p className="small-note">Activity completion records study and a submitted practice. It does not measure practical competency.</p></section><section className="recent-section"><div className="section-title"><h2>Latest practice</h2><span>SAVED RECORD</span></div>{latest ? <><h3>{latest.lesson_title}</h3>{latest.status === "in_progress" ? <><div className="record-status"><span className="status-dot" /> Practice in progress</div><p className="muted">Your timer continues while you are away.</p></> : <><div className="latest-score">{latest.score}<span> / {latest.total}</span></div><p className="muted">{latest.status === "expired" ? "Time expired" : "Submitted"} · {dateLabel(latest.submitted_at)}</p></>}<button className="text-button" disabled={!!busy} onClick={() => latest.status === "in_progress" ? void openLesson(latest.lesson_id, true) : void openArchived(latest.id)}>{latest.status === "in_progress" ? "Resume practice" : "Review answers"} →</button></> : <><div className="empty-symbol" aria-hidden="true"><Icon name="practice" /></div><p className="muted">No scored practice yet. Start with a lesson, then check your understanding.</p></>}</section></div>
           </>}
           {view === "lessons" && <LessonLibrary courseAvailable={courseAvailable} lessons={catalog} busy={!!busy} onOpen={(id, practice) => void openLesson(id, practice)} />}
-          {view === "live-practical" && <PracticalPanel key={`${liveLab?.labId ?? ""}/${liveLab?.eventId ?? ""}`}
+          {operatorLabs && view === "live-practical" && <PracticalPanel key={`${liveLab?.labId ?? ""}/${liveLab?.eventId ?? ""}`}
             route={liveLab} csrf={session.csrf_token} onOpen={target => navigate(target ? {...target, lab: "live-practical"} : "live-practical")}
             onCourse={() => navigate("course")} onLesson={id => void openLesson(id)} onSessionError={recoverSession} />}
-          {(view === "live-lab" || view === "storage-lab" || view === "rollout-lab" || view === "pod-lab") && <LiveLabPanel kind={view} key={`${view}/${liveLab?.labId ?? ""}/${liveLab?.eventId ?? ""}`}
+          {operatorLabs && (view === "live-lab" || view === "storage-lab" || view === "rollout-lab" || view === "pod-lab") && <LiveLabPanel kind={view} key={`${view}/${liveLab?.labId ?? ""}/${liveLab?.eventId ?? ""}`}
             route={liveLab} csrf={session.csrf_token} onOpen={target => navigate(target ? {...target, lab: view === "live-lab" ? undefined : view} : view)}
             onCourse={() => navigate("course")} onSessionError={recoverSession} />}
           {view === "overlay" && overlay && <OverlayPanel key={`${overlay.overlayId}/${overlay.resultId ?? ""}`}
             route={overlay} csrf={session.csrf_token} onOpen={target => navigate(target)}
             onLesson={() => void openLesson(overlayLessonId)} onDirty={recordDraftChange} onSessionError={recoverSession} />}
-          {view === "objectives" && objectives && <ObjectiveMapPanel focusObjective={mapFocus} onPodLab={() => navigate("pod-lab")} onRolloutLab={() => navigate("rollout-lab")} onStorageLab={() => navigate("storage-lab")} onLiveLab={() => navigate("live-lab")} onOverlay={() => void openOverlay()} map={objectives} lessons={catalog} busy={!!busy} onExercise={openExercise} onCoach={coachAvailable ? (scope) => void coachCommand({ command: "start", scope }) : undefined} onOpen={(id, practice) => void openLesson(id, practice)} />}
+          {view === "objectives" && objectives && <ObjectiveMapPanel operatorLabs={operatorLabs} focusObjective={mapFocus} onPodLab={() => navigate("pod-lab")} onRolloutLab={() => navigate("rollout-lab")} onStorageLab={() => navigate("storage-lab")} onLiveLab={() => navigate("live-lab")} onOverlay={() => void openOverlay()} map={objectives} lessons={catalog} busy={!!busy} onExercise={openExercise} onCoach={coachAvailable ? (scope) => void coachCommand({ command: "start", scope }) : undefined} onOpen={(id, practice) => void openLesson(id, practice)} />}
           {view === "history" && <PracticeHistoryPanel history={history} busy={!!busy} onOpen={(id) => void openArchived(id)} onRefresh={refreshHistory} onLessons={() => navigate("lessons")} />}
-          {view === "history" && courseAvailable && <>
+          {operatorLabs && view === "history" && courseAvailable && <>
             <PracticalHistory onOpen={target => navigate(target ? {...target, lab: "live-practical"} : "live-practical")} onSessionError={recoverSession} />
             <LiveLabHistory onOpen={target => navigate(target ?? "live-lab")} onSessionError={recoverSession} />
             <LiveLabHistory kind="pod-lab" onOpen={target => navigate(target ? {...target, lab: "pod-lab"} : "pod-lab")} onSessionError={recoverSession} />
@@ -1087,16 +1111,16 @@ export default function Home() {
             <div className="lesson-layout"><article className="lesson-article"><div className="lesson-meta"><span>{lesson.domain}</span><span>Lesson revision {lesson.revision}</span></div>{lesson.sections.map((section, index) => <section key={`${section.heading}-${index}`}><h2>{section.heading}</h2>{section.paragraphs.map((paragraph, i) => <p key={i}>{paragraph}</p>)}{section.code && <pre><code>{section.code}</code></pre>}</section>)}<div className="completion-block"><div><h2>{lesson.completed ? "Lesson complete" : "Ready for a knowledge check?"}</h2><p>Marking complete records that you studied this lesson.</p></div><button className={`button ${lesson.completed ? "secondary" : "primary"}`} onClick={() => void toggleCompletion()} disabled={!!busy}>{busy === "completion" ? "Saving…" : lesson.completed ? "Mark lesson incomplete" : "Mark lesson complete"}{lesson.completed && <Icon name="check" />}</button></div>{lesson.exercises.map((exercise) => <section className="lesson-exercise" key={exercise.id}><div><p className="eyebrow">{exercise.id === serviceCaseId ? "Troubleshooting case" : "Configuration exercise"}</p><h2>{exercise.title}</h2></div><button className="button secondary" data-testid={`lesson-exercise-${exercise.id}`} aria-label={`Open ${exercise.id === serviceCaseId ? "case" : "exercise"}: ${exercise.title}`} disabled={!!busy} onClick={() => openExercise(exercise.id)}>Open {exercise.id === serviceCaseId ? "case" : "exercise"} <Icon name="arrow" /></button></section>)}{courseAvailable && <SnapshotEntry surface="lesson" id={lesson.id} />}{lesson.id === overlayLessonId && <section className="lesson-exercise">
               <div><p className="eyebrow">Local render exercise</p><h2>{overlayTitle}</h2></div>
               <button className="button secondary" aria-label={overlayTitle} disabled={!!busy} onClick={() => void openOverlay()}>Open exercise <Icon name="arrow" /></button>
-            </section>}{courseAvailable && liveLabLessonIds.includes(lesson.id) && <section className="lesson-exercise">
+            </section>}{operatorLabs && courseAvailable && liveLabLessonIds.includes(lesson.id) && <section className="lesson-exercise">
               <div><p className="eyebrow">Live Kubernetes lab</p><h2>Repair the reporting Service</h2></div>
               <button className="button secondary" disabled={!!busy} onClick={() => navigate("live-lab")}>{liveLabEntry}</button>
-            </section>}{courseAvailable && lesson.id === "cka-deployments" && <section className="lesson-exercise">
+            </section>}{operatorLabs && courseAvailable && lesson.id === "cka-deployments" && <section className="lesson-exercise">
               <div><p className="eyebrow">Guided Kubernetes lab</p><h2>{rolloutLabTitle}</h2></div>
               <button className="button secondary" disabled={!!busy} onClick={() => navigate("rollout-lab")}>{rolloutLabEntry}</button>
-            </section>}{courseAvailable && lesson.id === "cka-deployments" && <section className="lesson-exercise">
+            </section>}{operatorLabs && courseAvailable && lesson.id === "cka-deployments" && <section className="lesson-exercise">
               <div><p className="eyebrow">Guided Kubernetes lab</p><h2>{podLabTitle}</h2></div>
               <button className="button secondary" disabled={!!busy} onClick={() => navigate("pod-lab")}>{podLabEntry}</button>
-            </section>}{courseAvailable && lesson.id === "cka-storage" && <section className="lesson-exercise">
+            </section>}{operatorLabs && courseAvailable && lesson.id === "cka-storage" && <section className="lesson-exercise">
               <div><p className="eyebrow">Live storage lab</p><h2>{storageLabTitle}</h2></div>
               <button className="button secondary" disabled={!!busy} onClick={() => navigate("storage-lab")}>{storageLabEntry}</button>
             </section>}<div className="lesson-next"><p>Put the concept into practice{selectedSummary ? ` with ${selectedSummary.question_count} questions` : ""}.</p><button className="button secondary" onClick={() => courseLinked ? void openLesson(lesson.id, true) : navigate("practice")}>Open practice<Icon name="arrow" /></button></div></article><aside className="lesson-aside"><p className="eyebrow">OFFICIAL DOCUMENTATION</p><h2>Go to the source.</h2><p>Use the documentation to explore the concept in more detail.</p><ul className="source-list">{lesson.sources.map((source, index) => { const url = safeSourceUrl(source.url); return <li key={index}>{url ? <a href={url} target="_blank" rel="noopener noreferrer">{source.title}<span aria-hidden="true">↗</span><span className="sr-only"> (opens in a new tab)</span></a> : <span>{source.title} — link unavailable</span>}</li>; })}</ul><div className="scope-note"><span className="eyebrow">WHAT THIS COVERS</span><p>{mappedObjectives.map(item => item.title).join(" · ") || lesson.mapping_note}</p></div></aside></div>

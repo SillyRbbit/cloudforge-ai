@@ -10,9 +10,9 @@ from sqlalchemy.orm import Session
 from . import enrollment_migration, followups
 from .models import FoundryDelayedClaimCheck, FoundryDelayedClaimReview, FoundryFreshClaimCheck, FoundryFreshClaimPractice, FoundryClaimPracticeRetry, FoundryClaimPracticeLink, FoundryLabRun, PolicyPracticeCheck, PolicyPracticeLink, StoragePracticeLink, LivePractical, LiveLabBacking, LiveLabPreparation, LiveLabRun, LiveLabEvent, OverlayRun, OverlayResult, CourseFinal, CoursePosition, PolicyConnectionComparison, FollowupReview, Base, CoachBlock, CoachSession, ExerciseDraft, ExerciseResult, SchemaVersion, ServiceCaseProgress, StudyPlan, SelectorNote, NotePractice, NotePracticeResult, NoteSuggestionDismissal, OutageRun, OutageCheckedResult, OutageReview
 
-from .models import MockExam, CriterionAssignment, CriterionPractice, ServicePracticeLink
+from .models import BetaInvitation, MockExam, CriterionAssignment, CriterionPractice, ServicePracticeLink
 
-SCHEMA_VERSION = 30
+SCHEMA_VERSION = 32
 
 
 def make_engine(url: str):
@@ -151,6 +151,12 @@ def initialize(engine) -> None:
                     ServicePracticeLink.__table__.create(connection, checkfirst=True)
                 if version < 30:
                     MockExam.__table__.create(connection, checkfirst=True)
+                if version < 31:
+                    BetaInvitation.__table__.create(connection, checkfirst=True)
+                if version < 32:
+                    columns = {column["name"] for column in inspect(connection).get_columns("beta_invitation")}
+                    if "revoked_at" not in columns:
+                        connection.exec_driver_sql("ALTER TABLE beta_invitation ADD COLUMN revoked_at FLOAT")
                     connection.execute(SchemaVersion.__table__.update().where(SchemaVersion.id == 1).values(version=SCHEMA_VERSION))
             connection.commit()
         except Exception:
@@ -165,7 +171,7 @@ def initialize(engine) -> None:
 
 @contextmanager
 def write_session(engine, *, info=None):
-    with Session(engine, expire_on_commit=False, info=info) as session:
+    with Session(engine, expire_on_commit=False, info={**(info or {}), "write_transaction": True}) as session:
         if engine.dialect.name == "sqlite":
             session.execute(text("BEGIN IMMEDIATE"))
         else:

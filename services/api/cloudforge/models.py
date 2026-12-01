@@ -23,6 +23,17 @@ class User(Base):
     password_hash: Mapped[str] = mapped_column(String(255))
 
 
+class BetaInvitation(Base):
+    __tablename__ = "beta_invitation"
+    __table_args__ = (CheckConstraint("id = 1", name="ck_one_beta_invitation"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    email: Mapped[str] = mapped_column(String(254))
+    code_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    expires_at: Mapped[float] = mapped_column(Float)
+    redeemed_user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    revoked_at: Mapped[float | None] = mapped_column(Float, nullable=True)
+
+
 class AuthSession(Base):
     __tablename__ = "auth_sessions"
     token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)

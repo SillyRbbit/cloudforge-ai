@@ -135,8 +135,8 @@ function resumeUrl(progress: EnrollmentProgress, root: string) {
   return root;
 }
 
-function EnrollmentWorkspace({ route, csrf, onSessionError, onDirty }: Controls & {
-  route: CourseLocation; onDirty: (dirty: boolean) => void;
+function EnrollmentWorkspace({ route, csrf, onSessionError, onDirty, operatorLabs }: Controls & {
+  operatorLabs: boolean; route: CourseLocation; onDirty: (dirty: boolean) => void;
 }) {
   const api = "/enrollments/" + encode(route.id);
   const root = "#" + api.slice(1);
@@ -201,7 +201,7 @@ function EnrollmentWorkspace({ route, csrf, onSessionError, onDirty }: Controls 
         {mutation.error && <p role="alert" className="notice error">{mutation.error}</p>}
         {hasCoach && <>
           {coach}
-          <FoundryEntry enrollmentId={route.id} onSessionError={onSessionError} />
+          {operatorLabs && <FoundryEntry enrollmentId={route.id} onSessionError={onSessionError} />}
         </>}
         <CompetencyConnections enrollmentId={route.id} onSessionError={onSessionError} />
         <section aria-label="Course lessons"><h2>{studyPath ? "Study path" : "Lessons"}</h2><div className="cert-grid">{lessons.map(l=><article key={l.id} className="cert-card" aria-label={l.title}>
@@ -317,13 +317,17 @@ function PortableLesson({ terraformPractice, id, api, root, courseTitle, csrf, o
   </>;
 }
 
-export function CertificationPanel({ location, ...controls }: Controls & {
-  location: NonNullable<ReturnType<typeof courseLocation>>; onDirty: (dirty:boolean)=>void;
+export function CertificationPanel({ location, operatorLabs, ...controls }: Controls & {
+  operatorLabs: boolean; location: NonNullable<ReturnType<typeof courseLocation>>; onDirty: (dirty:boolean)=>void;
 }) {
   if (location === "invalid") return <><h1>Course link unavailable</h1><a href={catalogHref}>Certification catalog</a></>;
   if (location === "catalog") return <CourseCatalog {...controls} />;
   if (location === "agenda") return <StudyAgenda onSessionError={controls.onSessionError} />;
   if (location.page === "claim-coach") return <ClaimPracticeCoach location={location} csrf={controls.csrf} onSessionError={controls.onSessionError} />;
+  if (location.page === "foundry-lab" && !operatorLabs) return <>
+    <h1>Operator access required</h1><p>This activity is reserved for the operator.</p>
+    <a href={"#enrollments/" + encode(location.id)}>Course overview</a>
+  </>;
   if (location.page === "foundry-lab") return <FoundryLab enrollmentId={location.id} attemptId={location.target}
     cleanup={location.cleanup} claim={location.claim} csrf={controls.csrf} onSessionError={controls.onSessionError} />;
   if (location.page === "source-result") return <>
@@ -332,5 +336,5 @@ export function CertificationPanel({ location, ...controls }: Controls & {
     </nav>
     <ArchivedCheckpoint runId={location.runId} resultId={location.resultId} onSessionError={controls.onSessionError} />
   </>;
-  return <EnrollmentWorkspace route={location} {...controls} />;
+  return <EnrollmentWorkspace route={location} operatorLabs={operatorLabs} {...controls} />;
 }
