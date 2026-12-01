@@ -707,9 +707,13 @@ export default function Home() {
     window.history.replaceState(null, "", url);
     setNotice(null);
     if (!targetPlanEntry && !(practiceNote?.destination && "podId" in practiceNote.destination)) {
+      const origin = document.activeElement;
       navigationFocusFrame.current = window.requestAnimationFrame(() => {
-        mainRef.current?.focus({ preventScroll: true });
         navigationFocusFrame.current = null;
+        // Keep a control the learner has already focused on the new view reachable.
+        if (document.activeElement === origin || document.activeElement === document.body) {
+          mainRef.current?.focus({ preventScroll: true });
+        }
       });
       window.scrollTo({ top: 0 });
     }
