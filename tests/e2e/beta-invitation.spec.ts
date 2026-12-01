@@ -1,41 +1,15 @@
 import { execFileSync } from 'node:child_process';
 import { devices, type Page } from '@playwright/test';
-import type { CertificationCard, CertificationCatalog } from '../../apps/web/lib/types';
+import type { CertificationCatalog } from '../../apps/web/lib/types';
+import { enroll, issueInvitation, recordAttempt, redeemAndSignIn, type Attempt } from './beta-fixture';
 import { expect, test } from './coach-fixture';
 import { account, setupOwner } from './learner-fixture';
-
-const email = 'beta-learner@cloudforge.test';
-type Account = ReturnType<typeof account>;
-type Attempt = {
-  id: string; revision: number; deadline_at: string; score: number | null; status: string; lesson_id: string;
-  questions: { id: string; options: { id: string }[]; selected_option_id: string | null }[];
-};
 
 function day(offset: number) {
   const today = new Date();
   today.setDate(today.getDate() + offset);
   return [today.getFullYear(), String(today.getMonth() + 1).padStart(2, '0'),
     String(today.getDate()).padStart(2, '0')].join('-');
-}
-
-async function enroll({ save }: Account, card: CertificationCard) {
-  const { vendor_id, certification_id, exam_version, package_revision, generation } = card;
-  const result = await save('post', '/enrollments', { vendor_id, certification_id, exam_version, package_revision, generation });
-  return '/enrollments/' + result.enrollment_id;
-}
-
-async function recordAttempt({ save }: Account, base: string, lesson_id: string, option: number, submit: boolean) {
-  const attempts = base + '/attempts';
-  const initial: Attempt = await save('post', attempts, { lesson_id }, { 'Idempotency-Key': crypto.randomUUID() });
-  const path = attempts + '/' + initial.id;
-  const first = initial.questions[0];
-  const selected = first.options[option].id;
-  const saved: Attempt = await save('put', path + '/responses/' + first.id, { option_id: selected, revision: initial.revision });
-  expect(saved.questions[0].selected_option_id).toBe(selected);
-  const attempt: Attempt = submit
-    ? await save('post', path + '/submit', base ? { revision: saved.revision } : {})
-    : saved;
-  return { path, attempt, selected };
 }
 
 async function checkForeign(page: Page, url: string, path: string, foreign: Attempt) {
@@ -71,14 +45,7 @@ for (const mobile of [false, true]) {
         const ownerAccount = account(owner, url);
         const ownerSession = await ownerAccount.read('/auth/session');
 
-        const invitation = execFileSync('.venv/bin/python', ['-m', 'cloudforge', 'issue-beta-invite'], {
-          encoding: 'utf8', input: email + '\n', env: {
-            ...process.env, PYTHONPATH: 'services/api', CLOUDFORGE_BETA_INVITES: 'true',
-            CLOUDFORGE_DATABASE_URL: 'sqlite:///' + databasePath,
-          },
-        });
-        const token = invitation.match(/Invitation code \(expires in 24 hours\): ([A-Za-z0-9_-]{43})/)?.[1];
-        if (!token) throw new Error('The terminal did not issue a disposable invitation.');
+        const token = issueInvitation(databasePath);
 
         const ownerCatalog: CertificationCatalog = await ownerAccount.read('/certifications');
         const ckaLesson = 'cka-service-selectors';
@@ -99,24 +66,7 @@ for (const mobile of [false, true]) {
         const context = await browser.newContext(viewport);
         try {
           const learner = await context.newPage();
-          await learner.goto(url);
-          await learner.getByRole('button', { name: 'Use an invitation' }).click();
-          await expect(learner.getByRole('heading', { name: 'Redeem your invitation' })).toBeVisible();
-          expect(await learner.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-          expect(learner.url()).toBe(url + '/');
-          await learner.getByLabel('Display name').fill('Beta Learner');
-          await learner.getByLabel('Email').fill(email);
-          await learner.getByLabel('Invitation code').fill(token);
-          const password = crypto.randomUUID();
-          await learner.getByLabel('Password', { exact: true }).fill(password);
-          await learner.getByRole('button', { name: 'Redeem invitation', exact: true }).click();
-          await expect(learner.getByText('Your learner account is ready.', { exact: false })).toBeVisible();
-          const learnerAccount = account(learner, url);
-          expect((await learnerAccount.read('/auth/session')).user).toBeNull();
-          await learner.getByLabel('Email').fill(email);
-          await learner.getByLabel('Password', { exact: true }).fill(password);
-          await learner.getByRole('button', { name: 'Sign in', exact: true }).click();
-          await expect(learner.getByTestId('dashboard-coach')).toBeEnabled();
+          const learnerAccount = await redeemAndSignIn(learner, url, token);
           const learnerSession = await learnerAccount.read('/auth/session');
           expect(learnerSession.user.id).not.toBe(ownerSession.user.id);
           expect(learnerSession.user.beta_learner).toBe(true);

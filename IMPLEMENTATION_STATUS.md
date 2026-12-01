@@ -1,3 +1,22 @@
+## Private beta isolation for saved CKA and AI-103 work
+
+December 1, 2026. Audited the invitation and authorization coverage on `main` at `2bf9f5c`. The existing invitation journey checks foreign attempt reads and answer writes across CKA, AI-103 and Terraform, including a foreign attempt under the caller’s portable enrollment. Existing API tests also exercise seeded foreign identities and multiple enrollments under one account. Two new [browser regressions](tests/e2e/beta-learner-isolation.spec.ts) exercise saved links in both directions with a synthetic installation owner and a terminal-invited beta learner using separate signed-in browser contexts.
+
+| Path | Verified behavior |
+| --- | --- |
+| CKA exercise and study plan | Both learners opened the same NetworkPolicy workspace URL and saw their own saved YAML. Each could read the frozen manifest from their own check and follow their scheduled review from the agenda to their original submitted result. The other learner’s review link was absent. Opening the other learner’s result bookmark showed “Saved result unavailable.” The API returned 404 for foreign attempts, exercise results, requests to save a connection comparison, and edits to a foreign review entry. |
+| AI-103 release 3 planned coaching | Both accounts enrolled in the same release, submitted different assessments and booked a coaching block. Each followed the supporting link in their own study plan to the original finding. The foreign enrollment bookmark was denied. A foreign question under an owned attempt showed an unavailable finding. Reads with a foreign attempt under an owned enrollment and attempts to finish a foreign block through either enrollment returned 404. |
+
+A read-only SQLite digest covered both accounts’ stored learner rows before and after each journey, including drafts, attempts, plan entries and coach blocks. Both comparisons matched. The existing CKA session-to-enrollment lookup and portable parent and child ownership checks passed the tested paths.
+
+### Local verification
+
+- `npm run test:e2e -- --build beta-learner-isolation.spec.ts beta-invitation.spec.ts beta-revocation.spec.ts` passed the production build and seven Chromium cases. The two new cases ran on desktop. The existing invitation and revocation journeys also ran on emulated Pixel 7.
+- `env -u CLOUDFORGE_TEST_DATABASE_URL PYTHONPATH=services/api .venv/bin/python -m pytest -q services/api/tests/{test_beta_access,test_beta_revocation,test_cka_enrollment_scope,test_practice_reviews,test_enrollment_plan}.py` passed 33 tests. The same environment with `-o addopts= -q services/api/tests/{test_ai103_coach,test_connection_comparisons}.py` passed 18 more. Both SQLite runs reported the existing Starlette TestClient deprecation warning.
+- `node_modules/.bin/tsc --noEmit --target ES2022 --module esnext --moduleResolution bundler --skipLibCheck --strict tests/e2e/beta-learner-isolation.spec.ts tests/e2e/beta-invitation.spec.ts` passed. `git diff --cached --check` passed.
+
+Remaining gaps in this two-account rehearsal include note and export links, Terraform-specific saved activities beyond the existing attempt checks, and running the new scenarios on PostgreSQL. The rehearsal used synthetic SQLite databases on loopback.
+
 ## Durable private beta learner revocation
 
 November 30, 2026. The beta host operator can run `revoke-beta-learner` and enter the invited learner's email. The schema 32 transaction persists the revocation timestamp, removes all of that learner's sessions, and clears the invitation digest. Repeating revocation preserves the timestamp. The original owner, learner identity, enrollments, drafts, grades, dates, and bookmarks retain their stored records. The command works with invitations disabled. Password sign-in and protected requests enforce the saved state across service restarts. [Operator instructions](README.md#revoke-the-beta-learners-access)
