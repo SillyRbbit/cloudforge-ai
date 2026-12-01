@@ -5,6 +5,7 @@ December 1, 2026. On a beta-enabled installation the operator issues a recovery 
 - The targeted SQLite API, migration, backup inventory and backup recovery run passed 73 tests. The PostgreSQL dump/restore case passed in a separate run against two empty databases on disposable PostgreSQL 16.
 - The recovery, revocation and invitation API suites passed 17 tests on disposable PostgreSQL 16. Tests exercised expired and replaced codes, throttling, revoked-account denial, concurrent replay, and rejection of a learner write waiting on a reset. The SQLite and PostgreSQL cases compared saved learning tables across reset with a submitted assessment, a saved answer and a practical run present.
 - The SQLite schema 32 → 33 comparison matched 46 original tables and the certification inventory accepted the new schema.
+- The preflight regression tests the next schema beyond the application version. Both readers accepted synthetic schema 33 and rejected schema 34. The full package check passed all 15 tests and `git diff --check` passed.
 - `npm run contracts` reproduced the committed contracts. `npm run typecheck` and `npm run test:e2e -- --build beta-recovery.spec.ts beta-invitation.spec.ts beta-revocation.spec.ts` passed. The seven production Chromium checks covered terminal-issued codes, successful fresh login, rejection of the previous session, and resumption of the same saved attempt on desktop and emulated mobile, plus invitation and revocation regressions.
 
 ## Durable private beta learner revocation
