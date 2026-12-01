@@ -49,6 +49,12 @@ function dateLabel(value: string | null) {
   return new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" }).format(new Date(value));
 }
 
+function focusIfUnchanged(target: HTMLElement | null, origin: Element | null) {
+  // Keep a control the learner has already focused on the new view reachable.
+  const active = document.activeElement;
+  if (active === origin || active === document.body) target?.focus({ preventScroll: true });
+}
+
 export default function Home() {
   const [session, setSession] = useState<Session | null>(null);
   const [inviteMode, setInviteMode] = useState(false);
@@ -710,10 +716,7 @@ export default function Home() {
       const origin = document.activeElement;
       navigationFocusFrame.current = window.requestAnimationFrame(() => {
         navigationFocusFrame.current = null;
-        // Keep a control the learner has already focused on the new view reachable.
-        if (document.activeElement === origin || document.activeElement === document.body) {
-          mainRef.current?.focus({ preventScroll: true });
-        }
+        focusIfUnchanged(mainRef.current, origin);
       });
       window.scrollTo({ top: 0 });
     }
@@ -938,8 +941,9 @@ export default function Home() {
   }
 
   function changeQuestion(index: number) {
+    const origin = document.activeElement;
     setQuestionIndex(index);
-    window.requestAnimationFrame(() => questionHeadingRef.current?.focus({ preventScroll: true }));
+    window.requestAnimationFrame(() => focusIfUnchanged(questionHeadingRef.current, origin));
   }
 
   const noticeElement = notice && <div className={`notice ${notice.error ? "error" : "success"}`} role={notice.error ? "alert" : "status"}>{notice.text}</div>;

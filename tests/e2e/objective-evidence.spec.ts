@@ -1,3 +1,4 @@
+import { holdAnimationFrames } from './animation-frame';
 import { openCkaSection } from './course-menu';
 import { devices, type Page } from '@playwright/test';
 import { fixtureSql, learnerState } from './learner-database';
@@ -48,28 +49,14 @@ for (const device of ['desktop', 'emulated Pixel 7'] as const) {
       const { read, save } = account(page, url);
       await setupOwner(page, url);
       // Let a keyboard user reach a link before the route's scheduled focus runs.
-      await page.evaluate(() => {
-        const requestFrame = window.requestAnimationFrame;
-        const pending: FrameRequestCallback[] = [];
-        window.requestAnimationFrame = (callback) => {
-          if (location.hash !== '#objectives') return requestFrame.call(window, callback);
-          return -pending.push(callback);
-        };
-        window.addEventListener('release-objective-map-frame', () => {
-          window.requestAnimationFrame = requestFrame;
-          for (const callback of pending) requestFrame.call(window, callback);
-        }, { once: true });
-      });
+      const releaseFocusFrame = await holdAnimationFrames(page, '#objectives');
       await openCkaSection(page, 'Objective map');
       for (const id of [network, storage, 'troubleshooting-05']) {
         await expect(page.getByTestId('objective-evidence-' + id)).toHaveAccessibleName('View objective evidence');
       }
       const evidenceLink = page.getByTestId('objective-evidence-' + network);
       await evidenceLink.focus();
-      await page.evaluate(() => new Promise<void>(resolve => {
-        window.dispatchEvent(new Event('release-objective-map-frame'));
-        window.requestAnimationFrame(() => resolve());
-      }));
+      await releaseFocusFrame();
       await expect(evidenceLink).toBeFocused();
       await page.keyboard.press('Enter');
       await expect(region(page).getByRole('heading', { name: 'Remaining scope' })).toBeVisible();

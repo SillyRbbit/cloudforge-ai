@@ -1,3 +1,4 @@
+import { holdAnimationFrames } from './animation-frame';
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { expect, test } from './coach-fixture';
@@ -123,9 +124,14 @@ for (const width of [1440, 320, 390]) {
         if (card.is_cka) {
           await expect(page).toHaveURL(u => u.hash.endsWith('/' + retry.id));
           const number = retry.questions.indexOf(retryQuestion) + 1;
+          const releaseFocusFrame = await holdAnimationFrames(page, new URL(page.url()).hash);
           await page.getByRole('button', { name: 'Go to question ' + number + ', unanswered', exact: true }).press('Enter');
+          const answer = page.getByRole('radio', { name: correction, exact: true });
+          await answer.focus();
+          await releaseFocusFrame();
+          await expect(answer).toBeFocused();
           const saved = page.waitForResponse(r => r.request().method() === 'PUT' && r.url().includes('/responses/'));
-          await page.getByRole('radio', { name: correction, exact: true }).press('Space');
+          await page.keyboard.press('Space');
           expect((await saved).ok()).toBe(true);
           if (number !== retry.total) await page.getByRole('button', { name: 'Go to question ' + retry.total + ', unanswered', exact: true }).press('Enter');
           await page.getByRole('button', { name: 'Submit answers', exact: true }).press('Enter');
