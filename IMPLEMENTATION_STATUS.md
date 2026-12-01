@@ -1,3 +1,27 @@
+## Admin Center usability verification
+
+December 1, 2026. The owner can reach Admin Center beside the CloudForge brand on small screens using the existing draft-leaving guard. The overview lists enrollment-ready releases first, follows them with active releases that have eligibility issues, and puts inactive revisions and their guides in a collapsed Release history disclosure. At widths up to 900 px the Access and Certification releases panels stack.
+
+Four disposable production Playwright workflows passed at 320, 375, 768 and 1440 px. Each covered keyboard navigation, Enter/Space history toggling, signed-out and beta denial, the invitation expiry warning, importing a timestamped diagnostics report, registry failure, and learner-state comparison with an active assessment and practical run. Three focused SQLite API tests and frontend type checking passed.
+
+Before-and-after Chromium screenshots at 320, 375, 390, 768 and 1440 px used the same disposable owner and registry. Hit testing confirmed the owner entry was initially off-screen at all three phone widths before the change and fully visible afterward. The typical owner email occupied one line at 768 px. A separate synthetic active release outside the supported revision range appeared after all three enrollment-ready releases with its status, operator guide and attention item visible while history was closed. Playwright supplied the visual checks because the Computer Use helper could not start.
+
+### Local pull request checks
+
+- `npm run contracts` reproduced the staged OpenAPI and TypeScript files byte for byte. `npm run typecheck` and `npm run build` passed.
+- `PYTHONPATH=services/api .venv/bin/python -m pytest -o addopts='' -q services/api/tests/test_admin_center.py services/api/tests/test_api.py services/api/tests/test_beta_access.py services/api/tests/test_beta_revocation.py services/api/tests/test_enrolled_courses.py` passed the focused API suite.
+- `npm run test:e2e -- --build admin-center.spec.ts beta-invitation.spec.ts beta-revocation.spec.ts doctor-report-viewer.spec.ts` passed 13 production Chromium tests. The Admin Center cases assert the signed-out redirect, browser response caching policy, and single-line owner email at 768 px in addition to the usability checks above.
+- `npm run test:api -- -o addopts=''` passed 948 tests in the clean checkout. Thirteen loopback-dependent fixtures failed under the sandbox and all passed when rerun with `PYTHONPATH=services/api .venv/bin/python -m pytest -o addopts='' -q --lf --lfnf=none services/api/tests` and loopback access. The PostgreSQL dump/restore integration case was skipped.
+- `python3 -m unittest discover -s tests/ci`, `node --test tests/ci/e2e-isolation.test.mjs`, `npm run content:validate`, `npm run test:packages`, `npm run test:live-lab`, and `npm run test:content-upgrade` passed. The CI-pinned kubectl client and offline Kustomize render of `labs/cka-local/reporting` also passed with `KUBECONFIG=/dev/null`.
+
+## Owner Admin Center
+
+December 1, 2026. The installation owner can open **Admin Center** from the learning workspace or visit `/admin` directly. The page reads the current access and invitation state, published revisions, active defaults and enrollment eligibility. Needs attention flags outstanding invitations within one hour of expiry, expired invitations, pending invitations while beta access is disabled, and release availability problems. The existing doctor report viewer displays imported observations with their reported timestamp. The [invitation runbook](README.md#invite-a-second-learner-locally) and [revocation runbook](README.md#revoke-the-beta-learners-access) describe terminal operations and recovery limits.
+
+The server-rendered page forwards the session cookie to the configured API. The read-only overview authorizes the installation owner before reading admin data. No schema migration is required.
+
+Verification passed 35 targeted SQLite API tests across the admin, beta invitation, revocation, enrollment and core API suites. Four production Chromium checks passed, including Admin Center at 1440 px and 390 px and desktop/mobile revocation regressions. The Admin Center checks exercised signed-out and beta direct navigation, API denial, owner navigation, an expiring invitation, a deliberately unreadable registry, and keyboard access to a timestamped synthetic doctor report. Learner-table digests matched before and after viewing and refreshing with an active assessment and a saved practical lab run. All browser tests used disposable installations on loopback. OpenAPI and TypeScript contracts were regenerated, frontend type checking passed, and the production frontend built successfully. Pytest emitted the existing Starlette TestClient deprecation warning.
+
 ## Durable private beta learner revocation
 
 November 30, 2026. The beta host operator can run `revoke-beta-learner` and enter the invited learner's email. The schema 32 transaction persists the revocation timestamp, removes all of that learner's sessions, and clears the invitation digest. Repeating revocation preserves the timestamp. The original owner, learner identity, enrollments, drafts, grades, dates, and bookmarks retain their stored records. The command works with invitations disabled. Password sign-in and protected requests enforce the saved state across service restarts. [Operator instructions](README.md#revoke-the-beta-learners-access)

@@ -24,7 +24,7 @@ from . import service_practice, policy_practice, storage_practice, practical_coa
 from .enrollment_scope import cka_edition_filter
 from .exercise_registry import COACH_EXERCISE_IDS, GRADERS, load_exercises
 from .catalog import CURRICULUM, DEFAULT_LESSON_ID, LESSONS, LESSON_BY_ID, get_pack, historical_lesson_title, objective_projection, snapshot_questions, answer_is_correct
-from . import beta_access, mock_exam
+from . import admin_center, beta_access, mock_exam
 from .database import SCHEMA_VERSION, lock_owner, make_engine, write_session
 from .models import Enrollment, CourseFinal, PolicyConnectionComparison, CoachBlock, CoachSession, FollowupReview, OutageReview, ExerciseDraft, ExerciseResult, Attempt, AuthSession, Completion, IdempotencyRecord, LoginLimit, SchemaVersion, StudyPlan, User, SelectorNote, NoteSuggestionDismissal, ServiceCaseProgress, NotePractice, NotePracticeResult
 from .planning import generate_entries, plan_view
@@ -138,6 +138,7 @@ def session_view(db, record, *, beta_enabled):
     setup_required = db.scalar(select(User.id).limit(1)) is None
     return {
         "user": {"id": user.id, "email": user.email, "display_name": user.display_name,
+                 "installation_owner": user.owner_slot == 1 or None,
                  "beta_learner": beta_access.is_beta_learner(db, user.id) or None} if user else None,
         "csrf_token": record.csrf_token,
         "setup_required": setup_required,
@@ -325,6 +326,7 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
     def request_cka_operator_enrollment(db, request, *, mutate=False):
         return request_cka_enrollment(db, request, mutate=mutate, operator=True)
 
+    admin_center.register(api, session_from_request, APIError, lambda: now(), iso)
     mock_exam.register(api, request_cka_operator_enrollment, APIError)
 
     def coach_transaction():

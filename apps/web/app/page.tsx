@@ -1,5 +1,6 @@
 "use client";
 
+import { Brand } from "../components/brand";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { ApiError, request } from "../lib/api";
 import type { Attempt, Lesson, Progress, Session, LessonCatalog, LessonSummary, ObjectiveMap, StudyPlan, StudyPlanResponse, PracticeHistory, PracticeHistoryItem } from "../lib/types";
@@ -46,10 +47,6 @@ function Icon({ name }: { name: "dashboard" | "lesson" | "practice" | "arrow" | 
     check: <path d="m5 12 4 4L19 6" />,
   };
   return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">{paths[name]}</svg>;
-}
-
-function Brand() {
-  return <div className="brand"><span className="brand-mark" aria-hidden="true">C</span><span>CloudForge <em>AI LEARNING WORKSPACE</em></span></div>;
 }
 
 function dateLabel(value: string | null) {
@@ -964,11 +961,13 @@ export default function Home() {
       }).catch(() => setSwitchError("The save could not be confirmed. Stay here to review your draft."))
         .finally(() => setSwitchSaving(false));
     }} />;
+  const adminLink = session.user.installation_owner && <a className="text-button" href="/admin"
+    onClick={event => { if (!allowLeavingDraft()) event.preventDefault(); }}>Admin Center</a>;
   const operatorLabs = !session.user.beta_learner;
   if (enrollmentRoute) return <CourseDraftContext.Provider value={courseDraftSave}>
     <div className="cert-shell">
       {skipLink}
-      <header className="cert-topbar"><Brand /><div className="user-menu">{enrollmentRoute !== "agenda" && <a className="text-button" href={studyAgendaHref}>Study agenda</a>}<span className="user-name">{session.user.display_name}</span>
+      <header className="cert-topbar"><Brand /><div className="user-menu">{adminLink}{enrollmentRoute !== "agenda" && <a className="text-button" href={studyAgendaHref}>Study agenda</a>}<span className="user-name">{session.user.display_name}</span>
         <button className="text-button" onClick={()=>void logout()} disabled={!!busy}>Sign out</button></div></header>
       <main id="main-content" tabIndex={-1} ref={mainRef} className="cert-main">
         {noticeElement}<CertificationPanel key={typeof enrollmentRoute === "string" ? enrollmentRoute : JSON.stringify(enrollmentRoute)}
@@ -979,7 +978,7 @@ export default function Home() {
     {switchPrompt}
     {skipLink}
     <aside className="sidebar">
-      <Brand />
+      <header className="sidebar-heading"><Brand />{adminLink}</header>
       <p className="eyebrow nav-caption">LEARNING</p>
       <nav aria-label="Main navigation">{([['dashboard', 'Dashboard'], ['course', 'CKA course'], ['lessons', 'Lessons'], ['practice', 'Practice'], ['history', 'History'], ['objectives', 'Objective map'], ['plan', 'Study plan'], ['notes', 'My notes']] as const).filter(([key]) => key !== "course" || courseAvailable).map(([key, label]) => <button key={key} className={`nav-item ${view === key || (key === "lessons" && view === "lesson") || (key === "history" && view === "review") ? "active" : ""}`} aria-current={view === key || (key === "lessons" && view === "lesson") || (key === "history" && view === "review") ? "page" : undefined} disabled={!!busy} onClick={() => navigate(key)}><Icon name={key === "course" || key === "lessons" ? "lesson" : key} />{label}</button>)}</nav>
       <div className="sidebar-footer"><span className="badge"><span className="status-dot" /> Personal edition</span><p>A steady learning rhythm.<br />A foundation to build on.</p><span className="version">CLOUDFORGE / 0.3</span></div>
