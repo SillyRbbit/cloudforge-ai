@@ -1,3 +1,19 @@
+## Private beta restore and revocation on PostgreSQL
+
+December 1, 2026. A disposable PostgreSQL 16.14 installation used separate sessions for a synthetic owner and a terminal-invited beta learner. Each saved an AI-103 revision 3 result and draft. The archived API verified its database identity before serving the restored copy on loopback. [Operator steps and checks](docs/BACKUP_RECOVERY.md#rehearse-a-backup-that-predates-a-beta-revocation)
+
+| Step | Observed result |
+| --- | --- |
+| Backup and restore | The source revocation happened after backup verification. The separate destination restored the older invitation state and beta session. All four attempts retained their original enrollment ownership and saved rows. |
+| Start with beta paused | The archived API returned 401 for both protected beta record links using the pre-backup session and returned 401 for a fresh beta sign-in. |
+| Reapply and restart | The archived terminal command persisted the revocation and removed the beta session while beta was disabled. With beta enabled after restart, both beta access paths still returned 401. A fresh owner sign-in reopened the original result and draft. Both learners' persisted rows retained their answers, grades, revisions, and deadlines. |
+
+- `.venv/bin/python -m scripts.rehearse_beta_postgres_restore` passed all stages on PostgreSQL 16.14.
+- `.venv/bin/python -m pytest -o addopts= -q tests/recovery/test_postgres_rehearsal.py -k 'not postgres_browser'` passed 11 tests. A fault case made the destination command report success without replaying the revocation. The rehearsal detected the missing database change and exited before enabling beta. The existing Chromium recovery case was deselected.
+- `.venv/bin/python -m scripts.rehearse_recovery` passed the existing SQLite 3.43.1 API rehearsal. `git diff --check` passed.
+
+The operator must replay access decisions that postdate the backup. The rehearsal covers the beta session and a fresh owner login at the API boundary. Browser rendering, installation-wide session reconciliation, and recovery-code behavior remain separate checks.
+
 ## Durable private beta learner revocation
 
 November 30, 2026. The beta host operator can run `revoke-beta-learner` and enter the invited learner's email. The schema 32 transaction persists the revocation timestamp, removes all of that learner's sessions, and clears the invitation digest. Repeating revocation preserves the timestamp. The original owner, learner identity, enrollments, drafts, grades, dates, and bookmarks retain their stored records. The command works with invitations disabled. Password sign-in and protected requests enforce the saved state across service restarts. [Operator instructions](README.md#revoke-the-beta-learners-access)

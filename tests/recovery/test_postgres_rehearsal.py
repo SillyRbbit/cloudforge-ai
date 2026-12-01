@@ -11,6 +11,7 @@ from urllib.parse import urlsplit
 
 import pytest
 
+from scripts import rehearse_beta_postgres_restore as beta_rehearsal
 from scripts import recovery_postgres as postgres
 from scripts import rehearse_recovery as rehearsal
 
@@ -213,3 +214,50 @@ def test_interrupt_during_container_creation(tmp_path, witness, monkeypatch, cap
     assert capsys.readouterr().err.strip() == "Interrupted PostgreSQL rehearsal"
     assert len(created) == 1
     assert_clean(witness, created[0], tmp_path)
+
+
+@pytest.mark.parametrize("skip_replay", [False, True], ids=["reapply", "missing-revocation"])
+def test_beta_postgres_restore_requires_revocation_before_reopening(tmp_path, witness, monkeypatch, capsys, skip_replay):
+    scratch = tmp_path / "scratch"
+    scratch.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(scratch))
+    restore = postgres.Server.restore
+    api = rehearsal.api
+    operator = beta_rehearsal.operator
+    server = None
+    restored_flags = []
+
+    def remember(resource, dump):
+        nonlocal server
+        server = resource
+        restore(resource, dump)
+
+    @contextmanager
+    def observe(app, env):
+        if app != rehearsal.ROOT:
+            assert env["PGDATABASE"] == server.target
+            restored_flags.append(env["CLOUDFORGE_BETA_INVITES"])
+        with api(app, env) as client:
+            yield client
+
+    def optionally_skip(app, env, action, email):
+        if skip_replay and app != rehearsal.ROOT and action == "revoke-beta-learner":
+            # A command that exits successfully without persisting the revocation
+            # must not let the rehearsal turn beta back on.
+            return "Beta access revoked."
+        return operator(app, env, action, email)
+
+    monkeypatch.setattr(postgres.Server, "restore", remember)
+    monkeypatch.setattr(rehearsal, "api", observe)
+    monkeypatch.setattr(beta_rehearsal, "operator", optionally_skip)
+    assert beta_rehearsal.main() == (1 if skip_replay else 0)
+    assert restored_flags == (["false"] if skip_replay else ["false", "true"])
+    output = capsys.readouterr()
+    assert "PASS Restored API with beta disabled denies the restored session and a fresh sign-in" in output.out
+    if skip_replay:
+        assert output.err == "FAIL Reapply the revocation with beta disabled and confirm session removal\n"
+    else:
+        assert output.err == ""
+        assert "PASS With beta re-enabled, old and fresh beta access stay closed and owner links reopen" in output.out
+    assert server.password not in output.out + output.err
+    assert_clean(witness, server.container, scratch)

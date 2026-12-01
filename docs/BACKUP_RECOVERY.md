@@ -66,6 +66,39 @@ Run the PostgreSQL regression suite with the command below. To run its database-
 .venv/bin/python -m pytest -q tests/recovery/test_postgres_rehearsal.py
 ```
 
+### Rehearse a backup that predates a beta revocation
+
+From the repository root, run the synthetic PostgreSQL rehearsal with the same local Docker, cached image and Python prerequisites as above.
+
+```sh
+.venv/bin/python -m scripts.rehearse_beta_postgres_restore
+```
+
+The command creates a synthetic owner and a terminal-invited beta learner. It saves a submitted result and an active draft for each in AI-103 revision 3, verifies a real backup, and then revokes the learner on the source. Next it restores the older dump and package registry and retires the disposable source database. The archived API checks that its engine is connected to the destination before serving requests.
+
+For an operator restore, select the destination database and restored registry, and start with `CLOUDFORGE_BETA_INVITES=false`. While paused, verify that beta sign-in and a protected request from the saved beta session return 401. The pause keeps that session in the database. Reconcile access decisions made after the backup before reopening beta. For a later revocation, leave beta disabled and run the following against the restored destination from a checkout of the recorded application commit:
+
+```sh
+CLOUDFORGE_BETA_INVITES=false PYTHONPATH=services/api .venv/bin/python -m cloudforge revoke-beta-learner
+```
+
+Enter the learner's exact email at the prompt. A newly replayed revocation reports **Beta access revoked.** With libpq still pointed at the destination, confirm the query returns one row with three true values before restarting with beta enabled.
+
+```sh
+psql --no-password -X -v ON_ERROR_STOP=1 <<'SQL'
+SELECT i.revoked_at IS NOT NULL AS revoked,
+       i.code_hash IS NULL AS invitation_cleared,
+       NOT EXISTS (SELECT 1 FROM auth_sessions s
+                   WHERE s.user_id = i.redeemed_user_id) AS beta_sessions_removed
+FROM beta_invitation i
+WHERE i.id = 1 AND i.redeemed_user_id IS NOT NULL;
+SQL
+```
+
+After the restart, the same saved beta session and a fresh beta sign-in must still return 401. The owner signs in afresh and reopens the original result and draft links. The rehearsal also compares both learners' PostgreSQL attempt rows and enrollment ownership before and after the replay, including saved answers, grades, revisions, and deadlines.
+
+Reconciliation is an operator step. Keep a private record of later access decisions and replay them on the destination. The revocation command records the time of the replay on that installation.
+
 ## What the bundle preserves
 
 The learner snapshot includes all tables: account credentials and sessions, enrollment pins, saved drafts, frozen private assessment forms, grades, assistance and exposure records, deadlines, study dates, coach sessions and exact result IDs. The registry snapshot includes staged content, private grading blobs, reviews, released versions and activation defaults. The Git archive contains the committed application, built-in CKA releases and their source assets, dependency locks and runbooks. Historical assessment release pins are checked as well as current enrollments.
