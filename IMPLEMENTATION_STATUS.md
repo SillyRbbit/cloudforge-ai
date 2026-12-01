@@ -1,3 +1,9 @@
+## Private beta backup and restore rehearsal
+
+December 1, 2026. The synthetic SQLite rehearsal uses the real invitation, backup, restore and operator revocation commands on disposable loopback installations. The owner and beta learner each save a submitted CKA result and a distinct exercise draft. The backup predates revocation. The restored copy preserves both accounts and their original work. While beta access is disabled it refuses the restored session cookie and fresh beta sign-in. Reapplying the revocation removes the stored learner session before enabling beta access. The learner remains denied and the owner signs in and reopens the original work. [Rehearsal and operator runbook](docs/PRIVATE_BETA_RESTORE_REHEARSAL.md)
+
+`.venv/bin/python -m scripts.rehearse_beta_restore` passed all seven stages. The focused API run passed 27 tests across beta restore, existing SQLite recovery, beta revocation, and backup inventory. Fault injection confirmed that a no-op revocation leaves the restored API paused and that changed attempt ownership stops the rehearsal. The rehearsal uses no live learner data. Restored password recovery codes are a separate check after PR #141 lands.
+
 ## Durable private beta learner revocation
 
 November 30, 2026. The beta host operator can run `revoke-beta-learner` and enter the invited learner's email. The schema 32 transaction persists the revocation timestamp, removes all of that learner's sessions, and clears the invitation digest. Repeating revocation preserves the timestamp. The original owner, learner identity, enrollments, drafts, grades, dates, and bookmarks retain their stored records. The command works with invitations disabled. Password sign-in and protected requests enforce the saved state across service restarts. [Operator instructions](README.md#revoke-the-beta-learners-access)
