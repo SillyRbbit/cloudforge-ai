@@ -202,6 +202,16 @@ def test_unsafe_archives_are_rejected_even_with_matching_checksums(app, client, 
 def test_runtime_changes_and_missing_database_fail_without_creating_sources(app, client, tmp_path):
     root = tmp_path / "source"
     subprocess.run(["git", "clone", "--quiet", "--no-hardlinks", str(ROOT), str(root)], check=True)
+    # Switching from dev to a production build regenerates this declaration.
+    # Back up the committed runtime, then check that a real edit is still refused.
+    declaration = "apps/web/next-env.d.ts"
+    (root / declaration).write_text('import "./.next/types/routes.d.ts";\n')
+    built = tmp_path / "built"
+    recovery.create_bundle(built, app_root=root, sqlite_path=Path(app.state.engine.url.database),
+                           writers_stopped=True)
+    with tarfile.open(built / "application.tar") as archive:
+        assert declaration not in archive.getnames()
+
     (root / "services/api/cloudforge/config.py").write_text("unfinished runtime edit\n")
     with pytest.raises(recovery.RecoveryError, match="runtime"):
         recovery.create_bundle(tmp_path / "dirty", app_root=root,

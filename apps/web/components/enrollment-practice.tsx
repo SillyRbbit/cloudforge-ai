@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useRef, useState } from "react";
+import { ReviewLessonLink, useRestoreQuestion } from "./question-review";
 import { request } from "../lib/api";
 import { isTerraformPracticePackage } from "../lib/certification-library";
 import { TerraformResultExercises } from "./terraform-exercise-disclosure";
@@ -10,11 +11,17 @@ import { criterionEvidencePath } from "./criterion-evidence";
 import { CriterionPractice, type CriterionPhase } from "./criterion-practice";
 import { useCourseDraftSave } from "../lib/course-switch";
 import { useSavedMutation, useSavedRecord } from "../lib/use-saved-record";
-import type { AI103CoachView, EnrollmentAttempt } from "../lib/types";
+import type { AI103CoachView, EnrollmentAttempt, EnrollmentProgress } from "../lib/types";
 
 type Props = {
   root: string; path: string; csrf: string; courseTitle: string; coachPath?: string;
-  selectedQuestion?: string; finding?: string; criterionPhase?: CriterionPhase; checkNumber?: number;
+  attemptNumber?: number; selectedQuestion?: string; finding?: string; criterionPhase?: CriterionPhase; checkNumber?: number;
+  studyNavigation?: {
+    nextLessonFor: (lessonId: string) => EnrollmentProgress["lessons"][number] | undefined;
+    openLesson: (lessonId: string) => void;
+    pending: boolean;
+    error: string;
+  };
   onSessionError: (error: unknown) => Promise<boolean>; onDirty: (dirty: boolean) => void;
 };
 type Question = EnrollmentAttempt["questions"][number];
@@ -50,16 +57,17 @@ function findingLabel(selected: boolean, supported: boolean, hasEvidence: boolea
   return selected ? "Extra selection" : "Correctly left unselected";
 }
 
-function PracticeQuestion({ root, terraformPractice, question, review, value, disabled, change, criterionHref, findingHref }: {
-  root: string; terraformPractice?: boolean;
+function PracticeQuestion({ root, terraformPractice, question, number, parentLesson, review, value, disabled, change, criterionHref, findingHref }: {
+  root: string; terraformPractice?: boolean; number: number; parentLesson: {id:string; title:string};
   question: Question; review?: Review; value: Selection | null; disabled: boolean;
   change: (value: Selection) => void; criterionHref?: string; findingHref?: string;
 }) {
   const multi = "selected_option_ids" in question;
   const hasEvidence = multi && !!question.source_passage && !!question.ai_reply;
   const selected = Array.isArray(value) ? value : [];
-  return <fieldset className="cert-question">
-    <legend>{question.prompt}</legend>
+  const materials = review?.review_lessons?.length ? review.review_lessons : [parentLesson];
+  return <fieldset className="cert-question" id={"review-question-" + question.id} tabIndex={review ? -1 : undefined}>
+    <legend>{review && <span className="path-number" aria-hidden="true">{String(number).padStart(2, "0")} </span>}{question.prompt}</legend>
     {multi && <>
       {hasEvidence && <dl className="claim-evidence">
         <div><dt>Source passage</dt><dd>{question.source_passage}</dd></div>
@@ -87,11 +95,11 @@ function PracticeQuestion({ root, terraformPractice, question, review, value, di
     {review?.review_lessons?.length && <p><strong>{review.correct ? "Criterion met · 1 / 1" : "Revisit this criterion · 0 / 1"}</strong></p>}
     {review && "correct_option_id" in review && <p><strong>{review.correct ? "Correct." : "Correct answer: " +
       (question.options.find(o => o.id === review.correct_option_id)?.text ?? review.correct_option_id) + "."}</strong> <span>{review.explanation}</span></p>}
-    {review && !review.correct && review.review_lessons?.map((lesson, index, lessons) => {
-      const exercise = terraformPractice && lessons.findIndex(target => target.id === lesson.id) === index
+    {review && !review.correct && materials.map((lesson, index, lessons) => {
+      const exercise = terraformPractice && !!review.review_lessons?.length && lessons.findIndex(target => target.id === lesson.id) === index
         && terraformExercise(lesson.id);
       return <Fragment key={lesson.id + "/" + index}>
-        <p><a href={root + "/lessons/" + encodeURIComponent(lesson.id)}>Review {lesson.title}</a></p>
+        <p><ReviewLessonLink href={root + "/lessons/" + encodeURIComponent(lesson.id)} question={question.id} number={number}>Review {lesson.title}</ReviewLessonLink></p>
         {exercise && <>
           <p className="small-note">Optional, unscored practice on this lesson’s broader topic.</p>
           {exercise}
@@ -133,6 +141,7 @@ export function EnrollmentPractice(props: Props) {
 function AssessmentFinding({ attempt, finding, root }: { attempt: EnrollmentAttempt; finding: string; root: string }) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { heading.current?.focus({ preventScroll: true }); }, []);
+  useRestoreQuestion(attempt.id);
   const question = attempt.questions.find(q => q.id === finding);
   const review = attempt.review?.find(r => r.item_id === finding);
   const resultHref = root + "/attempts/" + encodeURIComponent(attempt.id);
@@ -143,7 +152,7 @@ function AssessmentFinding({ attempt, finding, root }: { attempt: EnrollmentAtte
     <div className="page-heading"><div><p className="eyebrow">{attempt.lesson_title} · Release {attempt.pack_revision}</p>
       <h1 ref={heading} tabIndex={-1}>Saved assessment finding</h1></div></div>
     <p>{review.correct ? "Correct" : "Missed"} · Submitted assessment {attempt.score} / {attempt.total}</p>
-    <PracticeQuestion root={root} question={question} review={review} value={savedSelection(question)} disabled change={() => {}} />
+    <PracticeQuestion root={root} question={question} number={attempt.questions.indexOf(question) + 1} parentLesson={{id:attempt.lesson_id,title:attempt.lesson_title}} review={review} value={savedSelection(question)} disabled change={() => {}} />
     <nav aria-label="Assessment finding actions" className="button-row"><a href={resultHref}>Open full submitted result</a>
       {returnHref && <a href={returnHref}>Return to selected criterion</a>}
       {hasCriterionPractice(attempt, review) && <a className="button secondary"
@@ -165,15 +174,28 @@ function RecommendedNextActivity({ root, coachPath, onSessionError }: Pick<Props
   </nav>;
 }
 
-function PracticeEditor({ root, path, csrf, selectedQuestion, onDirty, onSessionError, courseTitle, coachPath, initial, reload }: Props & { initial: EnrollmentAttempt; reload: () => void }) {
+function PracticeEditor({ root, path, csrf, attemptNumber, selectedQuestion, onDirty, onSessionError, courseTitle, coachPath, studyNavigation, initial, reload }: Props & { initial: EnrollmentAttempt; reload: () => void }) {
   const [attempt, setAttempt] = useState(initial);
   const [edits, setEdits] = useState<Record<string, Selection>>({});
   const [status, setStatus] = useState("");
   const mutation = useSavedMutation(onSessionError);
   const dirty = Object.keys(edits).length > 0;
   const active = attempt.status === "in_progress";
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { heading.current?.focus({ preventScroll: true }); }, [attempt.id]);
+  useRestoreQuestion(attempt.id);
+  const wasActive = useRef(active);
+  const navigation = isTerraformPracticePackage(attempt.pack_id, attempt.pack_revision) ? studyNavigation : undefined;
+  const nextLesson = navigation?.nextLessonFor(attempt.lesson_id);
   const selected = selectedQuestion ? attempt.questions.find(q => q.id === selectedQuestion) : undefined;
   const returnHref = selected && selectedCriterionPath(root, attempt, selected);
+  useEffect(() => {
+    if (wasActive.current && !active) {
+      heading.current?.scrollIntoView({ block: "start" });
+      heading.current?.focus({ preventScroll: true });
+    }
+    wasActive.current = active;
+  }, [active]);
   useEffect(() => {
     onDirty(dirty);
     if (!dirty) return;
@@ -215,13 +237,23 @@ function PracticeEditor({ root, path, csrf, selectedQuestion, onDirty, onSession
   }
   useCourseDraftSave(dirty && active && !mutation.pending && !mutation.conflict ? () => save(false) : null);
   return <section aria-label="Course practice"><div className="page-heading"><div><p className="eyebrow">{courseTitle} · {attempt.lesson_title} · Release {attempt.pack_revision}</p>
-    <h1>{active ? "Knowledge practice" : "Practice result"}</h1></div></div>
+    <h1 ref={heading} tabIndex={-1}>{active ? "Knowledge practice" : "Practice result"}</h1></div></div>
     {active ? <p>Deadline <time dateTime={attempt.deadline_at}>{new Date(attempt.deadline_at).toLocaleString()}</time></p>
-      : <div className="course-start">
-        <h2>{attempt.score} / {attempt.total}</h2>
-        <p>{attempt.status === "expired" ? "Time expired" : "Submitted"} · Knowledge check</p>
+      : <div className="course-start"><h2>{attempt.score} / {attempt.total}</h2><p>{attempt.status === "expired" ? "Time expired" : "Submitted"} · Knowledge check{attemptNumber && ` · Attempt ${attemptNumber}`} · Started <time dateTime={attempt.started_at}>{new Date(attempt.started_at).toLocaleString()}</time></p>
         {coachPath && attempt.pack_revision === 3 && attempt.status === "submitted" &&
           <RecommendedNextActivity root={root} coachPath={coachPath} onSessionError={onSessionError} />}
+        {!navigation && <a href={root + "/lessons/" + encodeURIComponent(attempt.lesson_id)}>Review or retry this activity</a>}
+        {navigation && <>
+          <nav aria-label="Practice result actions" className="button-row">
+            {nextLesson
+              ? <button type="button" className="button primary" disabled={navigation.pending} onClick={() => navigation.openLesson(nextLesson.id)}>
+                  Continue to {nextLesson.title}
+                </button>
+              : <a className="button primary" href={root + "/completion"}>Open my Terraform study record</a>}
+            <a href={root + "/lessons/" + encodeURIComponent(attempt.lesson_id)}>Review or retry this activity</a>
+          </nav>
+          {navigation.error && <p role="alert" className="notice error">{navigation.error}</p>}
+        </>}
       </div>}
     {selected && returnHref && <nav className="button-row" aria-label="Selected criterion">
       {attempt.status === "submitted" && <a href={root + "/attempts/" + encodeURIComponent(attempt.id) + "/findings/" + encodeURIComponent(selected.id)}>Open my scored finding</a>}
@@ -232,12 +264,12 @@ function PracticeEditor({ root, path, csrf, selectedQuestion, onDirty, onSession
       <p><a className="button secondary" href={root + "/attempts/" + encodeURIComponent(attempt.id) + "/coach"}>Coach me from my claim-practice result</a></p>}
     <LinkedFoundryReviews sources={attempt.foundry_claim_sources ?? []} courseRoot={root} />
     {attempt.review?.some(row => row.review_lessons?.length) && <h2>Scored criteria</h2>}
-    {attempt.questions.map(question => {
+    {attempt.questions.map((question, index) => {
       const review = attempt.review?.find(r => r.item_id === question.id);
       const findingHref = hasReleasedCriteria(attempt) && attempt.status === "submitted" && review
         ? root + "/attempts/" + encodeURIComponent(attempt.id) + "/findings/" + encodeURIComponent(question.id) : undefined;
       return <PracticeQuestion terraformPractice={attempt.status === "submitted" && isTerraformPracticePackage(attempt.pack_id, attempt.pack_revision)}
-        root={root} findingHref={findingHref} key={question.id} question={question} review={review}
+        root={root} number={index + 1} parentLesson={{id:attempt.lesson_id,title:attempt.lesson_title}} findingHref={findingHref} key={question.id} question={question} review={review}
         criterionHref={findingHref && hasCriterionPractice(attempt, review) ? findingHref + "/criterion-practice/immediate" : undefined}
         value={edits[question.id] ?? savedSelection(question)} disabled={!active || mutation.pending || mutation.conflict}
         change={value => change(question, value)} />;

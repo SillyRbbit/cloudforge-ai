@@ -3300,6 +3300,201 @@
         "title": "CriterionReviewSummary",
         "type": "object"
       },
+      "DashboardCourse": {
+        "properties": {
+          "attempts": {
+            "items": {
+              "$ref": "#/components/schemas/EnrollmentAttemptSummary"
+            },
+            "title": "Attempts",
+            "type": "array"
+          },
+          "course": {
+            "$ref": "#/components/schemas/CertificationCard"
+          },
+          "latest_final": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DashboardFinal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lessons": {
+            "items": {
+              "$ref": "#/components/schemas/EnrolledLessonSummary"
+            },
+            "title": "Lessons",
+            "type": "array"
+          },
+          "lessons_completed": {
+            "title": "Lessons Completed",
+            "type": "integer"
+          },
+          "position_saved": {
+            "title": "Position Saved",
+            "type": "boolean"
+          },
+          "resume": {
+            "$ref": "#/components/schemas/EnrollmentResume"
+          },
+          "review_topics": {
+            "items": {
+              "$ref": "#/components/schemas/DashboardTopic"
+            },
+            "title": "Review Topics",
+            "type": "array"
+          },
+          "server_now": {
+            "title": "Server Now",
+            "type": "string"
+          },
+          "study_path": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Study Path",
+            "type": "array"
+          }
+        },
+        "required": [
+          "course",
+          "lessons",
+          "lessons_completed",
+          "attempts",
+          "resume",
+          "server_now",
+          "latest_final",
+          "position_saved",
+          "review_topics"
+        ],
+        "title": "DashboardCourse",
+        "type": "object"
+      },
+      "DashboardFinal": {
+        "properties": {
+          "capstone_passed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capstone Passed"
+          },
+          "form_id": {
+            "title": "Form Id",
+            "type": "string"
+          },
+          "form_revision": {
+            "title": "Form Revision",
+            "type": "integer"
+          },
+          "fresh": {
+            "title": "Fresh",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "passed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Passed"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "status": {
+            "enum": [
+              "in_progress",
+              "submitted"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "form_id",
+          "form_revision",
+          "fresh",
+          "score",
+          "total",
+          "capstone_passed",
+          "passed",
+          "number"
+        ],
+        "title": "DashboardFinal",
+        "type": "object"
+      },
+      "DashboardTopic": {
+        "properties": {
+          "attempt_id": {
+            "title": "Attempt Id",
+            "type": "string"
+          },
+          "lesson_id": {
+            "title": "Lesson Id",
+            "type": "string"
+          },
+          "objectives": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Objectives",
+            "type": "array"
+          },
+          "review_lessons": {
+            "items": {
+              "$ref": "#/components/schemas/LessonReference"
+            },
+            "title": "Review Lessons",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "objectives",
+          "attempt_id",
+          "lesson_id",
+          "title",
+          "review_lessons"
+        ],
+        "title": "DashboardTopic",
+        "type": "object"
+      },
       "DelayedClaimReviewSummary": {
         "properties": {
           "attempt_id": {
@@ -13294,6 +13489,16 @@
               "title": "Attempt Id",
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "projected",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Projected",
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -14145,6 +14350,16 @@
               ],
               "title": "Session Id"
             }
+          },
+          {
+            "in": "query",
+            "name": "projected",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Projected",
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -14276,6 +14491,16 @@
             "schema": {
               "title": "Block Id",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "projected",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Projected",
+              "type": "boolean"
             }
           }
         ],
@@ -14892,6 +15117,28 @@
           }
         },
         "summary": "Save Course Position"
+      }
+    },
+    "/v1/dashboard/courses": {
+      "get": {
+        "operationId": "dashboard_courses_v1_dashboard_courses_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DashboardCourse"
+                  },
+                  "title": "Response Dashboard Courses V1 Dashboard Courses Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Dashboard Courses"
       }
     },
     "/v1/dashboard/scheduled-reviews": {
@@ -17786,6 +18033,18 @@
     "/v1/lessons": {
       "get": {
         "operationId": "catalog_v1_lessons_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "projected",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Projected",
+              "type": "boolean"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -17796,6 +18055,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "Catalog"
@@ -18870,6 +19139,18 @@
     "/v1/objectives": {
       "get": {
         "operationId": "objectives_v1_objectives_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "projected",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Projected",
+              "type": "boolean"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -18880,6 +19161,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "Objectives"
@@ -19249,6 +19540,18 @@
     "/v1/practice-history": {
       "get": {
         "operationId": "practice_history_v1_practice_history_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "projected",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Projected",
+              "type": "boolean"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -19259,6 +19562,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "Practice History"
@@ -19267,6 +19580,18 @@
     "/v1/progress": {
       "get": {
         "operationId": "progress_v1_progress_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "projected",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Projected",
+              "type": "boolean"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -19277,6 +19602,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "Progress"
