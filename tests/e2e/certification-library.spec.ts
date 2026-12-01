@@ -68,6 +68,17 @@ for (const mobile of [false, true]) {
         }
         await expect(page.getByRole('article')).toHaveCount(6);
         await expect(page.getByRole('status')).toHaveText('6 of 6 certifications');
+        const dashboardLink = page.getByRole('link', { name: 'CloudForge dashboard', exact: true });
+        if (mobile) await dashboardLink.locator('.brand-mark').tap();
+        else await dashboardLink.press('Enter');
+        await expect(page).toHaveURL(coachApp.url + '/#dashboard');
+        await expect(page.getByRole('heading', { name: /^Keep building,/ })).toBeVisible();
+        const navigation = page.getByRole('navigation', { name: 'Main navigation' });
+        const catalog = page.getByRole('link', { name: 'Certification catalog', exact: true });
+        await expect(catalog).toHaveCount(1);
+        await expect(navigation.locator(':scope > *').nth(1)).toHaveText('Certification catalog');
+        await expect(navigation.getByRole('link', { name: 'Certification catalog', exact: true })).toBeInViewport();
+        await catalog.click();
         await expect(article(page, cka.title).getByText('Enrolled', { exact: true })).toBeVisible();
         await expect(article(page, ai.title).getByText('Available', { exact: true })).toBeVisible();
         await article(page, ai.title).getByText('Lab requirements', { exact: true }).click();
@@ -111,6 +122,9 @@ for (const mobile of [false, true]) {
         await page.getByRole('button', { name: 'Clear search' }).click();
         await page.getByRole('button', { name: 'HashiCorp', exact: true }).click();
         await expect(page.getByRole('article')).toContainText('004');
+        await expect(page.getByRole('article')).toContainText('Inactive here');
+        await expect(page.getByRole('link', { name: 'Course and activation guide' })).toBeVisible();
+        await expect(page.getByRole('article').getByRole('button', { name: 'Enroll' })).toHaveCount(0);
         await page.getByRole('button', { name: 'All providers', exact: true }).click();
         expect(requests).toEqual([]);
         const unchanged = await read('/attempts/' + attempt.id);

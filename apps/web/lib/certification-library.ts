@@ -11,21 +11,21 @@ export type SetupGuide = {
   runbooks: { label: string; href: string }[];
 };
 export type LabRequirements = { summary: string[]; coursework: string; practical: string; gpu: string; setup?: SetupGuide };
-export type PlannedCourse = {
-  vendor: string; certification: string; title: string; exam: string; icon: CourseIcon; source: string;
+export type LibraryPlaceholder = {
+  vendor: string; certification: string; title: string; exam: string; icon: CourseIcon; source: string; activationGuide?: string;
 };
 
 export const providers: Record<string, string> = {
   cncf: "CNCF", microsoft: "Microsoft", aws: "Amazon Web Services", hashicorp: "HashiCorp",
 };
 
-export const plannedCourses: readonly PlannedCourse[] = [
+export const coursePlaceholders: readonly LibraryPlaceholder[] = [
   { vendor: "microsoft", certification: "az-401", title: "Microsoft Certified: Agentic DevOps Engineer Expert (beta)",
     exam: "AZ-401", icon: "devops", source: "https://learn.microsoft.com/en-us/credentials/certifications/agentic-devops-engineer-expert/" },
   { vendor: "aws", certification: "saa-c03", title: "AWS Certified Solutions Architect – Associate",
     exam: "SAA-C03", icon: "cloud", source: "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-associate-03.html" },
   { vendor: "hashicorp", certification: "terraform-associate", title: "HashiCorp Certified: Terraform Associate (004)",
-    exam: "004", icon: "terraform", source: "https://docs.hashicorp.com/certifications/terraform-associate" },
+    exam: "004", icon: "terraform", activationGuide: "https://github.com/SillyRbbit/cloudforge-ai/blob/d78c7991c693aaeb715bb677f234f5873bdfe22b/docs/TERRAFORM_COURSE.md", source: "https://docs.hashicorp.com/certifications/terraform-associate" },
   { vendor: "cncf", certification: "cks", title: "Certified Kubernetes Security Specialist",
     exam: "CKS", icon: "security", source: "https://training.linuxfoundation.org/certification/certified-kubernetes-security-specialist/" },
 ];
@@ -183,8 +183,8 @@ export function coursePresentation(course: CertificationCard): { exam: string; i
   return { exam: course.certification_id.toUpperCase(), icon: "book", labs: unspecifiedLabs };
 }
 
-export function remainingPlanned(courses: CertificationCard[]): readonly PlannedCourse[] {
-  return plannedCourses.filter(planned => !courses.some(course =>
+export function remainingPlaceholders(courses: CertificationCard[]): readonly LibraryPlaceholder[] {
+  return coursePlaceholders.filter(planned => !courses.some(course =>
     course.vendor_id === planned.vendor && course.certification_id === planned.certification));
 }
 

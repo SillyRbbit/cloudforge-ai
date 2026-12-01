@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { devices, type Page } from '@playwright/test';
-import type { CertificationCard, CertificationCatalog } from '../../apps/web/lib/types';
+import type { CertificationCard, CertificationCatalog, DashboardCourse } from '../../apps/web/lib/types';
 import { expect, test } from './coach-fixture';
 import { account, setupOwner } from './learner-fixture';
 
@@ -128,7 +128,20 @@ for (const mobile of [false, true]) {
           const learnerRecords = [{ base: '', ...(await recordAttempt(learnerAccount, '', ckaLesson, 1, false)) }];
           await learnerAccount.save('put', '/study-plan', { start_date: betaDate, weekly_minutes: 120, revision: null });
           for (const course of portable) {
-            const base = await enroll(learnerAccount, learnerCatalog.courses.find(c => c.certification_id === course.certification)!);
+            const card = learnerCatalog.courses.find(c => c.certification_id === course.certification)!;
+            await learner.getByRole('navigation', { name: 'Main navigation' })
+              .getByRole('link', { name: 'Certification catalog', exact: true }).click();
+            await expect(learner.getByRole('heading', { name: 'CloudForge Certification Library' })).toBeVisible();
+            await learner.getByRole('searchbox', { name: 'Search certifications' }).fill(card.certification_id === 'ai-103' ? 'AI-103' : 'Terraform');
+            const courseCard = learner.getByRole('article', { name: card.title, exact: true });
+            await expect(courseCard).toBeVisible();
+            const enrolling = learner.waitForResponse(response =>
+              new URL(response.url()).pathname === '/api/v1/enrollments' && response.request().method() === 'POST');
+            await courseCard.getByRole('button', { name: 'Enroll', exact: true }).click();
+            const enrolled = await enrolling;
+            expect(enrolled.ok()).toBe(true);
+            const base = '/enrollments/' + (await enrolled.json()).enrollment_id;
+            await expect(learner.getByRole('heading', { name: card.title, level: 1, exact: true })).toBeVisible();
             expect((await learnerAccount.read(base + '/progress')).attempts).toEqual([]);
             await learnerAccount.save('put', base + '/study-plan', { lesson_id: course.lesson, scheduled_date: betaDate, revision: 0 });
             learnerRecords.push({ base, ...(await recordAttempt(learnerAccount, base, course.check, 1, false)) });
@@ -148,6 +161,11 @@ for (const mobile of [false, true]) {
             }
             expect(retained(await ownerAccount.read(ownerRecord.path))).toEqual(retained(ownerRecord.attempt));
             expect(retained(await learnerAccount.read(learnerRecord.path))).toEqual(retained(learnerRecord.attempt));
+          }
+          for (const [signedInAccount, ownRecords] of [[ownerAccount, ownerRecords], [learnerAccount, learnerRecords]] as const) {
+            const dashboard: DashboardCourse[] = await signedInAccount.read('/dashboard/courses');
+            expect(dashboard.flatMap(course => course.attempts.map(attempt => attempt.id)).sort())
+              .toEqual(ownRecords.map(record => record.attempt.id).sort());
           }
           expect((await ownerAccount.read('/study-plan')).plan.start_date).toBe(ownerDate);
           expect((await learnerAccount.read('/study-plan')).plan.start_date).toBe(betaDate);
