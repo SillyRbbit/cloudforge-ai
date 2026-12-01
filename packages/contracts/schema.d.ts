@@ -106,6 +106,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/auth/beta-recovery/redeem": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Redeem Beta Recovery */
+        post: operations["redeem_beta_recovery_v1_auth_beta_recovery_redeem_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/login": {
         parameters: {
             query?: never;
@@ -5747,6 +5764,15 @@ export interface components {
             /** Password */
             password: string;
         };
+        /** RedeemBetaRecovery */
+        RedeemBetaRecovery: {
+            /** Code */
+            code: string;
+            /** Email */
+            email: string;
+            /** Password */
+            password: string;
+        };
         /** RequestCaseHint */
         RequestCaseHint: {
             /** Exercise Revision */
@@ -6322,6 +6348,37 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["RedeemBetaInvitation"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    redeem_beta_recovery_v1_auth_beta_recovery_redeem_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RedeemBetaRecovery"];
             };
         };
         responses: {
