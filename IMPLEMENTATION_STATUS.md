@@ -1,3 +1,19 @@
+## Private beta isolation for selector notes and criterion JSON exports
+
+December 1, 2026. A [two-account browser regression](tests/e2e/beta-note-export.spec.ts) uses the production frontend, a disposable loopback SQLite installation, a synthetic owner and a terminal-invited beta learner in separate Chromium sessions. Both accounts saved a CKA Service-selector note and submitted the same AI-103 release 3 vision assessment. Distinct private note text, record IDs and criterion outcomes identify each learner’s work.
+
+- **CKA notes.** Each learner reopened their own note at `/#notes/{note_id}`, edited it and reloaded the saved text. Their note list contained only their own note. In both directions the foreign bookmark showed the missing-note message. Direct GET and PATCH requests to `/v1/notes/{note_id}` returned the ordinary 404 response, including when the edit supplied the note’s current revision. Both complete note records matched their saved versions after each denial.
+- **AI-103 exports.** Each learner opened the criterion export bookmark, previewed the JSON and downloaded the attachment. The downloaded bytes matched the visible preview. Parsing each file confirmed its own attempt, question, assessment score and criterion outcome. Neither file contained the peer’s private note text, note ID, source result ID, enrollment ID, attempt ID or selected question ID.
+- **Mixed selections.** Under the caller’s own enrollment, the preview and download endpoints rejected an owned attempt paired with the peer’s question, the reverse combination and the peer’s complete selection. All returned 404 with `criterion_export_unavailable` and no attachment header. Download requests carried a valid token from the caller’s own preview. A read-only database digest matched before and after the two-account checks.
+
+### Verification
+
+- `npm run test:e2e -- --build beta-note-export.spec.ts ai103-criterion-export.spec.ts service-case.spec.ts --grep 'invited learner and owner|downloads the chosen finding|save to my notes reopens'` passed the production build and five Chromium cases. The new two-account case ran on desktop. Existing note and delayed-check export cases also passed on emulated mobile.
+- `env -u CLOUDFORGE_TEST_DATABASE_URL PYTHONPATH=services/api .venv/bin/python -m pytest -o addopts= -q services/api/tests/test_beta_access.py services/api/tests/test_selector_notes.py services/api/tests/test_criterion_export.py` passed 23 tests with the existing Starlette TestClient deprecation warning.
+- `node_modules/.bin/tsc --noEmit --target ES2022 --module esnext --moduleResolution bundler --skipLibCheck --strict tests/e2e/beta-note-export.spec.ts` and `git diff --cached --check` passed.
+
+This rehearsal covers selector notes and single-finding AI-103 JSON exports on SQLite. Two-account delayed-check exports, other export formats and PostgreSQL remain outside its coverage. The tested ownership checks passed without a runtime change.
+
 ## Durable private beta learner revocation
 
 November 30, 2026. The beta host operator can run `revoke-beta-learner` and enter the invited learner's email. The schema 32 transaction persists the revocation timestamp, removes all of that learner's sessions, and clears the invitation digest. Repeating revocation preserves the timestamp. The original owner, learner identity, enrollments, drafts, grades, dates, and bookmarks retain their stored records. The command works with invitations disabled. Password sign-in and protected requests enforce the saved state across service restarts. [Operator instructions](README.md#revoke-the-beta-learners-access)
