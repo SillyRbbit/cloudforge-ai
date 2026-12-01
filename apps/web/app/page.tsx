@@ -827,10 +827,19 @@ export default function Home() {
         setNotice({ text: "Your learner account is ready. Sign in with the password you just chose.", error: false });
         return;
       }
-      const next = await request<Session>(setup ? "/auth/setup" : "/auth/login", {
-        method: "POST", csrf: sessionRef.current.csrf_token,
-        body: { email: fields.get("email"), password: fields.get("password"), ...(setup ? { display_name: fields.get("display_name") } : {}) },
-      });
+      const body = { email: fields.get("email"), password: fields.get("password"), ...(setup ? { display_name: fields.get("display_name") } : {}) };
+      const submit = (csrf: string) => request<Session>(setup ? "/auth/setup" : "/auth/login", { method: "POST", csrf, body });
+      let next: Session;
+      try {
+        next = await submit(sessionRef.current.csrf_token);
+      } catch (error) {
+        if (setup || !(error instanceof ApiError) || error.code !== "csrf_rejected") throw error;
+        // A late session response can replace the anonymous cookie after sign-out.
+        const refreshed = await request<Session>("/auth/session");
+        if (refreshed.user || refreshed.setup_required || !refreshed.csrf_token) throw error;
+        acceptSession(refreshed);
+        next = await submit(refreshed.csrf_token);
+      }
       acceptSession(next);
       const currentEpoch = ++epoch.current;
       await loadLearning(undefined, currentEpoch);

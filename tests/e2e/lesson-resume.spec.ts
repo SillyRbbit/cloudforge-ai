@@ -35,8 +35,13 @@ for (const width of [1440, 768, 390]) {
     await page.getByRole('article', {name:'Certified Kubernetes Administrator',exact:true}).getByRole('link', {name:'Course overview'}).press('Enter');
     await button('Sign out').press('Enter');
     await page.getByLabel('Email', {exact:true}).fill('coach@cloudforge.test');
+    if (width === 1440) {
+      // Reproduce a cookie rotation after the page received its sign-out CSRF token.
+      expect(await account(page, url).save('post', '/auth/logout', {})).toMatchObject({ user: null });
+    }
     await page.getByLabel('Password', {exact:true}).fill('Local-coach-fixture-only!');
     await button('Sign in').press('Enter');
+    await expect(page.getByRole('button', { name: 'Sign out', exact: true })).toBeVisible();
     await page.getByRole('region', {name:'Continue learning'}).getByRole('link', {name:'Resume practice'}).press('Enter');
     await expect(radio).toBeChecked();
     await expect(page.locator('main time').first()).toHaveAttribute('datetime', attempt.deadline_at);
