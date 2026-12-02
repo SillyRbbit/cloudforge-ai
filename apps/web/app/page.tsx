@@ -1,6 +1,9 @@
 "use client";
 
+import { Brand } from "../components/brand";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { ReturnToQuestion } from "../components/question-review";
+import { CkaNavigation, Icon } from "../components/workspace-navigation";
 import { ApiError, request } from "../lib/api";
 import type { Attempt, Lesson, Progress, Session, LessonCatalog, LessonSummary, ObjectiveMap, StudyPlan, StudyPlanResponse, PracticeHistory, PracticeHistoryItem } from "../lib/types";
 import { SnapshotEntry } from "../components/cka-snapshot";
@@ -8,6 +11,8 @@ import { LessonLibrary, ObjectiveMapPanel, StudyPlanPanel, safeSourceUrl, calend
 import { ObjectiveEvidencePanel, evidenceRoute, evidenceHash, hasObjectiveEvidence } from "../components/objective-evidence";
 import { PracticeHistoryPanel, SavedResultPanel } from "../components/history";
 
+import { LearnerDashboard, type ReturnActivity } from "../components/learner-dashboard";
+import { EnrollmentNavigation, EnrollmentRecords } from "../components/certifications";
 import { CertificationPanel, catalogHref, courseLocation } from "../components/certifications";
 import { studyAgendaHref } from "../components/study-agenda";
 import { CourseDraftContext, SwitchDialog, type SaveCourseDraft } from "../lib/course-switch";
@@ -33,33 +38,20 @@ type CourseRoute = { courseFinalId: string };
 type View = "cka-mock" | "live-practical" | "rollout-lab" | "pod-lab" | "storage-lab" | "live-lab" | "overlay" | "course" | "notes" | "dashboard" | "lessons" | "lesson" | "practice" | "objectives" | "plan" | "history" | "review" | "exercise" | "coach" | "coach-review" | "checkpoint" | "coach-block";
 type Notice = { text: string; error: boolean } | null;
 
-function Icon({ name }: { name: "dashboard" | "lesson" | "practice" | "arrow" | "check" | "objectives" | "plan" | "history" | "notes" }) {
-  const paths = {
-    dashboard: <><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></>,
-    lesson: <><path d="M12 5C9 3 5 3 2 4v15c3-1 7-1 10 1 3-2 7-2 10-1V4c-3-1-7-1-10 1Z" /><path d="M12 5v15" /></>,
-    practice: <><rect x="5" y="4" width="14" height="18" rx="2" /><path d="M9 4V2h6v2M9 10h6M9 14h6M9 18h3" /></>,
-    objectives: <><path d="M4 5h16M4 12h16M4 19h16" /><circle cx="8" cy="5" r="2" /><circle cx="16" cy="12" r="2" /><circle cx="10" cy="19" r="2" /></>,
-    plan: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M7 2v6M17 2v6M3 11h18m-13 5h3m4 0h2" /></>,
-    notes: <><rect x="5" y="3" width="14" height="18" rx="2" /><path d="M9 3v18m3-13h4m-4 4h4" /></>,
-    history: <><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v6l4 2" /></>,
-    arrow: <path d="M4 12h16m-6-6 6 6-6 6" />,
-    check: <path d="m5 12 4 4L19 6" />,
-  };
-  return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">{paths[name]}</svg>;
-}
-
-function Brand() {
-  return <div className="brand"><span className="brand-mark" aria-hidden="true">C</span><span>CloudForge <em>AI LEARNING WORKSPACE</em></span></div>;
-}
-
 function dateLabel(value: string | null) {
   if (!value) return "Not yet completed";
   return new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" }).format(new Date(value));
 }
 
+function focusIfUnchanged(target: HTMLElement | null, origin: Element | null) {
+  // Keep a control the learner has already focused on the new view reachable.
+  const active = document.activeElement;
+  if (active === origin || active === document.body) target?.focus({ preventScroll: true });
+}
+
 export default function Home() {
   const [session, setSession] = useState<Session | null>(null);
-  const [inviteMode, setInviteMode] = useState(false);
+  const [authMode, setAuthMode] = useState<"account" | "invitation" | "recovery">("account");
   const sessionRef = useRef<Session | null>(null);
   const [loading, setLoading] = useState(true);
   const [lesson, setLesson] = useState<Lesson | null>(null);
@@ -125,7 +117,43 @@ export default function Home() {
   const mainRef = useRef<HTMLElement>(null);
   const questionHeadingRef = useRef<HTMLHeadingElement>(null);
 
+  const [returnActivity, setReturnActivity] = useState<ReturnActivity | null>(null);
+
+  const [selectedEnrollment, setSelectedEnrollment] = useState<string | null>(null);
+  const rememberEnrollment = useCallback((id: string) => {
+    const owner = sessionRef.current?.user?.id;
+    if (!owner) return;
+    setSelectedEnrollment(id);
+    try { sessionStorage.setItem("cloudforge-sidebar-" + owner, id); }
+    catch { /* Keep the selection for this visit when tab storage is unavailable. */ }
+  }, []);
+
+  const sharedHome = view === "dashboard" && !enrollmentRoute && !evidenceId && !policyPracticeRoute;
+  const nativeCoursePage = !enrollmentRoute && !sharedHome;
+  const signedInOwner = session?.user?.id;
+  useEffect(() => {
+    if (nativeCoursePage && signedInOwner && !loading) rememberEnrollment(signedInOwner);
+  }, [nativeCoursePage, signedInOwner, loading, rememberEnrollment]);
+
   const acceptSession = useCallback((next: Session) => {
+    if (sessionRef.current?.user?.id !== next.user?.id) {
+      let previous: ReturnActivity | null = null;
+      let selected: string | null = null;
+      try {
+        if (next.user) selected = sessionStorage.getItem("cloudforge-sidebar-" + next.user.id);
+        const saved = next.user && JSON.parse(sessionStorage.getItem("cloudforge-return-" + next.user.id) ?? "null");
+        if (saved && typeof saved.href === "string" && typeof saved.title === "string" && typeof saved.course === "string") {
+          const url = new URL(saved.href, window.location.origin);
+          if (url.origin === window.location.origin && url.pathname === "/" && url.hash) {
+            previous = {...saved, href: url.href};
+            const priorRoute = courseLocation(url.hash, url.search);
+            if (!selected && priorRoute && typeof priorRoute === "object") selected = priorRoute.id;
+          }
+        }
+      } catch { /* Navigation still works without browser storage. */ }
+      setReturnActivity(previous);
+      setSelectedEnrollment(selected);
+    }
     sessionRef.current = next;
     setSession(next);
   }, []);
@@ -144,17 +172,21 @@ export default function Home() {
   const loadLearning = useCallback(async (signal?: AbortSignal, expectedEpoch?: number) => {
     // Other workspace reads settle overdue attempts. Opening evidence only reads the projection.
     if (evidenceRoute(window.location.hash) || readPolicyPracticeRoute(window.location.hash) || courseLocation(window.location.hash, window.location.search)) return;
+    const hash = window.location.hash;
+    const home = !hash || hash === "#dashboard";
+    const projecting = !hash.startsWith("#practice");
+    const projection = projecting ? "?projected=true" : "";
     const [nextCatalog, nextProgress, nextObjectives, nextPlan, nextHistory] = await Promise.all([
-      request<LessonCatalog>("/lessons", { signal }), request<Progress>("/progress", { signal }),
-      request<ObjectiveMap>("/objectives", { signal }), request<StudyPlanResponse>("/study-plan", { signal }),
-      request<PracticeHistory>("/practice-history", { signal }),
+      request<LessonCatalog>("/lessons" + projection, { signal }), request<Progress>("/progress" + projection, { signal }),
+      request<ObjectiveMap>("/objectives" + projection, { signal }), request<StudyPlanResponse>("/study-plan", { signal }),
+      request<PracticeHistory>("/practice-history" + projection, { signal }),
     ]);
-    const coachMarker = new URLSearchParams(window.location.search).get("coach");
-    const blockMarker = new URLSearchParams(window.location.search).get("block");
+    const coachMarker = !home && new URLSearchParams(window.location.search).get("coach");
+    const blockMarker = !home && new URLSearchParams(window.location.search).get("block");
     const blockId = window.location.hash.startsWith("#coach-block/") ? window.location.hash.slice(13) : blockMarker;
     let savedBlock: CoachBlock | null = null;
     if (blockId) {
-      try { savedBlock = await request<CoachBlock>(`/coach/blocks/${encodeURIComponent(blockId)}`, { signal }); }
+      try { savedBlock = await request<CoachBlock>(`/coach/blocks/${encodeURIComponent(blockId)}` + (requestedArchive.current ? "?projected=true" : ""), { signal }); }
       catch (error) { if (!(error instanceof ApiError && error.status === 404)) throw error; }
     }
     const restoreCoachPage = window.location.hash === "#coach";
@@ -162,7 +194,7 @@ export default function Home() {
     if (restoreCoachPage || coachMarker) {
       const path = coachMarker ? `/coach?session_id=${encodeURIComponent(coachMarker)}` : "/coach?scope=dashboard";
       try {
-        savedCoach = (await request<CoachResponse>(path, { signal })).session;
+        savedCoach = (await request<CoachResponse>(path + (requestedArchive.current ? "&projected=true" : ""), { signal })).session;
       } catch (error) {
         if (!(error instanceof ApiError && error.status === 404)) throw error;
       }
@@ -188,7 +220,7 @@ export default function Home() {
     if (plannedPractice && !attemptId) nextAttempt = null;
     if (attemptId) {
       try {
-        const found = await request<Attempt>(`/attempts/${encodeURIComponent(attemptId)}`, { signal });
+        const found = await request<Attempt>(`/attempts/${encodeURIComponent(attemptId)}` + projection, { signal });
         if (found.lesson_id === selected.id) nextAttempt = found;
       } catch (error) { if (!(error instanceof ApiError && error.status === 404)) throw error; }
     }
@@ -198,7 +230,7 @@ export default function Home() {
     let restoredArchive: Attempt | null = null;
     if (requestedArchive.current) {
       try {
-        const found = await request<Attempt>(`/attempts/${encodeURIComponent(requestedArchive.current)}`, { signal });
+        const found = await request<Attempt>(`/attempts/${encodeURIComponent(requestedArchive.current)}` + projection, { signal });
         if (found.status !== "in_progress") restoredArchive = found;
       } catch (error) { if (!(error instanceof ApiError && error.status === 404)) throw error; }
     }
@@ -348,6 +380,24 @@ export default function Home() {
         window.history.replaceState(null, "", event.oldURL);
         return;
       }
+      if (route === "dashboard" || route === "certifications") {
+        const previous = new URL(event.oldURL);
+        const oldCourse = courseLocation(previous.hash, previous.search);
+        const title = mainRef.current?.querySelector("h1")?.textContent;
+        // Keep the exact page the learner left, including CKA lab and coach context.
+        if (title && previous.hash && previous.hash !== "#dashboard" && previous.hash !== catalogHref) {
+          const course = oldCourse && typeof oldCourse === "object"
+            ? document.querySelector(".course-nav-name")?.textContent : "Certified Kubernetes Administrator";
+          if (course && sessionRef.current?.user) {
+            const activity = { href: previous.pathname + previous.search + previous.hash, title, course };
+            setReturnActivity(activity);
+            try { sessionStorage.setItem("cloudforge-return-" + sessionRef.current.user.id, JSON.stringify(activity)); }
+            catch { /* Keep the in-memory return link when tab storage is unavailable. */ }
+          }
+        }
+        window.history.replaceState(null, "", window.location.pathname + hash);
+        setReturnObjective(null);
+      }
       controller.abort();
       controller = new AbortController();
       selectionEpoch.current += 1;
@@ -399,7 +449,7 @@ export default function Home() {
     const ticket = ++selectionEpoch.current;
     try {
       const inCourse = (view === "course" || courseLinked) && !fromCoach && !fromBlock;
-      if (inCourse) await request("/course/resume", { method: "PUT", csrf: sessionRef.current?.csrf_token,
+      if (!fromCoach && !fromBlock) await request("/course/resume", { method: "PUT", csrf: sessionRef.current?.csrf_token,
         body: { kind: practice ? "practice" : "lesson", lesson_id: lessonId } });
       const nextLesson = await request<Lesson>(`/lessons/${encodeURIComponent(lessonId)}`);
       const summary = catalog.find((item) => item.id === lessonId);
@@ -436,7 +486,7 @@ export default function Home() {
     busyRef.current = true; setBusy("history"); setNotice(null);
     const ticket = ++selectionEpoch.current;
     try {
-      const saved = await request<Attempt>(`/attempts/${encodeURIComponent(attemptId)}`);
+      const saved = await request<Attempt>(`/attempts/${encodeURIComponent(attemptId)}?projected=true`);
       if (ticket !== selectionEpoch.current) return;
       if (saved.status === "in_progress") throw new Error("This practice is still in progress. Resume it from Practice before opening its saved result.");
       // Archived results never replace the selected lesson, active attempt, timer, or attempt cache.
@@ -537,13 +587,13 @@ export default function Home() {
     ? Math.max(0, Math.ceil((Date.parse(attempt.deadline_at) - (clock + serverOffset.current)) / 1000)) : 0;
 
   useEffect(() => {
-    if (evidenceRoute(window.location.hash) || !attempt || attempt.status !== "in_progress" || remainingSeconds > 0 || busy) return;
+    if (view !== "practice" || courseLocation(window.location.hash, window.location.search) || !attempt || attempt.status !== "in_progress" || remainingSeconds > 0 || busy) return;
     if (expiryCheck.current === attempt.id) return;
     expiryCheck.current = attempt.id;
     void refreshAttempt();
     // The deadline comes from the server. A failed expiry check remains recoverable via Refresh saved answers.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [attempt, remainingSeconds, busy]);
+  }, [attempt, remainingSeconds, busy, view]);
 
   function openExercise(id: string, resultId: string | null = null) {
     navigate("exercise", undefined, { id, resultId });
@@ -657,9 +707,10 @@ export default function Home() {
     window.history.replaceState(null, "", url);
     setNotice(null);
     if (!targetPlanEntry && !(practiceNote?.destination && "podId" in practiceNote.destination)) {
+      const origin = document.activeElement;
       navigationFocusFrame.current = window.requestAnimationFrame(() => {
-        mainRef.current?.focus({ preventScroll: true });
         navigationFocusFrame.current = null;
+        focusIfUnchanged(mainRef.current, origin);
       });
       window.scrollTo({ top: 0 });
     }
@@ -757,23 +808,34 @@ export default function Home() {
     if (busyRef.current || !sessionRef.current?.csrf_token) return;
     const fields = new FormData(event.currentTarget);
     const setup = sessionRef.current.setup_required;
-    const redeem = inviteMode && sessionRef.current.beta_invites_enabled;
+    const betaAction = sessionRef.current.beta_invites_enabled ? authMode : "account";
     busyRef.current = true; setBusy("auth"); setNotice(null);
     try {
-      if (redeem) {
-        await request<void>("/auth/beta-invitations/redeem", {
+      if (betaAction !== "account") {
+        const invitation = betaAction === "invitation";
+        await request<void>(invitation ? "/auth/beta-invitations/redeem" : "/auth/beta-recovery/redeem", {
           method: "POST", csrf: sessionRef.current.csrf_token,
-          body: { email: fields.get("email"), password: fields.get("password"),
-            display_name: fields.get("display_name"), code: fields.get("code") },
+          body: { email: fields.get("email"), password: fields.get("password"), code: fields.get("code"),
+            ...(invitation ? { display_name: fields.get("display_name") } : {}) },
         });
-        setInviteMode(false);
-        setNotice({ text: "Your learner account is ready. Sign in with the password you just chose.", error: false });
+        setAuthMode("account");
+        setNotice({ text: invitation ? "Your learner account is ready. Sign in with the password you just chose."
+          : "Your password was reset. Sign in with your new password.", error: false });
         return;
       }
-      const next = await request<Session>(setup ? "/auth/setup" : "/auth/login", {
-        method: "POST", csrf: sessionRef.current.csrf_token,
-        body: { email: fields.get("email"), password: fields.get("password"), ...(setup ? { display_name: fields.get("display_name") } : {}) },
-      });
+      const body = { email: fields.get("email"), password: fields.get("password"), ...(setup ? { display_name: fields.get("display_name") } : {}) };
+      const submit = (csrf: string) => request<Session>(setup ? "/auth/setup" : "/auth/login", { method: "POST", csrf, body });
+      let next: Session;
+      try {
+        next = await submit(sessionRef.current.csrf_token);
+      } catch (error) {
+        if (setup || !(error instanceof ApiError) || error.code !== "csrf_rejected") throw error;
+        // A late session response can replace the anonymous cookie after sign-out.
+        const refreshed = await request<Session>("/auth/session");
+        if (refreshed.user || refreshed.setup_required || !refreshed.csrf_token) throw error;
+        acceptSession(refreshed);
+        next = await submit(refreshed.csrf_token);
+      }
       acceptSession(next);
       const currentEpoch = ++epoch.current;
       await loadLearning(undefined, currentEpoch);
@@ -791,6 +853,7 @@ export default function Home() {
     try {
       const next = await request<Session>("/auth/logout", { method: "POST", body: {}, csrf: sessionRef.current?.csrf_token });
       epoch.current += 1; selectionEpoch.current += 1;
+      setLoading(false);
       acceptSession(next); setLesson(null); setProgress(null); setCatalog([]); setObjectives(null); setPlan(null); setPlanConflict(false); setHistory([]); setArchivedAttempt(null); archivedRef.current = null; requestedArchive.current = null; attemptCache.current = {}; acceptAttempt(null);
       setQuestionIndex(0); setOptimistic(null); setNeedsReconcile(false); setCoach(null); setBlock(null); setCoachActivity(false); setCourseLinked(false); setCourseFinalId(null); setView("dashboard");
       setEvidenceId(null); setReturnObjective(null); setMapFocus(null); setEnrollmentRoute(null); setSwitchTo(null);
@@ -883,8 +946,9 @@ export default function Home() {
   }
 
   function changeQuestion(index: number) {
+    const origin = document.activeElement;
     setQuestionIndex(index);
-    window.requestAnimationFrame(() => questionHeadingRef.current?.focus({ preventScroll: true }));
+    window.requestAnimationFrame(() => focusIfUnchanged(questionHeadingRef.current, origin));
   }
 
   const noticeElement = notice && <div className={`notice ${notice.error ? "error" : "success"}`} role={notice.error ? "alert" : "status"}>{notice.text}</div>;
@@ -897,31 +961,39 @@ export default function Home() {
 
   if (loading || (busy === "auth" && session?.user)) return <div className="boot-screen"><Brand /><main id="main-content"><div className="loading-line" aria-hidden="true" /><h1>Opening your workspace</h1><p role="status">Connecting to your saved learning progress…</p></main></div>;
 
-  const redeemInvitation = inviteMode && session?.beta_invites_enabled;
-  const choosePassword = session?.setup_required || redeemInvitation;
+  const betaAction = session?.beta_invites_enabled ? authMode : "account";
+  const redeemInvitation = betaAction === "invitation";
+  const recoverPassword = betaAction === "recovery";
+  const choosePassword = session?.setup_required || betaAction !== "account";
+  function selectAuthMode(mode: typeof authMode) {
+    setNotice(null);
+    setAuthMode(mode);
+  }
   if (!session || !session.user) return <div className="auth-shell">
     {skipLink}
     <aside className="auth-story"><Brand /><div><span className="eyebrow">YOUR PERSONAL CLOUD WORKBENCH</span><h1>Understand it.<br />Put it to practice.</h1><p>A focused place to learn cloud concepts, check your understanding, and keep a record of your progress.</p><div className="auth-path"><span>01 <strong>Learn a concept</strong></span><span>02 <strong>Test your understanding</strong></span><span>03 <strong>See what to revisit</strong></span></div></div><small>CloudForge AI · Personal learning</small></aside>
     <main id="main-content" ref={mainRef} tabIndex={-1} className="auth-main">
       <div className="auth-form-wrap"><span className="badge"><span className="status-dot" /> Personal workspace</span>
-        <h2>{redeemInvitation ? "Redeem your invitation" : session?.setup_required ? "Make this workspace yours." : "Welcome back."}</h2>
-        <p className="muted">{redeemInvitation ? "Use the email and single-use code your operator gave you." :
+        <h2>{recoverPassword ? "Reset your beta password" : redeemInvitation ? "Redeem your invitation" : session?.setup_required ? "Make this workspace yours." : "Welcome back."}</h2>
+        <p className="muted">{betaAction !== "account" ? "Use the email and single-use code your operator gave you." :
           session?.setup_required ? "Create the owner account to begin." : "Sign in to continue your lesson and saved practice."}</p>
         {noticeElement}
-        {session?.csrf_token ? <form key={redeemInvitation ? "invitation" : "account"} onSubmit={authenticate} className="auth-form">
-          {choosePassword && <label>Display name<input name="display_name" autoComplete="name" required maxLength={80} disabled={!!busy} /></label>}
+        {session?.csrf_token ? <form key={betaAction} onSubmit={authenticate} className="auth-form">
+          {(session.setup_required || redeemInvitation) && <label>Display name<input name="display_name" autoComplete="name" required maxLength={80} disabled={!!busy} /></label>}
           <label>Email<input name="email" type="email" autoComplete="username" required maxLength={254} disabled={!!busy} /></label>
-          {redeemInvitation && <label>Invitation code<input name="code" autoComplete="off" spellCheck={false} required maxLength={128} disabled={!!busy} /></label>}
-          <label>Password<input name="password" type="password" autoComplete={choosePassword ? "new-password" : "current-password"} minLength={choosePassword ? 12 : undefined} maxLength={128} required disabled={!!busy} aria-describedby={choosePassword ? "password-help" : undefined} /></label>
+          {betaAction !== "account" && <label>{recoverPassword ? "Recovery code" : "Invitation code"}<input name="code" autoComplete="off" spellCheck={false} required maxLength={128} disabled={!!busy} /></label>}
+          <label>{recoverPassword ? "New password" : "Password"}<input name="password" type="password" autoComplete={choosePassword ? "new-password" : "current-password"} minLength={choosePassword ? 12 : undefined} maxLength={128} required disabled={!!busy} aria-describedby={choosePassword ? "password-help" : undefined} /></label>
           {choosePassword && <p id="password-help" className="field-help">Use 12–128 characters. Keep this password somewhere safe.</p>}
-          <button type="submit" className="button primary full-width" disabled={!!busy}>{busy === "auth" ? (redeemInvitation ? "Redeeming invitation…" : "Opening workspace…") : redeemInvitation ? "Redeem invitation" : session.setup_required ? "Create account" : "Sign in"}<Icon name="arrow" /></button>
-          {session.beta_invites_enabled && <button type="button" className="text-button" disabled={!!busy}
-            onClick={() => { setNotice(null); setInviteMode(!redeemInvitation); }}>
-            {redeemInvitation ? "Back to sign in" : "Use an invitation"}
-          </button>}
+          <button type="submit" className="button primary full-width" disabled={!!busy}>{busy === "auth"
+            ? recoverPassword ? "Resetting password…" : redeemInvitation ? "Redeeming invitation…" : "Opening workspace…"
+            : recoverPassword ? "Reset password" : redeemInvitation ? "Redeem invitation" : session.setup_required ? "Create account" : "Sign in"}<Icon name="arrow" /></button>
+          {session.beta_invites_enabled && (betaAction === "account" ? <>
+            <button type="button" className="text-button" disabled={!!busy} onClick={() => selectAuthMode("invitation")}>Use an invitation</button>
+            <button type="button" className="text-button" disabled={!!busy} onClick={() => selectAuthMode("recovery")}>Use a recovery code</button>
+          </> : <button type="button" className="text-button" disabled={!!busy} onClick={() => selectAuthMode("account")}>Back to sign in</button>)}
         </form> : <button className="button primary" onClick={() => void bootstrap()}>Retry connection</button>}
         {notice?.error && session?.csrf_token && <button className="text-button" disabled={!!busy} onClick={() => void bootstrap()}>Refresh connection</button>}
-        <p className="auth-footnote">Your lessons and results stay in this installation. AI tutoring and hands-on labs are not connected in this release.</p>
+        <p className="auth-footnote">Your lessons and results stay in this installation. Start with a lesson or local practice. Live labs require separate approval from your operator.</p>
       </div>
     </main>
   </div>;
@@ -964,31 +1036,51 @@ export default function Home() {
       }).catch(() => setSwitchError("The save could not be confirmed. Stay here to review your draft."))
         .finally(() => setSwitchSaving(false));
     }} />;
+  const adminLink = session.user.installation_owner && <a className="text-button sidebar-admin-link" href="/admin"
+    onClick={event => { if (!allowLeavingDraft()) event.preventDefault(); }}>Admin Center</a>;
   const operatorLabs = !session.user.beta_learner;
-  if (enrollmentRoute) return <CourseDraftContext.Provider value={courseDraftSave}>
-    <div className="cert-shell">
-      {skipLink}
-      <header className="cert-topbar"><Brand /><div className="user-menu">{enrollmentRoute !== "agenda" && <a className="text-button" href={studyAgendaHref}>Study agenda</a>}<span className="user-name">{session.user.display_name}</span>
+  const rememberedCourseId = enrollmentRoute === "catalog" || (sharedHome && selectedEnrollment !== session.user.id)
+    ? selectedEnrollment : null;
+  const sidebar = <aside className="sidebar">
+    {adminLink ? <header className="sidebar-heading"><Brand dashboard />{adminLink}</header> : <Brand dashboard />}
+    <nav aria-label="Main navigation">
+      <button className={`nav-item ${sharedHome ? "active" : ""}`} aria-current={sharedHome ? "page" : undefined}
+        onClick={() => { window.location.hash = "#dashboard"; }}><Icon name="dashboard" />Dashboard</button>
+      <a className={`nav-item ${enrollmentRoute === "catalog" ? "active" : ""}`} href={catalogHref}
+        aria-current={enrollmentRoute === "catalog" ? "page" : undefined}><Icon name="catalog" />Certification catalog</a>
+    </nav>
+    {enrollmentRoute && typeof enrollmentRoute === "object"
+      ? <EnrollmentNavigation key={JSON.stringify(enrollmentRoute)} page={enrollmentRoute.page} onCourseOpen={rememberEnrollment} />
+      : rememberedCourseId
+        ? <EnrollmentRecords key={rememberedCourseId} id={rememberedCourseId} onSessionError={recoverSession}>
+            <EnrollmentNavigation />
+          </EnrollmentRecords>
+      : !enrollmentRoute && <CkaNavigation key={view} title="Certified Kubernetes Administrator" courseAvailable={courseAvailable}
+          current={view === "lesson" ? "lessons" : view === "review" ? "history" : view} onOpen={navigate} busy={!!busy} />}
+  </aside>;
+  if (enrollmentRoute) {
+    const workspace = (
+    <div className="app-shell">{skipLink}{sidebar}<div className="workspace">
+      <header className="topbar"><span>{enrollmentRoute === "catalog" ? "Certification catalog" : enrollmentRoute === "agenda" ? "Study agenda" : "Course workspace"}</span>
+        <div className="user-menu">{enrollmentRoute !== "agenda" && <a className="text-button" href={studyAgendaHref}>Study agenda</a>}<span className="user-name">{session.user.display_name}</span>
         <button className="text-button" onClick={()=>void logout()} disabled={!!busy}>Sign out</button></div></header>
       <main id="main-content" tabIndex={-1} ref={mainRef} className="cert-main">
         {noticeElement}<CertificationPanel key={typeof enrollmentRoute === "string" ? enrollmentRoute : JSON.stringify(enrollmentRoute)}
           location={enrollmentRoute} operatorLabs={operatorLabs} onDirty={recordDraftChange} csrf={session.csrf_token} onSessionError={recoverSession} />
-      </main>{switchPrompt}
-    </div></CourseDraftContext.Provider>;
+      </main></div>{switchPrompt}
+    </div>);
+    return <CourseDraftContext.Provider value={courseDraftSave}>{typeof enrollmentRoute === "object"
+      ? <EnrollmentRecords key={enrollmentRoute.id} id={enrollmentRoute.id} onSessionError={recoverSession}>{workspace}</EnrollmentRecords>
+      : workspace}</CourseDraftContext.Provider>;
+  }
   return <CourseDraftContext.Provider value={courseDraftSave}><div className="app-shell">
-    {switchPrompt}
-    {skipLink}
-    <aside className="sidebar">
-      <Brand />
-      <p className="eyebrow nav-caption">LEARNING</p>
-      <nav aria-label="Main navigation">{([['dashboard', 'Dashboard'], ['course', 'CKA course'], ['lessons', 'Lessons'], ['practice', 'Practice'], ['history', 'History'], ['objectives', 'Objective map'], ['plan', 'Study plan'], ['notes', 'My notes']] as const).filter(([key]) => key !== "course" || courseAvailable).map(([key, label]) => <button key={key} className={`nav-item ${view === key || (key === "lessons" && view === "lesson") || (key === "history" && view === "review") ? "active" : ""}`} aria-current={view === key || (key === "lessons" && view === "lesson") || (key === "history" && view === "review") ? "page" : undefined} disabled={!!busy} onClick={() => navigate(key)}><Icon name={key === "course" || key === "lessons" ? "lesson" : key} />{label}</button>)}</nav>
-      <div className="sidebar-footer"><span className="badge"><span className="status-dot" /> Personal edition</span><p>A steady learning rhythm.<br />A foundation to build on.</p><span className="version">CLOUDFORGE / 0.3</span></div>
-    </aside>
+    {switchPrompt}{skipLink}{sidebar}
     <div className="workspace">
-      <header className="topbar"><div className="breadcrumb">CKA v1.37 <span>/</span> <strong>{view === "cka-mock" ? "CKA mock pilot" : view === "live-practical" ? "Timed live practical" : view === "pod-lab" ? "Pod incident lab" : view === "rollout-lab" ? "Deployment rollout lab" : view === "storage-lab" ? "Live storage lab" : view === "live-lab" ? "Live Kubernetes lab" : view === "overlay" ? "Local render exercise" : view === "dashboard" ? "Overview" : view === "course" ? "CKA course" : view === "checkpoint" ? "Checkpoint" : view === "coach-block" ? "Planned activity" : view === "coach" ? "Learning coach" : view === "coach-review" ? "Coach review" : view === "lesson" || view === "lessons" ? "Learning center" : view === "exercise" ? (exerciseRoute?.id === serviceCaseId ? "Troubleshooting case" : "Configuration exercise") : view === "notes" ? "My notes" : view === "objectives" ? "Objective map" : view === "plan" ? "Study plan" : view === "history" || view === "review" ? "Practice history" : "Concept practice"}</strong></div><div className="user-menu"><a className="text-button catalog-entry" href={catalogHref}>Certification catalog</a><span className="avatar" aria-hidden="true">{session.user.display_name.slice(0, 1).toUpperCase()}</span><span className="user-name">{session.user.display_name}</span><button className="text-button" onClick={() => void logout()} disabled={!!busy}>Sign out</button></div></header>
-      {!evidenceId && <div className="release-strip"><span>{courseAvailable ? "CKA COURSE" : "CKA LEARNING STARTER"}</span><p>{progress && <>{progress.total_lessons} lessons and {progress.available_questions} concept questions. </>}{courseAvailable ? "Local manifest checks and troubleshooting snapshots." : "Partial curriculum."}</p></div>}
+      <header className="topbar"><div className="breadcrumb">{sharedHome ? "CloudForge" : "CKA v1.37"} <span>/</span> <strong>{view === "cka-mock" ? "CKA mock pilot" : view === "live-practical" ? "Timed live practical" : view === "pod-lab" ? "Pod incident lab" : view === "rollout-lab" ? "Deployment rollout lab" : view === "storage-lab" ? "Live storage lab" : view === "live-lab" ? "Live Kubernetes lab" : view === "overlay" ? "Local render exercise" : view === "dashboard" ? "Overview" : view === "course" ? "CKA course" : view === "checkpoint" ? "Checkpoint" : view === "coach-block" ? "Planned activity" : view === "coach" ? "Learning coach" : view === "coach-review" ? "Coach review" : view === "lesson" || view === "lessons" ? "Learning center" : view === "exercise" ? (exerciseRoute?.id === serviceCaseId ? "Troubleshooting case" : "Configuration exercise") : view === "notes" ? "My notes" : view === "objectives" ? "Objective map" : view === "plan" ? "Study plan" : view === "history" || view === "review" ? "Practice history" : "Concept practice"}</strong></div><div className="user-menu">{sharedHome && <a className="text-button" href={studyAgendaHref}>Study agenda</a>}<span className="avatar" aria-hidden="true">{session.user.display_name.slice(0, 1).toUpperCase()}</span><span className="user-name">{session.user.display_name}</span><button className="text-button" onClick={() => void logout()} disabled={!!busy}>Sign out</button></div></header>
+      {!sharedHome && !evidenceId && <div className="release-strip"><span>{courseAvailable ? "CKA COURSE" : "CKA LEARNING STARTER"}</span><p>{progress && <>{progress.total_lessons} lessons and {progress.available_questions} concept questions. </>}{courseAvailable ? "Local manifest checks and troubleshooting snapshots." : "Partial curriculum."}</p></div>}
       <main id="main-content" ref={mainRef} tabIndex={-1} className="main-content">
         {noticeElement}
+        {sharedHome && <LearnerDashboard firstName={firstName} returnActivity={returnActivity} csrf={session.csrf_token} onSessionError={recoverSession} />}
         {returnObjective && !evidenceId && <a className="text-button" href={window.location.pathname + evidenceHash(returnObjective)}
           onClick={event => { if (!allowLeavingDraft()) event.preventDefault(); }}>Return to objective evidence</a>}
         {policyPracticeRoute ? <PolicyPracticePanel key={JSON.stringify(policyPracticeRoute)} route={policyPracticeRoute}
@@ -1051,7 +1143,7 @@ export default function Home() {
                 onOpenFinal={(id) => navigate({ courseFinalId: id })} onPlan={() => navigate("plan")}
                 onCoach={() => void coachCommand({ command: "start", scope: "dashboard" })} />)}
           {view === "dashboard" && <>
-            <div className="page-heading"><div><p className="eyebrow">YOUR LEARNING WORKSPACE</p><h1>Keep building, {firstName}.</h1><p className="lead">Small steps. Clear understanding. A plan you can return to.</p></div><div className="button-row"><span className="badge">{courseAvailable ? "CKA learning path" : "CKA · Starter curriculum"}</span><a className="button secondary" href={studyAgendaHref}>Study agenda</a></div></div>
+            <h2 className="cka-tools-title">CKA study tools</h2>
             <div className="stats-row" aria-label="Saved progress">
               <div className="stat"><span>LESSONS STUDIED</span><strong>{progress.completed_lessons}<small> / {progress.total_lessons}</small></strong><p>Self-reported lesson completion</p></div>
               <div className="stat"><span>CONCEPT PRACTICE</span><strong>{progress.attempt_count}<small> attempts</small></strong><p>{progress.available_questions} questions across the learning pack</p></div>
@@ -1089,7 +1181,7 @@ export default function Home() {
             <LiveLabHistory kind="rollout-lab" onOpen={target => navigate(target ? {...target, lab: "rollout-lab"} : "rollout-lab")} onSessionError={recoverSession} />
             <LiveLabHistory kind="storage-lab" onOpen={target => navigate(target ? {...target, lab: "storage-lab"} : "storage-lab")} onSessionError={recoverSession} />
           </>}
-          {view === "review" && (archivedAttempt ? <SavedResultPanel key={archivedAttempt.id} attempt={archivedAttempt} plan={plan} busy={!!busy} conflict={planConflict} onHistory={() => navigate("history")} onLesson={(id) => void openLesson(id)} onPlan={() => navigate("plan")} onScheduledReview={(entryId) => navigate("plan", entryId)} onSchedule={scheduleReview} onRefreshPlan={refreshPlan} /> : <section className="empty-state"><h1>Saved result unavailable</h1><p>This result could not be opened. It may be unfinished or unavailable to this account.</p><button className="button secondary" disabled={!!busy} onClick={() => navigate("history")}>Back to history</button></section>)}
+          {view === "review" && (archivedAttempt ? <SavedResultPanel key={archivedAttempt.id} attempt={archivedAttempt} plan={plan} busy={!!busy} conflict={planConflict} onHistory={() => navigate("history")} onPlan={() => navigate("plan")} onScheduledReview={(entryId) => navigate("plan", entryId)} onSchedule={scheduleReview} onRefreshPlan={refreshPlan} /> : <section className="empty-state"><h1>Saved result unavailable</h1><p>This result could not be opened. It may be unfinished or unavailable to this account.</p><button className="button secondary" disabled={!!busy} onClick={() => navigate("history")}>Back to history</button></section>)}
           {view === "plan" && <>{archivedAttempt && <button className="text-button back-link" disabled={!!busy} onClick={() => void openArchived(archivedAttempt.id)}>← Return to saved result</button>}<StudyPlanPanel coachReviews={coachAvailable && <><CoachFollowups surface="plan" {...followupProps} />
             <PlannedBlocks surface="plan" busy={!!busy} onOpen={(saved) => void loadBlock(saved.id)} onSessionError={recoverSession} /></>} plan={plan} lessonCount={catalog.length} focusRequest={planFocusRequest} refreshKey={planRefreshKey} busy={!!busy} conflict={planConflict} onGenerate={savePlan} onEdit={editPlanEntry} onRefresh={refreshPlan} onOpen={(id) => void openLesson(id)} onArchive={(id) => void openArchived(id)} /></>}
 
@@ -1106,6 +1198,7 @@ export default function Home() {
                 onSessionError={recoverSession} onDraftChange={recordDraftChange} />)}
 
           {view === "lesson" && <>
+            <ReturnToQuestion />
             {!courseLinked && <button className="text-button back-link" disabled={!!busy} onClick={() => navigate("lessons")}>← Back to lessons</button>}
             <div className="page-heading"><div><p className="eyebrow">LEARNING CENTER / KUBERNETES</p><h1>{lesson.title}</h1><p className="lead">{lesson.subtitle}</p></div><span className={`badge ${lesson.completed ? "teal" : ""}`}>{lesson.completed ? "Completed" : `${lesson.minutes} min read`}</span></div>
             <div className="lesson-layout"><article className="lesson-article"><div className="lesson-meta"><span>{lesson.domain}</span><span>Lesson revision {lesson.revision}</span></div>{lesson.sections.map((section, index) => <section key={`${section.heading}-${index}`}><h2>{section.heading}</h2>{section.paragraphs.map((paragraph, i) => <p key={i}>{paragraph}</p>)}{section.code && <pre><code>{section.code}</code></pre>}</section>)}<div className="completion-block"><div><h2>{lesson.completed ? "Lesson complete" : "Ready for a knowledge check?"}</h2><p>Marking complete records that you studied this lesson.</p></div><button className={`button ${lesson.completed ? "secondary" : "primary"}`} onClick={() => void toggleCompletion()} disabled={!!busy}>{busy === "completion" ? "Saving…" : lesson.completed ? "Mark lesson incomplete" : "Mark lesson complete"}{lesson.completed && <Icon name="check" />}</button></div>{lesson.exercises.map((exercise) => <section className="lesson-exercise" key={exercise.id}><div><p className="eyebrow">{exercise.id === serviceCaseId ? "Troubleshooting case" : "Configuration exercise"}</p><h2>{exercise.title}</h2></div><button className="button secondary" data-testid={`lesson-exercise-${exercise.id}`} aria-label={`Open ${exercise.id === serviceCaseId ? "case" : "exercise"}: ${exercise.title}`} disabled={!!busy} onClick={() => openExercise(exercise.id)}>Open {exercise.id === serviceCaseId ? "case" : "exercise"} <Icon name="arrow" /></button></section>)}{courseAvailable && <SnapshotEntry surface="lesson" id={lesson.id} />}{lesson.id === overlayLessonId && <section className="lesson-exercise">
@@ -1123,7 +1216,7 @@ export default function Home() {
             </section>}{operatorLabs && courseAvailable && lesson.id === "cka-storage" && <section className="lesson-exercise">
               <div><p className="eyebrow">Live storage lab</p><h2>{storageLabTitle}</h2></div>
               <button className="button secondary" disabled={!!busy} onClick={() => navigate("storage-lab")}>{storageLabEntry}</button>
-            </section>}<div className="lesson-next"><p>Put the concept into practice{selectedSummary ? ` with ${selectedSummary.question_count} questions` : ""}.</p><button className="button secondary" onClick={() => courseLinked ? void openLesson(lesson.id, true) : navigate("practice")}>Open practice<Icon name="arrow" /></button></div></article><aside className="lesson-aside"><p className="eyebrow">OFFICIAL DOCUMENTATION</p><h2>Go to the source.</h2><p>Use the documentation to explore the concept in more detail.</p><ul className="source-list">{lesson.sources.map((source, index) => { const url = safeSourceUrl(source.url); return <li key={index}>{url ? <a href={url} target="_blank" rel="noopener noreferrer">{source.title}<span aria-hidden="true">↗</span><span className="sr-only"> (opens in a new tab)</span></a> : <span>{source.title} — link unavailable</span>}</li>; })}</ul><div className="scope-note"><span className="eyebrow">WHAT THIS COVERS</span><p>{mappedObjectives.map(item => item.title).join(" · ") || lesson.mapping_note}</p></div></aside></div>
+            </section>}<ReturnToQuestion afterReading /><div className="lesson-next"><p>Put the concept into practice{selectedSummary ? ` with ${selectedSummary.question_count} questions` : ""}.</p><button className="button secondary" onClick={() => courseLinked ? void openLesson(lesson.id, true) : navigate("practice")}>Open practice<Icon name="arrow" /></button></div></article><aside className="lesson-aside"><p className="eyebrow">OFFICIAL DOCUMENTATION</p><h2>Go to the source.</h2><p>Use the documentation to explore the concept in more detail.</p><ul className="source-list">{lesson.sources.map((source, index) => { const url = safeSourceUrl(source.url); return <li key={index}>{url ? <a href={url} target="_blank" rel="noopener noreferrer">{source.title}<span aria-hidden="true">↗</span><span className="sr-only"> (opens in a new tab)</span></a> : <span>{source.title} — link unavailable</span>}</li>; })}</ul><div className="scope-note"><span className="eyebrow">WHAT THIS COVERS</span><p>{mappedObjectives.map(item => item.title).join(" · ") || lesson.mapping_note}</p></div></aside></div>
           </>}
 
           {view === "practice" && <>
@@ -1147,7 +1240,7 @@ export default function Home() {
               })}</section>
             </>}
           </>}
-          <footer className="page-footer"><span>CLOUDFORGE AI</span><p>Personal learning · Saved to your account · AI tutoring and labs are not connected</p></footer>
+          <footer className="page-footer"><span>CLOUDFORGE AI</span><p>Your study marks, practice scores and lab findings are saved separately.</p></footer>
         </>}
       </main>
     </div>

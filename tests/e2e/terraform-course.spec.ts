@@ -167,6 +167,75 @@ for (const mobile of [false, true]) {
     test.use(mobile ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, userAgent: devices['Pixel 7'].userAgent }
       : { viewport: { width: 1440, height: 900 } });
 
+    test('continues from the first submitted result or overview and keeps active practice resumable', async ({ page, coachApp }) => {
+      const { url, packageRegistryPath } = coachApp;
+      install(packageRegistryPath);
+      await setupOwner(page, url);
+      const { read } = account(page, url);
+      const course = manifest();
+      await link(page, 'Certification catalog').click();
+      const base = await enroll(page, course.title);
+      await button(page, 'Start course').click();
+      const firstLesson = 'Describe the system before changing it';
+      const domainCheck = 'Infrastructure as code · Domain check';
+      await expect(page.getByRole('heading', { name: firstLesson, exact: true })).toBeVisible();
+      const form = await start(page, base);
+      const resultUrl = route(url, formPath(base, form));
+      await link(page, 'Course overview').click();
+      await link(page, 'Resume activity').click();
+      await expect(page).toHaveURL(resultUrl);
+      await expect(page.locator('time')).toHaveAttribute('datetime', form.deadline_at);
+      for (const item of form.questions) await answer(page, item, course, true);
+      const result = await submit(page, base, form, 3);
+      const actions = page.getByRole('navigation', { name: 'Practice result actions' });
+      const next = button(page, 'Continue to ' + domainCheck);
+      await expect(page.getByRole('heading', { name: 'Practice result', exact: true })).toBeFocused();
+      await expect(actions.getByRole('button', { name: 'Continue to ' + domainCheck, exact: true })).toBeInViewport();
+
+      await link(page, 'Review or retry this activity').click();
+      await expect(page.getByRole('heading', { name: firstLesson, exact: true })).toBeVisible();
+      await expect(button(page, 'Start practice')).toBeVisible();
+      expect((await read(base + '/progress')).attempts).toHaveLength(1);
+      await page.goto(resultUrl);
+      await link(page, 'Course overview').click();
+      await expect(link(page, 'Resume activity')).toHaveCount(0);
+      await expect(next).toBeVisible();
+      await resume(page, url, course.title, route(url, base));
+      await expect(next).toBeVisible();
+      await link(page, 'Open last practice result').click();
+      await expect(page).toHaveURL(resultUrl);
+      await expect(page.getByRole('heading', { name: '3 / 3', exact: true })).toBeVisible();
+
+      await next.click();
+      await expect(page).toHaveURL(route(url, base + '/lessons/check-iac'));
+      await expect(page.getByRole('heading', { name: domainCheck, exact: true })).toBeVisible();
+      await expect(button(page, 'Start practice')).toBeVisible();
+      const progress = await read(base + '/progress');
+      expect(progress.attempts).toHaveLength(1);
+      expect(progress.lessons_completed).toBe(0);
+      expect(progress.resume).toMatchObject({ kind: 'lesson', lesson_id: 'check-iac' });
+      expect(frozen(await read(formPath(base, form)))).toEqual(frozen(result));
+      await link(page, 'Course overview').click();
+      await link(page, 'Resume activity').click();
+      await expect(page).toHaveURL(route(url, base + '/lessons/check-iac'));
+
+      const domainForm = await start(page, base);
+      const question = domainForm.questions[0];
+      const answerText = question.options[0].text;
+      await page.getByRole('group', { name: question.prompt, exact: true })
+        .getByRole('radio', { name: answerText, exact: true }).check();
+      await link(page, 'CloudForge dashboard').click();
+      const guard = page.getByRole('dialog', { name: 'Save before switching courses?', exact: true });
+      await expect(guard).toBeVisible();
+      await guard.getByRole('button', { name: 'Save and switch', exact: true }).click();
+      await expect(page).toHaveURL(url + '/#dashboard');
+      await expect(page.getByRole('heading', { name: /^Keep building,/ })).toBeVisible();
+      await resume(page, url, course.title, route(url, formPath(base, domainForm)));
+      await expect(page.getByRole('group', { name: question.prompt, exact: true })
+        .getByRole('radio', { name: answerText, exact: true })).toBeChecked();
+      await expect(page.locator('time')).toHaveAttribute('datetime', domainForm.deadline_at);
+    });
+
     test('reads all modules, answers every question, retries domain/cumulative/capstone misses and resumes across both-service restarts',
       { tag: '@restart-web' }, async ({ page, coachApp }, testInfo) => {
         test.setTimeout(300_000);
@@ -338,12 +407,17 @@ for (const mobile of [false, true]) {
             if (new URL(req.url()).pathname.startsWith('/api/')) apiCalls.push(req.method() + ' ' + new URL(req.url()).pathname);
           });
           const otherTab = await context.newPage();
+          await otherTab.setContent('<button>Use second tab</button>');
           // Use native tab focus. Playwright normally emulates focus on every page.
           for (const tab of [page, otherTab]) {
             const session = await context.newCDPSession(tab);
             await session.send('Emulation.setFocusEmulationEnabled', { enabled: false });
           }
+          // Establish a focused source before switching away from the calendar download.
+          await page.bringToFront();
+          await expect.poll(() => page.evaluate(() => document.hasFocus())).toBe(true);
           await otherTab.bringToFront();
+          await otherTab.getByRole('button', { name: 'Use second tab' }).click();
           await expect.poll(() => page.evaluate(() => document.hasFocus())).toBe(false);
           await page.clock.setSystemTime(new Date('2027-03-14T00:02:00-08:00'));
           await page.bringToFront();
@@ -1149,5 +1223,102 @@ test('a second signed-in owner cannot read or mutate Terraform enrollment eviden
       });
     } finally {
       await otherContext.close();
+    }
+  });
+
+test('owner and invited learner keep separate Terraform study dates and saved IaC results',
+  { tag: '@beta-invites' }, async ({ page: owner, browser, coachApp }) => {
+    const { url, databasePath, packageRegistryPath } = coachApp;
+    install(packageRegistryPath);
+    const course = manifest();
+    const lesson = 'iac-foundations';
+    await setupOwner(owner, url);
+
+    const email = 'terraform-learner@cloudforge.test';
+    const invitation = execFileSync('.venv/bin/python', ['-m', 'cloudforge', 'issue-beta-invite'], {
+      input: email + '\n', encoding: 'utf8', env: {
+        ...process.env, CLOUDFORGE_BETA_INVITES: 'true', CLOUDFORGE_DATABASE_URL: 'sqlite:///' + databasePath,
+      },
+    });
+    const code = invitation.match(/Invitation code \(expires in 24 hours\): ([A-Za-z0-9_-]{43})/)?.[1];
+    if (!code) throw new Error('Expected an invitation for the disposable learner.');
+    const context = await browser.newContext();
+    try {
+      const beta = await context.newPage();
+      const api = account(beta, url);
+      const password = crypto.randomUUID();
+      const session = await api.read('/auth/session');
+      const claim = await beta.request.post(url + '/api/v1/auth/beta-invitations/redeem', {
+        headers: { Origin: url, 'X-CSRF-Token': session.csrf_token },
+        data: { email, code, password, display_name: 'Terraform learner' },
+      });
+      expect(claim.status()).toBe(204);
+      expect((await api.save('post', '/auth/login', { email, password })).user.beta_learner).toBe(true);
+
+      async function prepare(page: Page, date: string, secondCorrect: boolean) {
+        await page.goto(url + '/#certifications');
+        const base = await enroll(page, course.title);
+        const plan = await saveStudyDate(page, base, lesson, date);
+        const progress = await account(page, url).read(base + '/progress');
+        await openLesson(page, url, base, progress.lessons.find((item: Lesson) => item.id === 'check-iac'));
+        const form = await start(page, base);
+        const [miss, second] = form.questions;
+        const selected = await answer(page, miss, course, false);
+        await answer(page, second, course, secondCorrect);
+        const result = await submit(page, base, form, secondCorrect ? 1 : 0);
+        return { page, base, date, plan, miss, selected, result, path: formPath(base, result) };
+      }
+
+      const first = await prepare(owner, '2027-03-12', true);
+      const second = await prepare(beta, '2027-03-15', false);
+      expect(first.base).not.toBe(second.base);
+      expect(first.result.id).not.toBe(second.result.id);
+      const before = learnerDigest(databasePath);
+      for (const [own, peer] of [[first, second], [second, first]]) {
+        const { page } = own;
+        await page.goto(route(url, own.base));
+        const plan = page.getByRole('region', { name: 'Course study plan', exact: true });
+        await plan.getByLabel('Lesson to schedule').selectOption(lesson);
+        const selectedDate = plan.getByRole('region', { name: 'Selected saved study date' });
+        await expect(selectedDate.locator('time')).toHaveAttribute('datetime', own.date);
+        await expect(plan.locator('time[datetime="' + peer.date + '"]')).toHaveCount(0);
+        await page.getByRole('region', { name: 'Saved practice' }).getByRole('link', { name: 'Open result' }).click();
+        await expect(page).toHaveURL(route(url, own.path));
+        await expect(page.getByRole('heading', { name: own.result.score + ' / 2', exact: true })).toBeVisible();
+        const missed = page.getByRole('group', { name: own.miss.prompt, exact: true });
+        await expect(missed.getByRole('radio', { name: own.selected, exact: true })).toBeChecked();
+        const cedar = await openFreshIacEvidence(missed);
+        await expect(cedar.getByRole('heading', { name: 'Read the commit' })).toBeVisible();
+
+        const missingEnrollment = { code: 'enrollment_not_found', message: 'Course enrollment not found.' };
+        const missingAttempt = { code: 'attempt_not_found', message: 'Practice attempt not found in this course.' };
+        const mixed = formPath(own.base, peer.result);
+        for (const [bookmark, error] of [[peer.base, missingEnrollment], [peer.path, missingEnrollment], [mixed, missingAttempt]] as const) {
+          await page.goto(route(url, bookmark));
+          await expect(page.getByRole('main').getByRole('alert').filter({ hasText: error.message })).toBeVisible();
+          await expect(page.getByRole('group', { name: peer.miss.prompt, exact: true })).toHaveCount(0);
+        }
+        const target = url + '/api/v1';
+        for (const [path, error] of [[peer.base + '/study-plan', missingEnrollment], [peer.path, missingEnrollment], [mixed, missingAttempt]] as const) {
+          const denied = await page.request.get(target + path);
+          expect(denied.status(), path).toBe(404);
+          expect(await denied.json()).toEqual(error);
+        }
+        const { csrf_token } = await account(page, url).read('/auth/session');
+        const edit = await page.request.put(target + peer.base + '/study-plan', {
+          headers: { Origin: url, 'X-CSRF-Token': csrf_token },
+          data: { lesson_id: lesson, revision: peer.plan.revision, scheduled_date: '2027-03-25' },
+        });
+        expect(edit.status()).toBe(404);
+        expect(await edit.json()).toEqual(missingEnrollment);
+      }
+      for (const own of [first, second]) {
+        const { read } = account(own.page, url);
+        expect(await read(own.base + '/study-plan')).toEqual(own.plan);
+        expect(frozen(await read(own.path))).toEqual(frozen(own.result));
+      }
+      expect(learnerDigest(databasePath)).toEqual(before);
+    } finally {
+      await context.close();
     }
   });
