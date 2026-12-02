@@ -101,7 +101,7 @@ export const test = base.extend<{ coachApp: LocalCoachApp }>({
     async function startWeb() {
       if (!build) return;
       web = spawn(process.execPath, [resolve('node_modules/next/dist/bin/next'), 'start', '--hostname', '127.0.0.1', '--port', '0'], {
-        cwd: build, env: { ...process.env, NEXT_TELEMETRY_DISABLED: '1' }, stdio: ['ignore', 'pipe', 'inherit'],
+        cwd: build, env: { ...process.env, CLOUDFORGE_API_URL: url + '/api', NEXT_TELEMETRY_DISABLED: '1' }, stdio: ['ignore', 'pipe', 'inherit'],
       });
       for await (const line of createInterface({ input: web.stdout! })) {
         const local = line.match(/http:\/\/127\.0\.0\.1:\d+/);

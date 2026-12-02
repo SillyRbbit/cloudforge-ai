@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { components } from "../../../packages/contracts/schema";
 import { request } from "../lib/api";
 import { useSavedMutation, useSavedRecord } from "../lib/use-saved-record";
@@ -29,14 +29,23 @@ export function MockPilot({ id, task, csrf, onSessionError }: {
   const terminalAvailable = availability.data?.terminal_available === true;
   const mutation = useSavedMutation(onSessionError);
   const run = saved.data?.find(item => item.id === id);
-  const [form, setForm] = useState<"A" | "B">("A");
+  const [form, setForm] = useState<"A" | "B" | null>(null);
   const current = saved.data?.find(item => !item.cleaned);
   const currentFixture = availability.data?.forms?.some(option => option.fixture_revision === run?.fixture_revision);
   const canOperate = terminalAvailable && currentFixture;
   const link = "#cka-mock/" + id;
   const active = run?.tasks.find(item => item.id === task) ?? run?.tasks[0];
+  const heading = useRef<HTMLHeadingElement>(null);
+  const showingTicket = canOperate && run?.state === "running" && active?.id === task;
+  useEffect(() => {
+    if (showingTicket) {
+      heading.current?.focus({ preventScroll: true });
+      heading.current?.parentElement?.scrollIntoView({ block: "nearest" });
+    }
+  }, [task, showingTicket]);
   const cmd = (action: string) => `.venv/bin/python scripts/cka_mock_terminal.py ${action} ${id}`;
   function action(start: boolean) {
+    if (!start && !form) return;
     void mutation.run(async signal => {
       const item = await request<Attempt>(start ? path + "/" + id + "/start" : path, { method: "POST", csrf, body: start ? {} : { form }, signal });
       if (signal.aborted) return;
@@ -48,7 +57,7 @@ export function MockPilot({ id, task, csrf, onSessionError }: {
     saved.retry();
     if (!availability.data) availability.retry();
   }
-  return <section className="live-lab-card">
+  return <section className="live-lab-card mock-pilot">
     <a href="#course">Back to CKA course</a>
     <h1>CloudForge CKA mock pilot</h1>
     {mutation.error && <p role="alert">{mutation.error}</p>}
@@ -59,13 +68,19 @@ export function MockPilot({ id, task, csrf, onSessionError }: {
       <p>The local mock requires a file-backed SQLite learner database. Saved attempts are available below.</p>}
     {!saved.data && !saved.error && <p role="status">Opening saved attempts…</p>}
     {saved.data && !id && <>
-      <p>Four tasks · 100 points · 30 minutes. Prepare a disposable cluster, then start the timer when you are ready.</p>
+      <p>Four tickets · 100 points · 30 minutes.</p>
       {terminalAvailable && (current
         ? <a className="button primary" href={"#cka-mock/" + current.id}>Open current attempt</a>
-        : <><label>Mock form <select value={form} onChange={event => setForm(event.target.value as "A" | "B")}>
-          {availability.data?.forms.map(option => <option key={option.form} value={option.form}>Form {option.form}</option>)}
-        </select></label>{" "}
-          <button className="button primary" disabled={mutation.pending} onClick={() => action(false)}>Prepare a mock attempt</button></>)}
+        : <><fieldset className="mock-forms"><legend>Choose a mock form</legend>
+          {availability.data?.forms.map(option => <label key={option.form}>
+            <input type="radio" name="mock-form" checked={form === option.form}
+              onChange={() => setForm(option.form)} />Form {option.form}
+          </label>)}
+        </fieldset>
+          <p>Reserve your form first. A facilitator prepares the cluster. Your timer begins when you select Start.</p>
+          <button className="button primary" disabled={!form || mutation.pending} onClick={() => action(false)}>
+            {form ? `Reserve Form ${form}` : "Reserve a form"}
+          </button></>)}
       {saved.data.length > 0 && <><h2>Saved attempts</h2><ul>{saved.data.map(item =>
         <li key={item.id}><a href={"#cka-mock/" + item.id}>{item.form ? "Form " + item.form : "Unknown form"} · {item.state} · {item.id}</a></li>)}</ul></>}
     </>}
@@ -78,16 +93,25 @@ export function MockPilot({ id, task, csrf, onSessionError }: {
       {canOperate && run.state === "prepared" && <><p>The terminal confirmed the fixtures on the approved cluster.</p>
         <button className="button primary" disabled={mutation.pending} onClick={() => action(true)}>Start 30-minute mock</button></>}
       {canOperate && run.state === "running" && active && <>
-        <Countdown run={run} /><p>Deadline <time dateTime={run.deadline!}>{new Date(run.deadline!).toLocaleString()}</time></p>
+        <div className="mock-clock"><Countdown run={run} /><p>Deadline <time dateTime={run.deadline!}>{new Date(run.deadline!).toLocaleString()}</time></p></div>
         <details><summary>Open your learner terminal</summary>
           <p>In the operator terminal, create a private learner kubeconfig as soon as you start. Kubernetes may prevent a replacement late in the exam.</p>
           <pre>{'mkdir -p -m 700 "$HOME/.kube"\n' + cmd("access") + ' --output "$HOME/.kube/cloudforge-' + id + '.yaml"'}</pre>
           <p>In a separate learner shell, select that file before running kubectl.</p>
           <pre>{'export KUBECONFIG="$HOME/.kube/cloudforge-' + id + '.yaml"'}</pre>
         </details>
-        <nav aria-label="Mock tasks"><ol>{run.tasks.map(item =>
-          <li key={item.id}><a aria-current={item.id === active.id ? "step" : undefined} href={link + "/" + item.id}>{item.title} · {item.points} points</a></li>)}</ol></nav>
-        <h2>{active.title}</h2><p>{active.request}</p><p>Namespace <code>{run.namespace}</code></p>
+        <div className="mock-workspace">
+          <nav aria-label="Mock tickets"><ol>{run.tasks.map((item, index) =>
+            <li key={item.id}><a aria-current={item.id === active.id ? "step" : undefined} href={link + "/" + item.id}>
+              <span>{index + 1}. {item.title}</span>
+              {item.id === active.id && <strong>Current ticket</strong>}
+            </a></li>)}</ol></nav>
+          <section className="mock-instructions" aria-labelledby="mock-ticket-heading">
+            <p>Ticket {run.tasks.indexOf(active) + 1} of {run.tasks.length} · {active.points} points</p>
+            <h2 id="mock-ticket-heading" ref={heading} tabIndex={-1}>{active.title}</h2>
+            <p>{active.request}</p><p>Namespace <code>{run.namespace}</code></p>
+          </section>
+        </div>
         <details><summary>Submit for grading</summary><p>Finish your kubectl changes. Run this command in the operator terminal before the deadline. It withdraws learner access and records the cluster observations. Then refresh this attempt.</p>
           <code>{cmd("submit")}</code></details>
       </>}
