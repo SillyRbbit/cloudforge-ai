@@ -16,6 +16,9 @@ The operator must replay access decisions that postdate the backup. The rehearsa
 
 After merging main `ef8196d24dedd94a6b9bd4106e676b32c6be9ea7`, the direct beta restore rehearsal passed all stages again on PostgreSQL 16.14. The full `tests/recovery/test_postgres_rehearsal.py` file passed 12 tests, including the existing Chromium wrong-grade check and the skipped-revocation regression. Focused SQLite tests passed 26 cases across beta restore, password recovery, revocation and general recovery. SQLite emitted the existing Starlette TestClient deprecation warning. The backup checks ran from committed application source and `git diff --check` passed.
 
+
+The first refreshed Linux run (`46896574749`) exposed a timing race in the existing desktop coaching test. The Playwright trace showed the Dashboard click occurred before the saved block reopened. The test now waits for the saved block URL before clicking Dashboard. `npm run test:e2e -- --build coach.spec.ts --grep 'desktop coaching.*Plan for later keeps the chosen date' --workers=1 --repeat-each=3` passed all three runs against local production Chromium.
+
 ## Private beta bookmarks in production Chromium
 
 December 1, 2026. A synthetic installation owner and a terminal-invited beta learner signed in through separate Chromium contexts. Their authenticated API sessions saved distinct submitted CKA results and unfinished AI-103 revision 3 drafts. The browser captured the actual URLs through **Open result** in CKA practice history and **Resume practice** on the AI-103 enrollment page.
