@@ -1,3 +1,5 @@
+import { holdAnimationFrames } from './animation-frame';
+import { openCkaSection } from './course-menu';
 import { devices, type Page } from '@playwright/test';
 import { fixtureSql, learnerState } from './learner-database';
 import { test, expect } from './coach-fixture';
@@ -46,11 +48,16 @@ for (const device of ['desktop', 'emulated Pixel 7'] as const) {
       const { url, databasePath } = coachApp;
       const { read, save } = account(page, url);
       await setupOwner(page, url);
-      await page.getByRole('button', { name: 'Objective map', exact: true }).click();
+      // Let a keyboard user reach a link before the route's scheduled focus runs.
+      const releaseFocusFrame = await holdAnimationFrames(page, '#objectives');
+      await openCkaSection(page, 'Objective map');
       for (const id of [network, storage, 'troubleshooting-05']) {
         await expect(page.getByTestId('objective-evidence-' + id)).toHaveAccessibleName('View objective evidence');
       }
-      await page.getByTestId('objective-evidence-' + network).focus();
+      const evidenceLink = page.getByTestId('objective-evidence-' + network);
+      await evidenceLink.focus();
+      await releaseFocusFrame();
+      await expect(evidenceLink).toBeFocused();
       await page.keyboard.press('Enter');
       await expect(region(page).getByRole('heading', { name: 'Remaining scope' })).toBeVisible();
       await page.goBack();
