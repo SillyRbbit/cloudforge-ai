@@ -11,7 +11,7 @@ import { exerciseSensitiveDisplay, openFreshDisplay } from './terraform-sensitiv
 import { exerciseSyllabus, lessonExercises } from './terraform-lesson-practice';
 import type { CertificationCard } from '../../apps/web/lib/types';
 
-const plannedTitle = 'HashiCorp Certified: Terraform Associate (004)';
+const inactiveTitle = 'HashiCorp Certified: Terraform Associate (004)';
 const reviewedCommit = 'd65f6212a2fa24b35a1d2974f19c14b9828a1407';
 const reviewedRoot = 'https://github.com/SillyRbbit/cloudforge-ai/blob/' + reviewedCommit + '/';
 const runbooks = ['docs/TERRAFORM_COURSE.md', 'labs/terraform-local/README.md',
@@ -121,7 +121,7 @@ for (const mobile of [false, true]) {
     test.use(mobile ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, userAgent: devices['Pixel 7'].userAgent }
       : { viewport: { width: 1440, height: 1000 } });
 
-    test('real planned, available and enrolled states preserve work while checklist and report remain transient',
+    test('real inactive, available and enrolled states preserve work while checklist and report remain transient',
       { tag: '@restart-web' }, async ({ page, coachApp }, testInfo) => {
         test.setTimeout(90_000);
         const { url, databasePath, packageRegistryPath } = coachApp;
@@ -133,13 +133,14 @@ for (const mobile of [false, true]) {
         await save('put', '/study-plan', { weekly_minutes: 90, start_date: new Date().toISOString().slice(0, 10), revision: null });
         const heldCoach = await save('post', '/coach/start', { scope: 'dashboard' });
         await page.getByRole('link', { name: 'Certification catalog', exact: true }).click();
-        const planned = row(page, plannedTitle);
-        await expect(planned.getByText('Planned', { exact: true })).toBeVisible();
-        await expect(planned.getByRole('button')).toHaveCount(0);
-        await expect(planned.getByRole('checkbox')).toHaveCount(0);
-        await planned.getByText('Lab requirements', { exact: true }).click();
-        await expect(planned).toContainText('Requirements have not been specified');
-        await expect(planned.getByRole('link', { name: 'Official credential details', exact: true })).toHaveAttribute('href',
+        const inactive = row(page, inactiveTitle);
+        await expect(inactive.getByText('Inactive here', { exact: true })).toBeVisible();
+        await expect(inactive.getByRole('link', { name: 'Course and activation guide' })).toBeVisible();
+        await expect(inactive.getByRole('button')).toHaveCount(0);
+        await expect(inactive.getByRole('checkbox')).toHaveCount(0);
+        await inactive.getByText('Lab requirements', { exact: true }).click();
+        await expect(inactive).toContainText('Requirements have not been specified');
+        await expect(inactive.getByRole('link', { name: 'Official credential details', exact: true })).toHaveAttribute('href',
           'https://docs.hashicorp.com/certifications/terraform-associate');
 
         install(packageRegistryPath);
@@ -147,7 +148,7 @@ for (const mobile of [false, true]) {
         const course: CertificationCard = (await read('/certifications')).courses.find((candidate: CertificationCard) =>
           candidate.vendor_id === 'hashicorp' && candidate.certification_id === 'terraform-associate');
         expect(course).toMatchObject({ exam_version: '004', package_revision: 1, enrollment_id: null, enrolled_revision: null });
-        await expect(row(page, plannedTitle)).toHaveCount(0);
+        await expect(row(page, inactiveTitle)).toHaveCount(0);
         await expect(row(page, course.title).getByText('Available', { exact: true })).toBeVisible();
         const mutations: string[] = [], external: string[] = [];
         page.on('request', request => {
