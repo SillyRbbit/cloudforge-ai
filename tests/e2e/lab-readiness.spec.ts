@@ -185,8 +185,13 @@ test('planned and unreviewed editions offer no invented setup; guidance never by
       await expect(course.getByRole('checkbox')).toHaveCount(0);
     }
     const planned = page.getByRole('article').filter({ has: page.getByText('Planned', { exact: true }) });
-    await expect(planned).toHaveCount(4);
+    await expect(planned).toHaveCount(3);
     await expect(planned.getByRole('button')).toHaveCount(0);
+    const inactive = page.getByRole('article').filter({ has: page.getByText('Inactive here', { exact: true }) });
+    await expect(inactive).toHaveCount(1);
+    await expect(inactive).toContainText('Terraform Associate');
+    await expect(inactive.getByRole('button')).toHaveCount(0);
+    await expect(inactive.getByRole('link', { name: 'Course and activation guide' })).toBeVisible();
     const unavailable = row(page, 'Unavailable reviewed AI-103 course');
     await unavailable.getByRole('button', { name: /View setup guide/ }).click();
     for (const checkbox of await unavailable.getByRole('checkbox').all()) await checkbox.check();

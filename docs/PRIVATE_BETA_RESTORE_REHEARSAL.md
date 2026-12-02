@@ -50,7 +50,7 @@ Enter the affected learner’s exact email at the prompt. Expect `Beta access re
 
 The beta flag controls sign-in and protected requests. It leaves stored sessions in place while beta is paused. Reopening a restored copy without reapplying a later revocation could therefore restore access. The operator must obtain later access decisions from a trusted record outside the bundle. The rehearsal reapplies a known decision, and it provides no reconciliation for unrelated writes made after the backup. Assessment deadlines retain their original wall-clock values.
 
-Once PR #141 lands, add a separate scenario for a still-valid recovery code captured before consumption or revocation. Verify that reconciliation invalidates the restored recovery code and affected sessions before beta access reopens. This rehearsal uses synthetic SQLite data and the loopback API. Browser, PostgreSQL beta restore, and live cutover are separate verification cases.
+A snapshot can also contain a still-valid recovery code captured before consumption or revocation. Follow the [beta access recovery guidance](BACKUP_RECOVERY.md#review-beta-access-after-restoring-a-backup) before reopening access. A separate rehearsal is needed to verify invalidation of the restored code and affected sessions. This rehearsal uses synthetic SQLite data and the loopback API. Browser, PostgreSQL beta restore, and live cutover are separate verification cases.
 
 Run the integration and fault checks with:
 
