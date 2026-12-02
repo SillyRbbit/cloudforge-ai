@@ -167,6 +167,75 @@ for (const mobile of [false, true]) {
     test.use(mobile ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, userAgent: devices['Pixel 7'].userAgent }
       : { viewport: { width: 1440, height: 900 } });
 
+    test('continues from the first submitted result or overview and keeps active practice resumable', async ({ page, coachApp }) => {
+      const { url, packageRegistryPath } = coachApp;
+      install(packageRegistryPath);
+      await setupOwner(page, url);
+      const { read } = account(page, url);
+      const course = manifest();
+      await link(page, 'Certification catalog').click();
+      const base = await enroll(page, course.title);
+      await button(page, 'Start course').click();
+      const firstLesson = 'Describe the system before changing it';
+      const domainCheck = 'Infrastructure as code · Domain check';
+      await expect(page.getByRole('heading', { name: firstLesson, exact: true })).toBeVisible();
+      const form = await start(page, base);
+      const resultUrl = route(url, formPath(base, form));
+      await link(page, 'Course overview').click();
+      await link(page, 'Resume activity').click();
+      await expect(page).toHaveURL(resultUrl);
+      await expect(page.locator('time')).toHaveAttribute('datetime', form.deadline_at);
+      for (const item of form.questions) await answer(page, item, course, true);
+      const result = await submit(page, base, form, 3);
+      const actions = page.getByRole('navigation', { name: 'Practice result actions' });
+      const next = button(page, 'Continue to ' + domainCheck);
+      await expect(page.getByRole('heading', { name: 'Practice result', exact: true })).toBeFocused();
+      await expect(actions.getByRole('button', { name: 'Continue to ' + domainCheck, exact: true })).toBeInViewport();
+
+      await link(page, 'Review or retry this activity').click();
+      await expect(page.getByRole('heading', { name: firstLesson, exact: true })).toBeVisible();
+      await expect(button(page, 'Start practice')).toBeVisible();
+      expect((await read(base + '/progress')).attempts).toHaveLength(1);
+      await page.goto(resultUrl);
+      await link(page, 'Course overview').click();
+      await expect(link(page, 'Resume activity')).toHaveCount(0);
+      await expect(next).toBeVisible();
+      await resume(page, url, course.title, route(url, base));
+      await expect(next).toBeVisible();
+      await link(page, 'Open last practice result').click();
+      await expect(page).toHaveURL(resultUrl);
+      await expect(page.getByRole('heading', { name: '3 / 3', exact: true })).toBeVisible();
+
+      await next.click();
+      await expect(page).toHaveURL(route(url, base + '/lessons/check-iac'));
+      await expect(page.getByRole('heading', { name: domainCheck, exact: true })).toBeVisible();
+      await expect(button(page, 'Start practice')).toBeVisible();
+      const progress = await read(base + '/progress');
+      expect(progress.attempts).toHaveLength(1);
+      expect(progress.lessons_completed).toBe(0);
+      expect(progress.resume).toMatchObject({ kind: 'lesson', lesson_id: 'check-iac' });
+      expect(frozen(await read(formPath(base, form)))).toEqual(frozen(result));
+      await link(page, 'Course overview').click();
+      await link(page, 'Resume activity').click();
+      await expect(page).toHaveURL(route(url, base + '/lessons/check-iac'));
+
+      const domainForm = await start(page, base);
+      const question = domainForm.questions[0];
+      const answerText = question.options[0].text;
+      await page.getByRole('group', { name: question.prompt, exact: true })
+        .getByRole('radio', { name: answerText, exact: true }).check();
+      await link(page, 'CloudForge dashboard').click();
+      const guard = page.getByRole('dialog', { name: 'Save before switching courses?', exact: true });
+      await expect(guard).toBeVisible();
+      await guard.getByRole('button', { name: 'Save and switch', exact: true }).click();
+      await expect(page).toHaveURL(url + '/#dashboard');
+      await expect(page.getByRole('heading', { name: /^Keep building,/ })).toBeVisible();
+      await resume(page, url, course.title, route(url, formPath(base, domainForm)));
+      await expect(page.getByRole('group', { name: question.prompt, exact: true })
+        .getByRole('radio', { name: answerText, exact: true })).toBeChecked();
+      await expect(page.locator('time')).toHaveAttribute('datetime', domainForm.deadline_at);
+    });
+
     test('reads all modules, answers every question, retries domain/cumulative/capstone misses and resumes across both-service restarts',
       { tag: '@restart-web' }, async ({ page, coachApp }, testInfo) => {
         test.setTimeout(300_000);
@@ -338,12 +407,17 @@ for (const mobile of [false, true]) {
             if (new URL(req.url()).pathname.startsWith('/api/')) apiCalls.push(req.method() + ' ' + new URL(req.url()).pathname);
           });
           const otherTab = await context.newPage();
+          await otherTab.setContent('<button>Use second tab</button>');
           // Use native tab focus. Playwright normally emulates focus on every page.
           for (const tab of [page, otherTab]) {
             const session = await context.newCDPSession(tab);
             await session.send('Emulation.setFocusEmulationEnabled', { enabled: false });
           }
+          // Establish a focused source before switching away from the calendar download.
+          await page.bringToFront();
+          await expect.poll(() => page.evaluate(() => document.hasFocus())).toBe(true);
           await otherTab.bringToFront();
+          await otherTab.getByRole('button', { name: 'Use second tab' }).click();
           await expect.poll(() => page.evaluate(() => document.hasFocus())).toBe(false);
           await page.clock.setSystemTime(new Date('2027-03-14T00:02:00-08:00'));
           await page.bringToFront();
