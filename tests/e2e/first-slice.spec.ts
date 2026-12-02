@@ -1,3 +1,4 @@
+import { openCkaSection } from './course-menu';
 import { devices, expect, test, type APIResponse, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 
@@ -131,7 +132,7 @@ const coursePack = JSON.parse(readFileSync('services/api/cloudforge/content_pack
 const lessonIds: string[] = coursePack.lessons.map((lesson: { id: string }) => lesson.id);
 
 async function openLesson(page: Page, lessonId: string) {
-  await page.getByRole('button', { name: 'Lessons', exact: true }).click();
+  await openCkaSection(page, 'Lessons');
   await page.getByTestId(`lesson-${lessonId}`).getByRole('button', { name: 'Open lesson', exact: true }).click();
 }
 
@@ -327,7 +328,7 @@ test.describe('CloudForge learning slices against a disposable database', () => 
     await loginViaUI(page);
     const progress = await page.request.get('/api/v1/progress').then(response => response.json());
     expect(progress.lesson_completed).toBe(true);
-    await page.getByRole('button', { name: 'Practice', exact: true }).click();
+    await openCkaSection(page, 'Practice');
     const startPromise = page.waitForResponse(
       response => response.url().endsWith('/api/v1/attempts') && response.request().method() === 'POST',
     );
@@ -348,7 +349,7 @@ test.describe('CloudForge learning slices against a disposable database', () => 
     await page.getByRole('radio', { name: choice.text, exact: true }).check();
     expect((await savedPromise).status()).toBe(200);
     await page.reload();
-    await page.getByRole('button', { name: 'Practice', exact: true }).click();
+    await openCkaSection(page, 'Practice');
     await page.getByRole('button', { name: 'Go to question 1, answered', exact: true }).click();
     await expect(page.getByRole('radio', { name: choice.text, exact: true })).toBeChecked();
     const restored = (await page.request.get(`/api/v1/attempts/${active.id}`).then(response => response.json())) as Attempt;
@@ -459,7 +460,7 @@ test.describe('CloudForge learning slices against a disposable database', () => 
 
   test('the active lesson catalog is browsable and a second lesson keeps its own practice and progress', async ({ page }) => {
     await loginViaUI(page);
-    await page.getByRole('button', { name: 'Lessons', exact: true }).click();
+    await openCkaSection(page, 'Lessons');
     const catalogResponse = await page.request.get('/api/v1/lessons');
     expect(catalogResponse.status()).toBe(200);
     const catalog = (await catalogResponse.json()).lessons;
@@ -484,7 +485,7 @@ test.describe('CloudForge learning slices against a disposable database', () => 
     await page.getByRole('button', { name: 'Mark lesson complete', exact: true }).click();
     expect((await completePromise).status()).toBe(200);
     await expect(page.getByRole('button', { name: 'Mark lesson incomplete', exact: true })).toBeEnabled();
-    await page.getByRole('button', { name: 'Practice', exact: true }).click();
+    await openCkaSection(page, 'Practice');
     const startedPromise = page.waitForResponse(response =>
       response.url().endsWith('/api/v1/attempts') && response.request().method() === 'POST');
     await page.getByRole('button', { name: 'Start practice', exact: true }).click();
@@ -546,7 +547,7 @@ test.describe('CloudForge learning slices against a disposable database', () => 
   test('official objective map separates authored coverage, supporting material, gaps and learning on desktop and mobile', async ({ page }) => {
     await loginViaAPI(page);
     await page.goto('/');
-    await page.getByRole('button', { name: 'Objective map', exact: true }).click();
+    await openCkaSection(page, 'Objective map');
     const response = await page.request.get('/api/v1/objectives');
     expect(response.status()).toBe(200);
     const map = await response.json();
@@ -660,7 +661,7 @@ test.describe('CloudForge learning slices against a disposable database', () => 
 
   test('study plan budgets, manual edits, conflicts, and explicit regeneration persist correctly', async ({ page }) => {
     await loginViaUI(page);
-    await page.getByRole('button', { name: 'Study plan', exact: true }).click();
+    await openCkaSection(page, 'Study plan');
     const before = await page.request.get('/api/v1/study-plan').then(response => response.json());
     expect(before.plan).toBeNull();
     const startDate = '2030-01-07';
@@ -707,13 +708,13 @@ test.describe('CloudForge learning slices against a disposable database', () => 
     expect(skipped.entries.find(entry => entry.lesson_id === target.lesson_id)?.skipped).toBe(true);
     expect(skipped.remaining_minutes).toBe(initial.remaining_minutes - target.estimated_minutes);
     await page.reload();
-    await page.getByRole('button', { name: 'Study plan', exact: true }).click();
+    await openCkaSection(page, 'Study plan');
     await expect(row.getByLabel(dateLabel, { exact: true })).toHaveValue(customDate);
     await expect(row.getByRole('button', { name: 'Include in plan', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Sign out', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
     await loginViaUI(page);
-    await page.getByRole('button', { name: 'Study plan', exact: true }).click();
+    await openCkaSection(page, 'Study plan');
     await expect(row.getByLabel(dateLabel, { exact: true })).toHaveValue(customDate);
     await expect(row.getByRole('button', { name: 'Include in plan', exact: true })).toBeVisible();
 
@@ -760,7 +761,7 @@ test.describe('CloudForge learning slices against a disposable database', () => 
     await loginViaUI(page);
 
     // Make real learner edits first; scheduling a review must append to these, not regenerate them.
-    await page.getByRole('button', { name: 'Study plan', exact: true }).click();
+    await openCkaSection(page, 'Study plan');
     const startingPlan = (await page.request.get('/api/v1/study-plan').then(response => response.json())).plan as StudyPlan;
     const editedLesson = startingPlan.entries.find(entry => entry.lesson_id === 'cka-rbac' && !entry.source_attempt_id)!;
     const editedRow = page.getByTestId(`plan-entry-${editedLesson.lesson_id}`);
@@ -780,7 +781,7 @@ test.describe('CloudForge learning slices against a disposable database', () => 
 
     // Keep an unfinished attempt to detect archive navigation corrupting current practice.
     await openLesson(page, serviceLesson);
-    await page.getByRole('button', { name: 'Practice', exact: true }).click();
+    await openCkaSection(page, 'Practice');
     const startPromise = page.waitForResponse(response =>
       response.url().endsWith('/api/v1/attempts') && response.request().method() === 'POST');
     await page.getByRole('button', { name: /^(Start practice|New practice)$/ }).click();
@@ -794,7 +795,7 @@ test.describe('CloudForge learning slices against a disposable database', () => 
     const activeBefore = (await page.request.get(`/api/v1/attempts/${started.id}`).then(response => response.json())) as Attempt;
     expectPrivateAnswerFieldsAbsent(activeBefore);
 
-    await page.getByRole('button', { name: 'History', exact: true }).click();
+    await openCkaSection(page, 'History');
     const historyPromise = page.waitForResponse(response =>
       response.url().endsWith('/api/v1/practice-history') && response.request().method() === 'GET');
     await page.getByRole('button', { name: 'Refresh history', exact: true }).click();
@@ -823,7 +824,7 @@ test.describe('CloudForge learning slices against a disposable database', () => 
     expect(archived).toBeDefined();
     expect(archived.id).not.toBe(history.attempts[0].id);
     expect(archived.status).toBe('submitted');
-    const archivePromise = page.waitForResponse(response => response.url().endsWith(`/api/v1/attempts/${archived.id}`));
+    const archivePromise = page.waitForResponse(response => new URL(response.url()).pathname === `/api/v1/attempts/${archived.id}`);
     await page.getByTestId(`history-attempt-${archived.id}`).getByRole('button', { name: 'Open result', exact: true }).click();
     expect((await archivePromise).status()).toBe(200);
     const archive = page.getByTestId(`archived-attempt-${archived.id}`);
@@ -876,7 +877,7 @@ test.describe('CloudForge learning slices against a disposable database', () => 
     await expect(editedRow.getByLabel(`Scheduled date for ${editedLesson.title}`, { exact: true })).toHaveValue(manualDate);
     await expect(editedRow.getByRole('button', { name: 'Include in plan', exact: true })).toBeVisible();
 
-    await page.getByRole('button', { name: 'Practice', exact: true }).click();
+    await openCkaSection(page, 'Practice');
     await page.getByRole('button', { name: 'Go to question 1, answered', exact: true }).click();
     await expect(page.getByRole('radio', { name: selected.text, exact: true })).toBeChecked();
     const activeAfter = (await page.request.get(`/api/v1/attempts/${started.id}`).then(response => response.json())) as Attempt;
@@ -889,7 +890,7 @@ test.describe('CloudForge learning slices against a disposable database', () => 
     await page.getByRole('button', { name: 'Sign out', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
     await loginViaUI(page);
-    await page.getByRole('button', { name: 'Study plan', exact: true }).click();
+    await openCkaSection(page, 'Study plan');
     await expect(reviewRow.getByRole('button', { name: 'Mark review complete', exact: true })).toBeVisible();
     await page.reload();
     await expect(reviewRow.getByLabel(`Scheduled date for ${reviewEntry.title}`, { exact: true })).toHaveValue(reviewDate);
@@ -943,7 +944,7 @@ test.describe('CloudForge learning slices against a disposable database', () => 
     const competingAttempt = candidates.find(item => item.id !== archived.id && item.score === item.total)!;
     expect(competingAttempt).toBeDefined();
     expect(competingAttempt.lesson_title).toBe(archived.lesson_title);
-    await page.getByRole('button', { name: 'History', exact: true }).click();
+    await openCkaSection(page, 'History');
     await page.getByTestId(`history-attempt-${competingAttempt.id}`).getByRole('button', { name: 'Open result', exact: true }).click();
     const competingArchive = page.getByTestId(`archived-attempt-${competingAttempt.id}`);
     await competingArchive.getByLabel('Review date', { exact: true }).fill('2030-03-11');
@@ -962,7 +963,7 @@ test.describe('CloudForge learning slices against a disposable database', () => 
     ]) {
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
       for (const target of [{ name: 'original', id: archived.id }, { name: 'second', id: competingAttempt.id }]) {
-        await page.getByRole('button', { name: 'History', exact: true }).click();
+        await openCkaSection(page, 'History');
         await page.getByTestId(`history-attempt-${target.id}`).getByRole('button', { name: 'Open result', exact: true }).click();
         await jumpToScheduledReview(page, target.id, `slice3-review-jump-${viewport.name}-${target.name}`);
       }
@@ -981,7 +982,7 @@ test.describe('CloudForge learning slices against a disposable database', () => 
     };
     const before = await readObjective();
     expect(before).toMatchObject({ coverage: 'lesson_and_practice', lesson_count: 1, question_count: 5, completed_lessons: 0 });
-    await page.getByRole('button', { name: 'Objective map', exact: true }).click();
+    await openCkaSection(page, 'Objective map');
     const lessonPromise = page.waitForResponse(response =>
       response.url().endsWith(`/api/v1/lessons/${networkPolicyLesson}`) && response.request().method() === 'GET');
     await page.getByTestId(`objective-lesson-networking-02-${networkPolicyLesson}`).click();
@@ -1000,7 +1001,7 @@ test.describe('CloudForge learning slices against a disposable database', () => 
     await page.getByRole('button', { name: 'Mark lesson complete', exact: true }).click();
     expect((await completionPromise).status()).toBe(200);
     await expect(page.getByRole('button', { name: 'Mark lesson incomplete', exact: true })).toBeEnabled();
-    await page.getByRole('button', { name: 'Objective map', exact: true }).click();
+    await openCkaSection(page, 'Objective map');
     const afterLesson = await readObjective();
     expect(afterLesson).toMatchObject({
       coverage: before.coverage, lesson_count: before.lesson_count, question_count: before.question_count,
@@ -1051,7 +1052,7 @@ test.describe('CloudForge learning slices against a disposable database', () => 
     await page.getByRole('button', { name: 'Sign out', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
     await loginViaUI(page);
-    await page.getByRole('button', { name: 'Objective map', exact: true }).click();
+    await openCkaSection(page, 'Objective map');
     expect(await readObjective()).toMatchObject({
       coverage: 'lesson_and_practice', lesson_count: 1, question_count: 5, completed_lessons: 1, status: 'studied',
     });
@@ -1067,7 +1068,7 @@ test.describe('CloudForge learning slices against a disposable database', () => 
       status: 'in_progress', revision: oldActive.revision, questions: oldActive.questions, deadline_at: oldActive.deadline_at,
     });
     expectPrivateAnswerFieldsAbsent(oldActiveAfter);
-    await page.getByRole('button', { name: 'History', exact: true }).click();
+    await openCkaSection(page, 'History');
     await page.getByTestId(`history-attempt-${active.id}`).getByRole('button', { name: 'Open result', exact: true }).click();
     await expect(page.getByTestId(`archived-attempt-${active.id}`)).toBeVisible();
     await page.reload();
@@ -1087,7 +1088,7 @@ test.describe('CloudForge learning slices against a disposable database', () => 
 
       test(`the course teaches and scores application configuration on ${profile.name}`, async ({ page }) => {
         await loginViaUI(page);
-        await page.getByRole('button', { name: 'Objective map', exact: true }).click();
+        await openCkaSection(page, 'Objective map');
         const objective = page.getByTestId('objective-workloads-02');
         await expect(objective.getByTestId('coverage-workloads-02')).toHaveText('Lesson + practice');
         await expect(objective.getByLabel('Direct authored content')).toContainText('1 lesson · 5 questions');
@@ -1111,7 +1112,7 @@ test.describe('CloudForge learning slices against a disposable database', () => 
           await expect(page).toHaveURL(new RegExp(`#exercise/${kind === 'ConfigMap' ? configExercise : secretExercise}$`));
         }
 
-        await page.getByRole('button', { name: 'Objective map', exact: true }).click();
+        await openCkaSection(page, 'Objective map');
         await objective.getByTestId(`objective-practice-workloads-02-${applicationLesson}`).click();
         const started = page.waitForResponse(response =>
           response.url().endsWith('/api/v1/attempts') && response.request().method() === 'POST');
@@ -1156,8 +1157,7 @@ test.describe('CloudForge learning slices against a disposable database', () => 
 
       test(`NetworkPolicy exercise saves drafts and reopens exact graded feedback on ${profile.name}`, async ({ page }) => {
         await loginViaUI(page);
-        const objectiveButton = page.getByRole('button', { name: 'Objective map', exact: true });
-        await objectiveButton.click();
+        await openCkaSection(page, 'Objective map');
         const objective = page.getByTestId('objective-networking-02');
         await expect(objective).toContainText('1 configuration exercise');
         await expect(objective.getByLabel('Direct authored content', { exact: true })).toContainText('1 lesson');
@@ -1248,7 +1248,7 @@ test.describe('CloudForge learning slices against a disposable database', () => 
         expect(networkBefore.draft.manifest.length).toBeGreaterThan(0);
         expect(networkBefore.results.length).toBeGreaterThan(0);
 
-        await page.getByRole('button', { name: 'Objective map', exact: true }).click();
+        await openCkaSection(page, 'Objective map');
         const objective = page.getByTestId('objective-workloads-02');
         await expect(objective.getByText('Lesson + practice', { exact: true })).toBeVisible();
         await expect(objective.getByLabel('Direct authored content', { exact: true })).toContainText('1 lesson');
@@ -1333,7 +1333,7 @@ test.describe('CloudForge learning slices against a disposable database', () => 
         }
         const previousIds = [configExercise, exerciseId];
         const before = await Promise.all(previousIds.map(priorWork));
-        await page.getByRole('button', { name: 'Objective map', exact: true }).click();
+        await openCkaSection(page, 'Objective map');
         const objective = page.getByTestId('objective-workloads-02');
         await expect(objective.getByText('Lesson + practice', { exact: true })).toBeVisible();
         await expect(objective.getByLabel('Direct authored content', { exact: true })).toContainText('1 lesson');
@@ -1418,7 +1418,8 @@ test.describe('CloudForge learning slices against a disposable database', () => 
     for (const width of [1440, 768, 390, 320]) {
       await page.setViewportSize({ width, height: 1000 });
       for (const screen of ['Dashboard', 'Lessons', 'Practice', 'History', 'Objective map', 'Study plan']) {
-        await page.getByRole('button', { name: screen, exact: true }).click();
+        if (screen === 'Dashboard') await page.getByRole('button', { name: screen, exact: true }).click();
+        else await openCkaSection(page, screen);
         await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       }
     }

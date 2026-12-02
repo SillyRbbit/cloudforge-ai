@@ -1,3 +1,4 @@
+import { openCkaSection } from './course-menu';
 import { readFile } from 'node:fs/promises';
 import { devices, type Page } from '@playwright/test';
 import { expect, test } from './coach-fixture';
@@ -76,7 +77,7 @@ for (const mobile of [false, true]) {
       const source = await gradedPractical(page, coachApp, ['volume'], undefined, true);
       const resolution = await gradedPractical(page, coachApp, [], source.id);
       const pair = selected(source, resolution);
-      await page.getByRole('button', { name: 'Objective map', exact: true }).click();
+      await openCkaSection(page, 'Objective map');
       await page.getByTestId('objective-evidence-' + objective).press('Enter');
       const region = page.getByRole('region', { name: 'Export timed evidence' });
       const trigger = region.getByRole('button', { name: 'Preview portfolio entry' });

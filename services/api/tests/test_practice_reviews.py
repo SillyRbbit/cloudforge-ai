@@ -229,3 +229,25 @@ def test_concurrent_duplicate_review_scheduling_creates_one_row(app, client):
     plan = client.get("/v1/study-plan").json()["plan"]
     assert plan["revision"] == 2
     assert len([entry for entry in plan["entries"] if entry["source_attempt_id"] == attempt["id"]]) == 1
+
+
+def test_dashboard_and_saved_result_projection_preserve_overdue_attempt(app, client, monkeypatch):
+    timestamp = main.now()
+    monkeypatch.setattr(main, "now", lambda: timestamp)
+    original = finish(client)
+    overdue = begin(client, "cka-rbac")
+    monkeypatch.setattr(main, "now", lambda: timestamp + 900)
+    active = begin(client, "cka-storage")
+    paths = ["lessons", "progress", "objectives", "practice-history", "attempts/" + original["id"]]
+    for path in paths:
+        client.get("/v1/" + path + "?projected=true").raise_for_status()
+    dashboard = client.get("/v1/dashboard/courses").raise_for_status()
+    assert "correct_option" not in dashboard.text and "explanation" not in dashboard.text
+    course, = dashboard.json()
+    by_id = {row["id"]: row for row in course["attempts"]}
+    assert by_id[active["id"]]["deadline_at"] == active["deadline_at"]
+    assert by_id[overdue["id"]]["status"] == "expired"
+    assert {row["attempt_id"] for row in course["review_topics"]} == {original["id"], overdue["id"]}
+    with Session(app.state.engine) as db:
+        saved = db.get(Attempt, overdue["id"])
+        assert (saved.status, saved.submitted_at, saved.score, saved.revision) == ("in_progress", None, None, overdue["revision"])

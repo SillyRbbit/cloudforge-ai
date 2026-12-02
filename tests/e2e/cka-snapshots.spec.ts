@@ -5,6 +5,9 @@ import { test, expect } from './coach-fixture';
 import { setupOwner, account } from './learner-fixture';
 import { learnerState } from './learner-database';
 
+// Headed browser profiles use the same OS clipboard for the copy-and-read check.
+test.describe.configure({ mode: 'default' });
+
 const labs = [
   ['third-replica', 'troubleshooting-02', 'cka-component-triage'],
   ['pod-startup', 'cluster-07', 'cka-extension-interfaces'],

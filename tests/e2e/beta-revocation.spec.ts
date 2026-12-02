@@ -125,7 +125,7 @@ for (const mobile of [false, true]) {
 
           expect(operate('revoke-beta-learner', false)).toContain('Beta access revoked.');
           for (const learner of [first, second]) {
-            for (const path of [resultPath, ...savedPaths.map(saved => '/api/v1' + saved.path)]) {
+            for (const path of ['/api/v1/dashboard/courses', resultPath, ...savedPaths.map(saved => '/api/v1' + saved.path)]) {
               expect((await learner.request.get(url + path)).status()).toBe(401);
             }
           }

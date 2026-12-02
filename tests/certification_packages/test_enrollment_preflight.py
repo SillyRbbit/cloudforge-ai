@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[2]
 verify = run_path(str(ROOT / "scripts/check-enrollment-upgrade.py"))["verify"]
 inventory = run_path(str(ROOT / "scripts/check-certification-baseline.py"))["inventory"]
 
-from cloudforge.database import initialize, make_engine
+from cloudforge.database import SCHEMA_VERSION, initialize, make_engine
 
 
 def test_comparison_checks_original_deadlines_and_inventory_filters_the_edition(tmp_path):
@@ -51,8 +51,9 @@ def test_comparison_checks_original_deadlines_and_inventory_filters_the_edition(
 
     # Both standalone readers must refuse a later, unreviewed schema.
     with sqlite3.connect(after) as db:
-        db.execute("UPDATE schema_version SET version=33 WHERE id=1")
-    with pytest.raises(ValueError, match="through schema-32"):
+        db.execute("UPDATE schema_version SET version=? WHERE id=1", (SCHEMA_VERSION + 1,))
+    supported_range = f"through schema-{SCHEMA_VERSION}"
+    with pytest.raises(ValueError, match=supported_range):
         verify(before, after)
-    with pytest.raises(ValueError, match="through schema-32"):
+    with pytest.raises(ValueError, match=supported_range):
         inventory(after, {})
