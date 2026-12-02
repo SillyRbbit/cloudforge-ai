@@ -190,6 +190,9 @@ for (const mobile of [false, true]) {
           await learner.goto(url + '/#study-agenda');
           await expect(learner.getByRole('region', { name: 'Due today', exact: true })).toContainText('No saved activities due today.');
           await expect(learner.getByRole('region', { name: 'Upcoming', exact: true }).getByText('AI-103 · Lesson')).toBeVisible();
+          await learner.goto(url + '/#course');
+          await expect(learner.getByRole('heading', { name: 'Course syllabus', exact: true })).toBeVisible();
+          await expect(learner.getByRole('region', { name: '30-minute CKA mock', exact: true })).toHaveCount(0);
           await learner.goto(url + '/#cka-mock');
           await expect(learner.getByRole('heading', { name: 'Operator access required' })).toBeVisible();
           const foundry = url + '/api/v1' + learnerAi.base + '/foundry-lab/attempts';
