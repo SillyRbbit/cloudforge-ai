@@ -45,7 +45,7 @@ export async function stopGroup(pid) {
   throw new Error(`Process group ${pid} still exists after SIGKILL`);
 }
 
-export async function runTests(args, serveOnly = false) {
+export async function runTests(args, serveOnly = false, bookmarkPostgres) {
   const config = options(process.env, args);
   const base = join(root, 'work/e2e');
   mkdirSync(base, { recursive: true });
@@ -140,7 +140,10 @@ export async function runTests(args, serveOnly = false) {
     console.log(`Test frontend ${webURL}, API ${apiURL}, startup ${ready.startupMs} ms.`);
     if (serveOnly) await aborted;
     testsAt = performance.now();
-    const runner = launch(process.execPath, [join(root, 'node_modules/@playwright/test/cli.js'), 'test', ...config.args], env, root);
+    const runnerEnv = bookmarkPostgres ? {
+      ...env, CLOUDFORGE_E2E_BOOKMARK_POSTGRES: bookmarkPostgres.url, PGPASSFILE: bookmarkPostgres.passfile,
+    } : env;
+    const runner = launch(process.execPath, [join(root, 'node_modules/@playwright/test/cli.js'), 'test', ...config.args], runnerEnv, root);
     exitCode = await Promise.race([aborted, new Promise(done => runner.once('exit', code => done(code ?? 1)))]);
   } catch (error) {
     const message = signal.aborted ? signal.reason.message : error.message;

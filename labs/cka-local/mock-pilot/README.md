@@ -1,6 +1,6 @@
 # CloudForge CKA mock pilot
 
-Open **CKA course → CloudForge CKA mock pilot → choose Form A or Form B → Prepare a mock attempt**. Each original four-ticket local form has a 30-minute clock and 100 available points. Course completion, the course final and the 20-minute practical keep their own records.
+Open **CKA course → 30-minute CKA mock → Open CKA mock → choose Form A or Form B → Reserve Form A or Reserve Form B**. Each original four-ticket local form has a 30-minute clock and 100 available points. Course completion, the course final and the 20-minute practical keep their own records.
 
 ## Operator and learner workflow
 
@@ -35,7 +35,7 @@ The server binds history to the enrollment, attempt, fixture revision, absolute 
 
 ## Form B · fixture revision 3
 
-Each reservation pins a globally unique fixture revision. Historical revisions 1 and 2 identify Form A. Revision 3 identifies Form B. Choosing a form leaves learner records untouched until **Prepare a mock attempt**. Open the current attempt to finish or clean it up before reserving another form. The existing attempt and ticket bookmarks work for both forms.
+Each reservation pins a globally unique fixture revision. Historical revisions 1 and 2 identify Form A. Revision 3 identifies Form B. Choosing a form leaves learner records untouched until the learner selects **Reserve Form A** or **Reserve Form B**. Open the current attempt to finish or clean it up before reserving another form. The existing attempt and ticket bookmarks work for both forms.
 
 | Original ticket | Objective practiced | 25-point observation |
 | --- | --- | --- |
@@ -57,6 +57,8 @@ The learner may update four named Deployments inside the attempt namespace. The 
 | Troubleshooting | Unready Pod and disconnected Service | Unschedulable Pod and unresolved named Service port | Node and control-plane diagnosis, plus failures with multiple plausible causes |
 
 ### Supervised calibration
+
+For timestamped observations from a separate facilitator terminal, use the [local timing console and report](FACILITATOR.md).
 
 Use an unfamiliar learner and a fresh, separately approved attempt. Give the ordinary setup instructions, record the form and revision, and start timing at **Start 30-minute mock**. Record interruptions and prior exposure. Avoid showing the rubric during the attempt. Use one row per visit so a skipped ticket can be resumed without counting the intervening work twice.
 

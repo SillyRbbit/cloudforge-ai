@@ -82,9 +82,13 @@ for (const mobile of [false, true]) {
       const twin = await page.context().newPage();
       await twin.goto(preview);
       const start = enrollment + '/criterion-evidence/' + form + '/' + item + '/start';
+      const firstStart = button(page, 'Start assessment');
+      const secondStart = button(twin, 'Start assessment');
+      // Both tabs must have read the preview before either request can create the draft.
+      await Promise.all([expect(firstStart).toBeEnabled(), expect(secondStart).toBeEnabled()]);
       const first = saveResponse(page, start);
       const second = saveResponse(twin, start);
-      await Promise.all([button(page, 'Start assessment').click(), button(twin, 'Start assessment').click()]);
+      await Promise.all([firstStart.click(), secondStart.click()]);
       const started = await first;
       expect(await second).toEqual(started);
       await twin.close();

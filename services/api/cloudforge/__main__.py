@@ -55,7 +55,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("command", choices=[
         "init-db", "validate-content", "publish-content", "issue-beta-invite", "cancel-beta-invite",
-        "revoke-beta-learner", "invalidate-restored-sessions",
+        "revoke-beta-learner", "issue-beta-recovery", "invalidate-restored-sessions",
     ])
     parser.add_argument("candidate", nargs="?", metavar="TARGET",
                         help="content candidate path or the restored database name or absolute SQLite path")
@@ -99,7 +99,7 @@ def main():
         revision = publish_pack(args.candidate)
         print(f"Published content pack revision {revision}; restart the API to activate it.")
         return
-    if args.command in ("issue-beta-invite", "cancel-beta-invite", "revoke-beta-learner"):
+    if args.command in ("issue-beta-invite", "cancel-beta-invite", "revoke-beta-learner", "issue-beta-recovery"):
         from . import beta_access
 
         if args.candidate:
@@ -117,6 +117,11 @@ def main():
                 with write_session(engine) as db:
                     canceled = beta_access.cancel(db)
                 print("Invitation canceled." if canceled else "No unclaimed invitation to cancel.")
+            elif args.command == "issue-beta-recovery":
+                email = input("Beta learner email for recovery: ")
+                with write_session(engine) as db:
+                    code = beta_access.issue_recovery(db, email, clock=time.time)
+                print(f"Recovery code (expires in {beta_access.RECOVERY_TTL // 60} minutes): {code}")
             else:
                 email = input("Beta learner email to revoke: ")
                 with write_session(engine) as db:

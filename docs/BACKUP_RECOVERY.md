@@ -98,6 +98,10 @@ For PostgreSQL, install the project's existing `postgres` dependency and compati
 
 The destination must not already exist. Normal failures and interrupts remove only the newly created partial directory. SQLite snapshot attempts are bounded to 60 seconds and external commands to 120 seconds; a large or busy backup may need a different operator procedure. After a hard kill or power loss, a partial directory can remain: use a new name and do not rely on it unless a complete verification succeeds. The manifest is written last as the completion marker. The command checks its completed bundle before reporting success.
 
+## Review beta access after restoring a backup
+
+A restored database uses the password hashes, sessions, beta revocation state, and recovery code digests from its snapshot. An unexpired recovery code in that snapshot may work in the restored installation. Compare the snapshot with subsequent access changes before reopening beta access. With the restored installation isolated, reapply any later revocation and use the [terminal recovery command](../README.md#recover-an-active-beta-learners-password) to replace a pending code. If the learner changed their password after the snapshot, have them complete a fresh reset before reopening access.
+
 ## List backups and verify one
 
 From the repository root, supply the directory containing your backups. Use its physical path (on macOS, for example, `/private/tmp`).
