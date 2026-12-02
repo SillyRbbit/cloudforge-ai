@@ -24,7 +24,7 @@ from . import service_practice, policy_practice, storage_practice, practical_coa
 from .enrollment_scope import cka_edition_filter
 from .exercise_registry import COACH_EXERCISE_IDS, GRADERS, load_exercises
 from .catalog import CURRICULUM, DEFAULT_LESSON_ID, LESSONS, LESSON_BY_ID, get_pack, historical_lesson_title, objective_projection, snapshot_questions, answer_is_correct
-from . import beta_access, mock_exam
+from . import admin_center, beta_access, mock_exam
 from .database import SCHEMA_VERSION, lock_owner, make_engine, write_session
 from .models import Enrollment, CourseFinal, PolicyConnectionComparison, CoachBlock, CoachSession, FollowupReview, OutageReview, ExerciseDraft, ExerciseResult, Attempt, AuthSession, Completion, IdempotencyRecord, LoginLimit, SchemaVersion, StudyPlan, User, SelectorNote, NoteSuggestionDismissal, ServiceCaseProgress, NotePractice, NotePracticeResult
 from .planning import generate_entries, plan_view
@@ -143,6 +143,7 @@ def session_view(db, record, *, beta_enabled):
     setup_required = db.scalar(select(User.id).limit(1)) is None
     return {
         "user": {"id": user.id, "email": user.email, "display_name": user.display_name,
+                 "installation_owner": user.owner_slot == 1 or None,
                  "beta_learner": beta_access.is_beta_learner(db, user.id) or None} if user else None,
         "csrf_token": record.csrf_token,
         "setup_required": setup_required,
@@ -282,10 +283,12 @@ def content_for(lesson_id, lesson_by_id=None):
     return content
 
 
-def learning_state(db, enrollment_id, timestamp):
+def learning_state(db, enrollment_id, timestamp, *, projected=False):
     completions = {record.lesson_id: record for record in db.scalars(select(Completion).where(Completion.enrollment_id == enrollment_id))}
     attempts = list(db.scalars(select(Attempt).where(Attempt.enrollment_id == enrollment_id).order_by(Attempt.started_at.desc(), Attempt.id.desc())))
     for attempt in attempts:
+        if projected:
+            db.expunge(attempt)
         expire_if_due(attempt, timestamp)
     return completions, attempts
 
@@ -330,6 +333,7 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
     def request_cka_operator_enrollment(db, request, *, mutate=False):
         return request_cka_enrollment(db, request, mutate=mutate, operator=True)
 
+    admin_center.register(api, session_from_request, APIError, lambda: now(), iso)
     mock_exam.register(api, request_cka_operator_enrollment, APIError)
 
     def coach_transaction():
@@ -507,11 +511,12 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
         return lesson_detail(DEFAULT_LESSON_ID, request)
 
     @api.get("/v1/lessons", response_model=LessonCatalogResponse)
-    def catalog(request: Request):
-        with write_session(api.state.engine) as db:
+    def catalog(request: Request, projected: bool = False):
+        with (Session(api.state.engine) if projected else write_session(api.state.engine)) as db:
             enrollment_id = request_cka_enrollment(db, request)
-            lock_owner(db, enrollment_id)
-            completions, attempts = learning_state(db, enrollment_id, now())
+            if not projected:
+                lock_owner(db, enrollment_id)
+            completions, attempts = learning_state(db, enrollment_id, now(), projected=projected)
             summaries = []
             for content in catalog_lessons:
                 record = completions.get(content["id"])
@@ -593,9 +598,14 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
             return attempt_view(attempt, timestamp)
 
     @api.get("/v1/attempts/{attempt_id}", response_model=AttemptResponse)
-    def get_attempt(attempt_id: str, request: Request):
-        with write_session(api.state.engine) as db:
+    def get_attempt(attempt_id: str, request: Request, projected: bool = False):
+        with (Session(api.state.engine) if projected else write_session(api.state.engine)) as db:
             enrollment_id = request_cka_enrollment(db, request)
+            if projected:
+                attempt = db.scalar(select(Attempt).where(Attempt.enrollment_id == enrollment_id, Attempt.id == attempt_id))
+                if attempt is None:
+                    raise APIError(404, "attempt_not_found", "Practice attempt not found.")
+                return attempt_view(attempt, now())
             attempt = owned_attempt(db, enrollment_id, attempt_id)
             timestamp = now()
             expire_if_due(attempt, timestamp)
@@ -854,12 +864,13 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
             return course_final.view(row)
 
     @api.get("/v1/progress", response_model=ProgressResponse)
-    def progress(request: Request):
-        with write_session(api.state.engine) as db:
+    def progress(request: Request, projected: bool = False):
+        with (Session(api.state.engine) if projected else write_session(api.state.engine)) as db:
             enrollment_id = request_cka_enrollment(db, request)
-            lock_owner(db, enrollment_id)
+            if not projected:
+                lock_owner(db, enrollment_id)
             timestamp = now()
-            completions, attempts = learning_state(db, enrollment_id, timestamp)
+            completions, attempts = learning_state(db, enrollment_id, timestamp, projected=projected)
             completion = completions.get(DEFAULT_LESSON_ID)
             closed = [a for a in attempts if a.status != "in_progress"]
             active = next((a for a in attempts if a.status == "in_progress"), None)
@@ -875,38 +886,49 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
                 "total_lessons": len(catalog_lessons), "available_questions": len(selected_pack["questions"]),
             }
 
+    def history_summary(attempt):
+        return {
+            "id": attempt.id, "lesson_id": attempt.lesson_id,
+            "lesson_title": historical_lesson_title(attempt.lesson_id, attempt.lesson_revision),
+            "status": attempt.status, "submitted_at": iso(attempt.submitted_at),
+            "score": attempt.score, "total": 5,
+        }
+
     @api.get("/v1/practice-history", response_model=PracticeHistoryResponse)
-    def practice_history(request: Request):
-        with write_session(api.state.engine) as db:
+    def practice_history(request: Request, projected: bool = False):
+        with (Session(api.state.engine) if projected else write_session(api.state.engine)) as db:
             enrollment_id = request_cka_enrollment(db, request)
-            lock_owner(db, enrollment_id)
+            if not projected:
+                lock_owner(db, enrollment_id)
             timestamp = now()
-            overdue = db.scalars(select(Attempt).where(
-                Attempt.enrollment_id == enrollment_id, Attempt.status == "in_progress",
-                Attempt.deadline_at <= timestamp,
-            ).with_for_update())
-            for attempt in overdue:
+            overdue_query = select(Attempt).where(
+                Attempt.enrollment_id == enrollment_id, Attempt.status == "in_progress", Attempt.deadline_at <= timestamp)
+            extra = []
+            for attempt in db.scalars(overdue_query if projected else overdue_query.with_for_update()):
+                if projected:
+                    db.expunge(attempt)
                 expire_if_due(attempt, timestamp)
-            db.flush()
+                if projected:
+                    extra.append(attempt)
+            if not projected:
+                db.flush()
             # History needs metadata only, not a lifetime of private grading snapshots.
             closed = db.execute(select(
                 Attempt.id, Attempt.lesson_id, Attempt.lesson_revision, Attempt.status, Attempt.submitted_at, Attempt.score,
             ).where(
                 Attempt.enrollment_id == enrollment_id, Attempt.status.in_(("submitted", "expired")),
             ).order_by(Attempt.submitted_at.desc(), Attempt.id.desc())).all()
-            return {"attempts": [{
-                "id": attempt.id, "lesson_id": attempt.lesson_id,
-                "lesson_title": historical_lesson_title(attempt.lesson_id, attempt.lesson_revision),
-                "status": attempt.status, "submitted_at": iso(attempt.submitted_at),
-                "score": attempt.score, "total": 5,
-            } for attempt in closed]}
+            if extra:
+                closed = sorted([*closed, *extra], key=lambda row: (row.submitted_at, row.id), reverse=True)
+            return {"attempts": [history_summary(row) for row in closed]}
 
     @api.get("/v1/objectives", response_model=ObjectiveMapResponse)
-    def objectives(request: Request):
-        with write_session(api.state.engine) as db:
+    def objectives(request: Request, projected: bool = False):
+        with (Session(api.state.engine) if projected else write_session(api.state.engine)) as db:
             enrollment_id = request_cka_enrollment(db, request)
-            lock_owner(db, enrollment_id)
-            completions, attempts = learning_state(db, enrollment_id, now())
+            if not projected:
+                lock_owner(db, enrollment_id)
+            completions, attempts = learning_state(db, enrollment_id, now(), projected=projected)
             started = {attempt.lesson_id for attempt in attempts}
             objective_map = objective_projection(selected_pack, completions, started)
             for domain in objective_map["domains"]:
@@ -1432,18 +1454,21 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
             raise APIError(404, "coach_unavailable", "This content pack does not include the configuration coach.")
 
     @api.get("/v1/coach", response_model=CoachResponse)
-    def read_coach(request: Request, scope: CoachScope = coach.WORKLOADS, session_id: str | None = None):
-        with coach_transaction() as db:
+    def read_coach(request: Request, scope: CoachScope = coach.WORKLOADS, session_id: str | None = None, projected: bool = False):
+        with (Session(api.state.engine) if projected else coach_transaction()) as db:
             enrollment_id = request_cka_enrollment(db, request)
             require_coach_pack(scope if not session_id else None)
-            lock_owner(db, enrollment_id)
-            expire_due_coach_attempts(db, enrollment_id)
+            if not projected:
+                lock_owner(db, enrollment_id)
+                expire_due_coach_attempts(db, enrollment_id)
             if session_id:
                 row = db.get(CoachSession, session_id)
                 if row is None or row.enrollment_id != enrollment_id:
                     raise APIError(404, "coach_not_found", "This coaching session is unavailable.")
             else:
                 row = coach.latest_session(db, enrollment_id, scope)
+            if projected:
+                return coach.view(row)
             if row and row.status == "active":
                 coach.refresh(db, row)
             coach.sync_reviews(db, row, followups.today(now()), review_sources)
@@ -1574,7 +1599,10 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
             return coach_blocks.view(row, current)
 
     @api.get("/v1/coach/blocks/{block_id}", response_model=CoachBlockView)
-    def read_block(block_id: str, request: Request):
+    def read_block(block_id: str, request: Request, projected: bool = False):
+        if projected:
+            with Session(api.state.engine) as db:
+                return coach_blocks.view(owned_block(db, request_cka_enrollment(db, request), block_id))
         with block_session(request) as (db, owner, day):
             return block_detail(db, owner, owned_block(db, owner, block_id), day)
 

@@ -21,6 +21,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Admin Overview */
+        get: operations["admin_overview_v1_admin_overview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/attempts": {
         parameters: {
             query?: never;
@@ -731,6 +748,23 @@ export interface paths {
         get?: never;
         /** Save Course Position */
         put: operations["save_course_position_v1_course_resume_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dashboard/courses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Dashboard Courses */
+        get: operations["dashboard_courses_v1_dashboard_courses_get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -2228,6 +2262,59 @@ export interface components {
             /** Vendor Id */
             vendor_id: string;
         };
+        /** AdminAccess */
+        AdminAccess: {
+            /** Beta Email */
+            beta_email: string | null;
+            /** Beta Enabled */
+            beta_enabled: boolean;
+            /** Expires At */
+            expires_at: string | null;
+            /** Expires Soon */
+            expires_soon: boolean;
+            /**
+             * Invitation
+             * @enum {string}
+             */
+            invitation: "none" | "pending" | "expired" | "canceled" | "redeemed";
+            /**
+             * Learner Status
+             * @enum {string}
+             */
+            learner_status: "none" | "active" | "paused" | "revoked";
+            /** Owner Email */
+            owner_email: string;
+            /** Owner Name */
+            owner_name: string;
+        };
+        /** AdminOverview */
+        AdminOverview: {
+            access: components["schemas"]["AdminAccess"];
+            /** Checked At */
+            checked_at: string;
+            /** Releases */
+            releases: components["schemas"]["AdminRelease"][] | null;
+        };
+        /** AdminRelease */
+        AdminRelease: {
+            /** Certification Id */
+            certification_id: string;
+            /**
+             * Enrollment
+             * @enum {string}
+             */
+            enrollment: "available" | "inactive" | "ineligible" | "unknown";
+            /** Exam Version */
+            exam_version: string;
+            /** Package Revision */
+            package_revision: number;
+            /** Reason */
+            reason: string | null;
+            /** Title */
+            title: string;
+            /** Vendor Id */
+            vendor_id: string;
+        };
         /** AttemptResponse */
         AttemptResponse: {
             /** Curriculum Revision */
@@ -3163,6 +3250,65 @@ export interface components {
             scheduled_date: string;
             /** Status */
             status: string;
+            /** Title */
+            title: string;
+        };
+        /** DashboardCourse */
+        DashboardCourse: {
+            /** Attempts */
+            attempts: components["schemas"]["EnrollmentAttemptSummary"][];
+            course: components["schemas"]["CertificationCard"];
+            latest_final: components["schemas"]["DashboardFinal"] | null;
+            /** Lessons */
+            lessons: components["schemas"]["EnrolledLessonSummary"][];
+            /** Lessons Completed */
+            lessons_completed: number;
+            /** Position Saved */
+            position_saved: boolean;
+            resume: components["schemas"]["EnrollmentResume"];
+            /** Review Topics */
+            review_topics: components["schemas"]["DashboardTopic"][];
+            /** Server Now */
+            server_now: string;
+            /** Study Path */
+            study_path?: string[];
+        };
+        /** DashboardFinal */
+        DashboardFinal: {
+            /** Capstone Passed */
+            capstone_passed: boolean | null;
+            /** Form Id */
+            form_id: string;
+            /** Form Revision */
+            form_revision: number;
+            /** Fresh */
+            fresh: boolean;
+            /** Id */
+            id: string;
+            /** Number */
+            number: number;
+            /** Passed */
+            passed: boolean | null;
+            /** Score */
+            score: number | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "in_progress" | "submitted";
+            /** Total */
+            total: number;
+        };
+        /** DashboardTopic */
+        DashboardTopic: {
+            /** Attempt Id */
+            attempt_id: string;
+            /** Lesson Id */
+            lesson_id: string;
+            /** Objectives */
+            objectives: string[];
+            /** Review Lessons */
+            review_lessons: components["schemas"]["LessonReference"][];
             /** Title */
             title: string;
         };
@@ -6160,6 +6306,8 @@ export interface components {
             email: string;
             /** Id */
             id: string;
+            /** Installation Owner */
+            installation_owner?: boolean | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -6203,6 +6351,26 @@ export interface operations {
             };
         };
     };
+    admin_overview_v1_admin_overview_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminOverview"];
+                };
+            };
+        };
+    };
     create_attempt_v1_attempts_post: {
         parameters: {
             query?: never;
@@ -6238,7 +6406,9 @@ export interface operations {
     };
     get_attempt_v1_attempts__attempt_id__get: {
         parameters: {
-            query?: never;
+            query?: {
+                projected?: boolean;
+            };
             header?: never;
             path: {
                 attempt_id: string;
@@ -6946,6 +7116,7 @@ export interface operations {
             query?: {
                 scope?: "dashboard" | "workloads-02" | "networking-02" | "troubleshooting-05";
                 session_id?: string | null;
+                projected?: boolean;
             };
             header?: never;
             path?: never;
@@ -7059,7 +7230,9 @@ export interface operations {
     };
     read_block_v1_coach_blocks__block_id__get: {
         parameters: {
-            query?: never;
+            query?: {
+                projected?: boolean;
+            };
             header?: never;
             path: {
                 block_id: string;
@@ -7557,6 +7730,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    dashboard_courses_v1_dashboard_courses_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardCourse"][];
                 };
             };
         };
@@ -9418,7 +9611,9 @@ export interface operations {
     };
     catalog_v1_lessons_get: {
         parameters: {
-            query?: never;
+            query?: {
+                projected?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -9432,6 +9627,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LessonCatalogResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -10218,7 +10422,9 @@ export interface operations {
     };
     objectives_v1_objectives_get: {
         parameters: {
-            query?: never;
+            query?: {
+                projected?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -10232,6 +10438,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ObjectiveMapResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -10508,7 +10723,9 @@ export interface operations {
     };
     practice_history_v1_practice_history_get: {
         parameters: {
-            query?: never;
+            query?: {
+                projected?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -10524,11 +10741,22 @@ export interface operations {
                     "application/json": components["schemas"]["PracticeHistoryResponse"];
                 };
             };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
         };
     };
     progress_v1_progress_get: {
         parameters: {
-            query?: never;
+            query?: {
+                projected?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -10542,6 +10770,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProgressResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

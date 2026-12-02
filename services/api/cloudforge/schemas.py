@@ -55,6 +55,7 @@ class UserView(BaseModel):
     id: str
     email: str
     display_name: str
+    installation_owner: bool | None = Field(default=None, exclude_if=lambda value: value is None)
     beta_learner: bool | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
@@ -1647,6 +1648,25 @@ class EnrollmentProgress(BaseModel):
     lessons_completed: int
     attempts: list[EnrollmentAttemptSummary]
     resume: EnrollmentResume
+
+
+class DashboardTopic(BaseModel):
+    objectives: list[str]
+    attempt_id: str
+    lesson_id: str
+    title: str
+    review_lessons: list[LessonReference]
+
+
+class DashboardFinal(FinalSummary):
+    number: int
+
+
+class DashboardCourse(EnrollmentProgress):
+    server_now: str
+    latest_final: DashboardFinal | None
+    position_saved: bool
+    review_topics: list[DashboardTopic]
 
 
 class EnrollmentLessonInput(StrictInput):

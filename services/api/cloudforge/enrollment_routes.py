@@ -6,11 +6,11 @@ from fastapi import Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import competency_connections, course, enrolled_courses as courses, foundry_claim_practice
+from . import competency_connections, course, course_final, enrolled_courses as courses, foundry_claim_practice
 from .catalog import CURRICULUM, get_pack
 from .database import write_session
 from .models import Attempt, Completion, CourseFinal, CoursePosition, Enrollment, IdempotencyRecord, User
-from .schemas import (CertificationCatalog, CompetencyConnections, CompletionInput, CompletionResponse, EnrolledLessonView, EnrollmentAttemptResponse,
+from .schemas import (CertificationCatalog, DashboardCourse, CompetencyConnections, CompletionInput, CompletionResponse, EnrolledLessonView, EnrollmentAttemptResponse,
                       EnrollmentCreated, EnrollmentInput, EnrollmentLessonInput, EnrollmentProgress, EnrollmentSubmit,
                       EnrollmentUpgrade, MultiSelectAnswer, ResponseInput)
 
@@ -54,10 +54,8 @@ def _view(db, attempt, timestamp):
     return view
 
 
-def _resume(db, enrollment, data, attempts, completed):
+def _resume(db, enrollment, data, attempts, completed, finals):
     if data["edition"] == courses.CKA:
-        finals = db.scalars(select(CourseFinal).where(CourseFinal.enrollment_id == enrollment.id)
-                            .order_by(CourseFinal.number.desc())).all()
         result = course.outline(db, enrollment.id, get_pack(enrollment.package_revision), CURRICULUM,
                                 completed, attempts, finals)["resume"]
         return dict(kind=result["kind"], lesson_id=result["lesson_id"], target_id=result["attempt_id"] or result["lesson_id"])
@@ -77,6 +75,37 @@ def _select_attempt(db, enrollment, attempt_id):
     if row is None:
         raise APIError(404, "attempt_not_found", "Practice attempt not found in this course.")
     return row
+
+
+def _review_topics(data, attempts, history):
+    from .catalog import answer_is_correct
+
+    if data["edition"] == courses.CKA:
+        revision = CURRICULUM["curriculum_revision"]
+        titles = {obj["id"]: obj["title"] for domain in CURRICULUM["domains"] for obj in domain["objectives"]}
+    else:
+        revision = data["curriculum"]
+        titles = {key: title for domain in data["domains"].values() for key, title in domain["objectives"].items()}
+    seen = set()
+    topics = []
+    for row, summary in zip(attempts, history):
+        # Use the newest closed attempt per activity. A perfect retry clears its suggestion.
+        if summary["status"] == "in_progress" or row.lesson_id in seen:
+            continue
+        seen.add(row.lesson_id)
+        lesson = data["lessons"].get(row.lesson_id)
+        if not lesson or summary["score"] is None or summary["score"] >= summary["total"]:
+            continue
+        missed = [item for item in row.snapshot if not answer_is_correct(row.responses, item)]
+        objectives = dict.fromkeys(titles[key] for item in missed if item.get("curriculum_revision") == revision
+                                   for key in item.get("objective_ids", []) if key in titles)
+        links = {ref["id"]: ref for item in missed for ref in item.get("review_lessons", [])
+                 if ref["id"] in data["lessons"]}
+        if not links and row.lesson_id != courses.COURSE_PRACTICE:
+            links[row.lesson_id] = {"id": row.lesson_id, "title": lesson["title"]}
+        topics.append(dict(attempt_id=row.id, lesson_id=row.lesson_id, objectives=list(objectives),
+                           title=row.snapshot[0].get("lesson_title") or lesson["title"], review_lessons=list(links.values())))
+    return topics
 
 
 def attach_enrollment_routes(api):
@@ -162,24 +191,43 @@ def attach_enrollment_routes(api):
         with scoped_session(request, enrollment_id) as (db, enrollment):
             return {"connections": competency_connections.for_enrollment(db, enrollment)}
 
+    def project_progress(db, enrollment, *, dashboard=False):
+        enrollment_id = enrollment.id
+        data = _material(enrollment)
+        completed = set(db.scalars(select(Completion.lesson_id).where(Completion.enrollment_id == enrollment_id)))
+        attempts = db.scalars(select(Attempt).where(Attempt.enrollment_id == enrollment_id)
+                              .order_by(Attempt.started_at.desc(), Attempt.id.desc())).all()
+        timestamp = legacy.now()
+        history = []
+        for a in attempts:
+            elapsed = a.status == "in_progress" and timestamp >= a.deadline_at
+            score = sum(legacy.answer_is_correct(a.responses, q) for q in a.snapshot) if elapsed else a.score
+            history.append(dict(id=a.id, lesson_id=a.lesson_id, status="expired" if elapsed else a.status, score=score,
+                                total=len(a.snapshot), deadline_at=legacy.iso(a.deadline_at)))
+        lessons = [_summary(data, key, completed) for key in data["lessons"]]
+        finals = db.scalars(select(CourseFinal).where(CourseFinal.enrollment_id == enrollment.id)
+                            .order_by(CourseFinal.number.desc())).all() if data["edition"] == courses.CKA else []
+        result = dict(course=courses.card(data, enrollment, None), lessons=lessons, study_path=data.get("study_path", []),
+                    lessons_completed=sum(l["completed"] for l in lessons), attempts=history,
+                    resume=_resume(db, enrollment, data, attempts, completed, finals))
+        if dashboard:
+            topics = _review_topics(data, attempts, history)
+            result["latest_final"] = ({**course_final.summary(finals[0]), "number": finals[0].number} if finals else None)
+            result.update(server_now=legacy.iso(timestamp), position_saved=db.get(CoursePosition, enrollment_id) is not None, review_topics=topics)
+        return result
+
+    @api.get("/v1/dashboard/courses", response_model=list[DashboardCourse])
+    def dashboard_courses(request: Request):
+        with Session(api.state.engine) as db:
+            auth = legacy.session_from_request(db, request, required=True)
+            enrolled = db.scalars(select(Enrollment).where(Enrollment.owner_id == auth.user_id)
+                                  .order_by(Enrollment.vendor_id, Enrollment.certification_id, Enrollment.exam_version))
+            return [project_progress(db, row, dashboard=True) for row in enrolled]
+
     @api.get(base + "/progress", response_model=EnrollmentProgress)
     def progress(enrollment_id: str, request: Request):
         with scoped_session(request, enrollment_id) as (db, enrollment):
-            data = _material(enrollment)
-            completed = set(db.scalars(select(Completion.lesson_id).where(Completion.enrollment_id == enrollment_id)))
-            attempts = db.scalars(select(Attempt).where(Attempt.enrollment_id == enrollment_id)
-                                  .order_by(Attempt.started_at.desc(), Attempt.id.desc())).all()
-            timestamp = legacy.now()
-            history = []
-            for a in attempts:
-                elapsed = a.status == "in_progress" and timestamp >= a.deadline_at
-                score = sum(legacy.answer_is_correct(a.responses, q) for q in a.snapshot) if elapsed else a.score
-                history.append(dict(id=a.id, lesson_id=a.lesson_id, status="expired" if elapsed else a.status, score=score,
-                                    total=len(a.snapshot), deadline_at=legacy.iso(a.deadline_at)))
-            lessons = [_summary(data, key, completed) for key in data["lessons"]]
-            return dict(course=courses.card(data, enrollment, None), lessons=lessons, study_path=data.get("study_path", []),
-                        lessons_completed=sum(l["completed"] for l in lessons), attempts=history,
-                        resume=_resume(db, enrollment, data, attempts, completed))
+            return project_progress(db, enrollment)
 
     @api.get(base + "/lessons/{lesson_id}", response_model=EnrolledLessonView)
     def lesson(enrollment_id: str, lesson_id: str, request: Request):

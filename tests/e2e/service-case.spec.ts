@@ -1,3 +1,4 @@
+import { openCkaSection } from './course-menu';
 import { devices, type Page } from '@playwright/test';
 import { expect, test } from './coach-fixture';
 
@@ -16,7 +17,7 @@ async function createAccount(page: Page, url: string) {
 }
 
 async function openCase(page: Page, fromLesson: boolean) {
-  await page.getByRole('button', { name: 'Objective map', exact: true }).click();
+  await openCkaSection(page, 'Objective map');
   const row = page.getByTestId('objective-' + objective);
   await expect(row.getByTestId('objective-exercise-' + objective + '-' + exerciseId)).toBeVisible();
   if (fromLesson) {
@@ -392,7 +393,7 @@ for (const device of ['desktop', 'mobile'] as const) {
         const coachUrl = api + '/coach?scope=dashboard';
         const coachBefore = await read(page, coachUrl);
         const originalHistory = await read(page, coachApp.url + exercisePath);
-        await page.getByRole('button', { name: 'My notes', exact: true }).click();
+        await openCkaSection(page, 'My notes');
         const row = page.getByTestId('note-' + note.id);
         const edited = 'This is my own wording about routing.';
         if (scenario.finding === 'subset') {
@@ -664,7 +665,6 @@ for (const device of ['desktop', 'mobile'] as const) {
       const notesUrl = coachApp.url + '/api/v1/notes';
       const workspaceUrl = coachApp.url + exercisePath;
       const resultApi = coachApp.url + '/api/v1/exercise-results/';
-      const myNotes = page.getByRole('button', { name: 'My notes', exact: true });
       const back = page.getByRole('button', { name: /Back to exercise/ });
       const suggestion = page.getByRole('complementary', { name: 'From your notes' });
       const original = await check(page, service({ app: 'inventory' }), 'miss');
@@ -711,7 +711,7 @@ for (const device of ['desktop', 'mobile'] as const) {
       }
       const first = await saveWorkerNote(original.id, privateText, 0);
       const assistedHistory = await read(page, workspaceUrl);
-      await myNotes.click();
+      await openCkaSection(page, 'My notes');
       await page.getByTestId('note-' + first.id).getByRole('button', { name: 'Open note' }).click();
       await expect(page.getByText(privateText, { exact: true })).toBeVisible();
       await page.getByRole('button', { name: 'Edit note', exact: true }).click();
@@ -749,7 +749,7 @@ for (const device of ['desktop', 'mobile'] as const) {
         await other.getByLabel('Email', { exact: true }).fill(credentials.email);
         await other.getByLabel('Password', { exact: true }).fill(credentials.password);
         await other.getByRole('button', { name: 'Sign in', exact: true }).click();
-        await other.getByRole('button', { name: 'My notes', exact: true }).click();
+        await openCkaSection(other, 'My notes');
         await expect(other.getByText('No saved notes yet.', { exact: true })).toBeVisible();
         expect((await read(other, notesUrl)).notes).toEqual([]);
         await other.goto(noteUrl);
@@ -789,7 +789,7 @@ for (const device of ['desktop', 'mobile'] as const) {
       expect((await read(page, resultApi + third.id + '/note-suggestion')).suggestion).toBeNull();
       expect(await read(page, workspaceUrl)).toEqual(beforeDismiss);
 
-      await myNotes.click();
+      await openCkaSection(page, 'My notes');
       await page.getByTestId('note-' + recent.id).getByRole('button', { name: 'Open note' }).click();
       await page.getByRole('button', { name: 'Delete note', exact: true }).click();
       await page.getByRole('button', { name: 'Confirm deletion', exact: true }).click();
