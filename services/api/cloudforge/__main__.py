@@ -1,19 +1,68 @@
 """Run `python -m cloudforge init-db` before starting the API."""
 
 import argparse
+import os
+from pathlib import Path
 import time
 
+from sqlalchemy import delete, select, text
+from sqlalchemy.engine import make_url
 from sqlalchemy.exc import SQLAlchemyError
 
 from .config import beta_invites_enabled, database_url
 from .database import SCHEMA_VERSION, initialize, make_engine, write_session
+from .models import AuthSession, SchemaVersion
+
+
+def invalidate_restored_sessions(parser, destination):
+    configured = os.getenv("CLOUDFORGE_DATABASE_URL")
+    if not configured or not destination:
+        parser.error("Set CLOUDFORGE_DATABASE_URL explicitly and pass the restored database name or absolute SQLite path.")
+
+    engine = None
+    try:
+        url = make_url(configured)
+        backend = url.get_backend_name()
+        if backend == "sqlite":
+            path = Path(url.database or "")
+            if url.query or not path.is_absolute() or path != Path(destination) or not path.is_file():
+                parser.error("Select the existing SQLite file with a plain database URL and its matching absolute path.")
+            # URI read-write mode refuses to create a file if it disappears before connect.
+            url = url.set(database=path.as_uri(), query={"mode": "rw", "uri": "true"})
+        elif backend == "postgresql":
+            if not url.database or url.database != destination:
+                parser.error("Pass the PostgreSQL database name recorded in CLOUDFORGE_DATABASE_URL.")
+        else:
+            parser.error("Session invalidation requires SQLite or PostgreSQL.")
+
+        engine = make_engine(url.render_as_string(hide_password=False))
+        with write_session(engine) as db:
+            if backend == "postgresql" and db.scalar(text("SELECT current_database()")) != destination:
+                parser.error("The connected PostgreSQL database does not match the requested destination.")
+            version = db.scalar(select(SchemaVersion.version).where(SchemaVersion.id == 1).with_for_update())
+            if version not in range(1, SCHEMA_VERSION + 1):
+                parser.error("Session invalidation requires a supported CloudForge schema.")
+            removed = db.execute(delete(AuthSession.__table__)).rowcount
+    except (SQLAlchemyError, ImportError, OSError, ValueError):
+        parser.error("Could not invalidate sessions. Check the restored database and schema.")
+    finally:
+        if engine is not None:
+            engine.dispose()
+    print(f"Invalidated stored sessions: {removed}")
 
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("command", choices=["init-db", "validate-content", "publish-content", "issue-beta-invite", "cancel-beta-invite", "revoke-beta-learner", "issue-beta-recovery"])
-    parser.add_argument("candidate", nargs="?")
+    parser.add_argument("command", choices=[
+        "init-db", "validate-content", "publish-content", "issue-beta-invite", "cancel-beta-invite",
+        "revoke-beta-learner", "issue-beta-recovery", "invalidate-restored-sessions",
+    ])
+    parser.add_argument("candidate", nargs="?", metavar="TARGET",
+                        help="content candidate path or the restored database name or absolute SQLite path")
     args = parser.parse_args()
+    if args.command == "invalidate-restored-sessions":
+        invalidate_restored_sessions(parser, args.candidate)
+        return
     if args.command == "validate-content":
         from .content_registry import load_published
         packs, active = load_published()

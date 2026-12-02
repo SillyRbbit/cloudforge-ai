@@ -1,3 +1,23 @@
+## Invalidate restored sessions from the terminal
+
+December 1, 2026. The operator can run `python -m cloudforge invalidate-restored-sessions TARGET` while the restored API is stopped. The command requires an explicit `CLOUDFORGE_DATABASE_URL` and matching destination. It deletes stored session rows in one transaction and prints the count after commit. The restored database retains its accounts, credentials, invitation and revocation state, and learner records. [Restore commands and sequence](docs/BACKUP_RECOVERY.md#invalidate-restored-sessions-before-starting-the-api)
+
+- `.venv/bin/python -m pytest -o addopts= -q tests/recovery/test_restored_sessions.py` passed six tests on disposable SQLite 3.43.1 and PostgreSQL 16.14. Four cases used actual backup and restore bundles with synthetic owner and beta accounts. Both engines rejected restored cookies after restart, allowed fresh owner sign-in and access to the original CKA result, and preserved the beta draft. An active beta learner could sign in afresh. A restored revocation still blocked beta sign-in with beta enabled. A repeat invocation removed zero rows.
+- The tests rejected a mismatched target on both engines, a redirected PostgreSQL connection, an unset database URL, an absent SQLite file, and a future schema. A forced SQLite delete failure retained both session rows and suppressed the underlying diagnostic. A legacy SQLite schema 19 retained its schema version when its sessions were cleared.
+- The existing beta invitation, revocation, and SQLite recovery regressions passed 24 tests with the existing Starlette TestClient deprecation warning. `git diff --check` passed.
+
+```sh
+env -u CLOUDFORGE_TEST_DATABASE_URL CLOUDFORGE_DATABASE_URL=sqlite:///:memory: PYTHONPATH=services/api \
+  .venv/bin/python -m pytest -o addopts= -q services/api/tests/test_beta_access.py \
+  services/api/tests/test_beta_revocation.py services/api/tests/test_recovery_rehearsal.py
+```
+
+The operator is responsible for stopping the API and reconciling access decisions made after the backup. Verification used the terminal, API, and database. Browser sign-in rendering and password-recovery codes remain separate checks.
+
+After merging main `ef8196d24dedd94a6b9bd4106e676b32c6be9ea7`, all six restored-session tests passed on disposable SQLite and PostgreSQL. Another 35 focused SQLite invitation, revocation, password recovery, restore and learner isolation checks passed. The terminal help lists both the beta password recovery and restored-session commands. The focused regressions emitted the existing Starlette TestClient deprecation warning.
+
+After merging main `5dd58aeed7c2dd9cc6fce5ed8fde01c0fb911b00`, all six restored-session tests and both PostgreSQL beta-restore revocation cases passed again. The same 35 SQLite regressions passed.
+
 ## Private beta restore and revocation on PostgreSQL
 
 December 1, 2026. A disposable PostgreSQL 16.14 installation used separate sessions for a synthetic owner and a terminal-invited beta learner. Each saved an AI-103 revision 3 result and draft. The archived API verified its database identity before serving the restored copy on loopback. [Operator steps and checks](docs/BACKUP_RECOVERY.md#rehearse-a-backup-that-predates-a-beta-revocation)

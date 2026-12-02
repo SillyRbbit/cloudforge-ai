@@ -185,6 +185,25 @@ pg_restore --no-password --single-transaction --exit-on-error --no-owner --no-ac
 
 This is an explicit operator step, not an automatic side effect of browsing or verifying a backup. Use a private database URL for this new database when starting the restored app. Do not point it at the original learner database.
 
+## Invalidate restored sessions before starting the API
+
+Keep the restored API stopped. Configure `CLOUDFORGE_DATABASE_URL` for the restored learner database and run the command from a checkout that includes it. Supply the matching absolute SQLite filename or PostgreSQL database name as the final argument.
+
+```sh
+# SQLite example with the restored file from the extraction step.
+restore_db=/private/tmp/cloudforge-recovery-rehearsal/application/.data/cloudforge.sqlite3
+CLOUDFORGE_DATABASE_URL="sqlite:///$restore_db" PYTHONPATH=services/api \
+  .venv/bin/python -m cloudforge invalidate-restored-sessions "$restore_db"
+
+# PostgreSQL example after setting CLOUDFORGE_DATABASE_URL privately for the destination.
+PYTHONPATH=services/api .venv/bin/python -m cloudforge invalidate-restored-sessions \
+  cloudforge_recovery_rehearsal_20261126
+```
+
+The command prints the number of session rows it removed, including anonymous and expired sessions. A repeat invocation before starting the API reports zero. Everyone signs in afresh using their existing credentials. The command preserves saved work, accounts, and invitation and revocation state.
+
+Keep beta disabled during restore verification. Replay access decisions made after the backup, including later learner revocations, before reopening beta. Reconcile any outstanding invitations separately with the existing operator commands. Start the API with beta disabled, verify an old session is denied, and use a fresh owner sign-in to reopen the original saved work. [Beta operator commands](../README.md#invite-a-second-learner-locally)
+
 ## Rehearse application recovery
 
 **Bundle integrity checked** does not mean **application recovery verified**. Restore into the separate destination, review the recorded commit, and install dependencies from its lockfiles using the normal setup instructions. The restored source is an archive, not a Git checkout; obtain a checkout of the recorded commit before using it as the source for a later backup.
