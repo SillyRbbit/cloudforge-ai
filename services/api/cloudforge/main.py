@@ -35,7 +35,7 @@ from .schemas import (
     CoachBlockAccept, CoachBlockAttempt, CoachBlockList, CoachBlockProposal, CoachBlockRevision, CoachBlockSwitch, CoachBlockView,
     FollowupCommand, FollowupList, FollowupView, CoachResponse, CoachCommand, CoachStart, CoachScope, AttemptResponse, CompletionInput, CompletionResponse, EmptyInput,
     HealthResponse, LessonResponse, LoginInput, MultiSelectAnswer, ProgressResponse, ResponseInput,
-    SessionResponse, SetupInput, RedeemBetaInvitation, CreateAttemptInput, LessonCatalogResponse,
+    SessionResponse, SetupInput, RedeemBetaInvitation, RedeemBetaRecovery, CreateAttemptInput, LessonCatalogResponse,
     CertificationReleaseCatalog, ObjectiveEvidenceView, ObjectiveMapResponse, PlanInput, PlanEntryInput, StudyPlanResponse,
     ObjectiveExportSelection, ObjectiveExportDownload, ObjectiveExportPreview, ObjectiveExportDocument,
     PracticeHistoryResponse, ScheduleReviewInput,
@@ -76,9 +76,14 @@ def session_from_request(db, request: Request, required=False):
     if record and record.user_id and record.expires_at > now():
         # Hold the invitation lock through any learner mutation, including
         # legacy GETs that settle timed work. Auth transitions lock separately.
-        invitation = beta_access.learner_invitation(db, record.user_id, lock=required and db.info.get("write_transaction", False))
-        if invitation and (invitation.revoked_at is not None or not request.app.state.beta_invites_enabled):
-            record = None
+        lock_access = required and db.info.get("write_transaction", False)
+        invitation = beta_access.learner_invitation(db, record.user_id, lock=lock_access)
+        if invitation:
+            if invitation.revoked_at is not None or not request.app.state.beta_invites_enabled:
+                record = None
+            elif lock_access:
+                # A password reset may have deleted the session while this request waited.
+                record = db.get(AuthSession, record.token_hash, populate_existing=True)
     if record is None or record.expires_at <= now() or (required and not record.user_id):
         if required:
             raise APIError(401, "authentication_required", "Sign in to continue.")
@@ -434,6 +439,22 @@ def create_app(url: str | None = None, origins: set[str] | None = None, pack_rev
             raise APIError(429, "invitation_limited", "Too many invitation attempts. Try again in a minute.")
         if outcome != "redeemed":
             raise APIError(400, "invitation_invalid", "This invitation could not be used. Check the email and code or contact the operator.")
+        return Response(status_code=204)
+
+    @api.post("/v1/auth/beta-recovery/redeem", status_code=204)
+    def redeem_beta_recovery(payload: RedeemBetaRecovery, request: Request):
+        if not api.state.beta_invites_enabled:
+            raise APIError(404, "beta_unavailable", "Beta password recovery is unavailable.")
+        with write_session(api.state.engine) as db:
+            visitor = mutation_session(db, request, required=False)
+            if visitor.user_id:
+                raise APIError(409, "sign_out_required", "Sign out before using a recovery code.")
+            client = request.client.host if request.client else "local"
+            outcome = beta_access.redeem_recovery(db, payload, client, clock=now, hash_password=HASHER.hash)
+        if outcome == "limited":
+            raise APIError(429, "recovery_limited", "Too many recovery attempts. Try again in a minute.")
+        if outcome != "redeemed":
+            raise APIError(400, "recovery_invalid", "This recovery code could not be used. Check the email and code or contact the operator.")
         return Response(status_code=204)
 
     @api.post("/v1/auth/login", response_model=SessionResponse)

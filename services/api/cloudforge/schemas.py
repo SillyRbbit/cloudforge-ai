@@ -47,6 +47,10 @@ class RedeemBetaInvitation(SetupInput):
     code: str = Field(min_length=1, max_length=128)
 
 
+class RedeemBetaRecovery(LoginInput):
+    code: str = Field(min_length=1, max_length=128)
+
+
 class UserView(BaseModel):
     id: str
     email: str

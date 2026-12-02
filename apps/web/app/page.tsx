@@ -51,7 +51,7 @@ function focusIfUnchanged(target: HTMLElement | null, origin: Element | null) {
 
 export default function Home() {
   const [session, setSession] = useState<Session | null>(null);
-  const [inviteMode, setInviteMode] = useState(false);
+  const [authMode, setAuthMode] = useState<"account" | "invitation" | "recovery">("account");
   const sessionRef = useRef<Session | null>(null);
   const [loading, setLoading] = useState(true);
   const [lesson, setLesson] = useState<Lesson | null>(null);
@@ -808,17 +808,19 @@ export default function Home() {
     if (busyRef.current || !sessionRef.current?.csrf_token) return;
     const fields = new FormData(event.currentTarget);
     const setup = sessionRef.current.setup_required;
-    const redeem = inviteMode && sessionRef.current.beta_invites_enabled;
+    const betaAction = sessionRef.current.beta_invites_enabled ? authMode : "account";
     busyRef.current = true; setBusy("auth"); setNotice(null);
     try {
-      if (redeem) {
-        await request<void>("/auth/beta-invitations/redeem", {
+      if (betaAction !== "account") {
+        const invitation = betaAction === "invitation";
+        await request<void>(invitation ? "/auth/beta-invitations/redeem" : "/auth/beta-recovery/redeem", {
           method: "POST", csrf: sessionRef.current.csrf_token,
-          body: { email: fields.get("email"), password: fields.get("password"),
-            display_name: fields.get("display_name"), code: fields.get("code") },
+          body: { email: fields.get("email"), password: fields.get("password"), code: fields.get("code"),
+            ...(invitation ? { display_name: fields.get("display_name") } : {}) },
         });
-        setInviteMode(false);
-        setNotice({ text: "Your learner account is ready. Sign in with the password you just chose.", error: false });
+        setAuthMode("account");
+        setNotice({ text: invitation ? "Your learner account is ready. Sign in with the password you just chose."
+          : "Your password was reset. Sign in with your new password.", error: false });
         return;
       }
       const body = { email: fields.get("email"), password: fields.get("password"), ...(setup ? { display_name: fields.get("display_name") } : {}) };
@@ -959,28 +961,36 @@ export default function Home() {
 
   if (loading || (busy === "auth" && session?.user)) return <div className="boot-screen"><Brand /><main id="main-content"><div className="loading-line" aria-hidden="true" /><h1>Opening your workspace</h1><p role="status">Connecting to your saved learning progress…</p></main></div>;
 
-  const redeemInvitation = inviteMode && session?.beta_invites_enabled;
-  const choosePassword = session?.setup_required || redeemInvitation;
+  const betaAction = session?.beta_invites_enabled ? authMode : "account";
+  const redeemInvitation = betaAction === "invitation";
+  const recoverPassword = betaAction === "recovery";
+  const choosePassword = session?.setup_required || betaAction !== "account";
+  function selectAuthMode(mode: typeof authMode) {
+    setNotice(null);
+    setAuthMode(mode);
+  }
   if (!session || !session.user) return <div className="auth-shell">
     {skipLink}
     <aside className="auth-story"><Brand /><div><span className="eyebrow">YOUR PERSONAL CLOUD WORKBENCH</span><h1>Understand it.<br />Put it to practice.</h1><p>A focused place to learn cloud concepts, check your understanding, and keep a record of your progress.</p><div className="auth-path"><span>01 <strong>Learn a concept</strong></span><span>02 <strong>Test your understanding</strong></span><span>03 <strong>See what to revisit</strong></span></div></div><small>CloudForge AI · Personal learning</small></aside>
     <main id="main-content" ref={mainRef} tabIndex={-1} className="auth-main">
       <div className="auth-form-wrap"><span className="badge"><span className="status-dot" /> Personal workspace</span>
-        <h2>{redeemInvitation ? "Redeem your invitation" : session?.setup_required ? "Make this workspace yours." : "Welcome back."}</h2>
-        <p className="muted">{redeemInvitation ? "Use the email and single-use code your operator gave you." :
+        <h2>{recoverPassword ? "Reset your beta password" : redeemInvitation ? "Redeem your invitation" : session?.setup_required ? "Make this workspace yours." : "Welcome back."}</h2>
+        <p className="muted">{betaAction !== "account" ? "Use the email and single-use code your operator gave you." :
           session?.setup_required ? "Create the owner account to begin." : "Sign in to continue your lesson and saved practice."}</p>
         {noticeElement}
-        {session?.csrf_token ? <form key={redeemInvitation ? "invitation" : "account"} onSubmit={authenticate} className="auth-form">
-          {choosePassword && <label>Display name<input name="display_name" autoComplete="name" required maxLength={80} disabled={!!busy} /></label>}
+        {session?.csrf_token ? <form key={betaAction} onSubmit={authenticate} className="auth-form">
+          {(session.setup_required || redeemInvitation) && <label>Display name<input name="display_name" autoComplete="name" required maxLength={80} disabled={!!busy} /></label>}
           <label>Email<input name="email" type="email" autoComplete="username" required maxLength={254} disabled={!!busy} /></label>
-          {redeemInvitation && <label>Invitation code<input name="code" autoComplete="off" spellCheck={false} required maxLength={128} disabled={!!busy} /></label>}
-          <label>Password<input name="password" type="password" autoComplete={choosePassword ? "new-password" : "current-password"} minLength={choosePassword ? 12 : undefined} maxLength={128} required disabled={!!busy} aria-describedby={choosePassword ? "password-help" : undefined} /></label>
+          {betaAction !== "account" && <label>{recoverPassword ? "Recovery code" : "Invitation code"}<input name="code" autoComplete="off" spellCheck={false} required maxLength={128} disabled={!!busy} /></label>}
+          <label>{recoverPassword ? "New password" : "Password"}<input name="password" type="password" autoComplete={choosePassword ? "new-password" : "current-password"} minLength={choosePassword ? 12 : undefined} maxLength={128} required disabled={!!busy} aria-describedby={choosePassword ? "password-help" : undefined} /></label>
           {choosePassword && <p id="password-help" className="field-help">Use 12–128 characters. Keep this password somewhere safe.</p>}
-          <button type="submit" className="button primary full-width" disabled={!!busy}>{busy === "auth" ? (redeemInvitation ? "Redeeming invitation…" : "Opening workspace…") : redeemInvitation ? "Redeem invitation" : session.setup_required ? "Create account" : "Sign in"}<Icon name="arrow" /></button>
-          {session.beta_invites_enabled && <button type="button" className="text-button" disabled={!!busy}
-            onClick={() => { setNotice(null); setInviteMode(!redeemInvitation); }}>
-            {redeemInvitation ? "Back to sign in" : "Use an invitation"}
-          </button>}
+          <button type="submit" className="button primary full-width" disabled={!!busy}>{busy === "auth"
+            ? recoverPassword ? "Resetting password…" : redeemInvitation ? "Redeeming invitation…" : "Opening workspace…"
+            : recoverPassword ? "Reset password" : redeemInvitation ? "Redeem invitation" : session.setup_required ? "Create account" : "Sign in"}<Icon name="arrow" /></button>
+          {session.beta_invites_enabled && (betaAction === "account" ? <>
+            <button type="button" className="text-button" disabled={!!busy} onClick={() => selectAuthMode("invitation")}>Use an invitation</button>
+            <button type="button" className="text-button" disabled={!!busy} onClick={() => selectAuthMode("recovery")}>Use a recovery code</button>
+          </> : <button type="button" className="text-button" disabled={!!busy} onClick={() => selectAuthMode("account")}>Back to sign in</button>)}
         </form> : <button className="button primary" onClick={() => void bootstrap()}>Retry connection</button>}
         {notice?.error && session?.csrf_token && <button className="text-button" disabled={!!busy} onClick={() => void bootstrap()}>Refresh connection</button>}
         <p className="auth-footnote">Your lessons and results stay in this installation. Start with a lesson or local practice. Live labs require separate approval from your operator.</p>

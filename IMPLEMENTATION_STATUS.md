@@ -1,3 +1,13 @@
+## Active beta learner password recovery
+
+December 1, 2026. On a beta-enabled installation the operator issues a recovery code with `python -m cloudforge issue-beta-recovery`. The active learner uses **Use a recovery code** on the sign-in screen. Codes are single-use, expire after 30 minutes, and are replaced by fresh issuance. Schema 33 adds a table for the account binding, digest and expiry. Reset consumes the code, updates the Argon2id password hash, and deletes the learner’s sessions in one transaction. The invitation lock coordinates reset, sign-in, revocation and learner writes across SQLite and PostgreSQL. Revocation removes pending recovery codes. The [operator runbook](README.md#recover-an-active-beta-learners-password) and [backup guidance](docs/BACKUP_RECOVERY.md#review-beta-access-after-restoring-a-backup) describe the workflow and snapshot behavior.
+
+- The targeted SQLite API, migration, backup inventory and backup recovery run passed 73 tests. The PostgreSQL dump/restore case passed in a separate run against two empty databases on disposable PostgreSQL 16.
+- The recovery, revocation and invitation API suites passed 17 tests on disposable PostgreSQL 16. Tests exercised expired and replaced codes, throttling, revoked-account denial, concurrent replay, and rejection of a learner write waiting on a reset. The SQLite and PostgreSQL cases compared saved learning tables across reset with a submitted assessment, a saved answer and a practical run present.
+- The SQLite schema 32 → 33 comparison matched 46 original tables and the certification inventory accepted the new schema.
+- The preflight regression tests the next schema beyond the application version. Both readers accepted synthetic schema 33 and rejected schema 34. The full package check passed all 15 tests and `git diff --check` passed.
+- `npm run contracts` reproduced the committed contracts. `npm run typecheck` and `npm run test:e2e -- --build beta-recovery.spec.ts beta-invitation.spec.ts beta-revocation.spec.ts` passed. The seven production Chromium checks covered terminal-issued codes, successful fresh login, rejection of the previous session, and resumption of the same saved attempt on desktop and emulated mobile, plus invitation and revocation regressions.
+
 ## Admin Center usability verification
 
 December 1, 2026. The owner can reach Admin Center beside the CloudForge brand on small screens using the existing draft-leaving guard. The overview lists enrollment-ready releases first, follows them with active releases that have eligibility issues, and puts inactive revisions and their guides in a collapsed Release history disclosure. At widths up to 900 px the Access and Certification releases panels stack.

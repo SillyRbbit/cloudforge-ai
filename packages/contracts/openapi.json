@@ -12290,6 +12290,36 @@
         "title": "RedeemBetaInvitation",
         "type": "object"
       },
+      "RedeemBetaRecovery": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Code",
+            "type": "string"
+          },
+          "email": {
+            "maxLength": 254,
+            "minLength": 3,
+            "title": "Email",
+            "type": "string"
+          },
+          "password": {
+            "maxLength": 128,
+            "minLength": 12,
+            "title": "Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "password",
+          "code"
+        ],
+        "title": "RedeemBetaRecovery",
+        "type": "object"
+      },
       "RequestCaseHint": {
         "additionalProperties": false,
         "properties": {
@@ -13854,6 +13884,37 @@
           }
         },
         "summary": "Redeem Beta Invitation"
+      }
+    },
+    "/v1/auth/beta-recovery/redeem": {
+      "post": {
+        "operationId": "redeem_beta_recovery_v1_auth_beta_recovery_redeem_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RedeemBetaRecovery"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Redeem Beta Recovery"
       }
     },
     "/v1/auth/login": {
