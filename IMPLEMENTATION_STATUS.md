@@ -1,3 +1,27 @@
+## Private beta restore and revocation on PostgreSQL
+
+December 1, 2026. A disposable PostgreSQL 16.14 installation used separate sessions for a synthetic owner and a terminal-invited beta learner. Each saved an AI-103 revision 3 result and draft. The archived API verified its database identity before serving the restored copy on loopback. [Operator steps and checks](docs/BACKUP_RECOVERY.md#rehearse-a-backup-that-predates-a-beta-revocation)
+
+| Step | Observed result |
+| --- | --- |
+| Backup and restore | The source revocation happened after backup verification. The separate destination restored the older invitation state and beta session. All four attempts retained their original enrollment ownership and saved rows. |
+| Start with beta paused | The archived API returned 401 for both protected beta record links using the pre-backup session and returned 401 for a fresh beta sign-in. |
+| Reapply and restart | The archived terminal command persisted the revocation and removed the beta session while beta was disabled. With beta enabled after restart, both beta access paths still returned 401. A fresh owner sign-in reopened the original result and draft. Both learners' persisted rows retained their answers, grades, revisions, and deadlines. |
+
+- `.venv/bin/python -m scripts.rehearse_beta_postgres_restore` passed all stages on PostgreSQL 16.14.
+- `.venv/bin/python -m pytest -o addopts= -q tests/recovery/test_postgres_rehearsal.py -k 'not postgres_browser'` passed 11 tests. A fault case made the destination command report success without replaying the revocation. The rehearsal detected the missing database change and exited before enabling beta. The existing Chromium recovery case was deselected.
+- `.venv/bin/python -m scripts.rehearse_recovery` passed the existing SQLite 3.43.1 API rehearsal. `git diff --check` passed.
+
+The operator must replay access decisions that postdate the backup. The rehearsal covers the beta session and a fresh owner login at the API boundary. Browser rendering, installation-wide session reconciliation, and recovery-code behavior remain separate checks.
+
+After merging main `ef8196d24dedd94a6b9bd4106e676b32c6be9ea7`, the direct beta restore rehearsal passed all stages again on PostgreSQL 16.14. The full `tests/recovery/test_postgres_rehearsal.py` file passed 12 tests, including the existing Chromium wrong-grade check and the skipped-revocation regression. Focused SQLite tests passed 26 cases across beta restore, password recovery, revocation and general recovery. SQLite emitted the existing Starlette TestClient deprecation warning. The backup checks ran from committed application source and `git diff --check` passed.
+
+
+The first refreshed Linux run (`46896574749`) exposed a timing race in the existing desktop coaching test. The Playwright trace showed the Dashboard click occurred before the saved block reopened. The test now waits for the saved block URL before clicking Dashboard. `npm run test:e2e -- --build coach.spec.ts --grep 'desktop coaching.*Plan for later keeps the chosen date' --workers=1 --repeat-each=3` passed all three runs against local production Chromium.
+
+
+The replacement Linux run (`46900505696`) passed the desktop coaching case, then failed a separate AI-103 save-and-switch case. Its network trace showed the test read the draft before the save returned. The test now waits for the certification catalog after switching before reading the draft. Running both focused files against production Chromium with two workers and `--repeat-each=3` passed all nine cases across desktop and emulated mobile.
+
 ## Private beta bookmarks in production Chromium
 
 December 1, 2026. A synthetic installation owner and a terminal-invited beta learner signed in through separate Chromium contexts. Their authenticated API sessions saved distinct submitted CKA results and unfinished AI-103 revision 3 drafts. The browser captured the actual URLs through **Open result** in CKA practice history and **Resume practice** on the AI-103 enrollment page.

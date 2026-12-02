@@ -236,7 +236,7 @@ def verify_coaching(client, saved):
                     and plan.get("coach_blocks") == coach["blocks"] == [saved.block])
 
 
-def seed(client):
+def seed(client, *, lesson_id=LESSON):
     course = next(c for c in get(client, "/v1/certifications")["courses"]
                   if tuple(c[k] for k in EDITION_FIELDS) == EDITION)
     fields = (*EDITION_FIELDS, "package_revision", "generation")
@@ -244,11 +244,11 @@ def seed(client):
     enrollment_id = enrolled["enrollment_id"]
     base = f"/v1/enrollments/{enrollment_id}"
     coaching = book_coaching(client, base)
-    lesson_link = f"{base}/lessons/{LESSON}"
+    lesson_link = f"{base}/lessons/{lesson_id}"
     lesson = get(client, lesson_link)
     attempts = []
     for submit in (True, False):
-        attempt = client.post(base + "/attempts", json={"lesson_id": LESSON},
+        attempt = client.post(base + "/attempts", json={"lesson_id": lesson_id},
                               headers={"Idempotency-Key": secrets.token_hex(16)}).raise_for_status().json()
         link = base + "/attempts/" + attempt["id"]
         question = attempt["questions"][0]
