@@ -1,3 +1,21 @@
+## CKA mock facilitator timing log
+
+The local [facilitator console and report](labs/cka-local/mock-pilot/FACILITATOR.md) use the application deadline and the mock's 1,800-second duration to anchor observations. Each event is saved immediately. After an interrupted console, the interval from the last saved event to resumption is unknown. The Markdown report separates ticket visits, confirmed work, environment waits and gaps, with optional anonymous debrief categories.
+
+Verified on macOS with Python 3.12.1 against main `d84f722`:
+
+- `python3 -m unittest discover -s labs/cka-local/mock-pilot -p 'test_*.py' -v` passed seven tests, including a console replay into a disposable file, restart after abrupt exit, clean pause and reopen, conflicting anchors, duplicate and out-of-order input, waits spanning visits, expiry with no observed submission, file locking and rejection of a partial record.
+- `python3 labs/cka-local/mock-pilot/facilitator.py report labs/cka-local/mock-pilot/synthetic-five-minutes.jsonl` rendered the synthetic 10:00:00–10:05:00 UTC example. Ticket 1 had two 1:30 visits. Ticket 2 had one 1:30 visit. The gap from 3:00 to 3:30 was unknown. Confirmed work (3:12), waits (0:48), other observed time (0:30) and unknown time (0:30) summed to 5:00. The 0:28 to terminal readiness was part of the first wait.
+- `git diff --cached --check` passed. All timing evidence here is synthetic. No learner, application service or live cluster participated. One-second precision depends on the observer's clock and timely input. Independent learner pacing still requires a supervised session.
+
+The clean-quit regression on `848f0c9` reproduced 0:00 confirmed work and 29:00 unknown for quits at both 30:00 and 30:01. The console now saves the final pause through the application deadline. The same synthetic sessions each reported 29:00 confirmed work, 1:00 other observed, and 0:00 unknown. Reopening and explicitly confirming expiry preserved both totals and the 30:00 visit. The unittest command above passed all eight tests, including interrupted observation, and the five-minute fixture report reproduced the recorded breakdown.
+
+After merging main `2bf9f5c3aeb2031a802b4ce4ea922aed6cdfb5d9`, all eight facilitator tests passed on macOS with Python 3.12.1. The synthetic report reproduced 3:12 confirmed work, 0:48 waiting, 0:30 other observed, and 0:30 unknown. The clean-quit deadline and interrupted-console cases passed with disposable files. `git diff --check` passed.
+
+After merging main `fd13866b676542c09148514c2ebdc2c0db7d57ac`, all eight facilitator unit tests and 14 synthetic mock-pilot checks passed with Python 3.12.1. The five-minute report reproduced its documented totals. No live cluster or learner participated.
+
+After merging main `5eb1bf1f8f8f4f881c476d5a6bc700fb91d79bf0`, all eight facilitator unit tests and 14 synthetic mock-pilot checks passed with Python 3.12.1. The five-minute report matched the previous fixture output byte for byte. `npm run typecheck` and all three production Chromium cases in `cka-mock-pilot.spec.ts` passed on disposable loopback services. `git diff --check` passed.
+
 ## CKA mock course entry, form selection and ticket navigation
 
 The CKA course has separate cards for the timed practical and the four-ticket, 30-minute mock. An explicit radio selection enables reservation. Running attempts label the current ticket and bring its instructions into view when a ticket bookmark opens. The countdown stays visible while the learner scrolls through the mock.
