@@ -1,3 +1,16 @@
+## CKA mock course entry, form selection and ticket navigation
+
+The CKA course has separate cards for the timed practical and the four-ticket, 30-minute mock. An explicit radio selection enables reservation. Running attempts label the current ticket and bring its instructions into view when a ticket bookmark opens. The countdown stays visible while the learner scrolls through the mock.
+
+Local verification from base `9986f51d5b036ff593224398dfe7cfd22a6307b5`:
+
+- `npm run test:e2e -- --build tests/e2e/cka-mock-pilot.spec.ts` passed all three production Chromium tests in 9.0 seconds. Form A ran at 1440 × 1000 and Form B at 390 × 844. Both exercised the separate course destinations, keyboard form selection, reopening the reservation, pointer and keyboard ticket changes, the visible current marker, heading focus, instruction visibility, stable focus and scroll across a countdown tick, history navigation, reload, API restart and the original saved result. The third case checked the SQLite availability message.
+- `npm run typecheck` and `git diff --check` passed. The browser journeys used disposable SQLite data and synthetic operator receipts. Mobile verification used a Chromium viewport. No live cluster was used.
+
+After merging main `2bf9f5c3aeb2031a802b4ce4ea922aed6cdfb5d9`, the new mock card stays inside the operator-only course section. Six production Chromium tests passed across the mock and invitation suites. The mock tests exercised the owner's course entry and both forms. The desktop and emulated Pixel 7 invitation tests confirmed the invited learner's course syllabus loads without the mock card and its direct mock link still requires operator access. Type checking and `git diff --check` passed. The tests used disposable SQLite data and synthetic operator receipts.
+
+After merging main `fd13866b676542c09148514c2ebdc2c0db7d57ac`, type checking and 12 production Chromium checks passed. The checks covered both mock forms, the SQLite availability message, the invitation access boundary, the shared dashboard and Admin Center. The mock cases used disposable data and synthetic operator receipts.
+
 ## Active beta learner password recovery
 
 December 1, 2026. On a beta-enabled installation the operator issues a recovery code with `python -m cloudforge issue-beta-recovery`. The active learner uses **Use a recovery code** on the sign-in screen. Codes are single-use, expire after 30 minutes, and are replaced by fresh issuance. Schema 33 adds a table for the account binding, digest and expiry. Reset consumes the code, updates the Argon2id password hash, and deletes the learner’s sessions in one transaction. The invitation lock coordinates reset, sign-in, revocation and learner writes across SQLite and PostgreSQL. Revocation removes pending recovery codes. The [operator runbook](README.md#recover-an-active-beta-learners-password) and [backup guidance](docs/BACKUP_RECOVERY.md#review-beta-access-after-restoring-a-backup) describe the workflow and snapshot behavior.
