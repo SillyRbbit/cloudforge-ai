@@ -34,6 +34,13 @@ class BetaInvitation(Base):
     revoked_at: Mapped[float | None] = mapped_column(Float, nullable=True)
 
 
+class BetaRecovery(Base):
+    __tablename__ = "beta_recovery"
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    code_hash: Mapped[str] = mapped_column(String(64))
+    expires_at: Mapped[float] = mapped_column(Float)
+
+
 class AuthSession(Base):
     __tablename__ = "auth_sessions"
     token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)

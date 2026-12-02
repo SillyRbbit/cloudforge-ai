@@ -224,6 +224,11 @@ test('release upgrades clear imported observations and unreviewed courses never 
     await expect(page.getByRole('heading', { name: 'CloudForge Certification Library' })).toBeVisible();
     await expect(page.getByRole('button', { name: /View setup guide|Review a local doctor report/ })).toHaveCount(0);
     const planned = page.getByRole('article').filter({ has: page.getByText('Planned', { exact: true }) });
-    await expect(planned).toHaveCount(4);
+    await expect(planned).toHaveCount(3);
     await expect(planned.getByRole('button')).toHaveCount(0);
+    const inactive = page.getByRole('article').filter({ has: page.getByText('Inactive here', { exact: true }) });
+    await expect(inactive).toHaveCount(1);
+    await expect(inactive).toContainText('Terraform Associate');
+    await expect(inactive.getByRole('button')).toHaveCount(0);
+    await expect(inactive.getByRole('link', { name: 'Course and activation guide' })).toBeVisible();
   });

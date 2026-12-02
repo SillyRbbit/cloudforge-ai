@@ -7,9 +7,10 @@ import uuid
 from sqlalchemy import delete, select
 
 from .database import SCHEMA_VERSION
-from .models import AuthSession, BetaInvitation, LoginLimit, SchemaVersion, User
+from .models import AuthSession, BetaInvitation, BetaRecovery, LoginLimit, SchemaVersion, User
 
 INVITE_TTL = 86400
+RECOVERY_TTL = 30 * 60
 BETA_SLOT = 2
 INVITE_ID = 1
 LIMIT_WINDOW = 60
@@ -73,30 +74,86 @@ def cancel(db) -> bool:
     return True
 
 
+def _invited_learner(db, invitation, email):
+    learner = db.get(User, invitation.redeemed_user_id) if invitation and invitation.redeemed_user_id else None
+    if learner and learner.owner_slot == BETA_SLOT and learner.email == email:
+        return learner
+    return None
+
+
 def revoke(db, email: str, *, clock) -> bool:
     from .schemas import LoginInput
 
     email = LoginInput.email_format(email)
     invitation = lock_invitation(db)
-    learner = db.get(User, invitation.redeemed_user_id) if invitation and invitation.redeemed_user_id else None
-    if learner is None or learner.owner_slot != BETA_SLOT or learner.email != email:
+    learner = _invited_learner(db, invitation, email)
+    if learner is None:
         raise ValueError("That email does not match the invited beta learner.")
     newly_revoked = invitation.revoked_at is None
     if newly_revoked:
         invitation.revoked_at = clock()
     invitation.code_hash = None
+    db.execute(delete(BetaRecovery).where(BetaRecovery.user_id == learner.id))
     db.execute(delete(AuthSession).where(AuthSession.user_id == learner.id))
     return newly_revoked
 
 
-def _limit(db, kind: str, value: str, timestamp: float) -> LoginLimit:
-    key = f"beta-invite:{kind}:" + _digest(value)
+def issue_recovery(db, email: str, *, clock) -> str:
+    from .schemas import LoginInput
+
+    email = LoginInput.email_format(email)
+    invitation = lock_invitation(db)
+    learner = _invited_learner(db, invitation, email)
+    if learner is None or invitation.revoked_at is not None:
+        raise ValueError("That email does not match an active beta learner.")
+    code = secrets.token_urlsafe(32)
+    recovery = db.get(BetaRecovery, learner.id)
+    if recovery is None:
+        recovery = BetaRecovery(user_id=learner.id)
+        db.add(recovery)
+    recovery.code_hash = _digest(code)
+    recovery.expires_at = clock() + RECOVERY_TTL
+    return code
+
+
+def _limit(db, kind: str, value: str, timestamp: float, *, purpose="invite") -> LoginLimit:
+    key = f"beta-{purpose}:{kind}:" + _digest(value)
     limit = db.get(LoginLimit, key)
     if limit is None:
         return LoginLimit(key=key, failures=0, window_started=timestamp, blocked_until=0)
     if timestamp >= limit.blocked_until and timestamp - limit.window_started >= LIMIT_WINDOW:
         limit.failures, limit.window_started, limit.blocked_until = 0, timestamp, 0
     return limit
+
+
+def _record_failure(db, timestamp, *limits):
+    for limit in limits:
+        db.add(limit)
+        limit.failures += 1
+        if limit.failures >= MAX_FAILURES:
+            limit.blocked_until = timestamp + LIMIT_WINDOW
+
+
+def redeem_recovery(db, payload, client: str, *, clock, hash_password) -> str:
+    invitation = lock_invitation(db)
+    timestamp = clock()
+    client_limit = _limit(db, "client", client, timestamp, purpose="recovery")
+    if client_limit.blocked_until > timestamp:
+        return "limited"
+    email_limit = _limit(db, "email", payload.email, timestamp, purpose="recovery")
+    if email_limit.blocked_until > timestamp:
+        return "limited"
+    learner = _invited_learner(db, invitation, payload.email)
+    recovery = db.get(BetaRecovery, learner.id) if learner else None
+    if (not recovery or invitation.revoked_at is not None or recovery.expires_at <= timestamp
+            or not payload.code.isascii() or not secrets.compare_digest(recovery.code_hash, _digest(payload.code))):
+        _record_failure(db, timestamp, client_limit, email_limit)
+        return "invalid"
+
+    learner.password_hash = hash_password(payload.password)
+    db.delete(recovery)
+    db.execute(delete(AuthSession).where(AuthSession.user_id == learner.id))
+    return "redeemed"
 
 
 def redeem(db, payload, client: str, *, clock, pack_revision: int, hash_password) -> str:
@@ -113,11 +170,7 @@ def redeem(db, payload, client: str, *, clock, pack_revision: int, hash_password
             or not payload.code.isascii() or not secrets.compare_digest(invitation.code_hash, _digest(payload.code))
             or not db.scalar(select(User.id).where(User.owner_slot == 1))
             or db.scalar(select(User.id).where((User.owner_slot == BETA_SLOT) | (User.email == payload.email)))):
-        for limit in (client_limit, email_limit):
-            db.add(limit)
-            limit.failures += 1
-            if limit.failures >= MAX_FAILURES:
-                limit.blocked_until = timestamp + LIMIT_WINDOW
+        _record_failure(db, timestamp, client_limit, email_limit)
         return "invalid"
     learner = User(id=str(uuid.uuid4()), owner_slot=BETA_SLOT, email=payload.email,
                    display_name=payload.display_name, password_hash=hash_password(payload.password))

@@ -24,6 +24,16 @@ From this folder, install dependencies once:
 ./scripts/setup.sh
 ```
 
+CKA is included. To offer all three courses on a fresh local installation, install and activate the reviewed portable releases in the registry the API will use. With the default registry, run:
+
+```sh
+mkdir -p -m 700 .data
+.venv/bin/python scripts/install-ai103-pilot.py --registry .data/certification-packages.sqlite3 --revision 3
+.venv/bin/python scripts/install-terraform-course.py --registry .data/certification-packages.sqlite3 --activate
+```
+
+Sign in and open **Certification catalog** to verify CKA release 4, AI-103 release 3 and Terraform Associate 004 release 1. Enrollment and upgrades are explicit learner actions. For the isolated supervised demo, use the [alpha handoff](docs/ALPHA_READINESS.md).
+
 Build and start the private production demo from this checkout. Subsequent starts can use `npm run demo` with the same build. Developers can use `npm run dev` for hot reload.
 
 ```sh
@@ -31,9 +41,9 @@ CLOUDFORGE_API_URL=http://127.0.0.1:8000 npm run build
 npm run demo
 ```
 
-Open [CloudForge AI](http://127.0.0.1:3000). On the first visit, choose your owner display name, email and password. There is no default account or password, no email is sent, and setup closes after the first owner is created. Later visits use Sign in. Keep your password safely; account recovery is not included yet.
+Open [CloudForge AI](http://127.0.0.1:3000). On the first visit, choose your owner display name, email and password. There is no default account or password, no email is sent, and setup closes after the first owner is created. Later visits use Sign in. Keep your owner password somewhere safe. The beta learner recovery workflow is described below.
 
-The launcher initializes schema version 32 or transactionally upgrades earlier supported versions without deleting existing data, then starts the API on port 8000 and web app on port 3000. Both bind to `127.0.0.1`. Stop both with Ctrl+C. If a port is already occupied, set `CLOUDFORGE_WEB_PORT` / `CLOUDFORGE_API_PORT` before starting. Use the same hostname consistently so your browser uses the same session cookie.
+The launcher initializes schema version 33 or transactionally upgrades earlier supported versions without deleting existing data, then starts the API on port 8000 and web app on port 3000. Both bind to `127.0.0.1`. Stop both with Ctrl+C. If a port is already occupied, set `CLOUDFORGE_WEB_PORT` / `CLOUDFORGE_API_PORT` before starting. Use the same hostname consistently so your browser uses the same session cookie.
 
 ### Invite a second learner locally
 
@@ -64,7 +74,19 @@ In the operator terminal configured for the beta database, run the following com
 PYTHONPATH=services/api .venv/bin/python -m cloudforge revoke-beta-learner
 ```
 
-Revocation closes all of the learner's sessions, clears the invitation code, and blocks sign-in after restart. It retains the account, enrollments, drafts, grades, dates, and links. Repeating the command keeps the original revocation timestamp. A browser already showing a page loses access on its next protected request or reload. Password recovery, reinstatement, and independent network access remain future work.
+Revocation closes all of the learner's sessions, clears outstanding codes, and blocks sign-in after restart. It retains the account, enrollments, drafts, grades, dates, and links. Repeating the command keeps the original revocation timestamp. A browser already showing a page loses access on its next protected request or reload. Reinstatement and independent network access remain future work.
+
+### Recover an active beta learner’s password
+
+Use the same beta-enabled installation settings as for invitations. Verify the learner’s identity through an established channel. Run the following command and enter the learner’s account email when prompted.
+
+```sh
+PYTHONPATH=services/api .venv/bin/python -m cloudforge issue-beta-recovery
+```
+
+Share the code privately. It expires after 30 minutes and issuing a replacement invalidates the previous code. The learner opens **Use a recovery code** on the sign-in screen, enters their email and code, and sets a new password. Existing learner sessions stay active until a successful reset, which closes them all. The learner signs in with the new password to resume their saved work. Revocation clears any outstanding code and blocks recovery.
+
+A backup reflects passwords, sessions, and pending recovery codes at the time of capture. See [review beta access after restoring a backup](docs/BACKUP_RECOVERY.md#review-beta-access-after-restoring-a-backup) before returning a restored installation to use.
 
 ## What works
 
@@ -198,9 +220,9 @@ The default database is `.data/cloudforge.sqlite3`, ignored by Git. It contains 
 
 The supported version 1 → 2 upgrade adds lesson identity to existing attempts and creates the study-plan table. The version 2 → 3 upgrade adds storage for exercise drafts and checked results. Version 3 → 4 adds owner-scoped coaching sessions. Version 4 → 5 adds delayed exercise reviews. Versions 6 and 7 add Service case progress and outage checkpoint history. Version 8 links outage rechecks to their original and delayed results. Version 9 adds account-saved coach study blocks. Version 10 adds private selector notes and remembers which note suggestions the learner dismissed. Version 11 saves Pod-selection practice, draft predictions and checked results. Version 12 saves NetworkPolicy connection comparisons and their assistance attribution. Version 13 adds course resume positions and immutable final results with saved drafts. Version 14 adds overlay predictions, version 15 adds live lab history, and version 16 adds a private preparation record for each new live run. Version 17 distinguishes Service and storage lab runs and records the identity of storage bound to each run. Version 18 adds separate timed live practical attempts with saved deadlines and requirement-level grades. Version 19 links an exact timed storage miss to its guided storage run when the learner accepts. Version 20 transfers CKA learner records to enrollment scope and binds frozen assessment releases where the saved evidence is complete. [Upgrade and recovery guide](docs/ENROLLMENT_MIGRATION.md). [Optional timed assessment](labs/cka-local/practical/README.md). [Guided storage lab](labs/cka-local/storage/README.md). Old attempts retain their original Service lesson, revision, answers, score and deadline. Migration is repeatable and rejects unknown future schema versions before changing tables. The explicit [backup and recovery tool](docs/BACKUP_RECOVERY.md) preserves the learner database, certification registry and matching committed source in a private bundle, with restoration into a separate destination. Scheduled backups, a general migration framework and cross-database data transfer are future work.
 
-The browser receives an opaque HttpOnly SameSite=Strict cookie. Cookies are not marked Secure for local HTTP; set `CLOUDFORGE_COOKIE_SECURE=true` only when a future HTTPS deployment is configured. This profile is for local use and is not ready for public internet deployment. OIDC, account recovery and public registration remain future work. A single invitation-only learner seat is available on an explicitly enabled local beta installation.
+The browser receives an opaque HttpOnly SameSite=Strict cookie. Cookies are not marked Secure for local HTTP; set `CLOUDFORGE_COOKIE_SECURE=true` only when a future HTTPS deployment is configured. This profile is for local use and is not ready for public internet deployment. OIDC, owner password recovery and public registration remain future work. A single invitation-only learner seat is available on an explicitly enabled local beta installation.
 
-There is no AI provider connection, analytics service, paid resource, lab runner or Cortexa dependency. Clicking an official documentation link opens that external website. Next.js telemetry is disabled by the launcher and CI configuration.
+The local courses and scoring run without a model provider, analytics service or paid resource. Optional live Kubernetes and Azure Foundry labs use a separately approved target and an operator terminal. The Foundry lab also offers an offline rehearsal. Clicking an official documentation link opens that external website. Next.js telemetry is disabled by the launcher and CI configuration.
 
 ## Verify
 
