@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { request } from "../lib/api";
 import { useSavedMutation, useSavedRecord } from "../lib/use-saved-record";
-import { coursePresentation, matchesSearch, providerName, remainingPlanned, unspecifiedLabs,
+import { coursePresentation, matchesSearch, providerName, remainingPlaceholders, unspecifiedLabs,
   type CourseIcon, type LabRequirements } from "../lib/certification-library";
 import type { CertificationCatalog, CertificationCard, EnrollmentCreated } from "../lib/types";
 import styles from "./certification-library.module.css";
@@ -53,14 +53,14 @@ export function CourseCatalog({ csrf, onSessionError }: { csrf: string; onSessio
   }
 
   const courses = list.data?.courses ?? [];
-  const planned = remainingPlanned(courses);
-  const vendors = [...new Set([...courses.map(c => c.vendor_id), ...planned.map(c => c.vendor)])]
+  const placeholders = remainingPlaceholders(courses);
+  const vendors = [...new Set([...courses.map(c => c.vendor_id), ...placeholders.map(c => c.vendor)])]
     .sort((a, b) => providerName(a).localeCompare(providerName(b)));
   const visible = courses.filter(c => (!provider || provider === c.vendor_id) && matchesSearch(query,
     [c.title, coursePresentation(c).exam, c.certification_id, c.vendor_id, providerName(c.vendor_id)]));
-  const visiblePlanned = planned.filter(c => (!provider || provider === c.vendor) && matchesSearch(query,
+  const visiblePlaceholders = placeholders.filter(c => (!provider || provider === c.vendor) && matchesSearch(query,
     [c.title, c.exam, c.certification, c.vendor, providerName(c.vendor), c.certification === "az-401" ? "Azure DevOps" : ""]));
-  const count = visible.length + visiblePlanned.length;
+  const count = visible.length + visiblePlaceholders.length;
 
   return <section className={styles.library} aria-labelledby="certification-library-title">
     <header className={styles.heading}><LibraryIcon name="library" />
@@ -81,7 +81,7 @@ export function CourseCatalog({ csrf, onSessionError }: { csrf: string; onSessio
             onClick={() => setProvider(vendor)}>{providerName(vendor)}</button>)}
         </div></fieldset>
         <div className={styles.resultLine}><p role="status" aria-live="polite" aria-atomic="true">
-          {count} of {courses.length + planned.length} {courses.length + planned.length === 1 ? "certification" : "certifications"}
+          {count} of {courses.length + placeholders.length} {courses.length + placeholders.length === 1 ? "certification" : "certifications"}
         </p><p>Planned courses have no release date.</p></div>
         {mutation.error && <div className="notice error" role="alert"><p>{mutation.error}</p>
           <button className="text-button" onClick={list.retry}>Refresh catalog</button></div>}
@@ -113,14 +113,15 @@ export function CourseCatalog({ csrf, onSessionError }: { csrf: string; onSessio
               </div>
             </article>;
           })}
-          {visiblePlanned.map(course => <article className={`${styles.row} ${styles.planned}`} key={course.vendor + "/" + course.certification} aria-label={course.title}>
+          {visiblePlaceholders.map(course => <article className={`${styles.row} ${styles.planned}`} key={course.vendor + "/" + course.certification} aria-label={course.title}>
             <div className={styles.icon}><LibraryIcon name={course.icon} /></div>
             <div className={styles.content}><h2>{course.title}</h2>
               <p className={styles.provider}>{providerName(course.vendor)} · {course.exam}</p>
-              <p className={styles.coverage}>Future CloudForge course · Enrollment is not open</p>
+              <p className={styles.coverage}>{course.activationGuide ? "Ask your operator to activate the reviewed course in this installation." : "Future CloudForge course · Enrollment is not open"}</p>
               <Requirements labs={unspecifiedLabs} />
+              {course.activationGuide && <a className={styles.source} href={course.activationGuide}>Course and activation guide</a>}
               <a className={styles.source} href={course.source}>Official credential details</a>
-            </div><div className={styles.actions}><span className={styles.status}>Planned</span></div>
+            </div><div className={styles.actions}><span className={styles.status}>{course.activationGuide ? "Inactive here" : "Planned"}</span></div>
           </article>)}
         </div>
         {!count && <div className={styles.empty}><h2>No certifications match your search</h2>

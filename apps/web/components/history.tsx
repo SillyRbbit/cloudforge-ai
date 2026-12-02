@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import type { Attempt, PracticeHistoryItem, StudyPlan } from "../lib/types";
+import { ReviewLessonLink, savedAnswerFilter, useRestoreQuestion } from "./question-review";
 import { calendarDate } from "./learning";
 
 function savedAt(value: string | null) {
@@ -30,19 +31,22 @@ export function PracticeHistoryPanel({ history, busy, onOpen, onRefresh, onLesso
   </>;
 }
 
-export function SavedResultPanel({ attempt, plan, busy, conflict, onHistory, onLesson, onPlan, onScheduledReview, onSchedule, onRefreshPlan }: {
+export function SavedResultPanel({ attempt, plan, busy, conflict, onHistory, onPlan, onScheduledReview, onSchedule, onRefreshPlan }: {
   attempt: Attempt; plan: StudyPlan | null; busy: boolean; conflict: boolean;
-  onHistory: () => void; onLesson: (id: string) => void; onPlan: () => void; onScheduledReview: (entryId: string) => void;
+  onHistory: () => void; onPlan: () => void; onScheduledReview: (entryId: string) => void;
   onSchedule: (id: string, date: string, revision: number) => Promise<void>;
   onRefreshPlan: () => Promise<void>;
 }) {
-  const [filter, setFilter] = useState<"all" | "missed" | "unanswered">("all");
+  const [filter, setFilter] = useState(savedAnswerFilter);
   const [reviewDate, setReviewDate] = useState(() => initialReviewDate(plan?.start_date));
+  useRestoreQuestion(attempt.id);
   const scheduled = plan?.entries.find((entry) => entry.source_attempt_id === attempt.id);
   const answers = attempt.questions.map((question, index) => ({ question, index, review: attempt.review?.find((item) => item.item_id === question.id) }));
   const missed = answers.filter(({ question, review }) => question.selected_option_id !== null && review?.correct === false);
   const unanswered = answers.filter(({ question }) => question.selected_option_id === null);
   const shown = filter === "missed" ? missed : filter === "unanswered" ? unanswered : answers;
+
+  const firstReview = shown.find(item => item.review?.correct === false) ?? shown[0] ?? answers[0];
 
   function schedule(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -52,7 +56,8 @@ export function SavedResultPanel({ attempt, plan, busy, conflict, onHistory, onL
   return <section data-testid={`archived-attempt-${attempt.id}`} aria-label="Saved practice result">
     <button className="text-button back-link" disabled={busy} onClick={onHistory}>← Back to history</button>
     <div className="page-heading"><div><p className="eyebrow">PRACTICE HISTORY / SAVED RESULT</p><h1>Saved practice result</h1><p className="lead">{attempt.lesson_title}</p></div><span className={`badge ${attempt.status === "expired" ? "amber" : "teal"}`}>{attempt.status === "expired" ? "Time expired" : "Submitted"}</span></div>
-    <div className="result-summary"><div><div className="result-score" aria-label={`Score: ${attempt.score} out of ${attempt.total}`}>{attempt.score}<span> / {attempt.total}</span></div><p>Correct answers</p></div><div className="result-copy"><p>{savedAt(attempt.submitted_at)} · Lesson revision {attempt.lesson_revision}</p><p>These are the choices, score, and explanations saved for this attempt. Reviewing them leaves your active practice unchanged.</p><button className="button secondary" disabled={busy} onClick={() => onLesson(attempt.lesson_id)}>Review lesson</button></div></div>
+    <div className="result-summary"><div><div className="result-score" aria-label={`Score: ${attempt.score} out of ${attempt.total}`}>{attempt.score}<span> / {attempt.total}</span></div><p>Correct answers</p></div><div className="result-copy"><p>{savedAt(attempt.submitted_at)} · Lesson revision {attempt.lesson_revision}</p><p>These are the choices, score, and explanations saved for this attempt. Reviewing them leaves your active practice unchanged.</p>{firstReview && <ReviewLessonLink className="button secondary" href={"#lesson/" + encodeURIComponent(attempt.lesson_id)}
+        question={firstReview.question.id} number={firstReview.index + 1} filter={shown.length ? filter : "all"}>Review lesson</ReviewLessonLink>} <a className="text-button" href={"#practice/" + encodeURIComponent(attempt.lesson_id)}>Open practice for this lesson</a></div></div>
     <section className="follow-up-panel" aria-labelledby="follow-up-heading"><div><h2 id="follow-up-heading">Schedule a follow-up</h2><p>A 10-minute review brings you back to this saved result. Mark the review complete yourself after revisiting it.</p></div>
       {!plan ? <div className="follow-up-action"><p>Create your study plan first, then return to this saved result to choose a review date.</p><button className="button primary" disabled={busy} onClick={onPlan}>Create study plan</button></div> : scheduled ? <div className="follow-up-action"><span className="badge teal">{scheduled.completed ? "Review complete" : scheduled.skipped ? "Review skipped" : "Review scheduled"}</span><p>{calendarDate(scheduled.scheduled_date)} · {scheduled.estimated_minutes} minutes</p><button className="button secondary" disabled={busy} onClick={() => onScheduledReview(scheduled.id)}>View scheduled review</button></div> : <form onSubmit={schedule} className="follow-up-form"><label>Review date<input type="date" required min={plan.start_date} value={reviewDate} onChange={(event) => setReviewDate(event.target.value)} disabled={busy || conflict} /></label><button className="button primary" type="submit" disabled={busy || conflict}>{busy ? "Saving…" : "Schedule follow-up"}</button></form>}
       {conflict && <div className="notice error" role="alert"><p>The plan changed or this save could not be confirmed. Refresh the saved plan before scheduling again.</p><button className="button secondary" disabled={busy} onClick={() => void onRefreshPlan()}>Refresh plan</button></div>}
@@ -64,7 +69,9 @@ export function SavedResultPanel({ attempt, plan, busy, conflict, onHistory, onL
       {shown.length ? shown.map(({ question, index, review }) => {
         const chosen = question.options.find((option) => option.id === question.selected_option_id);
         const correct = question.options.find((option) => option.id === review?.correct_option_id);
-        return <article className="review-item" key={question.id} data-testid={`saved-question-${question.id}`}><div className="review-heading"><span className="path-number">{String(index + 1).padStart(2, "0")}</span><h3>{question.prompt}</h3><span className={`badge ${review?.correct ? "teal" : "amber"}`}>{review?.correct ? "Correct" : chosen ? "Missed" : "Unanswered"}</span></div><dl><div><dt>Your answer</dt><dd>{chosen?.text ?? "No answer selected"}</dd></div>{correct && <div><dt>Correct answer</dt><dd>{correct.text}</dd></div>}</dl>{review ? <p className="review-explanation">{review.explanation}</p> : <p className="review-explanation">The saved explanation is unavailable.</p>}</article>;
+        return <article className="review-item" tabIndex={-1} id={"review-question-" + question.id} key={question.id} data-testid={`saved-question-${question.id}`}><div className="review-heading"><span className="path-number">{String(index + 1).padStart(2, "0")}</span><h3>{question.prompt}</h3><span className={`badge ${review?.correct ? "teal" : "amber"}`}>{review?.correct ? "Correct" : chosen ? "Missed" : "Unanswered"}</span></div><dl><div><dt>Your answer</dt><dd>{chosen?.text ?? "No answer selected"}</dd></div>{correct && <div><dt>Correct answer</dt><dd>{correct.text}</dd></div>}</dl>{review ? <p className="review-explanation">{review.explanation}</p> : <p className="review-explanation">The saved explanation is unavailable.</p>}
+          {review && !review.correct && <p><ReviewLessonLink href={"#lesson/" + encodeURIComponent(attempt.lesson_id)}
+            question={question.id} number={index + 1} filter={filter}>Review {attempt.lesson_title}</ReviewLessonLink></p>}</article>;
       }) : <p className="review-filter-empty">{filter === "missed" ? "No incorrect selections in this attempt." : "No unanswered questions in this attempt."}</p>}
     </section>
     <p className="small-note">Review sessions are self-reported study activity. They do not change the saved score or establish practical competency.</p>

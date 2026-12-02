@@ -58,6 +58,7 @@ export type CertificationCatalog = components["schemas"]["CertificationCatalog"]
 export type CertificationCard = components["schemas"]["CertificationCard"];
 export type EnrollmentCreated = components["schemas"]["EnrollmentCreated"];
 export type EnrollmentStudyPlan = components["schemas"]["EnrollmentPlan"];
+export type DashboardCourse = components["schemas"]["DashboardCourse"];
 export type EnrollmentProgress = components["schemas"]["EnrollmentProgress"];
 export type EnrolledLesson = components["schemas"]["EnrolledLessonView"];
 export type EnrolledLessonSummary = components["schemas"]["EnrolledLessonSummary"];
