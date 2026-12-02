@@ -1,3 +1,4 @@
+import { openCkaSection } from './course-menu';
 import { devices, type Page } from '@playwright/test';
 import type { StudyPlan } from '../../apps/web/lib/types';
 import { test, expect } from './coach-fixture';
@@ -84,7 +85,7 @@ async function saveServiceCheck(page: Page, url: string, diagnosis: 'port' | 'se
 }
 
 async function openMapCoach(page: Page, scope: 'workloads-02' | 'networking-02' | 'troubleshooting-05') {
-  await page.getByRole('button', { name: 'Objective map', exact: true }).click();
+  await openCkaSection(page, 'Objective map');
   await page.getByTestId('objective-coach-' + scope).click();
 }
 
@@ -617,7 +618,7 @@ for (const device of ['desktop', 'mobile'] as const) {
       const displayedDate = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).format(new Date(chosen + 'T12:00:00'));
       await expect(dashboard).toContainText(displayedDate);
       await expect(page.locator('.plan-dashboard-stat strong')).toHaveText(String(unchangedPlan.plan.remaining_minutes + 15));
-      await page.getByRole('button', {name: 'Study plan', exact: true}).click();
+      await openCkaSection(page, 'Study plan');
       const planBlock = page.getByTestId('plan-coach-block-' + block.id);
       await expect(planBlock).toContainText(displayedDate);
       await expect(page.locator('.plan-overview')).toContainText((unchangedPlan.plan.remaining_minutes + 15) + ' min remaining');
@@ -681,7 +682,7 @@ for (const device of ['desktop', 'mobile'] as const) {
       await back.click();
       await page.getByRole('button', {name: 'Mark block finished'}).click();
       await expect(page.getByTestId('coach-block-detail')).toContainText('Finished');
-      await page.getByRole('button', {name: 'Study plan', exact: true}).click();
+      await openCkaSection(page, 'Study plan');
       await expect(planBlock).toContainText('Finished');
       await expect(page.locator('.plan-overview')).toContainText(unchangedPlan.plan.remaining_minutes + ' min remaining');
       await page.getByRole('button', {name: 'Dashboard', exact: true}).click();
@@ -808,7 +809,7 @@ for (const device of ['desktop', 'mobile'] as const) {
       const regularDate = daysAfter(ordinary.suggested_date, 1);
       await save('post', list + '/' + ordinary.id, { revision: ordinary.revision, command: 'accept', scheduled_date: regularDate });
       const firstId = sources[0].repair.id;
-      await page.getByRole('button', { name: 'Study plan', exact: true }).click();
+      await openCkaSection(page, 'Study plan');
       const planRow = page.getByTestId('plan-followup-' + firstId);
       await expect(planRow).toBeVisible();
       await expect(planRow).not.toContainText(/selector|NetworkPolicy|ledger-front|ingress/i);
@@ -1663,7 +1664,7 @@ for (const device of ['desktop', 'mobile'] as const) {
       page.on('request', r => {
         if (r.method() === 'POST' && r.url().endsWith('/connection-comparison')) requestUrls.push(r.url());
       });
-      await page.getByRole('button', { name: 'Objective map', exact: true }).click();
+      await openCkaSection(page, 'Objective map');
       await page.getByTestId('objective-exercise-networking-02-' + networkExercise).click();
       await expect(page).toHaveURL(workspaceUrl);
 
@@ -1967,7 +1968,7 @@ for (const device of ['desktop', 'mobile'] as const) {
       await setupOwner(page, coachApp.url);
       const { read } = account(page, coachApp.url);
       const before = await seedDisagreement(page, coachApp.url);
-      await page.getByRole('button', { name: 'Objective map', exact: true }).click();
+      await openCkaSection(page, 'Objective map');
       const entry = page.getByTestId('objective-coach-workloads-02');
       if (device === 'mobile') await entry.tap();
       else await entry.click();
@@ -2068,7 +2069,7 @@ for (const device of ['desktop', 'mobile'] as const) {
         await page.getByLabel('Email', { exact: true }).fill('coach@cloudforge.test');
         await page.getByLabel('Password', { exact: true }).fill('Local-coach-fixture-only!');
         await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-        await page.getByRole('button', { name: 'Study plan', exact: true }).click();
+        await openCkaSection(page, 'Study plan');
         const planRow = page.getByTestId('plan-followup-' + offer.id);
         await expect(planRow).toBeVisible();
         await planRow.getByTestId('followup-open-' + offer.id).click();
@@ -2245,7 +2246,7 @@ for (const device of ['desktop', 'mobile'] as const) {
         const accepted = await read(path);
         expect(await save('post', path, { command: 'accept', revision: offer.revision })).toEqual(accepted);
         expect((await read('/coach/followups')).reviews.filter((r: {id: string}) => r.id === offer.id)).toHaveLength(1);
-        await page.getByRole('button', { name: 'Study plan', exact: true }).click();
+        await openCkaSection(page, 'Study plan');
         const planCard = page.getByTestId('plan-followup-' + offer.id);
         await expect(planCard.locator('time')).toHaveAttribute('datetime', offer.suggested_date);
         await planCard.getByTestId('followup-open-' + offer.id).click();
@@ -2394,7 +2395,7 @@ for (const device of ['desktop', 'mobile'] as const) {
       await expect(card).toHaveCount(1);
       await expect(card).toHaveAttribute('data-review-id', config.id);
       await acceptVisibleOffer(page, config);
-      await page.getByRole('button', { name: 'Study plan', exact: true }).click();
+      await openCkaSection(page, 'Study plan');
       await expect(page.getByTestId('plan-followup-' + config.id)).toContainText(/configuration/i);
       const policyRow = page.getByTestId('plan-followup-' + offer.id);
       await expect(policyRow).toContainText(/NetworkPolicy/i);

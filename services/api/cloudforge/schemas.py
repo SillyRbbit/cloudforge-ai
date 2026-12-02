@@ -1646,6 +1646,25 @@ class EnrollmentProgress(BaseModel):
     resume: EnrollmentResume
 
 
+class DashboardTopic(BaseModel):
+    objectives: list[str]
+    attempt_id: str
+    lesson_id: str
+    title: str
+    review_lessons: list[LessonReference]
+
+
+class DashboardFinal(FinalSummary):
+    number: int
+
+
+class DashboardCourse(EnrollmentProgress):
+    server_now: str
+    latest_final: DashboardFinal | None
+    position_saved: bool
+    review_topics: list[DashboardTopic]
+
+
 class EnrollmentLessonInput(StrictInput):
     lesson_id: str = Field(min_length=1, max_length=80)
 

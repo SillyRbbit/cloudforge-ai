@@ -24,6 +24,16 @@ From this folder, install dependencies once:
 ./scripts/setup.sh
 ```
 
+CKA is included. To offer all three courses on a fresh local installation, install and activate the reviewed portable releases in the registry the API will use. With the default registry, run:
+
+```sh
+mkdir -p -m 700 .data
+.venv/bin/python scripts/install-ai103-pilot.py --registry .data/certification-packages.sqlite3 --revision 3
+.venv/bin/python scripts/install-terraform-course.py --registry .data/certification-packages.sqlite3 --activate
+```
+
+Sign in and open **Certification catalog** to verify CKA release 4, AI-103 release 3 and Terraform Associate 004 release 1. Enrollment and upgrades are explicit learner actions. For the isolated supervised demo, use the [alpha handoff](docs/ALPHA_READINESS.md).
+
 Build and start the private production demo from this checkout. Subsequent starts can use `npm run demo` with the same build. Developers can use `npm run dev` for hot reload.
 
 ```sh
@@ -200,7 +210,7 @@ The supported version 1 → 2 upgrade adds lesson identity to existing attempts 
 
 The browser receives an opaque HttpOnly SameSite=Strict cookie. Cookies are not marked Secure for local HTTP; set `CLOUDFORGE_COOKIE_SECURE=true` only when a future HTTPS deployment is configured. This profile is for local use and is not ready for public internet deployment. OIDC, account recovery and public registration remain future work. A single invitation-only learner seat is available on an explicitly enabled local beta installation.
 
-There is no AI provider connection, analytics service, paid resource, lab runner or Cortexa dependency. Clicking an official documentation link opens that external website. Next.js telemetry is disabled by the launcher and CI configuration.
+The local courses and scoring run without a model provider, analytics service or paid resource. Optional live Kubernetes and Azure Foundry labs use a separately approved target and an operator terminal. The Foundry lab also offers an offline rehearsal. Clicking an official documentation link opens that external website. Next.js telemetry is disabled by the launcher and CI configuration.
 
 ## Verify
 

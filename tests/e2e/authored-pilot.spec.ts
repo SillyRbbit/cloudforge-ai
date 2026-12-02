@@ -187,7 +187,7 @@ for (const mobile of [false, true]) {
           // Hold the signed-in workspace load so its navigation readiness is deterministic.
           let finishLoading!: () => void;
           const loading = new Promise<void>(resolve => { finishLoading = resolve; });
-          await fresh.route('**/api/v1/progress', async route => {
+          await fresh.route(url => url.pathname === '/api/v1/progress', async route => {
             await loading;
             await route.continue();
           }, { times: 1 });
