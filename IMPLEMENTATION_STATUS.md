@@ -19,6 +19,9 @@ After merging main `ef8196d24dedd94a6b9bd4106e676b32c6be9ea7`, the direct beta r
 
 The first refreshed Linux run (`46896574749`) exposed a timing race in the existing desktop coaching test. The Playwright trace showed the Dashboard click occurred before the saved block reopened. The test now waits for the saved block URL before clicking Dashboard. `npm run test:e2e -- --build coach.spec.ts --grep 'desktop coaching.*Plan for later keeps the chosen date' --workers=1 --repeat-each=3` passed all three runs against local production Chromium.
 
+
+The replacement Linux run (`46900505696`) passed the desktop coaching case, then failed a separate AI-103 save-and-switch case. Its network trace showed the test read the draft before the save returned. The test now waits for the certification catalog after switching before reading the draft. Running both focused files against production Chromium with two workers and `--repeat-each=3` passed all nine cases across desktop and emulated mobile.
+
 ## Private beta bookmarks in production Chromium
 
 December 1, 2026. A synthetic installation owner and a terminal-invited beta learner signed in through separate Chromium contexts. Their authenticated API sessions saved distinct submitted CKA results and unfinished AI-103 revision 3 drafts. The browser captured the actual URLs through **Open result** in CKA practice history and **Resume practice** on the AI-103 enrollment page.
