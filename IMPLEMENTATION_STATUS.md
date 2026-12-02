@@ -1,3 +1,19 @@
+## Private beta isolation for Terraform study dates and IaC results
+
+December 1, 2026. A [production browser regression](tests/e2e/terraform-course.spec.ts) runs against a disposable loopback SQLite installation. A synthetic owner and a terminal-invited learner sign in separately and enroll in the reviewed Terraform Associate 004 release 1. Both save a date for `iac-foundations` and submit `check-iac`. The owner scores 1/2 and the learner scores 0/2. Each reopens their own saved date in Course study plan, follows Open result to the original attempt, verifies the score and selected answer, and opens the Cedar exercise from their missed finding.
+
+For each account, the other enrollment’s overview and result bookmarks show “Course enrollment not found.” GETs of its study plan and attempt, and a PUT proposing a different study date with the target’s current revision, return the ordinary 404 `enrollment_not_found`. Pairing the caller’s own enrollment with the peer’s attempt ID returns 404 `attempt_not_found` and the corresponding unavailable message in the browser. Both accounts’ study plans and frozen results match their saved versions afterward. The read-only learner database comparison also matches. The existing ownership checks passed these cases.
+
+### Local verification
+
+- `npm run test:e2e -- --build terraform-course.spec.ts --grep 'owner and invited learner|opens optional lesson practice|second signed-in owner|shows saved and rescheduled days'` passed the production build and six Chromium cases. The new invited-learner case ran on desktop. Existing study-date and missed-result cases also passed on emulated Pixel 7.
+- `env -u CLOUDFORGE_TEST_DATABASE_URL PYTHONPATH=services/api .venv/bin/python -m pytest -o addopts= -q services/api/tests/test_beta_access.py services/api/tests/test_enrollment_plan.py services/api/tests/test_terraform_course.py` passed 22 SQLite tests with the existing Starlette TestClient deprecation warning.
+- `node_modules/.bin/tsc --noEmit --target ES2022 --module esnext --moduleResolution bundler --skipLibCheck --strict tests/e2e/terraform-course.spec.ts` and `git diff --cached --check` passed.
+
+The private IaC evidence in this rehearsal is a submitted knowledge check. Cedar supplies fictional records and keeps its unscored predictions in the browser until the exercise closes. The rehearsal used local release assets. PostgreSQL and Terraform CLI runs were outside its coverage.
+
+After merging main `00f131300da8519bd1542a680a4c9a8a5491c72d`, focused TypeScript, all 22 SQLite API tests, and all six production Chromium cases passed. Chromium covered the synthetic two-account isolation case and the existing desktop and emulated Pixel 7 flows. Pytest reported the existing Starlette TestClient deprecation warning.
+
 ## Private beta isolation for selector notes and criterion JSON exports
 
 December 1, 2026. A [two-account browser regression](tests/e2e/beta-note-export.spec.ts) uses the production frontend, a disposable loopback SQLite installation, a synthetic owner and a terminal-invited beta learner in separate Chromium sessions. Both accounts saved a CKA Service-selector note and submitted the same AI-103 release 3 vision assessment. Distinct private note text, record IDs and criterion outcomes identify each learner’s work.
