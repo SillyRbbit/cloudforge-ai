@@ -319,6 +319,169 @@
         "title": "ActiveCertificationRelease",
         "type": "object"
       },
+      "AdminAccess": {
+        "properties": {
+          "beta_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Beta Email"
+          },
+          "beta_enabled": {
+            "title": "Beta Enabled",
+            "type": "boolean"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "expires_soon": {
+            "title": "Expires Soon",
+            "type": "boolean"
+          },
+          "invitation": {
+            "enum": [
+              "none",
+              "pending",
+              "expired",
+              "canceled",
+              "redeemed"
+            ],
+            "title": "Invitation",
+            "type": "string"
+          },
+          "learner_status": {
+            "enum": [
+              "none",
+              "active",
+              "paused",
+              "revoked"
+            ],
+            "title": "Learner Status",
+            "type": "string"
+          },
+          "owner_email": {
+            "title": "Owner Email",
+            "type": "string"
+          },
+          "owner_name": {
+            "title": "Owner Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "owner_name",
+          "owner_email",
+          "beta_enabled",
+          "beta_email",
+          "learner_status",
+          "invitation",
+          "expires_at",
+          "expires_soon"
+        ],
+        "title": "AdminAccess",
+        "type": "object"
+      },
+      "AdminOverview": {
+        "properties": {
+          "access": {
+            "$ref": "#/components/schemas/AdminAccess"
+          },
+          "checked_at": {
+            "title": "Checked At",
+            "type": "string"
+          },
+          "releases": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/AdminRelease"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Releases"
+          }
+        },
+        "required": [
+          "access",
+          "releases",
+          "checked_at"
+        ],
+        "title": "AdminOverview",
+        "type": "object"
+      },
+      "AdminRelease": {
+        "properties": {
+          "certification_id": {
+            "title": "Certification Id",
+            "type": "string"
+          },
+          "enrollment": {
+            "enum": [
+              "available",
+              "inactive",
+              "ineligible",
+              "unknown"
+            ],
+            "title": "Enrollment",
+            "type": "string"
+          },
+          "exam_version": {
+            "title": "Exam Version",
+            "type": "string"
+          },
+          "package_revision": {
+            "title": "Package Revision",
+            "type": "integer"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "vendor_id": {
+            "title": "Vendor Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "vendor_id",
+          "certification_id",
+          "exam_version",
+          "package_revision",
+          "title",
+          "enrollment",
+          "reason"
+        ],
+        "title": "AdminRelease",
+        "type": "object"
+      },
       "AttemptResponse": {
         "properties": {
           "curriculum_revision": {
@@ -13363,6 +13526,17 @@
           "id": {
             "title": "Id",
             "type": "string"
+          },
+          "installation_owner": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Installation Owner"
           }
         },
         "required": [
@@ -13437,6 +13611,24 @@
           }
         },
         "summary": "Health"
+      }
+    },
+    "/v1/admin/overview": {
+      "get": {
+        "operationId": "admin_overview_v1_admin_overview_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Admin Overview"
       }
     },
     "/v1/attempts": {

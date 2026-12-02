@@ -51,6 +51,7 @@ class UserView(BaseModel):
     id: str
     email: str
     display_name: str
+    installation_owner: bool | None = Field(default=None, exclude_if=lambda value: value is None)
     beta_learner: bool | None = Field(default=None, exclude_if=lambda value: value is None)
 
 

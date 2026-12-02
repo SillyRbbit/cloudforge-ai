@@ -21,6 +21,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Admin Overview */
+        get: operations["admin_overview_v1_admin_overview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/attempts": {
         parameters: {
             query?: never;
@@ -2223,6 +2240,59 @@ export interface components {
             generation: number | null;
             /** Package Revision */
             package_revision: number;
+            /** Title */
+            title: string;
+            /** Vendor Id */
+            vendor_id: string;
+        };
+        /** AdminAccess */
+        AdminAccess: {
+            /** Beta Email */
+            beta_email: string | null;
+            /** Beta Enabled */
+            beta_enabled: boolean;
+            /** Expires At */
+            expires_at: string | null;
+            /** Expires Soon */
+            expires_soon: boolean;
+            /**
+             * Invitation
+             * @enum {string}
+             */
+            invitation: "none" | "pending" | "expired" | "canceled" | "redeemed";
+            /**
+             * Learner Status
+             * @enum {string}
+             */
+            learner_status: "none" | "active" | "paused" | "revoked";
+            /** Owner Email */
+            owner_email: string;
+            /** Owner Name */
+            owner_name: string;
+        };
+        /** AdminOverview */
+        AdminOverview: {
+            access: components["schemas"]["AdminAccess"];
+            /** Checked At */
+            checked_at: string;
+            /** Releases */
+            releases: components["schemas"]["AdminRelease"][] | null;
+        };
+        /** AdminRelease */
+        AdminRelease: {
+            /** Certification Id */
+            certification_id: string;
+            /**
+             * Enrollment
+             * @enum {string}
+             */
+            enrollment: "available" | "inactive" | "ineligible" | "unknown";
+            /** Exam Version */
+            exam_version: string;
+            /** Package Revision */
+            package_revision: number;
+            /** Reason */
+            reason: string | null;
             /** Title */
             title: string;
             /** Vendor Id */
@@ -6210,6 +6280,8 @@ export interface components {
             email: string;
             /** Id */
             id: string;
+            /** Installation Owner */
+            installation_owner?: boolean | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -6249,6 +6321,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HealthResponse"];
+                };
+            };
+        };
+    };
+    admin_overview_v1_admin_overview_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminOverview"];
                 };
             };
         };

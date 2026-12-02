@@ -489,3 +489,11 @@ a.brand:hover { color: var(--blue); }
 @media (max-width:450px) {
   .sidebar .brand > span:last-child { display: none; }
 }
+
+.sidebar-heading .brand { padding-bottom: 0; }
+.sidebar-heading .sidebar-admin-link { display: inline-flex; align-items: center; min-height: 44px; margin: 4px 7px 16px; }
+@media (max-width: 650px) {
+  .sidebar-heading { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .sidebar-heading .sidebar-admin-link { margin: 0; }
+  .sidebar-heading + nav[aria-label="Main navigation"] { grid-column: 1 / -1; }
+}

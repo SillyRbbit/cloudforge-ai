@@ -1,5 +1,6 @@
 "use client";
 
+import { Brand } from "../components/brand";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { ReturnToQuestion } from "../components/question-review";
 import { CkaNavigation, Icon } from "../components/workspace-navigation";
@@ -36,13 +37,6 @@ type NoteRoute = { noteId: string };
 type CourseRoute = { courseFinalId: string };
 type View = "cka-mock" | "live-practical" | "rollout-lab" | "pod-lab" | "storage-lab" | "live-lab" | "overlay" | "course" | "notes" | "dashboard" | "lessons" | "lesson" | "practice" | "objectives" | "plan" | "history" | "review" | "exercise" | "coach" | "coach-review" | "checkpoint" | "coach-block";
 type Notice = { text: string; error: boolean } | null;
-
-function Brand({ dashboard = false }: { dashboard?: boolean }) {
-  const contents = <><span className="brand-mark" aria-hidden="true">C</span><span>CloudForge <em>AI LEARNING WORKSPACE</em></span></>;
-  return dashboard
-    ? <a className="brand" href="#dashboard" aria-label="CloudForge dashboard">{contents}</a>
-    : <div className="brand">{contents}</div>;
-}
 
 function dateLabel(value: string | null) {
   if (!value) return "Not yet completed";
@@ -1032,11 +1026,13 @@ export default function Home() {
       }).catch(() => setSwitchError("The save could not be confirmed. Stay here to review your draft."))
         .finally(() => setSwitchSaving(false));
     }} />;
+  const adminLink = session.user.installation_owner && <a className="text-button sidebar-admin-link" href="/admin"
+    onClick={event => { if (!allowLeavingDraft()) event.preventDefault(); }}>Admin Center</a>;
   const operatorLabs = !session.user.beta_learner;
   const rememberedCourseId = enrollmentRoute === "catalog" || (sharedHome && selectedEnrollment !== session.user.id)
     ? selectedEnrollment : null;
   const sidebar = <aside className="sidebar">
-    <Brand dashboard />
+    {adminLink ? <header className="sidebar-heading"><Brand dashboard />{adminLink}</header> : <Brand dashboard />}
     <nav aria-label="Main navigation">
       <button className={`nav-item ${sharedHome ? "active" : ""}`} aria-current={sharedHome ? "page" : undefined}
         onClick={() => { window.location.hash = "#dashboard"; }}><Icon name="dashboard" />Dashboard</button>
