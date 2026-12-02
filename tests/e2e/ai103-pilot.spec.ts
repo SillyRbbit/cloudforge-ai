@@ -110,6 +110,7 @@ for (const mobile of [false, true]) {
         await radio(0).check();
         await link('Switch course').click();
         await button('Save and switch').click();
+        await expect(page).toHaveURL(url + '/#certifications');
         const pilotBefore = await read(pilotPath);
         expect(pilotBefore.questions[0].selected_option_id).toBeTruthy();
         expect((await read(root + '/progress')).lessons_completed).toBe(1);

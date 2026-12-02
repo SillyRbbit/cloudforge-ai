@@ -613,6 +613,7 @@ for (const device of ['desktop', 'mobile'] as const) {
       await page.getByRole('radio', {name: option.text, exact: true}).check();
       expect((await saving).ok()).toBe(true);
       await back.click();
+      await expect(page).toHaveURL(bookmark);
       await page.getByRole('button', {name: 'Dashboard', exact: true}).click();
       const dashboard = page.getByTestId('dashboard-coach-block-' + block.id);
       const displayedDate = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).format(new Date(chosen + 'T12:00:00'));
