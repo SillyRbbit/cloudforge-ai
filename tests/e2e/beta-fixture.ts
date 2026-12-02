@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import type { Page } from '@playwright/test';
 import type { CertificationCard } from '../../apps/web/lib/types';
 import { expect } from './coach-fixture';
@@ -7,20 +6,12 @@ import { account } from './learner-fixture';
 const email = 'beta-learner@cloudforge.test';
 type Account = ReturnType<typeof account>;
 export type Attempt = {
-  id: string; revision: number; deadline_at: string; score: number | null; status: string; lesson_id: string;
-  questions: { id: string; options: { id: string }[]; selected_option_id: string | null }[];
+  id: string; revision: number; server_now: string; deadline_at: string; score: number | null; total: number; status: string; lesson_id: string;
+  questions: { id: string; prompt: string; options: { id: string; text: string }[]; selected_option_id: string | null }[];
 };
 
-export function issueInvitation(databasePath: string) {
-  const invitation = execFileSync('.venv/bin/python', ['-m', 'cloudforge', 'issue-beta-invite'], {
-    encoding: 'utf8', input: email + '\n', env: {
-      ...process.env, PYTHONPATH: 'services/api', CLOUDFORGE_BETA_INVITES: 'true',
-      CLOUDFORGE_DATABASE_URL: 'sqlite:///' + databasePath,
-    },
-  });
-  const token = invitation.match(/Invitation code \(expires in 24 hours\): ([A-Za-z0-9_-]{43})/)?.[1];
-  if (!token) throw new Error('The terminal did not issue a disposable invitation.');
-  return token;
+export function issueInvitation(app: { issueBetaInvite: (email: string) => string }) {
+  return app.issueBetaInvite(email);
 }
 
 export async function redeemAndSignIn(learner: Page, url: string, token: string) {

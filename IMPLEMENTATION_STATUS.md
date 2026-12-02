@@ -1,3 +1,24 @@
+## Private beta bookmarks in production Chromium
+
+December 1, 2026. A synthetic installation owner and a terminal-invited beta learner signed in through separate Chromium contexts. Their authenticated API sessions saved distinct submitted CKA results and unfinished AI-103 revision 3 drafts. The browser captured the actual URLs through **Open result** in CKA practice history and **Resume practice** on the AI-103 enrollment page.
+
+- Each account opened and reloaded its own CKA result and saw the original selected answer and score. Each also reopened and reloaded its AI-103 draft with the original checked answer and absolute deadline.
+- Opening and reloading the other account's bookmarks returned HTTP 404 in both directions. The CKA page showed **Saved result unavailable** without a score or saved answer review. The AI-103 page showed **Course enrollment not found.** without a draft or its question and answer controls.
+- After both denials, each account reopened and reloaded its own bookmarks again. The authenticated API snapshots matched the original questions, saved answers, grades, revisions and deadlines, excluding the per-request server clock.
+
+| Command | Result |
+| --- | --- |
+| `.venv/bin/python -m scripts.rehearse_beta_bookmarks` | 1 production Chromium test passed on PostgreSQL 16.14. The API process queried its own engine and verified the expected empty database before creating the schema. |
+| `npm run test:e2e -- --build beta-invitation.spec.ts beta-revocation.spec.ts` | 6 production Chromium tests passed on SQLite 3.43.1, including the bookmark scenario, desktop and emulated Pixel 7 invitation and revocation, and personal sign-in. |
+| `npm run typecheck` | Passed. |
+| `git diff --check` | Passed. |
+
+The PostgreSQL command uses the existing disposable server helper, a cached `postgres:16` image and the installed API, Node and Chromium dependencies. It creates a fresh loopback database and a temporary SQLite package registry. The ordinary Playwright command still selects SQLite. PostgreSQL coverage here is desktop Chromium. PostgreSQL mobile, browser revocation across restart, and bookmarks for other record types remain separate verification gaps.
+
+After merging main `6de9ddece6fda79362e37b52da28150af24bf7cf`, the bookmark test reused the shared beta sign-in fixture. The PostgreSQL rehearsal passed again on 16.14. The production Chromium run of `beta-invitation.spec.ts beta-learner-isolation.spec.ts beta-note-export.spec.ts beta-revocation.spec.ts beta-recovery.spec.ts` passed all 11 cases on SQLite. App and focused strict TypeScript checks and `git diff --check` passed.
+
+After merging main `6ff9aba329f3b1e783cdf09f7506d864eb02759f`, the PostgreSQL 16.14 bookmark rehearsal, all 11 SQLite production Chromium cases, app and focused TypeScript checks, and `git diff --check` passed again.
+
 ## Private beta record isolation on PostgreSQL and SQLite
 
 December 1, 2026. The existing PostgreSQL checks cover invitation redemption, revocation and concurrent writes. The two-account browser invitation fixture uses SQLite. Two new API tests exercise the terminal-issued invitation on both storage engines. They use the normal owner setup session, a separate beta login and synthetic work.

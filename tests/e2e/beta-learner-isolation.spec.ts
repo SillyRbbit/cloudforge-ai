@@ -12,7 +12,7 @@ const test = base.extend<{ beta: Page }>({
     const context = await browser.newContext();
     try {
       const learner = await context.newPage();
-      await redeemAndSignIn(learner, coachApp.url, issueInvitation(coachApp.databasePath));
+      await redeemAndSignIn(learner, coachApp.url, issueInvitation(coachApp));
       await use(learner);
     } finally {
       await context.close();
