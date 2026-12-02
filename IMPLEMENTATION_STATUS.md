@@ -1,3 +1,41 @@
+## Private beta record isolation on PostgreSQL and SQLite
+
+December 1, 2026. The existing PostgreSQL checks cover invitation redemption, revocation and concurrent writes. The two-account browser invitation fixture uses SQLite. Two new API tests exercise the terminal-issued invitation on both storage engines. They use the normal owner setup session, a separate beta login and synthetic work.
+
+| Saved work | Requests and observed results |
+| --- | --- |
+| Native CKA selector notes | Each account saved and edited its own observation. GET and PATCH on the other note returned 404 with `note_not_found` in both directions. Each account then reopened the complete edited note, including its revision and cited evidence, and saw only its own note in the list. |
+| Terraform Associate 004, revision 1 | Both accounts enrolled in the same release and saved an answer, one in IaC Foundations and one in the integrated capstone. GET and answer PUT on the other enrollment returned 404 with `enrollment_not_found`. Using the caller's enrollment with the other attempt ID returned 404 with `attempt_not_found` for both verbs. Each saved draft matched its original response, including the answer, revision and deadline, after excluding the per-request server clock. |
+
+The same five modules passed on **PostgreSQL 16.14** and **SQLite 3.43.1**, 30 tests on each. Both runs emitted the existing Starlette TestClient deprecation warning. The PostgreSQL run used the repository's disposable server helper with a cached `postgres:16` image, a loopback-only port and a fresh database. The package registry used temporary SQLite storage on both runs. No application change was needed.
+
+Run from the repository root with Bash or Zsh:
+
+```sh
+tests=(services/api/tests/test_{beta_record_isolation,beta_access,beta_revocation,selector_notes,terraform_course}.py)
+env -u CLOUDFORGE_TEST_DATABASE_URL CLOUDFORGE_DATABASE_URL=sqlite:///:memory: PYTHONPATH=services/api \
+  .venv/bin/python -m pytest -o addopts= -q "${tests[@]}"
+.venv/bin/python - "${tests[@]}" <<'PY'
+import os
+from pathlib import Path
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+
+from scripts.recovery_postgres import disposable_server
+
+with TemporaryDirectory() as tmp, disposable_server(Path(tmp)) as pg:
+    env = {**os.environ, **pg.environment(pg.source), "PYTHONPATH": "services/api"}
+    env["CLOUDFORGE_TEST_DATABASE_URL"] = env["CLOUDFORGE_DATABASE_URL"]
+    subprocess.run([sys.executable, "-m", "pytest", "-o", "addopts=", "-q", *sys.argv[1:]],
+                   env=env, check=True)
+PY
+```
+
+Coverage is at the FastAPI request boundary. PostgreSQL browser navigation, exports and other record types remain outside this rehearsal.
+
+After merging main `6de9ddece6fda79362e37b52da28150af24bf7cf`, the same 30 tests passed on both SQLite 3.43.1 and disposable PostgreSQL 16.14. Both runs emitted the existing Starlette TestClient deprecation warning.
+
 ## Private beta isolation for Terraform study dates and IaC results
 
 December 1, 2026. A [production browser regression](tests/e2e/terraform-course.spec.ts) runs against a disposable loopback SQLite installation. A synthetic owner and a terminal-invited learner sign in separately and enroll in the reviewed Terraform Associate 004 release 1. Both save a date for `iac-foundations` and submit `check-iac`. The owner scores 1/2 and the learner scores 0/2. Each reopens their own saved date in Course study plan, follows Open result to the original attempt, verifies the score and selected answer, and opens the Cedar exercise from their missed finding.
